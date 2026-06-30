@@ -50,6 +50,34 @@
       "count": 6
     },
     {
+      "id": "wiesbaden-pg-window-functions",
+      "lang": "postgres",
+      "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5)",
+      "file": "postgres/wiesbaden-pg-window-functions.json",
+      "count": 9
+    },
+    {
+      "id": "wiesbaden-pg-setops-audit",
+      "lang": "postgres",
+      "title": "PostgreSQL 고급 ④ 집합연산 · 출처 정합성 (Tier 2)",
+      "file": "postgres/wiesbaden-pg-setops-audit.json",
+      "count": 6
+    },
+    {
+      "id": "python-data-cleaning",
+      "lang": "python",
+      "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션",
+      "file": "python/python-data-cleaning.json",
+      "count": 6
+    },
+    {
+      "id": "python-data-quality-detection",
+      "lang": "python",
+      "title": "Python 데이터품질 탐지 — 범위·이상치·정합성",
+      "file": "python/python-data-quality-detection.json",
+      "count": 6
+    },
+    {
       "id": "wiesbaden-szenario-waerme",
       "lang": "postgres",
       "title": "시나리오 · Kommunale Wärmeplanung 2026",

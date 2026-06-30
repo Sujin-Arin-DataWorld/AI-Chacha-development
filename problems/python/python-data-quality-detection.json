@@ -1,0 +1,127 @@
+{
+  "id": "python-data-quality-detection",
+  "lang": "python",
+  "title": "Python 데이터품질 탐지 — 범위·이상치·정합성",
+  "source": "Jin 큐레이션 — 데이터품질 핵심 갭(탐지): 범위/타입 검증, 통계적 이상치(IQR·z-score), 시계열 급변(Plausibilität), 행합 정합성(Konsistenz). Pkw-Bestand 면접 과제의 검산 로직을 코드로 — '조용히 고치지 말고 구분해서 탐지'. 반환은 list/dict/숫자 등 순수 파이썬 값으로.",
+  "schema_note": "각 문제는 solve(...) 를 정의한다. 통계 문제는 pd 로 임포트되어 채점된다(setup). 반환은 list/dict/숫자로 맞춰라.",
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "범위 검증(Anteil): 백분율 값 리스트 werte 에서 유효 범위 [0, 100] 을 벗어난(음수이거나 100 초과) 값의 개수를 정수로 반환하라. 예: [12.5, -3, 105, 50] → 2.",
+      "starter": "def solve(werte):\n    # 0 미만 또는 100 초과인 값의 개수\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([12.5, -3, 105, 50])", "expected": "2" },
+          { "call": "solve([0, 100, 50])", "expected": "0" },
+          { "call": "solve([])", "expected": "0" }
+        ]
+      },
+      "hints": ["조건: v < 0 or v > 100", "경계값 0 과 100 은 유효(포함)", "sum(1 for v in werte if ...) 로 개수"],
+      "explanation": "가장 기본적이고 가장 자주 잡아내는 품질검사 — '값이 가능한 범위 안인가'. 비율은 0~100, 나이는 0~120 처럼 도메인마다 경계가 있다. 면접의 '0,42%' 같은 오류도 결국 범위·자릿수 감각에서 출발한다. 범위 밖 값은 즉시 zurückfragen 대상.",
+      "faq": [
+        { "q": "경계 포함 여부는 왜 중요한가?", "a": "0%·100% 가 유효한지(>= vs >)는 도메인이 정한다. Anteil 은 0·100 포함이 자연스럽지만, '양수만' 같은 필드는 0 도 배제한다. 경계 정의를 항상 명시하라." }
+      ]
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "타입·형식 검증: 연도 문자열 리스트 jahre 에서 '유효한 연도'가 아닌 값만 입력 순서대로 리스트로 반환하라. 유효 = 4자리 숫자이고 1900~2100 범위. 예: ['2024','99','2025','abcd','2030'] → ['99','abcd'].",
+      "starter": "def solve(jahre):\n    # 4자리 숫자 & 1900~2100 이 아닌 값만 모아 반환\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['2024', '99', '2025', 'abcd', '2030'])", "expected": "['99', 'abcd']" },
+          { "call": "solve(['1899', '2101'])", "expected": "['1899', '2101']" },
+          { "call": "solve(['2000'])", "expected": "[]" }
+        ]
+      },
+      "hints": ["숫자 여부: s.isdigit()", "유효 조건: s.isdigit() and len(s)==4 and 1900 <= int(s) <= 2100", "유효하지 '않은' 것만 모은다(not 조건)"],
+      "explanation": "형식·범위를 한 번에 보는 검증. 'abcd'(타입 오류)와 '99'·'2101'(범위 오류)을 같은 그물로 걸러낸다. 들어온 데이터의 타입을 신뢰하지 않고 입구에서 검사하는 습관이 파이프라인을 지킨다. 불량은 버리지 말고 따로 모아 보고(kennzeichnen).",
+      "faq": [
+        { "q": "isdigit() 의 함정?", "a": "음수 부호('-5')나 소수('3.5')에는 False 다. 또 유니코드 숫자(²)도 True 가 될 수 있다. 연도처럼 단순 4자리엔 충분하지만, 일반 정수 검증엔 try/int 가 더 안전할 때도 있다." }
+      ]
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "IQR 이상치 탐지: 숫자 리스트 werte 에서 IQR 규칙([Q1−1.5·IQR, Q3+1.5·IQR] 밖)에 걸리는 이상치 값을 오름차순 리스트로 반환하라. 예: [10,50,51,52,53,54,55,56,200] → [10.0, 200.0].",
+      "starter": "def solve(werte):\n    # Q1, Q3, IQR -> 경계 밖 값들을 오름차순으로\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve([10, 50, 51, 52, 53, 54, 55, 56, 200])", "expected": "[10.0, 200.0]" },
+          { "call": "solve([10, 11, 12, 13, 14, 15, 16, 17, 18])", "expected": "[]" }
+        ]
+      },
+      "hints": ["Q1=s.quantile(0.25), Q3=s.quantile(0.75), IQR=Q3−Q1", "하한=Q1−1.5·IQR, 상한=Q3+1.5·IQR", "경계 밖(v<하한 or v>상한) 값만 모아 정렬"],
+      "explanation": "IQR(사분위범위) 규칙은 분포 가정 없이 이상치를 잡는 표준 방법으로, 박스플롯의 '수염 밖' 점과 같다. 한쪽으로 치우친(skewed) 인구·소득 데이터에서 z-score보다 robust 하다. 탐지된 값은 '틀렸다'가 아니라 '확인이 필요하다'는 신호 — Plausibilität 점검의 출발.",
+      "faq": [
+        { "q": "IQR 와 z-score 중 뭘 쓰나?", "a": "대칭·정규에 가까우면 z-score, 치우치거나 이상치에 민감하면 IQR 이 낫다(IQR 은 중앙값·사분위 기반이라 극단값에 둔감). 둘 다 '탐지'일 뿐, 제거는 별개 판단이다." }
+      ]
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "z-score 이상치 탐지: 숫자 리스트 werte 에서 표준점수 |z| > 2 인 값을 오름차순 리스트로 반환하라(표본 표준편차 ddof=1). 표준편차가 0이면 빈 리스트. 예: [10,10,10,10,10,10,10,10,10,100] → [100.0].",
+      "starter": "def solve(werte):\n    # z = (x - mean) / std, |z|>2 인 값들\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve([10, 10, 10, 10, 10, 10, 10, 10, 10, 100])", "expected": "[100.0]" },
+          { "call": "solve([5, 6, 5, 6, 5, 6])", "expected": "[]" }
+        ]
+      },
+      "hints": ["mean=s.mean(), std=s.std() (pandas 기본 ddof=1)", "z=(s−mean)/std, 조건 |z|>2", "std==0 (모두 같은 값)이면 0으로 나눌 수 없으니 [] 반환"],
+      "explanation": "z-score 는 '평균에서 표준편차 몇 배 떨어졌나'로 이상치를 본다. |z|>2 는 대략 상·하위 2.3%씩. 평균·표준편차 기반이라 이상치 자체에 끌려가는 약점이 있어(masking), IQR 과 함께 보는 게 안전하다. pandas std 는 기본이 표본(ddof=1)인 점에 주의.",
+      "faq": [
+        { "q": "왜 std==0 을 따로 처리하나?", "a": "모든 값이 같으면 표준편차가 0 이라 z 계산에서 0 으로 나눠 NaN/에러가 난다. '변동이 없으면 이상치도 없다'로 보고 빈 리스트를 반환하는 게 안전하다." },
+        { "q": "ddof=0 과 1 차이?", "a": "ddof=0 은 모집단 표준편차(n으로 나눔), ddof=1 은 표본(n−1). pandas .std() 는 기본 ddof=1, numpy .std() 는 기본 ddof=0 이라 결과가 달라진다 — 어느 쪽인지 항상 의식하라." }
+      ]
+    },
+    {
+      "id": "q5",
+      "level": "현업",
+      "prompt": "시계열 급변 탐지(Plausibilität): (jahr, wert) 쌍의 시계열 reihe 와 임계 schwelle(비율)가 주어질 때, 전년 대비 |변화율| 이 schwelle 를 초과하는 해(jahr)를 리스트로 반환하라. 예: [(2019,2600),(2020,3200),(2021,1900),(2022,3000)], 0.3 → [2021, 2022].",
+      "starter": "def solve(reihe, schwelle):\n    # 전년 대비 |(cur-prev)/prev| > schwelle 인 jahr 모으기\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([(2019, 2600), (2020, 3200), (2021, 1900), (2022, 3000)], 0.3)", "expected": "[2021, 2022]" },
+          { "call": "solve([(2020, 100), (2021, 110), (2022, 120)], 0.3)", "expected": "[]" }
+        ]
+      },
+      "hints": ["i=1 부터 직전 쌍과 비교: prev=reihe[i-1][1], cur=reihe[i][1]", "변화율 abs((cur-prev)/prev) > schwelle 면 그 해를 담는다", "prev 가 0 이면 나눗셈 주의(0 이면 건너뛰기)"],
+      "explanation": "면접의 '2021년 Elektro 급락(3200→1900→3000)'을 코드로 옮긴 탐지기. 합·비율이 맞아도 시계열상 비현실적 급변은 별도 신호다. 보유대수처럼 급락할 수 없는 값이 튀면 계산오류가 아니라 출처 확인(zurückfragen) 대상 — 정합성(Konsistenz)과 타당성(Plausibilität)은 다른 검사다.",
+      "faq": [
+        { "q": "왜 절대값(|·|)인가?", "a": "급등과 급락 모두 의심 신호다. 급락(-40%)도 급등(+58%)도 똑같이 잡아야 한다. 방향이 아니라 '변화 크기'가 Plausibilität 의 기준이다." }
+      ]
+    },
+    {
+      "id": "q6",
+      "level": "현업",
+      "prompt": "행합 정합성(Konsistenz): 각 원소가 {'benzin','diesel','hybrid','elektro','gesamt'} 딕셔너리인 리스트 zeilen 에서, 네 항목의 합이 gesamt 와 다른 행의 인덱스(0-based)를 리스트로 반환하라. 예: 두 번째 행 benzin 이 8900 으로 합이 안 맞으면 → [1].",
+      "starter": "def solve(zeilen):\n    # benzin+diesel+hybrid+elektro != gesamt 인 행 인덱스\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'benzin': 89000, 'diesel': 44000, 'hybrid': 6800, 'elektro': 3000, 'gesamt': 142800}, {'benzin': 8900, 'diesel': 44000, 'hybrid': 6800, 'elektro': 3000, 'gesamt': 142800}, {'benzin': 88500, 'diesel': 39500, 'hybrid': 14000, 'elektro': 8300, 'gesamt': 150300}])", "expected": "[1]" },
+          { "call": "solve([{'benzin': 10, 'diesel': 20, 'hybrid': 5, 'elektro': 5, 'gesamt': 40}])", "expected": "[]" }
+        ]
+      },
+      "hints": ["enumerate(zeilen) 로 인덱스와 함께 순회", "조건: z['benzin']+z['diesel']+z['hybrid']+z['elektro'] != z['gesamt']", "어긋난 행의 인덱스만 모은다"],
+      "explanation": "면접 과제의 뼈대 — '각 행 합 = Gesamt' 검산. 부분합이 총계와 안 맞으면 Zahlendreher(자릿수 오류, 예: Benzin 8900 vs 89000)나 누락 항목(LPG 등)을 의심한다. 이 한 줄 검산이 표 내부 정합성의 핵심이고, 무엇을 korrigieren/zurückfragen 할지의 출발점이다.",
+      "faq": [
+        { "q": "합이 안 맞으면 무조건 고치나?", "a": "아니다. 자릿수 오류면 korrigieren(역산해 보정), 항목 누락이면 zurückfragen(출처 확인). 정합성 위반은 '문제 위치'를 알려줄 뿐, 처리 방식은 원인에 따라 갈린다." },
+        { "q": "부동소수 합이면 != 가 위험하지 않나?", "a": "맞다. 정수는 == 비교가 안전하지만 float 합은 오차가 있어 abs(합-gesamt) < 허용오차(예: 1e-6)로 비교해야 한다. 여기선 정수라 == 로 충분." }
+      ]
+    }
+  ]
+}
