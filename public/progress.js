@@ -1,0 +1,92 @@
+// 진행추적 · 간격반복(spaced repetition) — localStorage 영속. app.js 가 사용.
+// 트레이너 채점 결과(통과/불일치)를 기록하고, 실패·통과한 문제를 +1/+3/+7일 간격으로
+// 다시 풀도록 "복습 due" 를 계산한다. 3회 복습 통과 후 졸업(archived).
+// 새로고침해도 유지(인메모리 state.solved 의 한계 보완).
+const Progress = (() => {
+  'use strict';
+
+  const KEY = 'pst-progress-v1';
+  const DAY_MS = 86400000;
+  const INTERVALS = [1, 3, 7]; // 통과 streak 1·2·3 후 다음 복습까지 일수
+
+  function load() {
+    try {
+      return JSON.parse(localStorage.getItem(KEY)) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(db));
+    } catch (e) {
+      /* localStorage 불가(시크릿 모드 등) — 메모리로만 동작 */
+    }
+  }
+  let db = load();
+
+  const todayStr = () => new Date().toISOString().slice(0, 10);
+  const addDays = (n) => new Date(Date.now() + n * DAY_MS).toISOString().slice(0, 10);
+
+  function get(key) {
+    return db[key] || null;
+  }
+
+  // 채점 결과 기록. passed=true(통과)/false(불일치). 다음 복습일(due)을 갱신해 반환.
+  function record(key, passed) {
+    const e =
+      db[key] ||
+      { attempts: 0, passes: 0, fails: 0, streak: 0, firstTry: null, lastAttempt: null, due: null, status: 'new' };
+    e.attempts += 1;
+    e.lastAttempt = new Date().toISOString();
+    if (e.firstTry === null) e.firstTry = !!passed; // 첫 시도 통과 여부(첫시도 통과율 측정용)
+    if (passed) {
+      e.passes += 1;
+      e.streak += 1;
+      if (e.streak > INTERVALS.length) {
+        e.status = 'archived'; // +1·+3·+7 세 번 복습 통과 → 졸업
+        e.due = null;
+      } else {
+        e.status = 'review';
+        e.due = addDays(INTERVALS[e.streak - 1]);
+      }
+    } else {
+      e.fails += 1;
+      e.streak = 0; // 연속 통과 끊김
+      e.status = 'review';
+      e.due = addDays(INTERVALS[0]); // 실패 → 내일 다시
+    }
+    db[key] = e;
+    save();
+    return e;
+  }
+
+  const isSolved = (key) => !!db[key] && db[key].passes > 0;
+  const isArchived = (key) => !!db[key] && db[key].status === 'archived';
+  function isDue(key) {
+    const e = db[key];
+    if (!e || !e.due || e.status === 'archived') return false;
+    return e.due <= todayStr();
+  }
+
+  const dueKeys = () => Object.keys(db).filter(isDue);
+  const dueCount = () => dueKeys().length;
+  const solvedKeys = () => Object.keys(db).filter((k) => db[k].passes > 0);
+
+  function stats() {
+    const ks = Object.keys(db);
+    return {
+      attempted: ks.length,
+      firstTryPass: ks.filter((k) => db[k].firstTry === true).length,
+      archived: ks.filter((k) => db[k].status === 'archived').length,
+      due: dueCount(),
+    };
+  }
+
+  function reset() {
+    db = {};
+    save();
+  }
+
+  return { record, get, isSolved, isArchived, isDue, dueKeys, dueCount, solvedKeys, stats, reset };
+})();

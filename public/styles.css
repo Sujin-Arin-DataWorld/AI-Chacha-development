@@ -237,3 +237,54 @@ details.help-box .help-body { padding: 4px 0 10px; line-height: 1.65; }
 .faq-q { font-weight: 600; margin-top: 8px; }
 .faq-a { color: var(--muted); }
 .spoiler-note { color: var(--amber); font-size: 12px; margin-bottom: 6px; }
+
+/* ---- 복습(팔로우업) UI ---- */
+#review-bar { margin-bottom: 16px; }
+.review-badge {
+  width: 100%;
+  text-align: left;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+  cursor: default;
+}
+.review-badge strong { font-size: 15px; margin-left: 4px; }
+.review-badge.has-due {
+  border-color: var(--amber);
+  color: var(--amber);
+  cursor: pointer;
+}
+.review-badge.has-due:hover { background: #2a2412; }
+.review-badge:disabled { opacity: 0.75; }
+.review-stats { font-size: 11px; color: var(--muted); margin-top: 5px; padding: 0 2px; }
+
+.review-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; font-weight: 700; color: var(--muted);
+  margin-bottom: 8px;
+}
+.link-btn {
+  background: none; border: none; color: var(--accent);
+  font-size: 12px; cursor: pointer; padding: 0;
+}
+.review-q { gap: 6px; }
+.review-q .lang-tag { font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+.review-q .level-label { font-size: 10px; margin: 0; padding: 1px 6px; }
+
+/* due(복습 예정) · archived(졸업) 표시 */
+.p-item.due { border-color: var(--amber); }
+.p-item.due .status-dot { background: var(--amber); }
+.due-badge {
+  margin-left: auto;
+  font-size: 9.5px; font-weight: 700;
+  color: var(--amber);
+  border: 1px solid var(--amber);
+  border-radius: 999px;
+  padding: 1px 7px;
+  flex: 0 0 auto;
+}
+.p-item.archived .status-dot { background: var(--accent-2); }
+.p-item.archived .p-title { color: var(--muted); }

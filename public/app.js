@@ -15,6 +15,7 @@
     cm: null, // CodeMirror 인스턴스
     code: {}, // key -> 유저가 작성 중인 코드 캐시
     solved: new Set(), // "setId::problemId"
+    setCache: {}, // id -> 세트 JSON (복습 큐가 여러 세트를 끌어오기 위함)
   };
 
   // ---- 유틸 ----
@@ -27,6 +28,97 @@
       .replaceAll('"', '&quot;');
   }
   const keyOf = (p) => `${state.setId}::${p.id}`;
+
+  // ---- 세트 캐시 (복습 큐가 여러 세트의 문제를 끌어오기 위함) ----
+  async function fetchSet(id) {
+    if (state.setCache[id]) return state.setCache[id];
+    const r = await fetch('/api/set/' + encodeURIComponent(id));
+    const data = await r.json();
+    if (data.error) throw new Error(data.error);
+    state.setCache[id] = data;
+    return data;
+  }
+
+  // ---- 복습(팔로우업) UI ----
+  function renderReviewBar() {
+    const st = Progress.stats();
+    const ftRate = st.attempted ? Math.round((st.firstTryPass / st.attempted) * 100) : 0;
+    $('review-bar').innerHTML = `
+      <button id="review-open" class="review-badge ${st.due ? 'has-due' : ''}" ${st.due ? '' : 'disabled'}>
+        📋 오늘 복습 <strong>${st.due}</strong>
+      </button>
+      <div class="review-stats">시도 ${st.attempted} · 첫시도 ${ftRate}% · 졸업 ${st.archived}</div>`;
+    const btn = $('review-open');
+    if (btn) btn.addEventListener('click', openReviewQueue);
+  }
+
+  function refreshProgressUI() {
+    renderReviewBar();
+    if (state.set) renderProblemList();
+  }
+
+  // 모든 세트에 걸친 due(복습 예정) 문제를 모아 보여주고, 클릭 시 해당 세트·문제로 점프.
+  async function openReviewQueue() {
+    const keys = Progress.dueKeys();
+    const list = $('problem-list');
+    list.innerHTML = '<div class="muted">복습 큐 불러오는 중…</div>';
+    const bySet = {};
+    keys.forEach((k) => {
+      const i = k.indexOf('::');
+      if (i < 0) return;
+      const sid = k.slice(0, i);
+      const pid = k.slice(i + 2);
+      (bySet[sid] = bySet[sid] || []).push(pid);
+    });
+    const items = [];
+    for (const sid of Object.keys(bySet)) {
+      let data;
+      try {
+        data = await fetchSet(sid);
+      } catch (e) {
+        continue; // manifest에서 사라진 세트는 건너뜀
+      }
+      bySet[sid].forEach((pid) => {
+        const idx = (data.problems || []).findIndex((p) => p.id === pid);
+        if (idx >= 0) {
+          const p = data.problems[idx];
+          items.push({ sid, idx, lang: data.lang, level: p.level, prompt: p.prompt });
+        }
+      });
+    }
+    if (!items.length) {
+      list.innerHTML = '<div class="muted">오늘 복습할 문제가 없습니다. 🎉</div>';
+      return;
+    }
+    list.innerHTML =
+      `<div class="review-head"><span>복습 큐 (${items.length})</span><button id="review-back" class="link-btn">← 세트 보기</button></div>` +
+      items
+        .map(
+          (it) => `
+        <div class="p-item review-q" data-sid="${escapeHtml(it.sid)}" data-idx="${it.idx}">
+          <span class="lang-tag ${it.lang}">${langLabel(it.lang)}</span>
+          <span class="level-label level-${it.level}">${it.level}</span>
+          <span class="p-title">${escapeHtml(it.prompt.slice(0, 36))}${it.prompt.length > 36 ? '…' : ''}</span>
+        </div>`
+        )
+        .join('');
+    list.querySelectorAll('.review-q').forEach((el) => {
+      el.addEventListener('click', async () => {
+        const sid = el.dataset.sid;
+        const idx = Number(el.dataset.idx);
+        if (state.setId === sid && state.set) renderProblemList();
+        else await selectSet(sid);
+        selectProblem(idx);
+      });
+    });
+    const back = $('review-back');
+    if (back) {
+      back.addEventListener('click', () => {
+        if (state.set) renderProblemList();
+        else list.innerHTML = '<div class="muted">왼쪽에서 세트를 고르세요.</div>';
+      });
+    }
+  }
 
   // ---- 초기 로드 ----
   async function loadManifest() {
@@ -66,9 +158,7 @@
       .forEach((b) => b.classList.toggle('active', b.dataset.id === id));
     $('problem-list').innerHTML = '<div class="muted">불러오는 중…</div>';
     try {
-      const r = await fetch('/api/set/' + encodeURIComponent(id));
-      const data = await r.json();
-      if (data.error) throw new Error(data.error);
+      const data = await fetchSet(id);
       state.set = data;
       state.setId = id;
       state.pIndex = -1;
@@ -111,13 +201,22 @@
       <div class="level-group">
         <span class="level-label level-${g.lvl}">${g.lvl}</span>
         ${g.items
-          .map(
-            ({ p, i }) => `
-          <div class="p-item ${state.solved.has(`${state.setId}::${p.id}`) ? 'solved' : ''}" data-idx="${i}">
+          .map(({ p, i }) => {
+            const k = `${state.setId}::${p.id}`;
+            const due = Progress.isDue(k);
+            const cls = [
+              Progress.isArchived(k) ? 'archived' : Progress.isSolved(k) ? 'solved' : '',
+              due ? 'due' : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            return `
+          <div class="p-item ${cls}" data-idx="${i}">
             <span class="status-dot"></span>
             <span class="p-title">${escapeHtml(p.prompt.slice(0, 42))}${p.prompt.length > 42 ? '…' : ''}</span>
-          </div>`
-          )
+            ${due ? '<span class="due-badge">복습</span>' : ''}
+          </div>`;
+          })
           .join('')}
       </div>`
       )
@@ -248,8 +347,8 @@
 
   function markSolved(p) {
     state.solved.add(keyOf(p));
-    const it = $('problem-list').querySelector(`.p-item[data-idx="${state.pIndex}"]`);
-    if (it) it.classList.add('solved');
+    Progress.record(keyOf(p), true);
+    refreshProgressUI();
   }
 
   // ---- 실행 ----
@@ -306,6 +405,8 @@
           markSolved(p);
           setOutput(banner('pass', '✓ 통과! 결과가 기대값과 일치합니다.') + sqlTable(r.got));
         } else {
+          Progress.record(keyOf(p), false);
+          refreshProgressUI();
           setOutput(
             banner('fail', '✗ 불일치 — 내 결과와 기대 결과를 비교해 보세요') +
               `<div class="cmp-grid">
@@ -342,6 +443,8 @@
             markSolved(p);
             setOutput(banner('pass', `✓ 통과! ${cases.length}개 케이스 모두 일치.`) + rows);
           } else {
+            Progress.record(keyOf(p), false);
+            refreshProgressUI();
             setOutput(banner('fail', '✗ 일부 케이스 불일치') + rows);
           }
         }
@@ -353,5 +456,7 @@
     }
   }
 
+  state.solved = new Set(Progress.solvedKeys()); // 새로고침 후에도 통과 표시 복원
+  renderReviewBar();
   loadManifest();
 })();
