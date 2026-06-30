@@ -1,0 +1,5 @@
+datum,quelle,thema,status,naechste_wiederholung,notiz
+# 트레이너 '내부' 복습은 앱이 자동 처리(사이드바 📋). 이 CSV는 '외부' 학습(pgexercises·책·Microsoft Learn)의 간격반복 추적용.
+# status: neu / wiederholen / gelernt   |   naechste_wiederholung: +1/+3/+7일 규칙으로 다음 복습일(YYYY-MM-DD)
+2026-07-03,pgexercises.com,JOINs and subqueries,wiederholen,2026-07-06,self-join 구간 다시
+2026-07-05,use-the-index-luke.com,"ch.2 The Where Clause",neu,2026-07-06,인덱스 선두 컬럼 규칙

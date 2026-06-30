@@ -51,12 +51,15 @@ public/
   pg-runner.js             # PGlite(PostgreSQL) 실행 + 결과집합 채점
   python-runner.js         # Pyodide 실행 + io_cases 채점
   r-runner.js              # WebR 실행 + io_cases 채점(base R)
+  progress.js              # 진행추적·간격반복 복습(localStorage, 사이드바 📋 오늘 복습)
 problems/
   manifest.json            # 세트 목록
   sql/       ecommerce-analyst, wiesbaden-statistik, wiesbaden-geo(공간)
   postgres/  wiesbaden-pg-analytics(Tier1), wiesbaden-pg-stats(Tier2),
+             wiesbaden-pg-window-functions(윈도우), wiesbaden-pg-setops-audit(집합·정합성),
              wiesbaden-szenario-waerme, wiesbaden-szenario-opendata   # 시나리오
   python/    python-data-basics, wiesbaden-statistik, wiesbaden-viz(시각화),
+             python-data-cleaning(정제), python-data-quality-detection(품질탐지),
              wiesbaden-szenario-bevoelkerung, wiesbaden-szenario-hitze  # 시나리오
   r/         wiesbaden-r(base R), wiesbaden-szenario-sozialindex        # 시나리오
   # 시나리오 세트 = 실제 Amt 업무를 ①~⑥ 다단계로 재현(서사는 source, 단계는 prompt ①②③…)
@@ -78,4 +81,9 @@ schema/problemset.schema.json    # 문제세트 JSON 스키마
 - 정답(`solution_sql`/`expected`)은 브라우저로 전송되는 JSON 안에 있어, UI엔 안 보여도
   개발자도구로는 볼 수 있다. 개인 학습용으론 충분하지만 공개 배포 시엔 서버 채점이 필요.
 - 인앱 실시간 생성·자유 Q&A는 Anthropic API 키를 꽂으면 켜지는 별도 단계(현재 미구현).
-- 진행상황은 새로고침하면 초기화(브라우저 메모리). 저장 기능 미구현.
+- 진행상황·복습 일정은 **localStorage 에 저장**(새로고침해도 유지, `progress.js`). 단 브라우저/기기 간 동기화는 안 됨(같은 브라우저에서만).
+
+## 학습 로드맵
+
+이 트레이너를 엔진으로 쓰는 7월→12월 마스터 로드맵은 **[ROADMAP.md](ROADMAP.md)** 참고.
+반성 로그는 `_PROGRESS_LOG.md`, 외부자료 복습 추적은 `_REVIEW_QUEUE.csv`.
