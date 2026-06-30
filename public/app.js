@@ -16,6 +16,7 @@
     code: {}, // key -> 유저가 작성 중인 코드 캐시
     solved: new Set(), // "setId::problemId"
     setCache: {}, // id -> 세트 JSON (복습 큐가 여러 세트를 끌어오기 위함)
+    listGen: 0, // #problem-list 렌더 세대 토큰(비동기 복습큐 스테일 렌더 방지)
   };
 
   // ---- 유틸 ----
@@ -59,6 +60,7 @@
 
   // 모든 세트에 걸친 due(복습 예정) 문제를 모아 보여주고, 클릭 시 해당 세트·문제로 점프.
   async function openReviewQueue() {
+    const myGen = ++state.listGen;
     const keys = Progress.dueKeys();
     const list = $('problem-list');
     list.innerHTML = '<div class="muted">복습 큐 불러오는 중…</div>';
@@ -86,6 +88,7 @@
         }
       });
     }
+    if (myGen !== state.listGen) return; // 로딩 중 다른 뷰로 이동 → 스테일 렌더 방지
     if (!items.length) {
       list.innerHTML = '<div class="muted">오늘 복습할 문제가 없습니다. 🎉</div>';
       return;
@@ -125,7 +128,9 @@
     try {
       const r = await fetch('/api/manifest');
       state.manifest = await r.json();
+      Progress.setKnownSets((state.manifest.sets || []).map((s) => s.id));
       renderSets();
+      renderReviewBar(); // manifest 반영해 뱃지(known-sets 필터) 갱신
     } catch (e) {
       $('sets').innerHTML = `<div class="muted">manifest 로드 실패: ${escapeHtml(e.message || e)}</div>`;
     }
@@ -153,6 +158,7 @@
 
   async function selectSet(id) {
     if (state.setId === id && state.set) return;
+    state.listGen++; // 진행 중인 복습큐 렌더를 무효화
     $('sets')
       .querySelectorAll('.set-btn')
       .forEach((b) => b.classList.toggle('active', b.dataset.id === id));

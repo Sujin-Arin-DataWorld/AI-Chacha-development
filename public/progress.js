@@ -25,6 +25,17 @@ const Progress = (() => {
   }
   let db = load();
 
+  // app 이 manifest 로드 후 설정. manifest 에서 사라진(이름 변경/삭제) 세트의 진행 키는
+  // due 집계에서 제외 → 뱃지 카운트와 복습 큐가 어긋나지 않게 한다(데이터는 보존, 표시만 제외).
+  let knownSets = null;
+  function setKnownSets(ids) {
+    knownSets = ids ? new Set(ids) : null;
+  }
+  const setIdOf = (key) => {
+    const i = key.indexOf('::');
+    return i < 0 ? key : key.slice(0, i);
+  };
+
   const todayStr = () => new Date().toISOString().slice(0, 10);
   const addDays = (n) => new Date(Date.now() + n * DAY_MS).toISOString().slice(0, 10);
 
@@ -66,6 +77,7 @@ const Progress = (() => {
   function isDue(key) {
     const e = db[key];
     if (!e || !e.due || e.status === 'archived') return false;
+    if (knownSets && !knownSets.has(setIdOf(key))) return false; // manifest에서 사라진 세트
     return e.due <= todayStr();
   }
 
@@ -88,5 +100,5 @@ const Progress = (() => {
     save();
   }
 
-  return { record, get, isSolved, isArchived, isDue, dueKeys, dueCount, solvedKeys, stats, reset };
+  return { record, get, isSolved, isArchived, isDue, dueKeys, dueCount, solvedKeys, stats, reset, setKnownSets };
 })();
