@@ -1,0 +1,97 @@
+# 문제세트 생성 지침 (Claude Code 전용)
+
+> Jin이 JD·학습 주제·분석하고 싶은 내용을 주면, Claude Code가 이 지침을 따라
+> 새 문제세트 JSON을 만들어 `problems/<lang>/<slug>.json`에 저장하고 `manifest.json`에 등록한다.
+> **API 키 불필요 — 생성은 Claude Code(Max 구독)가 직접 수행한다.**
+
+## 입력 → 산출물
+
+- 입력 예: "이커머스 분석가 JD", "pandas 시계열 입문", "이 CSV로 코호트 분석 연습"
+- 산출물: 위 스키마(`schema/problemset.schema.json`)를 만족하는 문제세트 1개
+  - 보통 9문제(기초 3 · 심화 3 · 현업 3) 권장. 요청에 따라 조절.
+
+## 난이도 루브릭 (반드시 고정 — 일관성의 핵심)
+
+| 단계 | SQL | Python |
+|---|---|---|
+| **기초** | 단일 테이블 SELECT/WHERE/ORDER BY/LIMIT, 기본 집계(COUNT/SUM) | 변수·제어문·함수·list/dict, 문자열 처리 |
+| **심화** | JOIN, GROUP BY/HAVING, 서브쿼리, CASE | 컴프리헨션, dict/set, pandas 기본(filter·groupby·merge 입문) |
+| **현업** | 윈도우 함수, CTE, self-join, 더러운 데이터, 성능·코호트·리텐션 | pandas merge/pivot, 방어적 파싱(결측·이형), 엣지케이스, 비즈니스 모호성 |
+
+## SQL 세트 작성 규칙
+
+1. `dialect`는 `"sqlite"` (sql.js 기반). SQLite 문법만 사용(윈도우 함수·CTE 지원됨).
+2. `seed_sql`: CREATE TABLE + INSERT를 **한 문자열**에 세미콜론으로 이어 붙인다.
+   - 데이터는 현업 문제(재구매·코호트·NULL 등)가 의미를 갖도록 설계: 주문 없는 고객, 재구매 고객, 여러 달·여러 카테고리 등을 일부러 포함.
+   - 날짜는 `'YYYY-MM-DD'` 문자열로.
+3. 각 문제에 **정답 쿼리 `solution_sql`** 을 넣는다 → 채점은 유저 쿼리 결과와 이 쿼리 결과의 **행 집합 비교**.
+   - `grader.type = "result_set"`, `order_matters`는 ORDER BY를 요구하는 문제만 `true`.
+   - **컬럼명은 비교에서 무시**되지만 **컬럼 개수·순서·값은 비교됨** → prompt에 컬럼 순서를 명시.
+4. `schema_note`에 테이블 구조를 사람이 읽기 쉽게 요약.
+
+## Python 세트 작성 규칙
+
+1. 각 문제는 유저가 `solve(...)` 함수를 정의하는 형태로 통일.
+2. `grader.type = "io_cases"`, `grader.setup`에 필요한 import(예: `"import pandas as pd"`).
+3. `cases[]`: `{ "call": "solve(...)", "expected": "<기대값을 만드는 파이썬 식>" }`.
+   - 채점은 `eval(call)`과 `eval(expected)`를 비교(pandas Series/DataFrame은 인덱스/dtype에 덜 민감하게 비교).
+   - **반환 타입은 list/dict/숫자/튜플 등 순수 파이썬 값으로 유도**하라(Series·DataFrame 직접 반환은 채점이 까다로움). prompt에 "dict로 반환" 식으로 명시.
+   - 최소 2개 케이스 + 엣지케이스(빈 입력·결측 등) 1개 권장.
+4. `expected`의 값은 **직접 손으로 계산**해 정확히 적는다. 부동소수는 깔끔한 값이 나오도록 입력 설계.
+
+## R 세트 작성 규칙 (`lang: "r"`, 엔진 = WebR base R)
+
+1. 유저는 `solve <- function(...) { ... }` 형태로 정의. `grader.type = "io_cases"`, `cases[]` 는 Python과 동일(`call`/`expected`가 R 표현식).
+2. 채점은 `isTRUE(all.equal(call, expected))`. **data.frame은 행/열 순서·rownames 에 둔감하게** 비교되니, aggregate/merge 결과를 그대로 반환해도 된다.
+3. **base R만 사용**(dplyr/tidyr/data.table 금지 — 패키지 미설치). aggregate(=GROUP BY), merge(=JOIN), tapply/sapply, is.na, gsub, subset 등으로 푼다. dplyr 등가는 FAQ에.
+4. `grader.setup`은 보통 "". 문자열엔 작은따옴표 사용(`'Mitte'`). data.frame 입력은 `stringsAsFactors = FALSE` 명시.
+5. `expected`도 R 표현식(예: `c(12.5, 0, 100.25)`, `data.frame(bezirk = c('A','B'), n = c(1,2), stringsAsFactors = FALSE)`).
+
+## PostgreSQL 세트 작성 규칙 (`lang: "postgres"`, 엔진 = PGlite)
+
+1. 엔진은 PGlite(진짜 PostgreSQL WASM) — **SQLite 세트(`lang:"sql"`)와 별개**. Postgres 전용 문법을 마음껏 쓴다: LATERAL, DISTINCT ON, ordered-set(`WITHIN GROUP`: MODE/PERCENTILE_DISC/CONT), GROUPING/ROLLUP/CUBE, WIDTH_BUCKET, PERCENT_RANK/CUME_DIST, WITH RECURSIVE, EXCEPT/INTERSECT, string_agg/array_agg/jsonb_agg, 윈도우 EXCLUDE.
+2. `grader.type = "result_set"`, seed_sql + `solution_sql` 로 채점(SQLite 세트와 동일). 채점 시 **public 스키마를 매번 리셋**하고 seed 재적재하므로 seed는 CREATE+INSERT 멀티문장 OK.
+3. 채점 답안은 **SELECT 여야 함**(결과집합 비교). MATERIALIZED VIEW·CREATE INDEX 같은 DDL은 답이 아니라 **본체 SELECT**를 풀게 하고, 실제 DDL(`CREATE MATERIALIZED VIEW`/`REFRESH ... CONCURRENTLY`)은 FAQ/해설로.
+4. SELECT 컬럼엔 **서로 다른 별칭**을 줘라(결과 추출이 컬럼명 기준이 아닌 배열모드라 충돌은 안 나지만 가독성·검증에 좋음). numeric은 문자열로 반환되니 양쪽(유저/정답) 같은 엔진이라 비교는 일관됨.
+5. **PostGIS 확장은 PGlite에 없다** → 고급 공간(ST_*)은 Postgres 세트에 넣지 말고 `reference/`로. 실행 가능한 공간은 SQLite Geo 세트가 담당.
+6. FAQ에 **Postgres 고유성**(QUALIFY 없음→서브쿼리/CTE 우회, DISTINCT ON vs ROW_NUMBER, PERCENTILE_DISC vs CONT, REFRESH CONCURRENTLY 등)을 담는다 — 면접 가산점 포인트.
+
+## 공간 SQL(Geodatenbank) 세트 규칙
+
+1. 엔진은 sql.js(순수 SQLite) — **PostGIS/SpatiaLite ST_* 함수는 없다**. 좌표(lat/lon REAL)와 내장 수학함수로 직접 구현한다.
+2. 사용 가능: `cos/sin/acos/asin/radians/sqrt/min(x,y)/AVG/ROUND`. **`pow`는 없음** → 제곱은 `x*x`.
+3. 거리는 Haversine: `6371*acos(min(1.0, cos(radians(la1))*cos(radians(la2))*cos(radians(lo2)-radians(lo1)) + sin(radians(la1))*sin(radians(la2))))`. `min(1.0,...)` 가드 필수(동일점 acos NaN 방지).
+4. 주제: bounding-box 필터, 키 기반 공간조인, 구역별 집계, 반경검색(서브쿼리), 밀도, 최근접이웃(self-join+MIN), centroid(AVG), CTE. **각 문제 FAQ에 PostGIS 등가**(ST_MakeEnvelope/ST_Contains/ST_Distance·geography/ST_DWithin/ST_Area/ST_Centroid, SRID 4326·25832, GiST 인덱스)를 적는다.
+
+## 시각화/대시보드 세트 규칙 (`lang: "python"`)
+
+1. 차트 픽셀은 채점 못 함 → **차트가 요구하는 '데이터 모양'을 만드는 것**을 채점한다(반환은 list/dict/숫자).
+2. 주제: Top-N(막대), 비율(파이/100%누적), 비닝(히스토그램), long↔wide(pivot/melt), 코로플레스 정규화(밀도/비율), 이동평균(추세), 다지표 KPI(대시보드 헤더).
+3. **FAQ에 시각화 의사결정**(어떤 차트를 언제, 코로플레스 정규화/MAUP, tidy/long의 이유, chartjunk, 접근성)을 담는다 — 면접에서 묻는 건 코드보다 '왜 이 차트'.
+
+## 시나리오 세트 작성 규칙 (모의 업무 재현)
+
+1. 개념 단위(atomic) 대신 **하나의 실제 업무를 6단계로 재현**. 서사는 `source`에(분석가 역할 + 상황), 데이터셋은 `seed_sql`(SQL/PG) 또는 io_cases 입력(Python/R)에.
+2. 단계는 prompt에 **①②③… 로 번호**를 붙여, 레벨 그룹핑(기초→심화→현업)과 무관하게 흐름이 읽히게 한다. 각 단계는 독립 채점.
+3. 난이도 아크: 기초 1–2(데이터 파악/정제) → 심화 2–3(집계/변환/판정) → 현업 2(추계/우선순위/품질·정합성).
+4. **실제 수치·정책·방법론을 앵커**로(예: Wiesbaden 26 Ortsbezirke, 81% 가스·석유, KWP 2026-06-30, Rule of 3 §16 BStatG, Altenquotient=65+/20-64). FAQ에 DE/KR 면접 멘트.
+5. 엔진 배정은 업무 성격에 맞춰: ETL/추계/QC=Python, 통계 SQL/공개·정합성=PostgreSQL, 지수·표준화=R, 공간=SQLite Geo.
+
+## 공통 규칙
+
+- 각 문제에 `hints`(2~4개, 점진적), `explanation`(왜 이렇게 푸는지), `faq`(흔한 오해 1~2개)를 채운다 → 이게 앱 내 Q&A 역할.
+- `id`는 `q1, q2, …`. 세트 `id`/파일 슬러그는 소문자-하이픈.
+- **정답을 prompt/hint/explanation에 그대로 노출하지 말 것**(해설은 접근법 위주).
+
+## 저장 & 등록 절차
+
+1. `problems/sql/<slug>.json` 또는 `problems/python/<slug>.json`로 저장.
+2. `manifest.json`의 `sets[]`에 `{ id, lang, title, file, count }` 추가.
+3. (권장) 저장 전 스키마 자가검증: 필수 필드, level 값(기초/심화/현업), grader 타입 일치.
+4. SQL이면 `solution_sql`이 SQLite에서 실제로 도는지, Python이면 `expected` 계산이 맞는지 점검.
+5. 브라우저 새로고침 → 새 세트가 사이드바에 등장.
+
+## 자유 Q&A
+
+앱 내 Q&A는 문제별 hints/explanation/faq로 커버한다. 그 밖의 질문(왜 내 쿼리가 틀렸지? 다른 풀이는?)은
+Jin이 Claude Code에 직접 물어보면 된다. (API 키를 꽂으면 인앱 실시간 Q&A로 확장 가능 — 현재 범위 밖)

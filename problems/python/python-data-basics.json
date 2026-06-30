@@ -1,0 +1,138 @@
+{
+  "id": "python-data-basics",
+  "lang": "python",
+  "title": "파이썬 데이터 분석 기초",
+  "source": "주제 예시: '파이썬으로 데이터 분석 입문 — 리스트/딕셔너리 처리, pandas groupby/merge, 더러운 데이터 정제.' 기초(순수 파이썬)→심화/현업(pandas) 단계로 구성.",
+  "schema_note": "각 문제는 solve(...) 함수를 정의하면 된다. pandas가 필요한 문제는 pd로 임포트되어 채점된다. 반환 타입은 채점이 안정적이도록 list/dict/숫자 등 순수 파이썬 값으로 맞춰라.",
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "정수 리스트 nums에서 짝수만 골라 같은 순서의 리스트로 반환하는 solve(nums)를 작성하라.",
+      "starter": "def solve(nums):\n    # 짝수만 남겨 리스트로 반환\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([1, 2, 3, 4, 5, 6])", "expected": "[2, 4, 6]" },
+          { "call": "solve([7, 9, 11])", "expected": "[]" }
+        ]
+      },
+      "hints": ["나머지 연산 n % 2 == 0 이면 짝수", "리스트 컴프리헨션: [n for n in nums if ...]"],
+      "explanation": "필터링의 기본. for 루프로 append 해도 되지만 [n for n in nums if n % 2 == 0] 한 줄이 파이썬다운 표현이다.",
+      "faq": []
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "문자열 s에서 각 문자가 몇 번 등장하는지 {문자: 횟수} 딕셔너리로 반환하는 solve(s)를 작성하라.",
+      "starter": "def solve(s):\n    # 문자별 등장 횟수를 dict로\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve('banana')", "expected": "{'b': 1, 'a': 3, 'n': 2}" },
+          { "call": "solve('')", "expected": "{}" }
+        ]
+      },
+      "hints": ["d.get(ch, 0) + 1 패턴으로 누적", "또는 collections.Counter(s) 를 dict로 변환"],
+      "explanation": "딕셔너리 누적의 정석. d[ch] = d.get(ch, 0) + 1. 표준 라이브러리 collections.Counter를 쓰면 dict(Counter(s))로 한 줄에 끝난다. 딕셔너리 비교는 순서와 무관하므로 키 순서는 신경 쓰지 않아도 된다.",
+      "faq": [
+        { "q": "키 순서가 채점에 영향을 주나?", "a": "아니다. 파이썬 dict 동등 비교는 순서 무관 — 같은 키·값이면 통과한다." }
+      ]
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "정수 리스트의 평균을 반환하는 solve(nums)를 작성하라. 단, 빈 리스트면 0을 반환한다.",
+      "starter": "def solve(nums):\n    # 평균. 빈 리스트는 0\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([10, 20, 30])", "expected": "20.0" },
+          { "call": "solve([])", "expected": "0" }
+        ]
+      },
+      "hints": ["평균 = sum(nums) / len(nums)", "빈 리스트는 ZeroDivisionError — 미리 분기 처리"],
+      "explanation": "엣지케이스(빈 입력)를 먼저 막는 습관이 현업에서 버그를 줄인다. sum(nums)/len(nums) if nums else 0.",
+      "faq": []
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "컬럼 category, revenue를 가진 DataFrame df에서 카테고리별 매출 합계를 {category: 합계} 딕셔너리로 반환하는 solve(df)를 작성하라.",
+      "starter": "def solve(df):\n    # 카테고리별 revenue 합을 dict로\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'category': ['a', 'a', 'b'], 'revenue': [10, 20, 5]}))", "expected": "{'a': 30, 'b': 5}" },
+          { "call": "solve(pd.DataFrame({'category': ['x'], 'revenue': [7]}))", "expected": "{'x': 7}" }
+        ]
+      },
+      "hints": ["df.groupby('category')['revenue'].sum()", "Series를 .to_dict()로 변환하면 dict 비교가 깔끔하다"],
+      "explanation": "pandas groupby-집계의 기본. 결과 Series를 .to_dict()로 바꾸면 채점이 인덱스/dtype에 안 흔들린다. Series 그대로 반환하면 인덱스 이름·dtype 차이로 비교가 까다로워질 수 있다.",
+      "faq": [
+        { "q": "Series로 반환하면 안 되나?", "a": "동작은 하지만 채점이 Series의 index 이름·dtype까지 비교해 까다로워진다. 학습 단계에선 dict/list 같은 순수 파이썬 값으로 반환하는 습관이 안전하다." }
+      ]
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "컬럼 price를 가진 DataFrame df에서 price가 전체 평균 이상인 행의 개수를 정수로 반환하는 solve(df)를 작성하라.",
+      "starter": "def solve(df):\n    # price >= 평균 인 행 수\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'price': [10, 20, 30, 40]}))", "expected": "2" },
+          { "call": "solve(pd.DataFrame({'price': [5, 5, 5]}))", "expected": "3" }
+        ]
+      },
+      "hints": ["df['price'].mean() 으로 평균", "불리언 마스크 (df['price'] >= 평균)의 .sum() 이 True 개수", "넘파이 정수를 int()로 감싸 순수 파이썬 정수로"],
+      "explanation": "불리언 마스크 + sum()은 '조건을 만족하는 행 수'를 세는 핵심 관용구. True는 1로 합산된다. 반환 전 int()로 감싸 numpy 정수를 파이썬 정수로 정리한다.",
+      "faq": [
+        { "q": "[5,5,5]는 왜 3인가?", "a": "평균이 5이고 조건이 '이상(>=)'이라 모두 포함된다. '초과(>)'였다면 0이 된다 — 경계 조건을 항상 확인하라." }
+      ]
+    },
+    {
+      "id": "q6",
+      "level": "현업",
+      "prompt": "주문 orders(컬럼 product_id, qty)와 상품 products(컬럼 product_id, category, price)를 product_id로 병합해, 카테고리별 총 매출(qty*price)을 매출 내림차순 [(category, revenue), ...] 리스트로 반환하는 solve(orders, products)를 작성하라.",
+      "starter": "def solve(orders, products):\n    # product_id로 merge → 행별 매출(qty*price) → 카테고리별 합 → 내림차순 [(cat, rev), ...]\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'product_id': [1, 1, 2, 3], 'qty': [2, 1, 5, 1]}), pd.DataFrame({'product_id': [1, 2, 3], 'category': ['스킨케어', '메이크업', '선케어'], 'price': [10.0, 4.0, 19.0]}))", "expected": "[('스킨케어', 30.0), ('메이크업', 20.0), ('선케어', 19.0)]" }
+        ]
+      },
+      "hints": ["orders.merge(products, on='product_id')", "행별 매출 컬럼 = qty * price", "groupby('category')[...].sum().sort_values(ascending=False)", "결과를 [(k, float(v)) for k, v in series.items()] 로 변환"],
+      "explanation": "SQL의 JOIN + GROUP BY를 pandas로 옮긴 형태. merge → 파생 컬럼 → groupby 집계 → 정렬 → 순수 파이썬 구조로 변환. 현업 분석 파이프라인의 축소판이다.",
+      "faq": [
+        { "q": "merge의 on은 뭘 뜻하나?", "a": "두 DataFrame을 어떤 키로 이을지 지정한다. on='product_id'는 SQL의 JOIN ... ON a.product_id = b.product_id 와 같다." }
+      ]
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "리스트 values에는 정수, 숫자 문자열, None이 섞여 있다. 정수로 변환 가능한 값만 더한 합계를 반환하는 solve(values)를 작성하라(변환 불가능한 값은 무시).",
+      "starter": "def solve(values):\n    # int 변환 가능한 값만 합산, 나머지는 건너뜀\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([1, '2', None, '3', 'x', 4])", "expected": "10" },
+          { "call": "solve([None, 'abc'])", "expected": "0" },
+          { "call": "solve([])", "expected": "0" }
+        ]
+      },
+      "hints": ["각 원소를 int(v)로 시도하되 try/except로 감싼다", "int(None)은 TypeError, int('x')는 ValueError를 던진다", "except (TypeError, ValueError): continue"],
+      "explanation": "현실 데이터엔 결측·이형이 섞여 있다. 변환을 try/except로 감싸 '실패는 건너뛰기'로 처리하는 방어적 파싱이 데이터 정제의 핵심 패턴이다.",
+      "faq": [
+        { "q": "왜 두 예외를 같이 잡나?", "a": "None은 TypeError, 'x' 같은 비숫자 문자열은 ValueError를 던진다. 둘 다 '변환 실패'이므로 (TypeError, ValueError)로 함께 잡는다." }
+      ]
+    }
+  ]
+}

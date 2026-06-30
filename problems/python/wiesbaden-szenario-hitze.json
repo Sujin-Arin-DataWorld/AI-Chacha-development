@@ -1,0 +1,119 @@
+{
+  "id": "wiesbaden-szenario-hitze",
+  "lang": "python",
+  "title": "시나리오 · Smart City: Hitzeinseln & Sensorik (Python)",
+  "source": "모의 시나리오 (Smart City/Klimaanpassung). Wiesbaden은 Smart-City-Dezernat·Digital Twin·urbane Datenplattform를 운영하고, 온도 센서가 시계열을 보낸다(KLIMPRAX Stadtklima). 너는 분석가로서 센서 데이터를 품질검증하고 Hitzeinseln(열섬)을 분석해 Hitzeaktionsplan(폭염대응) 우선순위를 만든다. ①~⑥: 센서 QC → 일평균 → 폭염일 → 열섬 점수 → 취약성 우선순위 → 센서 드리프트. 반환은 순수 파이썬 값.",
+  "schema_note": "각 문제는 solve(...)를 정의. 측정값은 °C. 물리적 타당 범위: -30 ~ 50°C(밖은 오류). pandas로 풀어도 되지만 반환은 list/dict/숫자/튜플로.",
+  "problems": [
+    {
+      "id": "h1",
+      "level": "기초",
+      "prompt": "① 센서 QC: 측정값 리스트 messwerte에서 결측(None)이거나 물리적으로 불가능한 값(< -30 또는 > 50)의 개수를 반환하는 solve(messwerte)를 작성하라.",
+      "starter": "def solve(messwerte):\n    # None 또는 (-30 미만 / 50 초과) 개수\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([22.5, None, 18.0, 99.0, -50.0, 25.0])", "expected": "3" },
+          { "call": "solve([20.0, 21.0])", "expected": "0" }
+        ]
+      },
+      "hints": ["None 먼저 검사(단락 평가): v is None or v < -30 or v > 50", "None과 숫자 비교는 에러 → None을 먼저", "조건 만족 개수를 센다"],
+      "explanation": "센서 데이터 QC의 첫 줄 — 결측과 물리적 이상치(센서 고장·전송오류)를 걸러낸다. Digital Twin/urbane Datenplattform에 더러운 센서값이 들어가면 모든 후속 분석이 오염된다.",
+      "faq": [
+        { "q": "왜 None을 먼저 보나?", "a": "None < -30 은 TypeError다. or의 단락 평가로 None이면 즉시 True가 되어 비교를 건너뛴다. 순서가 중요." }
+      ]
+    },
+    {
+      "id": "h2",
+      "level": "심화",
+      "prompt": "② 일평균: 시간별 측정 리스트 messungen(각 {'sensor','stunde','temp'})에서 센서별 일평균 기온을 {sensor: round(평균,1)} dict로 반환하는 solve(messungen)를 작성하라.",
+      "starter": "def solve(messungen):\n    # 센서별 temp 평균(소수1)\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'sensor': 'A', 'stunde': 0, 'temp': 18.0}, {'sensor': 'A', 'stunde': 12, 'temp': 28.0}, {'sensor': 'B', 'stunde': 12, 'temp': 30.0}])", "expected": "{'A': 23.0, 'B': 30.0}" }
+        ]
+      },
+      "hints": ["센서별로 temp를 모아 평균", "합/개수로 평균 후 round(...,1)", "pandas면 groupby('sensor')['temp'].mean()"],
+      "explanation": "고빈도 센서값을 의미 있는 단위(일평균)로 집계(Resampling/Aggregation)한다. 시간별 노이즈를 줄이고 구역·일 단위 비교가 가능해진다.",
+      "faq": [
+        { "q": "결측 시간대가 있으면?", "a": "단순 평균은 있는 값만 쓴다. 시간 커버리지가 들쭉날쭉하면 가중·보간이 필요할 수 있다(실무 고려)." }
+      ]
+    },
+    {
+      "id": "h3",
+      "level": "심화",
+      "prompt": "③ 폭염일(Hitzetage): 일별 최고기온 리스트 tage(각 {'bezirk','tmax'})에서 구역별 폭염일(tmax ≥ 30°C) 일수를 {bezirk: 일수} dict로 반환하는 solve(tage)를 작성하라.",
+      "starter": "def solve(tage):\n    # 구역별 tmax >= 30 인 날 수\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'bezirk': 'Mitte', 'tmax': 31.0}, {'bezirk': 'Mitte', 'tmax': 28.0}, {'bezirk': 'Biebrich', 'tmax': 33.0}, {'bezirk': 'Biebrich', 'tmax': 30.0}])", "expected": "{'Mitte': 1, 'Biebrich': 2}" }
+        ]
+      },
+      "hints": ["폭염일 기준 tmax >= 30 (경계 포함)", "구역별로 카운트 누적", "30.0도 포함됨(>=)"],
+      "explanation": "Hitzetage(폭염일, Tmax≥30°C)는 기후적응 핵심 지표다. 구역별 폭염일 수가 열 부담의 직접 척도이며, 열섬·취약성 분석의 입력이 된다.",
+      "faq": [
+        { "q": "Tropennächte는?", "a": "야간 최저기온 ≥ 20°C인 밤(Tropennacht)도 건강 영향이 크다. 폭염일과 함께 보는 게 보통." }
+      ]
+    },
+    {
+      "id": "h4",
+      "level": "심화",
+      "prompt": "④ 열섬 점수: 구역 리스트 bezirke(각 {'name','temp_abw','versiegelung','gruen'} — temp_abw=평균 대비 기온편차, versiegelung·gruen은 0~1 비율)에서 Hitzeinsel-Score = round(temp_abw × versiegelung × (1−gruen), 2)를 {name: score} dict로 반환하는 solve(bezirke)를 작성하라.",
+      "starter": "def solve(bezirke):\n    # score = temp_abw * versiegelung * (1 - gruen)\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'name': 'Mitte', 'temp_abw': 2.5, 'versiegelung': 0.8, 'gruen': 0.1}, {'name': 'Dotzheim', 'temp_abw': 1.0, 'versiegelung': 0.4, 'gruen': 0.5}])", "expected": "{'Mitte': 1.8, 'Dotzheim': 0.2}" }
+        ]
+      },
+      "hints": ["score = temp_abw × versiegelung × (1 − gruen)", "포장률↑·녹지↓ 일수록 열섬 심화", "round(..., 2)"],
+      "explanation": "열섬은 기온편차뿐 아니라 표면 특성(Versiegelung 포장, Grün 녹지)이 함께 만든다. 포장이 많고 녹지가 적을수록 열이 갇힌다. 세 요인을 곱해 합성 점수로 만든 단순 모델 — 어디가 가장 뜨거운지 우선순위화.",
+      "faq": [
+        { "q": "왜 (1−gruen)인가?", "a": "녹지가 많을수록 냉각(증산·그늘)되어 열섬이 완화된다. 녹지 비율을 '완화 인자'로 반영하려 1에서 뺀다." }
+      ]
+    },
+    {
+      "id": "h5",
+      "level": "현업",
+      "prompt": "⑤ 취약성 우선순위: 구역 리스트 bezirke(각 {'name','hitze_score','anteil_65plus'})에서 우선순위 = hitze_score × anteil_65plus를 계산해 (name, round(우선순위,2)) 튜플을 우선순위 높은 순 list로 반환하는 solve(bezirke)를 작성하라.",
+      "starter": "def solve(bezirke):\n    # prio = hitze_score * anteil_65plus, 내림차순 [(name, prio), ...]\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'name': 'Mitte', 'hitze_score': 1.8, 'anteil_65plus': 0.25}, {'name': 'Biebrich', 'hitze_score': 1.2, 'anteil_65plus': 0.30}])", "expected": "[('Mitte', 0.45), ('Biebrich', 0.36)]" }
+        ]
+      },
+      "hints": ["우선순위 = 열섬 점수 × 고령자 비율", "(name, round(prio,2)) 튜플 리스트", "sorted(..., key=..., reverse=True)"],
+      "explanation": "Hitzeaktionsplan(폭염대응계획)의 핵심 — 단순히 '뜨거운 곳'이 아니라 '뜨겁고 취약한 곳'을 우선한다. 고령자는 폭염 사망 위험이 높아, 열섬×65+ 비율로 개입(쿨링센터·방문돌봄) 우선순위를 정한다.",
+      "faq": [
+        { "q": "다른 취약군은?", "a": "영유아, 만성질환자, 사회적 고립가구, 옥탑·상층 거주자도 취약하다. 실제 지표는 다차원이며 여기선 65+로 단순화." }
+      ]
+    },
+    {
+      "id": "h6",
+      "level": "현업",
+      "prompt": "⑥ 센서 드리프트: 센서 측정 dict werte = {sensor: 값}와 임계 schwelle에서, 각 센서를 '나머지 센서들의 중앙값'과 비교해 절대편차가 schwelle를 초과하는 센서명을 이름 오름차순 list로 반환하는 solve(werte, schwelle)를 작성하라.",
+      "starter": "def solve(werte, schwelle):\n    # 각 센서 vs 나머지의 중앙값, |편차| > schwelle 면 드리프트\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import statistics",
+        "cases": [
+          { "call": "solve({'A': 21.0, 'B': 21.5, 'C': 22.0, 'D': 35.0}, 5.0)", "expected": "['D']" },
+          { "call": "solve({'A': 20.0, 'B': 20.5, 'C': 21.0}, 5.0)", "expected": "[]" }
+        ]
+      },
+      "hints": ["각 센서마다 '자기 제외' 나머지 값들의 statistics.median", "abs(값 − 중앙값) > schwelle 면 드리프트 의심", "sorted로 이름순"],
+      "explanation": "공간적으로 가까운 센서들은 비슷해야 한다. 한 센서만 이웃 중앙값에서 크게 벗어나면 드리프트(교정 이탈)·고장 신호다. '자기 제외 이웃 비교'는 SQL의 윈도우 EXCLUDE CURRENT ROW와 같은 발상 — 자기 자신이 비교 기준을 오염시키지 않게 한다.",
+      "faq": [
+        { "q": "왜 평균이 아니라 중앙값?", "a": "한 센서가 크게 튀면 평균도 끌려가 비교 기준이 오염된다. 중앙값은 이상치에 강건해 드리프트 탐지에 더 안전하다." }
+      ]
+    }
+  ]
+}

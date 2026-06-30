@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Übung macht den Meister</title>
+
+  <!-- 실행 엔진: SQL은 sql.js(SQLite WASM), Python은 Pyodide -->
+  <script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js"></script>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+
+  <!-- 에디터: CodeMirror 5 (빌드 스텝 없이 CDN) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/r/r.min.js"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">🧪 <strong>Übung macht den Meister</strong></div>
+    <div class="tagline">기초 → 심화 → 현업 · 브라우저에서 바로 실행·채점</div>
+    <div class="gen-hint" title="새 문제 세트는 Claude Code에게 JD/주제를 주면 생성됩니다">＋ 새 세트는 Claude Code로 생성</div>
+  </header>
+
+  <div id="layout">
+    <aside id="sidebar">
+      <div class="sb-section-title">문제 세트</div>
+      <div id="sets" class="sets"></div>
+      <div class="sb-section-title">문제</div>
+      <div id="problem-list" class="problem-list">
+        <div class="muted">왼쪽에서 세트를 고르세요.</div>
+      </div>
+    </aside>
+
+    <main id="workspace">
+      <div id="set-info"></div>
+      <div id="problem-view">
+        <div class="empty">세트와 문제를 선택하면 여기에 문제가 표시됩니다.</div>
+      </div>
+    </main>
+  </div>
+
+  <script src="sql-runner.js"></script>
+  <script src="pg-runner.js"></script>
+  <script src="python-runner.js"></script>
+  <script src="r-runner.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

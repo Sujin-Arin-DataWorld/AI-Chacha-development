@@ -1,0 +1,93 @@
+{
+  "id": "wiesbaden-pg-analytics",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "Wiesbaden 통계청 — PostgreSQL 고급 ① 분석·대시보드 (Tier 1)",
+  "source": "Jin 큐레이션 Tier 1(직무 직결): LATERAL, DISTINCT ON, WITH RECURSIVE, MATERIALIZED VIEW, 윈도우 EXCLUDE. 엔진은 PGlite(진짜 PostgreSQL을 브라우저 WASM으로) — 면접에서 쓸 문법 그대로 실행·채점된다.",
+  "seed_sql": "CREATE TABLE dim_ortsbezirk (ob_id int, name text); CREATE TABLE fact_bevoelkerung (ob_id int, jahr int, einwohner int); CREATE TABLE angebote (id int, ob_id int, preis int, flaeche_qm numeric); CREATE TABLE hierarchie (id int, name text, parent_id int); INSERT INTO dim_ortsbezirk VALUES (1,'Mitte'),(2,'Biebrich'),(3,'Dotzheim'); INSERT INTO fact_bevoelkerung VALUES (1,2022,25000),(1,2023,25800),(1,2024,26450),(2,2022,37000),(2,2023,37800),(2,2024,38500),(3,2022,23800),(3,2023,24100),(3,2024,24450); INSERT INTO angebote VALUES (1,1,450000,72),(2,1,620000,95),(3,1,380000,60),(4,1,510000,80),(5,2,320000,68),(6,2,540000,110),(7,2,410000,85),(8,3,290000,75),(9,3,350000,90),(10,3,470000,120); INSERT INTO hierarchie VALUES (1,'Wiesbaden',NULL),(2,'Stadtteil West',1),(3,'Stadtteil Ost',1),(4,'Mitte',3),(5,'Biebrich',2),(6,'Dotzheim',2);",
+  "schema_note": "dim_ortsbezirk(ob_id, name)\nfact_bevoelkerung(ob_id, jahr, einwohner)\nangebote(id, ob_id, preis, flaeche_qm)  — 부동산 매물\nhierarchie(id, name, parent_id)  — 계층(Wiesbaden→Stadtteil→Ortsbezirk), 루트는 parent_id IS NULL\n엔진: PostgreSQL(PGlite). 표준 Postgres 문법 사용 가능.",
+  "problems": [
+    {
+      "id": "a1",
+      "level": "심화",
+      "prompt": "DISTINCT ON: 각 구역(ob_id)의 가장 최근 연도 인구 1행만 반환하라. 컬럼: ob_id, jahr, einwohner. ob_id 오름차순.",
+      "starter": "SELECT DISTINCT ON (ob_id) ob_id, jahr, einwohner\nFROM fact_bevoelkerung\nORDER BY ob_id, jahr DESC;",
+      "solution_sql": "SELECT DISTINCT ON (ob_id) ob_id, jahr, einwohner FROM fact_bevoelkerung ORDER BY ob_id, jahr DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["DISTINCT ON (그룹키)는 그룹별 '첫 행'을 남긴다", "어떤 행이 '첫'인지는 ORDER BY 가 결정 → ORDER BY ob_id, jahr DESC 로 '최신 연도'를 위로", "ORDER BY 의 선행 컬럼은 DISTINCT ON 컬럼과 일치해야 한다"],
+      "explanation": "DISTINCT ON 은 PostgreSQL 고유 문법으로, '그룹별 1행'을 ROW_NUMBER()=1 보다 짧게 쓴다. ORDER BY 의 앞부분이 그룹키, 뒷부분이 '어느 행을 고를지'를 정한다. 구역별 최신 스냅샷 추출에 자주 쓴다.",
+      "faq": [
+        { "q": "ROW_NUMBER 로는?", "a": "SELECT ob_id, jahr, einwohner FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY ob_id ORDER BY jahr DESC) rn FROM fact_bevoelkerung) t WHERE rn=1. 이식성은 좋지만 길다. DISTINCT ON 이 Postgres에선 간결." },
+        { "q": "ORDER BY 를 빼면?", "a": "어느 행이 남을지 비결정적이 된다. DISTINCT ON 은 ORDER BY 와 항상 짝으로 쓴다." }
+      ]
+    },
+    {
+      "id": "a2",
+      "level": "현업",
+      "prompt": "LATERAL: 각 구역마다 가장 비싼 매물 Top-2를 구역 이름과 함께 반환하라. 컬럼: name, preis. name 오름차순, 같은 구역 안에서는 preis 내림차순.",
+      "starter": "SELECT o.name, x.preis\nFROM dim_ortsbezirk o\nCROSS JOIN LATERAL (\n  SELECT preis FROM angebote a\n  WHERE a.ob_id = o.ob_id\n  ORDER BY preis DESC\n  LIMIT 2\n) x\nORDER BY o.name, x.preis DESC;",
+      "solution_sql": "SELECT o.name, x.preis FROM dim_ortsbezirk o CROSS JOIN LATERAL (SELECT preis FROM angebote a WHERE a.ob_id = o.ob_id ORDER BY preis DESC LIMIT 2) x ORDER BY o.name, x.preis DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["LATERAL 서브쿼리는 바깥 행(o)의 컬럼을 참조할 수 있다 → WHERE a.ob_id = o.ob_id", "각 구역마다 'ORDER BY preis DESC LIMIT 2' 가 따로 실행된다", "윈도우(ROW_NUMBER<=2)로도 되지만 LATERAL 이 표현력이 좋다"],
+      "explanation": "LATERAL JOIN 은 '각 바깥 행마다 서브쿼리를 실행'한다(상관 서브쿼리를 FROM 절에서). 그룹별 Top-N 의 정석이며, 서브쿼리 안에서 LIMIT·정렬·집계를 자유롭게 쓸 수 있어 윈도우 함수보다 유연한 경우가 많다.",
+      "faq": [
+        { "q": "윈도우로는 어떻게?", "a": "SELECT name, preis FROM (SELECT o.name, a.preis, ROW_NUMBER() OVER (PARTITION BY a.ob_id ORDER BY a.preis DESC) rn FROM angebote a JOIN dim_ortsbezirk o USING(ob_id)) t WHERE rn<=2. LATERAL 은 서브쿼리에 LIMIT/추가 조인을 넣기 더 쉽다." },
+        { "q": "CROSS JOIN LATERAL vs LEFT JOIN LATERAL?", "a": "서브쿼리가 0행이어도 바깥 행을 남기려면 LEFT JOIN LATERAL ... ON true. 매물 없는 구역도 보여주려면 그쪽을 쓴다." }
+      ]
+    },
+    {
+      "id": "a3",
+      "level": "심화",
+      "prompt": "WITH RECURSIVE: 2018년부터 2024년까지 연도 시퀀스를 생성하라. 컬럼: jahr. 오름차순. (테이블 없이 재귀로 생성)",
+      "starter": "WITH RECURSIVE jahre AS (\n  SELECT 2018 AS jahr\n  UNION ALL\n  SELECT jahr + 1 FROM jahre WHERE jahr < 2024\n)\nSELECT jahr FROM jahre ORDER BY jahr;",
+      "solution_sql": "WITH RECURSIVE jahre AS (SELECT 2018 AS jahr UNION ALL SELECT jahr + 1 FROM jahre WHERE jahr < 2024) SELECT jahr FROM jahre ORDER BY jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["재귀 CTE = 앵커(시작행) UNION ALL 재귀항(자기참조)", "종료조건은 재귀항의 WHERE (jahr < 2024)", "앵커 2018 → +1 씩 누적"],
+      "explanation": "WITH RECURSIVE 는 '앵커 + 자기참조' 구조로 시퀀스·계층·그래프를 만든다. 시계열 분석에서 '데이터가 없는 연도도 0으로 채우기'(gap filling)의 뼈대가 된다. Postgres엔 generate_series(2018,2024)도 있지만, 재귀 CTE 를 이해하는 게 면접 시그널.",
+      "faq": [
+        { "q": "generate_series 와 차이?", "a": "SELECT generate_series(2018,2024) AS jahr 가 더 짧다. 단순 시퀀스는 generate_series, 계층/그래프 탐색은 WITH RECURSIVE 가 필요하다(다음 문제)." },
+        { "q": "UNION vs UNION ALL?", "a": "재귀 CTE 는 보통 UNION ALL. UNION 은 매 단계 중복제거를 해서 느리고, 사이클이 없으면 불필요하다." }
+      ]
+    },
+    {
+      "id": "a4",
+      "level": "현업",
+      "prompt": "WITH RECURSIVE 계층 탐색: hierarchie 에서 루트(Wiesbaden)부터 모든 하위 노드를 깊이(ebene, 루트=0)와 함께 반환하라. 컬럼: name, ebene. ebene 오름차순, 같은 깊이는 name 오름차순.",
+      "starter": "WITH RECURSIVE baum AS (\n  SELECT id, name, parent_id, 0 AS ebene\n  FROM hierarchie WHERE parent_id IS NULL\n  UNION ALL\n  SELECT h.id, h.name, h.parent_id, b.ebene + 1\n  FROM hierarchie h JOIN baum b ON h.parent_id = b.id\n)\nSELECT name, ebene FROM baum ORDER BY ebene, name;",
+      "solution_sql": "WITH RECURSIVE baum AS (SELECT id, name, parent_id, 0 AS ebene FROM hierarchie WHERE parent_id IS NULL UNION ALL SELECT h.id, h.name, h.parent_id, b.ebene + 1 FROM hierarchie h JOIN baum b ON h.parent_id = b.id) SELECT name, ebene FROM baum ORDER BY ebene, name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["앵커 = 루트(parent_id IS NULL), ebene 0", "재귀항 = 자식 노드를 부모(baum)에 JOIN, ebene+1", "h.parent_id = b.id 로 부모-자식 연결"],
+      "explanation": "계층(Ortsbezirk→Stadtteil→Stadt), 조직도, 자재명세서(BOM) 탐색의 표준. 앵커에서 시작해 자식을 한 단계씩 내려가며 깊이를 누적한다. '재귀 CTE 써봤다'는 한 단계 위 시그널이다.",
+      "faq": [
+        { "q": "경로(path) 문자열도 만들 수 있나?", "a": "예: 재귀항에서 b.path || ' > ' || h.name 로 누적하면 'Wiesbaden > Stadtteil West > Biebrich' 같은 경로가 나온다. 사이클 방지엔 방문배열(h.id = ANY(path_ids)) 체크." }
+      ]
+    },
+    {
+      "id": "a5",
+      "level": "현업",
+      "prompt": "MATERIALIZED VIEW 본체(사전집계): 대시보드용으로 '구역별 2024 인구 + 평균 매물가'를 한 표로 만드는 집계 쿼리를 작성하라. 컬럼: name, einwohner, avg_preis(평균 매물가, 정수 반올림). name 오름차순.",
+      "starter": "SELECT o.name, f.einwohner, ROUND(AVG(a.preis), 0) AS avg_preis\nFROM dim_ortsbezirk o\nJOIN fact_bevoelkerung f ON f.ob_id = o.ob_id AND f.jahr = 2024\nJOIN angebote a ON a.ob_id = o.ob_id\nGROUP BY o.name, f.einwohner\nORDER BY o.name;",
+      "solution_sql": "SELECT o.name, f.einwohner, ROUND(AVG(a.preis), 0) AS avg_preis FROM dim_ortsbezirk o JOIN fact_bevoelkerung f ON f.ob_id = o.ob_id AND f.jahr = 2024 JOIN angebote a ON a.ob_id = o.ob_id GROUP BY o.name, f.einwohner ORDER BY o.name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["JOIN 의 ON 절에 f.jahr = 2024 를 넣어 2024만", "AVG(a.preis) 를 구역 단위로 GROUP BY", "이 SELECT 가 곧 MATERIALIZED VIEW 의 본체가 된다"],
+      "explanation": "무거운 집계를 미리 구워두는 MATERIALIZED VIEW 의 본체다. 대시보드가 매번 원본을 집계하지 않고 사전계산 결과를 읽게 해 응답을 빠르게 한다. Lagebild 류의 빌드타임 집계를 DB로 옮기는 게 정확히 이것.",
+      "faq": [
+        { "q": "실제 MATERIALIZED VIEW 로는?", "a": "CREATE MATERIALIZED VIEW mv_kennzahlen AS <이 SELECT>; 그리고 야간 배치로 REFRESH MATERIALIZED VIEW CONCURRENTLY mv_kennzahlen; (CONCURRENTLY 는 갱신 중에도 조회를 막지 않음 — 단 UNIQUE 인덱스 필요)." },
+        { "q": "VIEW 와 MATERIALIZED VIEW 차이?", "a": "VIEW 는 매 조회마다 원본을 다시 계산(항상 최신, 느릴 수 있음). MATERIALIZED VIEW 는 결과를 디스크에 저장(빠름, 단 REFRESH 전까지 stale)." }
+      ]
+    },
+    {
+      "id": "a6",
+      "level": "현업",
+      "prompt": "윈도우 EXCLUDE(이상치 탐지): Mitte(ob_id=1)의 각 연도 인구가 '바로 앞·뒤 연도 평균(자기 제외)'에서 얼마나 벗어났는지 구하라. 컬럼: jahr, einwohner, abw(=einwohner − 이웃평균, 소수1). jahr 오름차순.",
+      "starter": "SELECT jahr, einwohner,\n  ROUND(einwohner - AVG(einwohner) OVER (\n    ORDER BY jahr\n    ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING\n    EXCLUDE CURRENT ROW\n  ), 1) AS abw\nFROM fact_bevoelkerung\nWHERE ob_id = 1\nORDER BY jahr;",
+      "solution_sql": "SELECT jahr, einwohner, ROUND(einwohner - AVG(einwohner) OVER (ORDER BY jahr ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE CURRENT ROW), 1) AS abw FROM fact_bevoelkerung WHERE ob_id = 1 ORDER BY jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["프레임 ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING = 앞뒤 1행씩", "EXCLUDE CURRENT ROW = 그 평균에서 자기 자신은 뺀다 → 순수 이웃 평균", "현재값 − 이웃평균 = 이웃 대비 편차"],
+      "explanation": "프레임 EXCLUDE CURRENT ROW 로 '자기를 뺀 이웃 평균'을 만들면, 한 점이 주변 추세에서 튀는지(이상치)를 잡을 수 있다. 시계열 품질검증·스무딩에서 쓰는 고급 윈도우 기법이다.",
+      "faq": [
+        { "q": "EXCLUDE 옵션 종류?", "a": "EXCLUDE CURRENT ROW(자기만 제외), EXCLUDE GROUP(동순위 그룹 제외), EXCLUDE TIES(현재행 빼고 동순위만 제외), EXCLUDE NO OTHERS(기본=제외 없음)." }
+      ]
+    }
+  ]
+}

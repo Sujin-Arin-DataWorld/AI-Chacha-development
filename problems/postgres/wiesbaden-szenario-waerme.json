@@ -1,0 +1,90 @@
+{
+  "id": "wiesbaden-szenario-waerme",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "시나리오 · Kommunale Wärmeplanung 2026 (PostgreSQL)",
+  "source": "모의 시나리오 (실제 현안). Wiesbaden은 §-Pflicht로 2026-06-30까지 Kommunale Wärmeplanung을 완성해야 한다. 현재 주거건물의 약 81%가 가스·석유 난방이고, 2045 기후중립 목표상 매년 약 8%를 기후중립 난방으로 전환해야 한다. 너는 Amt für Statistik의 분석가로서 KWP의 데이터 분석을 담당한다: 구역별 열수요밀도 산출 → Wärmenetz 적합성 분류 → 화석연료 비중 → 전환 경로 → 우선순위. 각 단계 ①~⑥는 한 분석 흐름이다.",
+  "seed_sql": "CREATE TABLE bezirke (id int PRIMARY KEY, name text); CREATE TABLE baubloecke (id int, bezirk_id int, waermebedarf_mwh int, flaeche_ha numeric, anteil_fossil numeric); CREATE TABLE umstellung (jahr int, umgestellt int); INSERT INTO bezirke VALUES (1,'Mitte'),(2,'Biebrich'),(3,'Dotzheim'),(4,'Schierstein'); INSERT INTO baubloecke VALUES (1,1,1800,1.2,0.85),(2,1,1500,1.0,0.90),(3,2,1200,2.0,0.78),(4,2,900,1.5,0.82),(5,3,600,3.0,0.70),(6,3,500,2.5,0.75),(7,4,1000,1.4,0.80),(8,4,700,1.6,0.65); INSERT INTO umstellung VALUES (2022,120),(2023,150),(2024,210),(2025,260);",
+  "schema_note": "bezirke(id, name)\nbaubloecke(id, bezirk_id, waermebedarf_mwh, flaeche_ha, anteil_fossil)  — 가구블록별 연간 열수요(MWh), 면적(ha), 화석연료 난방 비중(0~1)\numstellung(jahr, umgestellt)  — 연도별 기후중립 난방 전환 건수\n엔진: PostgreSQL(PGlite). Wärmebedarfsdichte = waermebedarf_mwh / flaeche_ha (MWh/ha·a).",
+  "problems": [
+    {
+      "id": "w1",
+      "level": "심화",
+      "prompt": "① 열수요밀도(Wärmebedarfsdichte): 각 Baublock의 밀도 = waermebedarf_mwh / flaeche_ha (MWh/ha·a, 소수1)를 높은 순으로. 컬럼: id, dichte. 동률은 id 오름차순.",
+      "starter": "SELECT id, ROUND(waermebedarf_mwh / flaeche_ha, 1) AS dichte\nFROM baubloecke\nORDER BY dichte DESC, id;",
+      "solution_sql": "SELECT id, ROUND(waermebedarf_mwh / flaeche_ha, 1) AS dichte FROM baubloecke ORDER BY dichte DESC, id;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["밀도 = 연간 열수요 / 면적", "int / numeric → numeric 나눗셈이라 0이 안 된다(SQLite와 달리 Postgres는 자동)", "동률엔 id 타이브레이커"],
+      "explanation": "Wärmebedarfsdichte(열수요밀도)는 KWP의 출발점이다. 면적당 열수요가 높을수록 Wärmenetz(지역난방망)가 경제적이다. 밀도가 낮으면 망 손실이 커져 분산형(히트펌프)이 유리하다.",
+      "faq": [
+        { "q": "왜 면적으로 나누나?", "a": "절대 열수요가 아니라 '면적당' 밀도가 망 경제성을 결정한다. 띄엄띄엄한 저밀도 지역은 같은 열을 보내도 관로가 길어 손실·비용이 크다." },
+        { "q": "실제 기준은?", "a": "관로 길이 기준 약 1.5 MWh/(m·a) 미만이면 손실 비율이 급증해 Wärmenetz 부적합으로 본다. 여기선 면적 기준으로 단순화." }
+      ]
+    },
+    {
+      "id": "w2",
+      "level": "심화",
+      "prompt": "② 적합성 분류: 밀도가 1000 MWh/ha·a 이상이면 'Wärmenetz-Eignungsgebiet', 미만이면 'dezentral (Wärmepumpe)'로 분류하라. 컬럼: id, eignung. id 오름차순.",
+      "starter": "SELECT id,\n  CASE WHEN waermebedarf_mwh / flaeche_ha >= 1000\n       THEN 'Wärmenetz-Eignungsgebiet'\n       ELSE 'dezentral (Wärmepumpe)' END AS eignung\nFROM baubloecke\nORDER BY id;",
+      "solution_sql": "SELECT id, CASE WHEN waermebedarf_mwh / flaeche_ha >= 1000 THEN 'Wärmenetz-Eignungsgebiet' ELSE 'dezentral (Wärmepumpe)' END AS eignung FROM baubloecke ORDER BY id;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["CASE WHEN 밀도 >= 임계 THEN ... ELSE ... END", "WHERE에서 별칭을 못 쓰니 CASE 안에서 밀도식을 다시 계산", "임계값은 1000"],
+      "explanation": "Eignungs-Prüfung(적합성 판정): 각 구역을 Wärmenetz 후보와 분산공급으로 가른다. KWP의 핵심 산출물 — 어디에 지역난방을 깔고 어디에 히트펌프를 둘지의 지도.",
+      "faq": [
+        { "q": "면접 멘트?", "a": "„Gebiete mit hoher Wärmebedarfsdichte eignen sich für Wärmenetze, dünn besiedelte für dezentrale Lösungen wie Wärmepumpen.\" / 고밀도는 열망, 저밀도는 분산형(히트펌프)." }
+      ]
+    },
+    {
+      "id": "w3",
+      "level": "심화",
+      "prompt": "③ 화석연료 비중: 각 Bezirk의 화석연료 난방 비중을 열수요 가중평균(Σ anteil_fossil·waermebedarf / Σ waermebedarf, 소수3)으로 구하라. 컬럼: name, anteil_fossil. 높은 순.",
+      "starter": "SELECT b.name,\n  ROUND(SUM(bb.anteil_fossil * bb.waermebedarf_mwh) / SUM(bb.waermebedarf_mwh), 3) AS anteil_fossil\nFROM baubloecke bb\nJOIN bezirke b ON bb.bezirk_id = b.id\nGROUP BY b.id, b.name\nORDER BY anteil_fossil DESC;",
+      "solution_sql": "SELECT b.name, ROUND(SUM(bb.anteil_fossil * bb.waermebedarf_mwh) / SUM(bb.waermebedarf_mwh), 3) AS anteil_fossil FROM baubloecke bb JOIN bezirke b ON bb.bezirk_id = b.id GROUP BY b.id, b.name ORDER BY anteil_fossil DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["단순평균이 아니라 열수요 가중평균: Σ(비중·열수요)/Σ열수요", "GROUP BY는 구역 단위(b.id, b.name)", "큰 블록의 비중이 더 무겁게 반영된다"],
+      "explanation": "전환 부담은 '건물 수'보다 '열수요 규모'로 봐야 한다. 그래서 화석연료 비중을 열수요로 가중평균한다. 도시 전체 81% 같은 수치도 이렇게 집계된다.",
+      "faq": [
+        { "q": "단순 AVG와 차이?", "a": "AVG(anteil_fossil)는 작은 블록과 큰 블록을 똑같이 친다. 가중평균은 열수요가 큰 블록을 더 반영해 '실제 전환해야 할 열량' 비중을 정확히 준다." }
+      ]
+    },
+    {
+      "id": "w4",
+      "level": "현업",
+      "prompt": "④ 전환 경로(CTE): 각 Bezirk의 가중 화석연료 비중(%)에서 출발해 연 8%p씩 줄일 때 목표 20%까지 걸리는 연수를 구하라. 컬럼: name, fossil_pct(소수1), jahre_bis_ziel. 연수 많은 순, 동률은 name.",
+      "starter": "WITH f AS (\n  SELECT b.name,\n    SUM(bb.anteil_fossil * bb.waermebedarf_mwh) / SUM(bb.waermebedarf_mwh) * 100 AS fossil_pct\n  FROM baubloecke bb JOIN bezirke b ON bb.bezirk_id = b.id\n  GROUP BY b.id, b.name\n)\nSELECT name, ROUND(fossil_pct, 1) AS fossil_pct,\n  CEIL((fossil_pct - 20) / 8.0)::int AS jahre_bis_ziel\nFROM f\nORDER BY jahre_bis_ziel DESC, name;",
+      "solution_sql": "WITH f AS (SELECT b.name, SUM(bb.anteil_fossil * bb.waermebedarf_mwh) / SUM(bb.waermebedarf_mwh) * 100 AS fossil_pct FROM baubloecke bb JOIN bezirke b ON bb.bezirk_id = b.id GROUP BY b.id, b.name) SELECT name, ROUND(fossil_pct, 1) AS fossil_pct, CEIL((fossil_pct - 20) / 8.0)::int AS jahre_bis_ziel FROM f ORDER BY jahre_bis_ziel DESC, name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["CTE로 구역별 화석 비중(%)을 먼저 만든다", "연수 = 올림((현재% − 목표20%) / 8)", "CEIL은 numeric을 받으므로 / 8.0 (실수 나눗셈), 그 뒤 ::int"],
+      "explanation": "연 8% 전환 가정(도시 전체 기준)에서 각 구역이 목표에 닿는 시점을 추정한다. '언제까지 무엇을' 계획하는 KWP 로드맵의 뼈대. CTE로 집계와 경로 계산을 단계 분리.",
+      "faq": [
+        { "q": "왜 CEIL인가?", "a": "7.46년이면 8년차에야 목표를 넘기므로 올림한다. 계획 연도는 정수라 보수적으로 올림(CEIL)하는 게 맞다." }
+      ]
+    },
+    {
+      "id": "w5",
+      "level": "현업",
+      "prompt": "⑤ 우선순위: 밀도 ≥ 1000 AND 화석연료 비중 ≥ 0.80 인 Baublock(=Wärmenetz 최우선 후보)을 밀도 높은 순으로. 컬럼: id, name, dichte(소수1), anteil_fossil. 동률은 id.",
+      "starter": "SELECT bb.id, b.name,\n  ROUND(bb.waermebedarf_mwh / bb.flaeche_ha, 1) AS dichte,\n  bb.anteil_fossil\nFROM baubloecke bb\nJOIN bezirke b ON bb.bezirk_id = b.id\nWHERE bb.waermebedarf_mwh / bb.flaeche_ha >= 1000\n  AND bb.anteil_fossil >= 0.80\nORDER BY dichte DESC, bb.id;",
+      "solution_sql": "SELECT bb.id, b.name, ROUND(bb.waermebedarf_mwh / bb.flaeche_ha, 1) AS dichte, bb.anteil_fossil FROM baubloecke bb JOIN bezirke b ON bb.bezirk_id = b.id WHERE bb.waermebedarf_mwh / bb.flaeche_ha >= 1000 AND bb.anteil_fossil >= 0.80 ORDER BY dichte DESC, bb.id;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["두 조건을 AND로: 고밀도 AND 고화석", "밀도식을 WHERE에서 직접 비교(별칭 불가)", "최우선 = 망 경제성↑ 그리고 전환효과↑"],
+      "explanation": "우선순위 = '지역난망이 경제적이면서(고밀도) 전환 효과도 큰(고화석)' 블록. 한정된 예산으로 어디부터 망을 깔지의 근거. AND 복합 필터 + 정렬.",
+      "faq": [
+        { "q": "왜 둘 다 봐야 하나?", "a": "고밀도지만 이미 친환경이면 전환 효과가 작고, 고화석이지만 저밀도면 망이 비효율적이다. 둘이 겹치는 곳이 투자 대비 효과가 가장 크다." }
+      ]
+    },
+    {
+      "id": "w6",
+      "level": "현업",
+      "prompt": "⑥ 진척 추적(window): umstellung에서 연도별 전환건수, 누적 전환수, 전년 대비 증감을 구하라. 컬럼: jahr, umgestellt, kumuliert, veraenderung. jahr 오름차순(첫해 증감은 NULL).",
+      "starter": "SELECT jahr, umgestellt,\n  SUM(umgestellt) OVER (ORDER BY jahr) AS kumuliert,\n  umgestellt - LAG(umgestellt) OVER (ORDER BY jahr) AS veraenderung\nFROM umstellung\nORDER BY jahr;",
+      "solution_sql": "SELECT jahr, umgestellt, SUM(umgestellt) OVER (ORDER BY jahr) AS kumuliert, umgestellt - LAG(umgestellt) OVER (ORDER BY jahr) AS veraenderung FROM umstellung ORDER BY jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["누적은 SUM(...) OVER (ORDER BY jahr)", "전년 대비는 현재 − LAG(...) OVER (ORDER BY jahr)", "첫해는 LAG이 없어 증감 NULL"],
+      "explanation": "전환 진척을 누적·전년대비로 추적하는 KWP 모니터링. 윈도우 함수 SUM/LAG으로 시계열 KPI를 만든다. 연 8% 목표 대비 실제 속도를 보는 대시보드 데이터.",
+      "faq": [
+        { "q": "목표 대비 평가까지 하려면?", "a": "필요한 연간 전환량(전체×8%)을 상수/조인으로 두고 umgestellt와 비교하면 '목표 달성률'이 된다. 여기선 추세만 추적." }
+      ]
+    }
+  ]
+}

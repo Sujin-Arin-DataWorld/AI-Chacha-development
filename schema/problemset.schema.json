@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Problem Set",
+  "description": "문제세트 계약. SQL/Python 공통 + 언어별 채점 필드.",
+  "type": "object",
+  "required": ["id", "lang", "title", "problems"],
+  "additionalProperties": true,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "파일명/manifest와 일치하는 슬러그" },
+    "lang": { "enum": ["sql", "python", "r", "postgres"] },
+    "title": { "type": "string" },
+    "source": { "type": "string", "description": "JD 또는 주제 원문" },
+    "schema_note": { "type": "string", "description": "SQL: 테이블 스키마 / Python: 함수 규약 안내" },
+    "dialect": { "type": "string", "description": "SQL 전용. 보통 'sqlite'" },
+    "seed_sql": { "type": "string", "description": "SQL 전용. CREATE/INSERT 문 모음(세미콜론 구분)" },
+    "problems": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/problem" }
+    }
+  },
+  "definitions": {
+    "problem": {
+      "type": "object",
+      "required": ["id", "level", "prompt", "grader"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string" },
+        "level": { "enum": ["기초", "심화", "현업"] },
+        "prompt": { "type": "string" },
+        "starter": { "type": "string", "description": "에디터 초기 코드" },
+        "solution_sql": { "type": "string", "description": "SQL 전용. 채점 기준이 되는 정답 쿼리(UI 비노출)" },
+        "grader": { "$ref": "#/definitions/grader" },
+        "hints": { "type": "array", "items": { "type": "string" } },
+        "explanation": { "type": "string" },
+        "faq": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["q", "a"],
+            "properties": { "q": { "type": "string" }, "a": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "grader": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["result_set", "io_cases"] },
+        "order_matters": { "type": "boolean", "description": "result_set 전용. true면 행 순서까지 비교" },
+        "setup": { "type": "string", "description": "io_cases 전용. 케이스 eval 전 실행할 import 등" },
+        "cases": {
+          "type": "array",
+          "description": "io_cases 전용",
+          "items": {
+            "type": "object",
+            "required": ["call", "expected"],
+            "properties": {
+              "call": { "type": "string", "description": "entrypoint 호출식. 예: solve([1,2,3])" },
+              "expected": { "type": "string", "description": "기대값을 만드는 파이썬 식. 예: [2] 또는 {'a':3}" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
