@@ -1,0 +1,113 @@
+{
+  "id": "python-grossdaten",
+  "lang": "python",
+  "title": "Python — 대용량 처리 · 청크·dtype·스트리밍 (엔지니어)",
+  "source": "Jin 큐레이션 — 실무 데이터는 50만 행+. 눈으로 못 보고 메모리에 다 못 올린다: dtype 다운캐스트(메모리)·청크 집계·스트리밍(한 번에 다 안 올림)·bounded top-N. '분석 전 프로파일링'과 함께 대용량의 기본기. 반환은 순수 파이썬 값으로.",
+  "schema_note": "각 문제는 solve(...) 를 정의한다(순수 파이썬). 대용량 처리 로직(청크·dtype·스트리밍)을 결정적 함수로 연습. pandas 는 df.read_csv(chunksize=...)·astype 으로 같은 원리를 쓴다.",
+  "problems": [
+    {
+      "id": "gr1",
+      "level": "기초",
+      "prompt": "dtype 다운캐스트: 정수 컬럼의 최솟값 mn·최댓값 mx 가 들어갈 수 있는 가장 작은 정수 타입 이름을 반환하는 solve(mn, mx) 를 작성하라. int8(−128~127) → int16(−32768~32767) → int32(±약21억) → 아니면 int64. 예: solve(0, 100) → 'int8'.",
+      "starter": "def solve(mn, mx):\n    # mn~mx 를 담는 가장 작은 int 타입\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(0, 100)", "expected": "'int8'" },
+          { "call": "solve(0, 1000)", "expected": "'int16'" },
+          { "call": "solve(-40000, 40000)", "expected": "'int32'" },
+          { "call": "solve(0, 5000000000)", "expected": "'int64'" }
+        ]
+      },
+      "hints": ["각 타입의 (하한, 상한) 범위를 작은 것부터 검사", "lo <= mn and mx <= hi 면 그 타입", "int8:±127, int16:±32767, int32:±2147483647"],
+      "explanation": "pandas 기본은 int64(8바이트)라 50만 행이면 낭비가 크다. 실제 값 범위에 맞는 최소 타입으로 다운캐스트하면 메모리가 몇 배 준다(예: ortsbezirk 코드·연령은 int8·int16). df.astype('int16') 또는 pd.to_numeric(downcast='integer'). 대용량의 첫 최적화.",
+      "faq": [ { "q": "float 도 되나?", "a": "된다 — float32 로 내리면 메모리 절반. 단 정밀도 손실 주의. 범주형은 astype('category')가 큰 절감. 항상 값 범위·정밀도를 먼저 확인." } ]
+    },
+    {
+      "id": "gr2",
+      "level": "기초",
+      "prompt": "메모리 추정: 행 수 n_rows 와 컬럼별 바이트 크기 딕셔너리 col_bytes(예: {'id':2,'wert':8})로 대략적 총 바이트를 반환하는 solve(n_rows, col_bytes) 를 작성하라. 총 = n_rows × 컬럼 바이트 합. 예: solve(1000, {'id':2,'wert':8}) → 10000.",
+      "starter": "def solve(n_rows, col_bytes):\n    # n_rows * 컬럼 바이트 합\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(1000, {'id': 2, 'wert': 8})", "expected": "10000" },
+          { "call": "solve(0, {'a': 4})", "expected": "0" }
+        ]
+      },
+      "hints": ["행당 바이트 = sum(col_bytes.values())", "총 = n_rows * 행당 바이트"],
+      "explanation": "데이터를 올리기 전에 '메모리에 들어갈까'를 가늠한다. 행 수 × 행당 바이트. 50만 행 × 8바이트 컬럼 10개 = 40MB — 청크가 필요한지 판단하는 근거. pandas 는 df.memory_usage(deep=True)로 실측. 추정이 예방이다.",
+      "faq": [ { "q": "왜 미리 추정?", "a": "무작정 read_csv 하다 메모리 초과로 죽는 걸 막는다. 추정이 크면 chunksize 로 나눠 읽거나 dtype 을 내린다." } ]
+    },
+    {
+      "id": "gr3",
+      "level": "심화",
+      "prompt": "청크 집계: 레코드 리스트 records(각 {'key','wert'})를 chunk_size 씩 나눠 처리하면서 key별 wert 합을 누적해 {key: 합} 딕셔너리로 반환하는 solve(records, chunk_size) 를 작성하라(청크 경계를 넘는 key 도 올바르게 합산). 예: [{'key':'a','wert':1},{'key':'b','wert':2},{'key':'a','wert':3}], chunk_size 2 → {'a':4,'b':2}.",
+      "starter": "def solve(records, chunk_size):\n    # chunk 단위로 순회하며 key별 wert 누적\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'key': 'a', 'wert': 1}, {'key': 'b', 'wert': 2}, {'key': 'a', 'wert': 3}], 2)", "expected": "{'a': 4, 'b': 2}" },
+          { "call": "solve([{'key': 'x', 'wert': 5}], 1)", "expected": "{'x': 5}" }
+        ]
+      },
+      "hints": ["range(0, len, chunk_size) 로 청크 슬라이스", "누적 dict 는 청크 밖에서 유지(청크마다 초기화 X)", "out[k] = out.get(k, 0) + wert"],
+      "explanation": "대용량 집계의 핵심 — 전체를 한 번에 안 올리고 청크로 나눠 읽으며 **누적 dict 하나**에 합산한다. 누적 상태를 청크 밖에 두는 게 포인트(청크마다 리셋하면 틀림). pandas 는 for chunk in pd.read_csv(chunksize=…): 로 같은 패턴. key 가 청크 경계를 넘어도 dict 누적이라 정확하다.",
+      "faq": [ { "q": "왜 청크가 정확한가?", "a": "집계(합·개수)는 결합법칙이 성립해 부분합을 더하면 전체합이 된다. 그래서 청크별로 누적해도 결과가 같다. (중앙값 같은 건 청크로 못 나눔 — 주의.)" } ]
+    },
+    {
+      "id": "gr4",
+      "level": "심화",
+      "prompt": "청크 인식 평균(함정): 값들이 청크(리스트의 리스트) chunks 로 나뉘어 올 때 전체 평균을 소수2자리로 반환하는 solve(chunks) 를 작성하라. 주의: 청크 크기가 다르면 '청크 평균의 평균'은 틀린다 — 합과 개수를 따로 누적하라. 예: [[1,2,3],[4]] → 2.5 (3.0 아님).",
+      "starter": "def solve(chunks):\n    # 전체 합/전체 개수 (청크 평균의 평균 X)\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([[1, 2, 3], [4]])", "expected": "2.5" },
+          { "call": "solve([[10, 20], [30]])", "expected": "20.0" }
+        ]
+      },
+      "hints": ["total 과 count 를 각각 누적", "청크마다 total += sum(ch); count += len(ch)", "마지막에 total/count, round(...,2)"],
+      "explanation": "스트리밍 집계의 대표 함정 — 청크 크기가 다르면 각 청크의 평균을 다시 평균내면 틀린다([1,2,3]평균2, [4]평균4, 둘 평균3 ≠ 진짜 2.5). 평균은 결합법칙이 안 되는 대신, **합·개수로 분해**하면 스트리밍 가능하다. 가중평균의 원리.",
+      "faq": [ { "q": "어떤 집계가 스트리밍 가능?", "a": "합·개수·최대·최소는 바로. 평균·분산은 (합,개수)·(제곱합) 으로 분해하면 가능. 중앙값·분위수·distinct 는 근사 알고리즘(t-digest·HyperLogLog)이 필요." } ]
+    },
+    {
+      "id": "gr5",
+      "level": "현업",
+      "prompt": "bounded Top-N (힙): 값 스트림 리스트 stream 에서 가장 큰 n개를 내림차순 리스트로 반환하는 solve(stream, n) 를 작성하라(전체 정렬 없이 힙으로). 예: solve([5,1,8,3,9,2], 3) → [9,8,5]. heapq 사용 가능.",
+      "starter": "def solve(stream, n):\n    # heapq.nlargest 로 상위 n\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([5, 1, 8, 3, 9, 2], 3)", "expected": "[9, 8, 5]" },
+          { "call": "solve([1, 2], 5)", "expected": "[2, 1]" }
+        ]
+      },
+      "hints": ["import heapq; heapq.nlargest(n, stream)", "n 이 길이보다 크면 전체를 내림차순 반환", "힙은 O(m log n) — 전체 정렬 O(m log m)보다 메모리·시간 절약"],
+      "explanation": "'상위 N'만 필요하면 전체를 정렬·보관할 필요가 없다 — 크기 n 힙만 유지하면 메모리는 O(n), 시간은 O(m log n). 5천만 행에서 Top-10 을 뽑을 때 결정적이다. heapq.nlargest 가 이걸 해준다. 대용량에서 '필요한 것만 들고 있기'의 전형.",
+      "faq": [ { "q": "SQL 이면?", "a": "ORDER BY … DESC LIMIT n. DB는 인덱스·Top-N 최적화로 전체 정렬을 피한다. 원리는 같다 — 다 정렬하지 말고 상위 n만." } ]
+    },
+    {
+      "id": "gr6",
+      "level": "현업",
+      "prompt": "2-pass 스트리밍: 값이 청크 chunks 로 올 때, 전체 평균을 초과하는 값의 개수를 반환하는 solve(chunks) 를 작성하라. 평균은 전체를 봐야 알 수 있으니 1패스(합·개수)로 평균을 구한 뒤 2패스로 센다. 예: [[1,2,3],[10]] → 평균 4, 초과는 10 하나 → 1.",
+      "starter": "def solve(chunks):\n    # pass1: 전체 평균, pass2: 평균 초과 개수\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([[1, 2, 3], [10]])", "expected": "1" },
+          { "call": "solve([[5, 5], [5]])", "expected": "0" }
+        ]
+      },
+      "hints": ["pass1: 청크 순회하며 total·count → mean", "pass2: 다시 청크 순회하며 v > mean 카운트", "청크를 두 번 순회(스트리밍이면 두 번 읽기)"],
+      "explanation": "일부 계산은 한 번의 스트리밍으로 안 된다 — '평균 초과 개수'는 평균을 알아야(전체 1패스) 셀 수 있다(2패스). 대용량에선 '두 번 읽기'가 메모리에 다 올리는 것보다 싸다. 어떤 지표가 1패스/2패스인지 아는 게 대용량 설계의 핵심.",
+      "faq": [ { "q": "1패스로 못 하나?", "a": "온라인 알고리즘(예: 근사 분위수)으로 근사는 가능하나, 정확한 '평균 초과 개수'는 평균 확정 후라야 한다. 정확도 vs 패스 수의 트레이드오프." } ]
+    }
+  ]
+}

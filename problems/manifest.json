@@ -141,6 +141,13 @@
       "count": 6
     },
     {
+      "id": "python-grossdaten",
+      "lang": "python",
+      "title": "Python — 대용량 처리 · 청크·dtype·스트리밍 (엔지니어)",
+      "file": "python/python-grossdaten.json",
+      "count": 6
+    },
+    {
       "id": "wiesbaden-szenario-validierung",
       "lang": "python",
       "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish)",
