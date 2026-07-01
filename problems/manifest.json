@@ -127,6 +127,13 @@
       "count": 6
     },
     {
+      "id": "python-geheimhaltung",
+      "lang": "python",
+      "title": "Python — 통계 비밀보호 · Geheimhaltung (거버넌스)",
+      "file": "python/python-geheimhaltung.json",
+      "count": 6
+    },
+    {
       "id": "wiesbaden-szenario-validierung",
       "lang": "python",
       "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish)",
