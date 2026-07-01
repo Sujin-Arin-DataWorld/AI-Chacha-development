@@ -134,6 +134,13 @@
       "count": 6
     },
     {
+      "id": "python-lineage",
+      "lang": "python",
+      "title": "Python — 재현성·출처추적 · Lineage (거버넌스)",
+      "file": "python/python-lineage.json",
+      "count": 6
+    },
+    {
       "id": "wiesbaden-szenario-validierung",
       "lang": "python",
       "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish)",

@@ -1,0 +1,109 @@
+{
+  "id": "python-lineage",
+  "lang": "python",
+  "title": "Python — 재현성·출처추적 · Lineage (거버넌스)",
+  "source": "Jin 큐레이션 — Nachvollziehbarkeit/Reproduzierbarkeit: 결정로그(Entscheidungsprotokoll), 데이터 계보(Lineage), 버전 비교, 파생값 표시(kennzeichnen). '왜 이 숫자가 이런가'를 나중에 재현·설명할 수 있게. abgeleitet/geschätzt 는 항상 표시. 반환은 순수 파이썬 값으로.",
+  "schema_note": "각 문제는 solve(...) 를 정의한다(순수 파이썬). 재현성 = 같은 입력 → 같은(정렬된) 출력. 출처추적 = 어떤 소스·변환을 거쳤나 기록.",
+  "problems": [
+    {
+      "id": "l1",
+      "level": "기초",
+      "prompt": "정규(canonical) 정렬로 재현성 확보: 레코드 리스트 records(각 {'id':…, …})를 id 오름차순으로 정렬해 반환하는 solve(records) 를 작성하라. 같은 데이터면 입력 순서와 무관하게 항상 같은 출력이 나오게. 예: [{'id':2,'v':'b'},{'id':1,'v':'a'}] → [{'id':1,'v':'a'},{'id':2,'v':'b'}].",
+      "starter": "def solve(records):\n    # id 오름차순 정렬\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'id': 2, 'v': 'b'}, {'id': 1, 'v': 'a'}])", "expected": "[{'id': 1, 'v': 'a'}, {'id': 2, 'v': 'b'}]" },
+          { "call": "solve([])", "expected": "[]" }
+        ]
+      },
+      "hints": ["sorted(records, key=lambda r: r['id'])", "정렬 키를 고정해 결정적 순서 보장"],
+      "explanation": "재현성의 토대 — 출력 순서를 고정하면 재실행·재수집해도 같은 결과가 나와 비교(diff)·검증이 가능해진다. 순서가 들쭉날쭉하면 '바뀐 게 없는데 diff 가 뜨는' 가짜 변경이 생긴다. 파이프라인 끝에 canonical 정렬을 두는 이유.",
+      "faq": [ { "q": "왜 순서 고정이 재현성인가?", "a": "재현성 = 같은 입력 → 같은 출력. dict/set 순회나 병렬 처리는 순서가 비결정적일 수 있어, 마지막에 정렬로 못 박아야 바이트 단위로 재현된다." } ]
+    },
+    {
+      "id": "l2",
+      "level": "기초",
+      "prompt": "결정로그(Entscheidungsprotokoll) 항목: 필드명 feld, 처리 aktion, 출처 quelle, 기준일 stand 로 구조화된 결정 기록 dict {'feld','aktion','quelle','stand'} 를 반환하는 solve(feld, aktion, quelle, stand) 를 작성하라.",
+      "starter": "def solve(feld, aktion, quelle, stand):\n    # 4개 키의 결정 기록 dict\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve('einwohner', 'abgeleitet', 'GENESIS 61111', '2024-01')", "expected": "{'feld': 'einwohner', 'aktion': 'abgeleitet', 'quelle': 'GENESIS 61111', 'stand': '2024-01'}" }
+        ]
+      },
+      "hints": ["고정된 키로 dict 구성", "{'feld': feld, 'aktion': aktion, 'quelle': quelle, 'stand': stand}"],
+      "explanation": "모든 파생·보정·추정을 구조화된 기록으로 남긴다: '무슨 필드를, 어떻게(korrigieren/ableiten/…), 어떤 출처로, 언제 기준으로'. 나중에 '이 숫자 왜 이래?' 질문에 재현·설명할 수 있어야 신뢰가 생긴다(Nachvollziehbarkeit). 이 기록이 감사추적의 원자단위.",
+      "faq": [ { "q": "왜 로그를 구조화(dict)로?", "a": "자유서술은 검색·집계·자동화가 안 된다. {필드,처리,출처,기준일} 구조라야 '추정값만 모아 보기' 같은 후속 처리가 가능하다." } ]
+    },
+    {
+      "id": "l3",
+      "level": "심화",
+      "prompt": "데이터 계보(Lineage) 체인: 처리 단계 리스트 schritte(예: ['GENESIS','clean','aggregate','opendata'])를 ' → ' 로 이어 한 문자열로 반환하는 solve(schritte) 를 작성하라. 예: → 'GENESIS → clean → aggregate → opendata'.",
+      "starter": "def solve(schritte):\n    # ' → ' 로 연결\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['GENESIS', 'clean', 'aggregate', 'opendata'])", "expected": "'GENESIS → clean → aggregate → opendata'" },
+          { "call": "solve(['quelle'])", "expected": "'quelle'" }
+        ]
+      },
+      "hints": ["' → '.join(schritte)", "한 단계뿐이면 그대로 나옴"],
+      "explanation": "Lineage(계보)는 '이 데이터가 어디서 와서 무엇을 거쳤나'를 보여준다: 원천(GENESIS) → 정제 → 집계 → 공개. 문제가 생기면 어느 단계에서 깨졌는지 역추적할 수 있고, 재현할 때 이 체인을 그대로 재실행한다. 데이터 거버넌스의 지도.",
+      "faq": [ { "q": "실무 lineage 도구는?", "a": "dbt 의 DAG, OpenLineage, Marquez 등이 단계·의존성을 자동 기록한다. 여기선 개념(체인)만. 핵심은 '출처→변환→산출'을 추적 가능하게 남기는 것." } ]
+    },
+    {
+      "id": "l4",
+      "level": "심화",
+      "prompt": "버전 비교(추가·삭제): 이전 id 리스트 alt 와 새 id 리스트 neu 로 {'added': 새로 생긴 id(정렬), 'removed': 사라진 id(정렬)} 를 반환하는 solve(alt, neu) 를 작성하라. 예: alt ['01','02','03'], neu ['02','03','04'] → {'added':['04'],'removed':['01']}.",
+      "starter": "def solve(alt, neu):\n    # 집합 차로 added/removed\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['01', '02', '03'], ['02', '03', '04'])", "expected": "{'added': ['04'], 'removed': ['01']}" },
+          { "call": "solve(['01'], ['01'])", "expected": "{'added': [], 'removed': []}" }
+        ]
+      },
+      "hints": ["added = set(neu) - set(alt)", "removed = set(alt) - set(neu)", "각각 sorted 리스트로"],
+      "explanation": "데이터셋이 갱신될 때 '무엇이 추가·삭제됐나'를 기록하면, 변화를 추적·설명할 수 있다(버전 관리). 구역 신설·폐지, 데이터셋 개편이 여기 잡힌다. 값 변경(l5)과 함께 보면 완전한 버전 diff 가 된다.",
+      "faq": [ { "q": "왜 정렬해서 반환?", "a": "재현성(l1) — set 순회는 순서가 비결정적이라, 정렬해야 재실행 시 같은 diff 가 나온다." } ]
+    },
+    {
+      "id": "l5",
+      "level": "현업",
+      "prompt": "버전 비교(값 변경): 이전·새 스냅샷 dict alt, neu(id→값)에서 양쪽에 다 있으면서 값이 바뀐 id 를 오름차순 리스트로 반환하는 solve(alt, neu) 를 작성하라. 예: alt {'01':100,'02':200}, neu {'01':100,'02':250} → ['02'].",
+      "starter": "def solve(alt, neu):\n    # 공통 id 중 값이 다른 것(정렬)\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve({'01': 100, '02': 200}, {'01': 100, '02': 250})", "expected": "['02']" },
+          { "call": "solve({'01': 100}, {'01': 100})", "expected": "[]" }
+        ]
+      },
+      "hints": ["공통 키: k in alt and k in neu", "값이 다른 것: alt[k] != neu[k]", "sorted 리스트로"],
+      "explanation": "정정(Korrektur)이 왔을 때 '어느 구역 값이 바뀌었나'를 잡는다. 원천에서 수정이 내려오면(verlinkt nicht gespiegelt), 무엇이 왜 바뀌었는지 기록해 다운스트림·보고에 반영한다. l4(추가/삭제) + l5(값 변경) = 완전한 감사용 버전 diff.",
+      "faq": [ { "q": "값 변경을 어떻게 다루나?", "a": "정정이면 새 값 반영 + 결정로그(l2)에 '출처 정정, 기준일' 기록. 원인 불명이면 zurückfragen. 조용히 덮어쓰지 않는다." } ]
+    },
+    {
+      "id": "l6",
+      "level": "현업",
+      "prompt": "파생값 표시(kennzeichnen): 레코드 리스트 records(각 {'id','wert','geschaetzt':bool})에서 각 값에 신뢰 표시를 붙여 [{'id','wert','kennzeichen'}] 를 반환하는 solve(records) 를 작성하라. geschaetzt=True → 'geschätzt', False → 'gesichert'. 입력 순서 유지.",
+      "starter": "def solve(records):\n    # geschaetzt 여부로 kennzeichen 부여\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'id': '01', 'wert': 100, 'geschaetzt': False}, {'id': '02', 'wert': 200, 'geschaetzt': True}])", "expected": "[{'id': '01', 'wert': 100, 'kennzeichen': 'gesichert'}, {'id': '02', 'wert': 200, 'kennzeichen': 'geschätzt'}]" }
+        ]
+      },
+      "hints": ["각 레코드마다 새 dict 구성", "kennzeichen = 'geschätzt' if r['geschaetzt'] else 'gesichert'", "리스트 컴프리헨션으로 순서 유지"],
+      "explanation": "투명성의 마지막 단계 — 확정값(gesichert)과 추정값(geschätzt)을 섞지 않고 각 값에 신뢰 표시를 붙인다. 면접 원칙 그대로: '거짓 확신이 아니라 데이터 품질에 대한 개방성으로 신뢰를 얻는다.' 추정값은 반드시 kennzeichnen 해서 이용자가 구분할 수 있게.",
+      "faq": [ { "q": "표시만 하면 되나?", "a": "표시 + 분리 제시 + 방법 문서화가 세트다. 대시보드면 배지·각주로, 표면 별도 컬럼으로. gesicherte KPI 와 vorläufige 를 시각적으로도 구분한다." } ]
+    }
+  ]
+}
