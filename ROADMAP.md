@@ -224,4 +224,30 @@ node server.js          # → http://localhost:3000
 
 ---
 
-> 한 문단 요약: 7월은 5h/day 집중으로 트레이너 기초+신규 4세트(윈도우·집합연산·정제·탐지)를 인터리빙으로 끝내고, 매 실패를 내장 복습 시스템 + `_PROGRESS_LOG.md`에 남기며 일요일마다 리뷰한다. 8/1부터는 강도 절벽을 받아들여 평일 ~90분 + 주말로 줄이고, 실제 업무를 깊은 학습 블록으로 삼아 시나리오를 완주하고 PL-300을 시작한다. 9–12월은 유지 모드 — 현업 깊이·시나리오·자격증, Fabric은 2027로 유보. 목표는 어려운 SQL 퍼즐이 아니라 **방어가능·투명·재현가능한 공공 데이터 작업** — 면접이 이미 테스트한 korrigieren/ableiten/zurückfragen/kennzeichnen 판단이다.
+## 8. 데이터 엔지니어 트랙 (실제 면접 제안 기반)
+
+분석가 트랙(1–7장)에 더해, 이 직무의 **Maschinenraum(엔진룸)** — 파이프라인·표준·검증·자동화 — 를 병행한다. 두 개의 **실제 면접 제안**이 앵커다:
+- **제안 ① 검증 파이프라인**: 오픈데이터 239개를 발행 전 검증(9개 R-* 규칙, ortsbezirk_name 불일치·합계행 00 중복, 7 FEHLER). Leitprinzip: *veröffentlicht wird nur, was die Prüfung besteht*.
+- **제안 ② Lagebild v2.8 대시보드**: 26 구역 실시간 KPI를 '구역 vs Stadt-Durchschnitt'로 (opendata.cloud.wiesbaden.de·UBA·Tankerkönig·GENESIS 등 실데이터).
+
+엔지니어 역량 사다리 — 이 트레이너 세트 × 기존 커리큘럼(`~/Developer/wiesbaden-vorbereitung`):
+
+| 역량 | 트레이너 세트(브라우저 실행·채점) | 보완(기존 실제 자료) |
+|---|---|---|
+| 독일 데이터표준·숫자 파싱 | `python-de-standards` ✅ | DATENSTANDARDS_REGELN.md |
+| 이름/ID 정합성·참조테이블 | `wiesbaden-ortsbezirke-referenz` ✅ | opendata-pipeline/02_audit (referenz·alias) |
+| 검증 게이트(WAP) | `wiesbaden-szenario-validierung` ✅ | validierung_pipeline.py (R-* 규칙, 239 감사) |
+| Lagebild KPI(구역 vs 시평균) | `wiesbaden-lagebild-kpi` ✅ · `wiesbaden-viz` | Lagebild v2.8 대시보드 |
+| 데이터품질 SQL | `wiesbaden-pg-stats` · `pg-setops-audit` | sql-정복 kap08 |
+| 윈도우·집계·추세 | `pg-window-functions` · `lagebild-kpi` | sql-정복 kap06 |
+| 공간(PostGIS) | SQLite Geo(실행) + `reference/geodaten-postgis-real.md` | kap09_postgis_REFERENCE |
+| GENESIS·성형스키마(OLAP) | 백로그 `wiesbaden-pg-star-schema` | GENESIS ffcsv · kap12 |
+| API 인제스트·재시도·자동화 | 백로그 `python-api-ingest` | request.py(GENESIS) · profi_05(retry) |
+
+**원칙**: 이 트레이너는 기존 방대한 커리큘럼(SQL 13장·Python 3주·ETL 파이프라인)을 **브라우저 즉시 실행·채점 + 간격반복**으로 보완한다 — 중복이 아니라 "손에 붙이는" 층. 두 트랙의 수렴점은 **Prüfroutinen(검증을 스프레드시트가 아닌 자동화로)** = 이 직무의 핵심 differentiator.
+
+**엔지니어 트랙 배치**: P1(7월)에 `python-de-standards`·`ortsbezirke-referenz`로 표준·정합성 손에 익히고, `szenario-validierung`으로 WAP 게이트 사고를 굳힌다. P2(8월) 입사 후엔 기존 `opendata-pipeline`(make audit)을 직접 돌려 트레이너 개념을 실제 239개 감사에 연결한다.
+
+---
+
+> 한 문단 요약: 7월은 5h/day 집중으로 트레이너 기초+신규 세트(윈도우·집합연산·정제·탐지·독일표준·이름정합성·검증파이프라인·Lagebild KPI)를 인터리빙으로 끝내고, 매 실패를 내장 복습 시스템 + `_PROGRESS_LOG.md`에 남기며 일요일마다 리뷰한다. 8/1부터는 강도 절벽을 받아들여 평일 ~90분 + 주말로 줄이고, 실제 업무를 깊은 학습 블록으로 삼아 시나리오를 완주하고 PL-300을 시작한다. 9–12월은 유지 모드 — 현업 깊이·시나리오·자격증, Fabric은 2027로 유보. 목표는 어려운 SQL 퍼즐이 아니라 **방어가능·투명·재현가능한 공공 데이터 작업** — 면접이 이미 테스트한 korrigieren/ableiten/zurückfragen/kennzeichnen 판단이다.

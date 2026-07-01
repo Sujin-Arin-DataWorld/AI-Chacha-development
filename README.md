@@ -57,13 +57,17 @@ problems/
   sql/       ecommerce-analyst, wiesbaden-statistik, wiesbaden-geo(공간)
   postgres/  wiesbaden-pg-analytics(Tier1), wiesbaden-pg-stats(Tier2),
              wiesbaden-pg-window-functions(윈도우), wiesbaden-pg-setops-audit(집합·정합성),
+             wiesbaden-lagebild-kpi(Lagebild KPI·구역vs시평균),
              wiesbaden-szenario-waerme, wiesbaden-szenario-opendata   # 시나리오
   python/    python-data-basics, wiesbaden-statistik, wiesbaden-viz(시각화),
              python-data-cleaning(정제), python-data-quality-detection(품질탐지),
-             wiesbaden-szenario-bevoelkerung, wiesbaden-szenario-hitze  # 시나리오
+             python-de-standards(독일표준·파싱), wiesbaden-ortsbezirke-referenz(이름/ID),
+             wiesbaden-szenario-bevoelkerung, wiesbaden-szenario-hitze,
+             wiesbaden-szenario-validierung(검증 파이프라인 WAP)  # 시나리오
   r/         wiesbaden-r(base R), wiesbaden-szenario-sozialindex        # 시나리오
   # 시나리오 세트 = 실제 Amt 업무를 ①~⑥ 다단계로 재현(서사는 source, 단계는 prompt ①②③…)
-reference/   tier3-explain-indexe.md, tier4-postgis-advanced.md  # 비채점 면접 학습지
+reference/   tier3-explain-indexe.md, tier4-postgis-advanced.md,
+             geodaten-postgis-real.md  # 비채점 면접 학습지
 prompts/generate-problemset.md   # 생성 엔진(루브릭+계약)
 schema/problemset.schema.json    # 문제세트 JSON 스키마
 ```
