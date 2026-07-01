@@ -60,6 +60,7 @@ problems/
   postgres/  wiesbaden-pg-analytics(Tier1), wiesbaden-pg-stats(Tier2),
              wiesbaden-pg-window-functions(윈도우), wiesbaden-pg-setops-audit(집합·정합성),
              wiesbaden-lagebild-kpi(Lagebild KPI), wiesbaden-pg-star-schema(OLAP·차원모델),
+             wiesbaden-pg-recursive(재귀·그래프), wiesbaden-pg-jsonb(JSONB), wiesbaden-pg-window-advanced(윈도우심화),
              wiesbaden-szenario-waerme, wiesbaden-szenario-opendata   # 시나리오
   python/    python-data-basics, wiesbaden-statistik, wiesbaden-viz(시각화),
              python-data-cleaning(정제), python-data-quality-detection(품질탐지),
@@ -75,9 +76,11 @@ problems/
   # 시나리오 세트 = 실제 Amt 업무를 ①~⑥ 다단계로 재현(서사는 source, 단계는 prompt ①②③…)
 reference/   tier3-explain-indexe.md, tier4-postgis-advanced.md, geodaten-postgis-real.md,
              quality-gate-pandera-dbt.md, statistik-literacy.md, powerbi-pl300-start.md,
-             amt-kontext-tools.md, ci-scheduling.md  # 비채점 학습지
+             amt-kontext-tools.md, ci-scheduling.md, job-ready-rubric.md  # 비채점 학습지
 projects/postgis-ortsbezirke/    # 실제 Postgres+PostGIS 미니 프로젝트(브라우저 밖, 검증됨)
 projects/opendata-quality-gate/  # 실제 pandera 검증 게이트 + GitHub Actions CI(green 검증)
+projects/postgres-advanced/      # 실 Postgres: 성능(EXPLAIN)·트랜잭션/동시성·PL/pgSQL·RLS·파티션·MatView
+projects/capstone-wiesbaden/     # end-to-end: 원데이터→검증→Geodaten 대시보드→3대상 산출물
 projects/powerbi-lagebild/       # Power BI 빌드 재료(DAX·M·스타스키마·CSV, 기대값 검증)
 prompts/generate-problemset.md   # 생성 엔진(루브릭+계약)
 schema/problemset.schema.json    # 문제세트 JSON 스키마

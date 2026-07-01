@@ -35,14 +35,21 @@ NACHHER: Bitmap Index Scan on idx_mw_ob  (Index Cond: ortsbezirk_id = 7)   cost�
 ### 06 Materialized View — 리포팅 성능
 집계를 물리 저장, 원본 변경 후 `REFRESH MATERIALIZED VIEW CONCURRENTLY`(고유인덱스 전제)로 잠금 없이 갱신(1050→2050).
 
+### 07 트랜잭션·동시성 (2세션 실증) ⭐
+`07_concurrency.sql`(원자성·SAVEPOINT·부분 롤백) + `./07_concurrency_demo.sh`(진짜 2세션):
+```
+① Lock-Wait : A가 id=1 을 2초 잠금 → B의 UPDATE 는 1.63s 대기 후 성공
+② Deadlock  : A(1→2)·B(2→1) 반대 순서 → ERROR: deadlock detected (Postgres가 탐지, 한 세션 중단)
+```
+→ MVCC·잠금·격리·`SELECT FOR UPDATE`·데드락을 **실제로** 본다.
+
 ## 트레이너와의 관계 (역할 분담)
 | | 어디서 | 왜 |
 |---|---|---|
 | **분석 쿼리 SQL**(윈도우·CTE·OLAP·집합) | 브라우저 트레이너(6 PG 세트) | 결과집합 채점으로 반복 |
 | **DB 엔지니어링**(성능·DDL·트랜잭션·PL/pgSQL·RLS·파티션·MatView) | **이 프로젝트(실 Postgres)** | 채점 불가 + 실 플랜 필요 |
 
-## 더 나아가려면 (실무 DBA)
+## 더 나아가려면 (실무 DBA — 실서버·고부하)
 - `EXPLAIN (ANALYZE, BUFFERS)` 로 I/O·캐시, 조인전략(hash/merge/nested loop), 통계(`pg_stats`)
-- 트랜잭션 격리수준·잠금·MVCC·`SELECT FOR UPDATE`·advisory lock (동시성)
-- `VACUUM`/`ANALYZE`·`pg_stat_*` 모니터링·백업/복구·복제·커넥션 풀
-- GIN/GiST/BRIN 인덱스, 커버링·표현식 인덱스, jsonb 인덱싱
+- `VACUUM`/`ANALYZE`·`pg_stat_*` 모니터링·백업/복구·복제(streaming)·커넥션 풀(PgBouncer)
+- 격리수준(SERIALIZABLE) 실패·재시도, advisory lock, 파티션+병렬쿼리 튜닝

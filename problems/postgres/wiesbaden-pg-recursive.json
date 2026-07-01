@@ -1,0 +1,77 @@
+{
+  "id": "wiesbaden-pg-recursive",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE)",
+  "source": "Jin 큐레이션 — WITH RECURSIVE: 조직도 계층 전개(레벨·경로·서브트리) + 유향 그래프 도달성·최소 홉. 임의 깊이 트리, 전이폐쇄, 사이클 가드. 엔진 PGlite(진짜 PostgreSQL).",
+  "seed_sql": "CREATE TABLE org (id int, name text, chef_id int); INSERT INTO org VALUES (1,'Amtsleitung',NULL),(2,'Statistik',1),(3,'Geodaten',1),(4,'Analyse',2),(5,'Pipeline',2),(6,'Kartografie',3),(7,'GIS',6); CREATE TABLE wege (von text, nach text); INSERT INTO wege VALUES ('A','B'),('B','C'),('A','D'),('D','C'),('C','E');",
+  "schema_note": "org(id, name, chef_id)  — 자기참조 계층(chef_id→org.id, 루트는 NULL)\nwege(von, nach)  — 유향 그래프(도달성/경로용)\n엔진 PostgreSQL(PGlite). WITH RECURSIVE 지원.",
+  "problems": [
+    {
+      "id": "r1",
+      "level": "심화",
+      "prompt": "계층 레벨: org 를 루트(chef_id IS NULL)부터 재귀 전개해 각 노드의 레벨(ebene, 루트=1)을 구하라. 컬럼: id, name, ebene. id 오름차순.",
+      "starter": "WITH RECURSIVE t AS (\n  SELECT id, name, chef_id, 1 AS ebene FROM org WHERE chef_id IS NULL\n  UNION ALL\n  SELECT o.id, o.name, o.chef_id, t.ebene + 1\n  FROM org o JOIN t ON o.chef_id = t.id\n)\nSELECT id, name, ebene FROM t ORDER BY id;",
+      "solution_sql": "WITH RECURSIVE t AS (SELECT id, name, chef_id, 1 AS ebene FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.name, o.chef_id, t.ebene + 1 FROM org o JOIN t ON o.chef_id = t.id) SELECT id, name, ebene FROM t ORDER BY id;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["앵커(비재귀): 루트 = WHERE chef_id IS NULL, ebene=1", "재귀항: 자식을 부모(t)에 JOIN, ebene = 부모+1", "UNION ALL 로 앵커+재귀 결합"],
+      "explanation": "WITH RECURSIVE 는 앵커(시작행) + 재귀항(직전 결과에 조인)으로 임의 깊이 트리를 전개한다. 조직도·분류(COICOP)·BOM 같은 계층에 필수. 레벨은 재귀 깊이 = 깊이만큼 부모+1.",
+      "faq": [ { "q": "무한 재귀 위험은?", "a": "트리(사이클 없음)면 안전. 그래프(사이클 가능)면 방문 배열이나 홉 상한(r6)으로 가드해야 한다." } ]
+    },
+    {
+      "id": "r2",
+      "level": "심화",
+      "prompt": "경로 문자열: 각 노드까지 루트부터의 경로를 '>' 로 이어 만들어라. 컬럼: name, pfad(예: 'Amtsleitung > Statistik > Analyse'). pfad 오름차순.",
+      "starter": "WITH RECURSIVE t AS (\n  SELECT id, name, chef_id, name::text AS pfad FROM org WHERE chef_id IS NULL\n  UNION ALL\n  SELECT o.id, o.name, o.chef_id, t.pfad || ' > ' || o.name\n  FROM org o JOIN t ON o.chef_id = t.id\n)\nSELECT name, pfad FROM t ORDER BY pfad;",
+      "solution_sql": "WITH RECURSIVE t AS (SELECT id, name, chef_id, name::text AS pfad FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.name, o.chef_id, t.pfad || ' > ' || o.name FROM org o JOIN t ON o.chef_id = t.id) SELECT name, pfad FROM t ORDER BY pfad;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["앵커 pfad = name(::text 캐스팅)", "재귀에서 pfad || ' > ' || 자식이름 으로 경로 누적", "정렬은 pfad 로"],
+      "explanation": "재귀에서 문자열을 누적하면 breadcrumb 경로가 나온다. UI 의 '위치 표시'나 계층 리포트에 그대로 쓴다. 앵커에서 ::text 로 타입을 고정해야 재귀항과 타입이 맞는다.",
+      "faq": [ { "q": "왜 ::text 캐스팅?", "a": "앵커의 name 타입과 재귀항의 연결결과 타입이 정확히 같아야 UNION 이 된다. text 로 명시해 타입 불일치를 막는다." } ]
+    },
+    {
+      "id": "r3",
+      "level": "심화",
+      "prompt": "서브트리: 'Statistik'(id=2) 아래의 모든 하위 노드(자신 포함)의 name 을 구하라. 컬럼: name. name 오름차순.",
+      "starter": "WITH RECURSIVE t AS (\n  SELECT id, name FROM org WHERE id = 2\n  UNION ALL\n  SELECT o.id, o.name FROM org o JOIN t ON o.chef_id = t.id\n)\nSELECT name FROM t ORDER BY name;",
+      "solution_sql": "WITH RECURSIVE t AS (SELECT id, name FROM org WHERE id = 2 UNION ALL SELECT o.id, o.name FROM org o JOIN t ON o.chef_id = t.id) SELECT name FROM t ORDER BY name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["앵커 = 시작 노드(id=2)", "재귀 = 그 자식들을 계속 따라 내려감", "결과에 시작 노드도 포함됨"],
+      "explanation": "특정 노드의 하위 전체(서브트리)를 뽑는 전형 — '이 부서 산하 전원', '이 카테고리 하위 품목'. 앵커를 루트가 아니라 원하는 노드로 두는 게 포인트.",
+      "faq": [ { "q": "조상(위쪽)을 구하려면?", "a": "재귀 조인을 뒤집는다: JOIN org o ON t.chef_id = o.id (자식→부모로 올라감). 앵커는 시작 노드." } ]
+    },
+    {
+      "id": "r4",
+      "level": "현업",
+      "prompt": "레벨별 노드 수: 계층을 전개해 각 레벨(ebene)에 노드가 몇 개인지 구하라. 컬럼: ebene, anzahl. ebene 오름차순.",
+      "starter": "WITH RECURSIVE t AS (\n  SELECT id, chef_id, 1 AS ebene FROM org WHERE chef_id IS NULL\n  UNION ALL\n  SELECT o.id, o.chef_id, t.ebene + 1 FROM org o JOIN t ON o.chef_id = t.id\n)\nSELECT ebene, COUNT(*) AS anzahl FROM t GROUP BY ebene ORDER BY ebene;",
+      "solution_sql": "WITH RECURSIVE t AS (SELECT id, chef_id, 1 AS ebene FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.chef_id, t.ebene + 1 FROM org o JOIN t ON o.chef_id = t.id) SELECT ebene, COUNT(*) AS anzahl FROM t GROUP BY ebene ORDER BY ebene;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["재귀로 각 노드의 ebene 를 구한 뒤", "GROUP BY ebene 로 레벨별 집계", "COUNT(*)"],
+      "explanation": "재귀 결과에 일반 집계를 얹는다 — 재귀 CTE 도 그냥 결과집합이라 GROUP BY 가 붙는다. '조직 깊이별 규모', '분류 계층별 항목 수' 같은 구조 통계.",
+      "faq": [ { "q": "가장 깊은 레벨은?", "a": "SELECT MAX(ebene) FROM t. 트리의 높이. 여기선 GIS(id=7)가 ebene 4 로 최심." } ]
+    },
+    {
+      "id": "r5",
+      "level": "현업",
+      "prompt": "그래프 도달성: wege(유향 간선)에서 'A' 로부터 도달 가능한 모든 노드를 구하라(전이폐쇄). 컬럼: nach. nach 오름차순. (사이클 안전하게 UNION 사용)",
+      "starter": "WITH RECURSIVE r AS (\n  SELECT nach FROM wege WHERE von = 'A'\n  UNION\n  SELECT w.nach FROM wege w JOIN r ON w.von = r.nach\n)\nSELECT nach FROM r ORDER BY nach;",
+      "solution_sql": "WITH RECURSIVE r AS (SELECT nach FROM wege WHERE von = 'A' UNION SELECT w.nach FROM wege w JOIN r ON w.von = r.nach) SELECT nach FROM r ORDER BY nach;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["앵커: A 에서 직접 가는 노드", "재귀: 지금까지 도달한 노드(r.nach)에서 또 나가는 간선", "UNION(ALL 아님)으로 중복·사이클 무한루프 방지"],
+      "explanation": "그래프의 전이폐쇄(reachability) — 'A 에서 갈 수 있는 모든 곳'. UNION 은 이미 본 노드를 제거해 사이클이 있어도 멈춘다(UNION ALL 이면 무한). 네트워크·의존성·경로 분석의 기본.",
+      "faq": [ { "q": "UNION vs UNION ALL 이 왜 중요?", "a": "그래프에 사이클(A→B→A)이 있으면 UNION ALL 은 영원히 돈다. UNION 은 중복 노드를 제거해 자연히 종료한다." } ]
+    },
+    {
+      "id": "r6",
+      "level": "현업",
+      "prompt": "최소 홉수: 'A' 에서 각 도달 노드까지의 최소 간선 수(홉)를 구하라. 컬럼: nach, min_hops. nach 오름차순. (홉 상한 10으로 사이클 가드)",
+      "starter": "WITH RECURSIVE r AS (\n  SELECT nach, 1 AS hops FROM wege WHERE von = 'A'\n  UNION ALL\n  SELECT w.nach, r.hops + 1 FROM wege w JOIN r ON w.von = r.nach WHERE r.hops < 10\n)\nSELECT nach, MIN(hops) AS min_hops FROM r GROUP BY nach ORDER BY nach;",
+      "solution_sql": "WITH RECURSIVE r AS (SELECT nach, 1 AS hops FROM wege WHERE von = 'A' UNION ALL SELECT w.nach, r.hops + 1 FROM wege w JOIN r ON w.von = r.nach WHERE r.hops < 10) SELECT nach, MIN(hops) AS min_hops FROM r GROUP BY nach ORDER BY nach;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["앵커 hops=1, 재귀 hops+1", "여러 경로로 같은 노드에 닿으니 GROUP BY nach + MIN(hops)", "WHERE hops<10 으로 사이클 폭주 방지(UNION ALL 이라 필요)"],
+      "explanation": "가중치 없는 그래프의 최단 경로(홉 수) = BFS 를 재귀로. 여러 경로 중 MIN 을 취한다(C 는 A→B→C, A→D→C 둘 다 2홉). UNION ALL + 홉 상한으로 모든 경로를 세되 폭주는 막는다. 지연·배송·의존 깊이 분석에.",
+      "faq": [ { "q": "가중치(거리) 최단경로는?", "a": "hops 대신 거리 합을 누적하고 MIN. 다만 음수 없는 경우. 복잡하면 그래프 확장(pgRouting)이나 앱단 알고리즘을 쓴다." } ]
+    }
+  ]
+}

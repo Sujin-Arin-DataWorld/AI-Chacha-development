@@ -78,6 +78,27 @@
       "count": 6
     },
     {
+      "id": "wiesbaden-pg-recursive",
+      "lang": "postgres",
+      "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE)",
+      "file": "postgres/wiesbaden-pg-recursive.json",
+      "count": 6
+    },
+    {
+      "id": "wiesbaden-pg-jsonb",
+      "lang": "postgres",
+      "title": "PostgreSQL 고급 ⑧ JSONB · 반정형 데이터",
+      "file": "postgres/wiesbaden-pg-jsonb.json",
+      "count": 6
+    },
+    {
+      "id": "wiesbaden-pg-window-advanced",
+      "lang": "postgres",
+      "title": "PostgreSQL 고급 ⑨ 윈도우 심화 · FILTER·프레임·NTILE",
+      "file": "postgres/wiesbaden-pg-window-advanced.json",
+      "count": 6
+    },
+    {
       "id": "python-data-cleaning",
       "lang": "python",
       "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션",

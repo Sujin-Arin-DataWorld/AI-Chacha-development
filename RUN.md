@@ -60,6 +60,14 @@ make postgis      # (선택) PostGIS 변형: createdb postgis_demo 후
 - 대시보드는 `python3 -m http.server` 로 열어 `projects/capstone-wiesbaden/out/dashboard.html` 접속(또는 파일 직접 열기).
 - "실무 바로 투입" 기준은 `reference/job-ready-rubric.md`.
 
+## ⑥ 고급 SQL·DB 엔지니어링 (실 PostgreSQL) ⭐
+```bash
+export PATH="$(brew --prefix postgresql@16)/bin:$PATH"
+cd projects/postgres-advanced
+createdb dbadv && make all       # 성능(EXPLAIN)·재귀·트리거·RLS·파티션·MatView
+make concurrency                 # 2세션 동시성(데드락·잠금대기) 실증
+```
+
 ## 읽는 것 (실행 아님)
 - **ROADMAP.md** — 7월→12월 학습 시간축 · **THEMEN.md** — 15 테마 지도(우선순위)
 - **reference/** — 비채점 학습지 8종(EXPLAIN·PostGIS·pandera/dbt·통계·PL-300·Amt맥락·CI 등)
