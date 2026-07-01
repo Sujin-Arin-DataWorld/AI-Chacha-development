@@ -148,6 +148,13 @@
       "count": 6
     },
     {
+      "id": "wiesbaden-r-statistik",
+      "lang": "r",
+      "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R)",
+      "file": "r/wiesbaden-r-statistik.json",
+      "count": 6
+    },
+    {
       "id": "wiesbaden-szenario-validierung",
       "lang": "python",
       "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish)",
