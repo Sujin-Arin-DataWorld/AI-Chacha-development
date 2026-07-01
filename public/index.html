@@ -21,13 +21,15 @@
 </head>
 <body>
   <header id="topbar">
-    <div class="brand">🧪 <strong>Übung macht den Meister</strong></div>
+    <div class="brand" id="brand-home" role="button" tabindex="0" aria-label="홈으로">🧪 <strong>Übung macht den Meister</strong></div>
     <div class="tagline">기초 → 심화 → 현업 · 브라우저에서 바로 실행·채점</div>
+    <button id="theme-toggle" class="theme-toggle" aria-label="주간/야간 모드 전환"></button>
     <div class="gen-hint" title="새 문제 세트는 Claude Code에게 JD/주제를 주면 생성됩니다">＋ 새 세트는 Claude Code로 생성</div>
   </header>
 
   <div id="layout">
     <aside id="sidebar">
+      <div id="meisterweg-mini"></div>
       <div id="review-bar"></div>
       <div class="sb-section-title">문제 세트</div>
       <div id="sets" class="sets"></div>

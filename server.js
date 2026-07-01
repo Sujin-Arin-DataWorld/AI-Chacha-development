@@ -48,6 +48,35 @@ function serveSet(res, id) {
   }
 }
 
+// 정답류 필드(prompt/solution_sql/hints/grader/faq/explanation/starter) 없이
+// 레벨 집계만 반환하는 진행 대시보드용 인덱스.
+function serveIndex(res) {
+  let manifest;
+  try {
+    manifest = readJson(path.join(PROBLEMS, 'manifest.json'));
+  } catch (e) {
+    return send(res, 500, JSON.stringify({ error: 'manifest 읽기 실패' }), TYPES['.json']);
+  }
+  const totals = { 기초: 0, 심화: 0, 현업: 0, all: 0 };
+  const sets = (manifest.sets || []).map((s) => {
+    let problems = [];
+    try {
+      const file = path.resolve(PROBLEMS, s.file);
+      if (!file.startsWith(path.resolve(PROBLEMS) + path.sep)) throw new Error('invalid path');
+      const data = readJson(file);
+      problems = (data.problems || []).map((p) => ({ id: p.id, level: p.level }));
+    } catch (e) {
+      problems = []; // 세트 파일 읽기 실패 시 이 세트만 스킵(전체 500 내지 않음)
+    }
+    problems.forEach((p) => {
+      if (Object.prototype.hasOwnProperty.call(totals, p.level)) totals[p.level] += 1;
+      totals.all += 1;
+    });
+    return { id: s.id, lang: s.lang, title: s.title, count: problems.length, problems };
+  });
+  send(res, 200, JSON.stringify({ totals, sets }), TYPES['.json']);
+}
+
 function serveStatic(res, pathname) {
   const rel = pathname === '/' ? '/index.html' : pathname;
   const file = path.resolve(PUBLIC, '.' + rel);
@@ -73,6 +102,9 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/api/set/')) {
     return serveSet(res, p.slice('/api/set/'.length));
+  }
+  if (p === '/api/index') {
+    return serveIndex(res);
   }
   if (p.startsWith('/api/')) {
     return send(res, 404, JSON.stringify({ error: 'unknown api' }), TYPES['.json']);

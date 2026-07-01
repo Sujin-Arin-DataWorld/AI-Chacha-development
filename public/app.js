@@ -9,6 +9,7 @@
 
   const state = {
     manifest: null,
+    index: null, // /api/index 결과(레벨 집계, 정답류 필드 없음)
     set: null, // 현재 문제세트(JSON)
     setId: null,
     pIndex: -1, // 현재 문제 인덱스
@@ -18,6 +19,7 @@
     setCache: {}, // id -> 세트 JSON (복습 큐가 여러 세트를 끌어오기 위함)
     listGen: 0, // #problem-list 렌더 세대 토큰(비동기 복습큐 스테일 렌더 방지)
     reviewOnly: false, // '복습 대상만 보기' 필터: 현재 세트에서 due 문제만 표시
+    home: false, // 현재 #problem-view 가 Meisterweg 홈 대시보드인지
   };
 
   // ---- 유틸 ----
@@ -30,6 +32,40 @@
       .replaceAll('"', '&quot;');
   }
   const keyOf = (p) => `${state.setId}::${p.id}`;
+
+  // ---- 테마(주간/야간) ----
+  const THEME_KEY = 'pst-theme';
+  function initialTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'day' || saved === 'night') return saved;
+    } catch (e) {
+      /* localStorage 불가 */
+    }
+    const prefersLight =
+      window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    return prefersLight ? 'day' : 'night';
+  }
+  function applyTheme(mode) {
+    document.documentElement.dataset.theme = mode === 'day' ? 'day' : '';
+    const btn = $('theme-toggle');
+    if (btn) btn.textContent = mode === 'day' ? '☾ 야간' : '☀ 주간';
+    if (state.cm) state.cm.setOption('theme', mode === 'day' ? 'default' : 'material-darker');
+    try {
+      localStorage.setItem(THEME_KEY, mode);
+    } catch (e) {
+      /* localStorage 불가 */
+    }
+    state.theme = mode;
+  }
+  function initTheme() {
+    applyTheme(initialTheme());
+    const btn = $('theme-toggle');
+    if (btn)
+      btn.addEventListener('click', () => {
+        applyTheme(state.theme === 'day' ? 'night' : 'day');
+      });
+  }
 
   // ---- 세트 캐시 (복습 큐가 여러 세트의 문제를 끌어오기 위함) ----
   async function fetchSet(id) {
@@ -64,6 +100,158 @@
   function refreshProgressUI() {
     renderReviewBar();
     if (state.set) renderProblemList();
+    renderMeisterwegMini();
+    if (state.home) renderHome();
+  }
+
+  // ---- Meisterweg 진행뷰 (레벨별 집계) ----
+  // key = "setId::problemId" → 해당 문제의 level("기초"/"심화"/"현업")을 state.index 에서 찾는다.
+  // manifest에서 사라진 세트의 키는 못 찾으므로 null(자동 제외).
+  function levelOfKey(key) {
+    if (!state.index || !state.index.sets) return null;
+    const i = key.indexOf('::');
+    if (i < 0) return null;
+    const sid = key.slice(0, i);
+    const pid = key.slice(i + 2);
+    const set = state.index.sets.find((s) => s.id === sid);
+    if (!set) return null;
+    const p = (set.problems || []).find((x) => x.id === pid);
+    return p ? p.level : null;
+  }
+
+  function progressByLevel() {
+    const solved = { 기초: 0, 심화: 0, 현업: 0 };
+    Progress.solvedKeys().forEach((k) => {
+      const lvl = levelOfKey(k);
+      if (lvl && Object.prototype.hasOwnProperty.call(solved, lvl)) solved[lvl] += 1;
+    });
+    const totals = (state.index && state.index.totals) || { 기초: 0, 심화: 0, 현업: 0, all: 0 };
+    return { solved, totals };
+  }
+
+  function renderMeisterwegMini() {
+    const el = $('meisterweg-mini');
+    if (!el) return;
+    if (!state.index) {
+      // 폴백: index 로드 실패 시 manifest count 합 대비 전체 solved 만 표시
+      const totalCount = ((state.manifest && state.manifest.sets) || []).reduce(
+        (sum, s) => sum + (s.count || 0),
+        0
+      );
+      const solvedCount = Progress.solvedKeys().length;
+      el.innerHTML = `<div class="mw-mini-head"><span>Meisterweg</span><strong>${solvedCount} / ${totalCount}</strong></div>`;
+      el.onclick = renderHome;
+      return;
+    }
+    const { solved, totals } = progressByLevel();
+    const pct = totals.all ? Math.round((Object.values(solved).reduce((a, b) => a + b, 0) / totals.all) * 100) : 0;
+    const rows = [
+      { lvl: '기초', color: 'var(--l1)' },
+      { lvl: '심화', color: 'var(--l2)' },
+      { lvl: '현업', color: 'var(--l3)' },
+    ]
+      .map(({ lvl, color }) => {
+        const t = totals[lvl] || 0;
+        const s = solved[lvl] || 0;
+        const w = t ? Math.round((s / t) * 100) : 0;
+        return `
+      <div class="mw-mini-row">
+        <span class="mw-mini-label">${lvl}</span>
+        <span class="mw-mini-track"><span class="mw-mini-fill" style="width:${w}%;background:${color}"></span></span>
+      </div>`;
+      })
+      .join('');
+    el.innerHTML = `
+      <div class="mw-mini-head"><span>Meisterweg</span><strong>${pct}%</strong></div>
+      <div class="mw-mini-bars">${rows}</div>`;
+    el.onclick = renderHome;
+  }
+
+  function renderHome() {
+    state.home = true;
+    state.pIndex = -1;
+    $('sets')
+      .querySelectorAll('.set-btn')
+      .forEach((b) => b.classList.remove('active'));
+    $('set-info').innerHTML = '';
+
+    const st = Progress.stats();
+    const { solved, totals } = progressByLevel();
+    const solvedTotal = Object.values(solved).reduce((a, b) => a + b, 0);
+    const allTotal = totals.all || 0;
+    const overallPct = allTotal ? Math.round((solvedTotal / allTotal) * 100) : 0;
+    const ftRate = st.attempted ? Math.round((st.firstTryPass / st.attempted) * 100) : 0;
+
+    const levelDefs = [
+      { lvl: '기초', de: 'Lehrling', sub: '견습 · 기초', color: 'var(--l1)' },
+      { lvl: '심화', de: 'Geselle', sub: '직인 · 심화', color: 'var(--l2)' },
+      { lvl: '현업', de: 'Meister', sub: '장인 · 현업', color: 'var(--l3)' },
+    ];
+    const levelRows = levelDefs
+      .map(({ lvl, de, sub, color }) => {
+        const t = totals[lvl] || 0;
+        const s = solved[lvl] || 0;
+        const w = t ? Math.round((s / t) * 100) : 0;
+        return `
+      <div class="mw-level-row">
+        <div class="mw-level-top">
+          <div class="mw-level-name">
+            <span class="mw-level-dot" style="background:${color}"></span>
+            <span>
+              <div class="mw-level-title">${escapeHtml(de)}</div>
+              <div class="mw-level-sub">${escapeHtml(sub)}</div>
+            </span>
+          </div>
+          <div class="mw-level-count">${s} / ${t}</div>
+        </div>
+        <div class="mw-level-track"><span class="mw-level-fill" style="width:${w}%;background:${color}"></span></div>
+      </div>`;
+      })
+      .join('');
+
+    // 다음 단계까지 남은 문제 수: 아직 100% 미만인 첫 레벨을 기준으로 안내
+    const nextLevel = levelDefs.find(({ lvl }) => (solved[lvl] || 0) < (totals[lvl] || 0));
+    const remain = nextLevel ? (totals[nextLevel.lvl] || 0) - (solved[nextLevel.lvl] || 0) : 0;
+    const nudgeMsg = nextLevel
+      ? (st.due
+          ? `오늘 복습 ${st.due}건을 먼저 처리하고, ${escapeHtml(nextLevel.de)}(${escapeHtml(nextLevel.lvl)}) 단계까지 ${remain}문제 남았습니다.`
+          : `오늘 복습 없음. ${escapeHtml(nextLevel.de)}(${escapeHtml(nextLevel.lvl)}) 단계까지 ${remain}문제 남았습니다.`)
+      : `오늘 복습 ${st.due}건. 모든 레벨을 완료했습니다 — 복습으로 실력을 유지하세요.`;
+
+    $('problem-view').innerHTML = `
+      <div class="mw-home">
+        <div class="mw-header">
+          <div>
+            <h1>Meisterweg · 통계청 분석가 마스터리</h1>
+            <div class="mw-sub">${allTotal}문제 중 ${solvedTotal} 완료</div>
+          </div>
+          <div class="mw-header-right"><span class="mw-pct">${overallPct}%</span></div>
+        </div>
+        <div class="mw-progress-track"><span class="mw-progress-fill" style="width:${overallPct}%"></span></div>
+
+        <div class="mw-metrics">
+          <div class="mw-metric">
+            <div class="mw-metric-val">${st.due}</div>
+            <div class="mw-metric-label">오늘 복습</div>
+          </div>
+          <div class="mw-metric">
+            <div class="mw-metric-val">${st.attempted}</div>
+            <div class="mw-metric-label">시도</div>
+          </div>
+          <div class="mw-metric">
+            <div class="mw-metric-val">${ftRate}%</div>
+            <div class="mw-metric-label">첫시도 통과율</div>
+          </div>
+          <div class="mw-metric">
+            <div class="mw-metric-val">${st.archived}</div>
+            <div class="mw-metric-label">마스터(졸업)</div>
+          </div>
+        </div>
+
+        <div class="mw-levels">${levelRows}</div>
+
+        <div class="mw-nudge">🧭 오늘의 한 걸음 — ${nudgeMsg}</div>
+      </div>`;
   }
 
   // 모든 세트에 걸친 due(복습 예정) 문제를 모아 보여주고, 클릭 시 해당 세트·문제로 점프.
@@ -132,6 +320,15 @@
   }
 
   // ---- 초기 로드 ----
+  async function loadIndex() {
+    try {
+      const r = await fetch('/api/index');
+      state.index = await r.json();
+    } catch (e) {
+      state.index = null; // 폴백: renderMeisterwegMini/renderHome 이 manifest count 로 대체
+    }
+  }
+
   async function loadManifest() {
     try {
       const r = await fetch('/api/manifest');
@@ -139,6 +336,9 @@
       Progress.setKnownSets((state.manifest.sets || []).map((s) => s.id));
       renderSets();
       renderReviewBar(); // manifest 반영해 뱃지(known-sets 필터) 갱신
+      await loadIndex();
+      renderMeisterwegMini();
+      renderHome(); // 첫 화면은 Meisterweg 홈
     } catch (e) {
       $('sets').innerHTML = `<div class="muted">manifest 로드 실패: ${escapeHtml(e.message || e)}</div>`;
     }
@@ -165,7 +365,7 @@
   }
 
   async function selectSet(id) {
-    if (state.setId === id && state.set) return;
+    if (state.setId === id && state.set && !state.home) return;
     state.listGen++; // 진행 중인 복습큐 렌더를 무효화
     $('sets')
       .querySelectorAll('.set-btn')
@@ -262,6 +462,7 @@
   }
 
   function renderProblemView() {
+    state.home = false;
     const s = state.set;
     const p = s.problems[state.pIndex];
     const lang = s.lang;
@@ -310,7 +511,7 @@
       lang === 'sql' ? 'text/x-sql' : lang === 'postgres' ? 'text/x-pgsql' : lang === 'r' ? 'r' : 'python';
     state.cm = CodeMirror.fromTextArea($('editor'), {
       mode,
-      theme: 'material-darker',
+      theme: document.documentElement.dataset.theme === 'day' ? 'default' : 'material-darker',
       lineNumbers: true,
       indentUnit: lang === 'python' ? 4 : 2,
       tabSize: lang === 'python' ? 4 : 2,
@@ -478,6 +679,17 @@
   }
 
   state.solved = new Set(Progress.solvedKeys()); // 새로고침 후에도 통과 표시 복원
+  initTheme();
+  const brandHome = $('brand-home');
+  if (brandHome) {
+    brandHome.addEventListener('click', renderHome);
+    brandHome.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        renderHome();
+      }
+    });
+  }
   renderReviewBar();
   loadManifest();
 })();
