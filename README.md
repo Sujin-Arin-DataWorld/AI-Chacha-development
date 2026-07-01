@@ -76,6 +76,7 @@ reference/   tier3-explain-indexe.md, tier4-postgis-advanced.md, geodaten-postgi
              amt-kontext-tools.md, ci-scheduling.md  # 비채점 학습지
 projects/postgis-ortsbezirke/    # 실제 Postgres+PostGIS 미니 프로젝트(브라우저 밖, 검증됨)
 projects/opendata-quality-gate/  # 실제 pandera 검증 게이트 + GitHub Actions CI(green 검증)
+projects/powerbi-lagebild/       # Power BI 빌드 재료(DAX·M·스타스키마·CSV, 기대값 검증)
 prompts/generate-problemset.md   # 생성 엔진(루브릭+계약)
 schema/problemset.schema.json    # 문제세트 JSON 스키마
 ```

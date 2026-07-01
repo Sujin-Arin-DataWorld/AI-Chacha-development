@@ -1,0 +1,28 @@
+// Power BI DAX 측정값 — Lagebild KPI (fakt_bevoelkerung + dim_ortsbezirk + dim_zeit)
+// Power BI Desktop 에서 각 측정값을 새로 만들어 아래 식을 붙여넣기.
+// SQL 대응: 트레이너 wiesbaden-lagebild-kpi / pg-window-functions 와 동일 개념.
+
+// 기본 집계 (SQL: SUM)
+Einwohner = SUM ( fakt_bevoelkerung[einwohner] )
+
+// 도시 평균 — 구역 필터를 제거해 4개 구역 평균 (SQL: AVG() OVER ())
+Ø Einwohner (Stadt) = AVERAGEX ( ALL ( dim_ortsbezirk ), [Einwohner] )
+
+// 구역 vs 시평균 (Lagebild 시그니처, SQL: wert - AVG() OVER ())
+vs Stadt-Ø = [Einwohner] - [Ø Einwohner (Stadt)]
+
+// 전년값 (SQL: LAG)
+Einwohner Vorjahr =
+VAR j = SELECTEDVALUE ( dim_zeit[jahr] )
+RETURN
+    CALCULATE ( [Einwohner], FILTER ( ALL ( dim_zeit ), dim_zeit[jahr] = j - 1 ) )
+
+// 전년 대비 % (SQL: (wert - LAG)/LAG * 100)
+YoY % = DIVIDE ( [Einwohner] - [Einwohner Vorjahr], [Einwohner Vorjahr] ) * 100
+
+// 도시 내 점유율 % (SQL: wert / SUM() OVER (PARTITION BY jahr) * 100)
+Anteil an Stadt % =
+DIVIDE ( [Einwohner], CALCULATE ( [Einwohner], ALL ( dim_ortsbezirk ) ) ) * 100
+
+// 인구 순위 (SQL: RANK() OVER (ORDER BY einwohner DESC))
+Rang nach Einwohner = RANKX ( ALL ( dim_ortsbezirk ), [Einwohner],, DESC )
