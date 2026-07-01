@@ -17,6 +17,7 @@
     solved: new Set(), // "setId::problemId"
     setCache: {}, // id -> 세트 JSON (복습 큐가 여러 세트를 끌어오기 위함)
     listGen: 0, // #problem-list 렌더 세대 토큰(비동기 복습큐 스테일 렌더 방지)
+    reviewOnly: false, // '복습 대상만 보기' 필터: 현재 세트에서 due 문제만 표시
   };
 
   // ---- 유틸 ----
@@ -48,9 +49,16 @@
       <button id="review-open" class="review-badge ${st.due ? 'has-due' : ''}" ${st.due ? '' : 'disabled'}>
         📋 오늘 복습 <strong>${st.due}</strong>
       </button>
-      <div class="review-stats">시도 ${st.attempted} · 첫시도 ${ftRate}% · 졸업 ${st.archived}</div>`;
+      <div class="review-stats">시도 ${st.attempted} · 첫시도 ${ftRate}% · 졸업 ${st.archived}</div>
+      <label class="review-filter"><input type="checkbox" id="review-only" ${state.reviewOnly ? 'checked' : ''}/> 이 세트에서 복습만 보기</label>`;
     const btn = $('review-open');
     if (btn) btn.addEventListener('click', openReviewQueue);
+    const chk = $('review-only');
+    if (chk)
+      chk.addEventListener('change', () => {
+        state.reviewOnly = chk.checked;
+        if (state.set) renderProblemList();
+      });
   }
 
   function refreshProgressUI() {
@@ -194,12 +202,19 @@
 
   function renderProblemList() {
     const problems = state.set.problems || [];
+    const base = problems
+      .map((p, i) => ({ p, i }))
+      .filter((x) => !state.reviewOnly || Progress.isDue(`${state.setId}::${x.p.id}`));
     const groups = LEVEL_ORDER.map((lvl) => ({
       lvl,
-      items: problems
-        .map((p, i) => ({ p, i }))
-        .filter((x) => x.p.level === lvl),
+      items: base.filter((x) => x.p.level === lvl),
     })).filter((g) => g.items.length);
+
+    if (state.reviewOnly && !base.length) {
+      $('problem-list').innerHTML =
+        '<div class="muted">이 세트에 오늘 복습할 문제가 없습니다.</div>';
+      return;
+    }
 
     $('problem-list').innerHTML = groups
       .map(

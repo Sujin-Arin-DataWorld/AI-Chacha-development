@@ -260,6 +260,13 @@ details.help-box .help-body { padding: 4px 0 10px; line-height: 1.65; }
 .review-badge.has-due:hover { background: #2a2412; }
 .review-badge:disabled { opacity: 0.75; }
 .review-stats { font-size: 11px; color: var(--muted); margin-top: 5px; padding: 0 2px; }
+.review-filter {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11.5px; color: var(--muted);
+  margin-top: 7px; padding: 0 2px; cursor: pointer;
+  user-select: none;
+}
+.review-filter input { cursor: pointer; margin: 0; }
 
 .review-head {
   display: flex; align-items: center; justify-content: space-between;
