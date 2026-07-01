@@ -8,7 +8,7 @@
     {
       "id": "a1",
       "level": "기초",
-      "prompt": "지수 백오프 지연: 기본지연 base 초와 최대 재시도수 max_retries 로, 각 재시도 전 대기시간을 [base·2^0, base·2^1, …] 리스트로 반환하는 solve(base, max_retries) 를 작성하라. 예: solve(1, 4) → [1, 2, 4, 8].",
+      "prompt": "지수 백오프 지연: 기본지연 base 초와 최대 재시도수 max_retries 로, 각 재시도 전 대기시간을 [base·2^0, base·2^1, …] 리스트로 반환하는 solve(base, max_retries) 를 작성하라.",
       "starter": "def solve(base, max_retries):\n    # base * 2^i, i=0..max_retries-1\n    ...",
       "grader": {
         "type": "io_cases",
@@ -26,7 +26,7 @@
     {
       "id": "a2",
       "level": "기초",
-      "prompt": "재시도 성공 판정: 시도 결과 리스트 results(True=성공/False=실패)와 최대 시도수 max_attempts 로, 처음 성공한 시도 번호(1-based)를 반환하라. max_attempts 안에 성공이 없으면 None. 예: solve([False, False, True], 5) → 3.",
+      "prompt": "재시도 성공 판정: 시도 결과 리스트 results(True=성공/False=실패)와 최대 시도수 max_attempts 로, 처음 성공한 시도 번호(1-based)를 반환하라. max_attempts 안에 성공이 없으면 None.",
       "starter": "def solve(results, max_attempts):\n    # max_attempts 안에서 첫 True 의 1-based 인덱스, 없으면 None\n    ...",
       "grader": {
         "type": "io_cases",
@@ -45,7 +45,7 @@
     {
       "id": "a3",
       "level": "심화",
-      "prompt": "중복 제거(최신 우선): 레코드 리스트 records(각 {'id':…, 'v':…})에서 같은 id 는 마지막 것만 남기고, id 오름차순 리스트로 반환하는 solve(records) 를 작성하라. 예: [{'id':1,'v':'a'},{'id':2,'v':'b'},{'id':1,'v':'c'}] → [{'id':1,'v':'c'},{'id':2,'v':'b'}].",
+      "prompt": "중복 제거(최신 우선): 레코드 리스트 records(각 {'id':…, 'v':…})에서 같은 id 는 마지막 것만 남기고, id 오름차순 리스트로 반환하는 solve(records) 를 작성하라.",
       "starter": "def solve(records):\n    # 같은 id 는 마지막 값으로 덮어쓰고, id 정렬\n    ...",
       "grader": {
         "type": "io_cases",
@@ -79,7 +79,7 @@
     {
       "id": "a5",
       "level": "현업",
-      "prompt": "방어적 응답 파싱: API 응답 dict resp 에서 레코드 리스트를 안전하게 꺼내는 solve(resp) 를 작성하라. 정상 구조는 resp['result']['results'] 이지만, 키 누락·None 이면 빈 리스트를 반환한다(터지지 않게). 예: {'result':{'results':[1,2]}}→[1,2], {}→[], {'result':None}→[].",
+      "prompt": "방어적 응답 파싱: API 응답 dict resp 에서 레코드 리스트를 안전하게 꺼내는 solve(resp) 를 작성하라. 정상 구조는 resp['result']['results'] 이지만, 키 누락·None(예: {} 나 {'result': None} 같은 이상 응답)이면 빈 리스트를 반환한다(터지지 않게).",
       "starter": "def solve(resp):\n    # resp['result']['results'] 를 안전하게, 없으면 []\n    ...",
       "grader": {
         "type": "io_cases",
@@ -98,7 +98,7 @@
     {
       "id": "a6",
       "level": "현업",
-      "prompt": "페이지네이션 병합 + 중복 제거: 페이지 리스트 pages(각 페이지는 레코드 리스트, 레코드는 {'id':…})가 주어질 때, 모든 페이지를 합치고 id 중복은 최신(뒤 페이지) 우선으로 제거해 id 오름차순 리스트로 반환하는 solve(pages) 를 작성하라. 예: [[{'id':1},{'id':2}],[{'id':2},{'id':3}]] → [{'id':1},{'id':2},{'id':3}].",
+      "prompt": "페이지네이션 병합 + 중복 제거: 페이지 리스트 pages(각 페이지는 레코드 리스트, 레코드는 {'id':…})가 주어질 때, 모든 페이지를 합치고 id 중복은 최신(뒤 페이지) 우선으로 제거해 id 오름차순 리스트로 반환하는 solve(pages) 를 작성하라.",
       "starter": "def solve(pages):\n    # 모든 페이지 평탄화 → id dedup(최신 우선) → id 정렬\n    ...",
       "grader": {
         "type": "io_cases",

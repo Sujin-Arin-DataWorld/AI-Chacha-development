@@ -8,7 +8,7 @@
     {
       "id": "r1",
       "level": "기초",
-      "prompt": "전년比 변화율: 연도별 값 벡터 werte 에서 각 해의 전년 대비 변화율(%)을 소수1자리 벡터로 반환하는 solve <- function(werte) 를 작성하라. 예: solve(c(100,110,121)) → c(10, 10).",
+      "prompt": "전년比 변화율: 연도별 값 벡터 werte 에서 각 해의 전년 대비 변화율(%)을 소수1자리 벡터로 반환하는 solve <- function(werte) 를 작성하라. 길이 n 입력이면 결과 길이는 n-1.",
       "starter": "solve <- function(werte) {\n  # diff / head(werte, -1) * 100, 소수1자리\n  round(diff(werte) / head(werte, -1) * 100, 1)\n}",
       "grader": {
         "type": "io_cases",
@@ -25,7 +25,7 @@
     {
       "id": "r2",
       "level": "기초",
-      "prompt": "중앙값: 숫자 벡터 werte 의 중앙값(median)을 반환하는 solve <- function(werte) 를 작성하라. 예: solve(c(1,2,3,4,5)) → 3.",
+      "prompt": "중앙값: 숫자 벡터 werte 의 중앙값(median)을 반환하는 solve <- function(werte) 를 작성하라. 원소 개수가 짝수면 가운데 두 값의 평균이다.",
       "starter": "solve <- function(werte) {\n  median(werte)\n}",
       "grader": {
         "type": "io_cases",
@@ -42,7 +42,7 @@
     {
       "id": "r3",
       "level": "심화",
-      "prompt": "상관계수: 두 수치 벡터 x, y 의 피어슨 상관계수를 소수3자리로 반환하는 solve <- function(x, y) 를 작성하라. 예: solve(c(1,2,3,4), c(2,4,6,8)) → 1.",
+      "prompt": "상관계수: 두 수치 벡터 x, y 의 피어슨 상관계수를 소수3자리로 반환하는 solve <- function(x, y) 를 작성하라.",
       "starter": "solve <- function(x, y) {\n  round(cor(x, y), 3)\n}",
       "grader": {
         "type": "io_cases",
@@ -59,7 +59,7 @@
     {
       "id": "r4",
       "level": "심화",
-      "prompt": "선형회귀 계수: x, y 에 선형회귀를 적합해 (절편, 기울기)를 소수2자리 수치 벡터로 반환하는 solve <- function(x, y) 를 작성하라(이름 없이). 예: solve(c(1,2,3,4), c(2,4,6,8)) → c(0, 2).",
+      "prompt": "선형회귀 계수: x, y 에 선형회귀를 적합해 (절편, 기울기) 순서의 소수2자리 수치 벡터로 반환하는 solve <- function(x, y) 를 작성하라(이름 없이).",
       "starter": "solve <- function(x, y) {\n  # lm(y ~ x) 계수 -> 이름 제거, 소수2자리\n  as.numeric(round(coef(lm(y ~ x)), 2))\n}",
       "grader": {
         "type": "io_cases",
@@ -76,7 +76,7 @@
     {
       "id": "r5",
       "level": "현업",
-      "prompt": "그룹별 평균: 값 벡터 werte 와 그룹 벡터 gruppe 로 그룹별 평균을 (그룹명 알파벳순) 수치 벡터로 반환하는 solve <- function(werte, gruppe) 를 작성하라(이름 없이). 예: solve(c(10,20,30,40), c('A','A','B','B')) → c(15, 35).",
+      "prompt": "그룹별 평균: 값 벡터 werte 와 그룹 벡터 gruppe 로 그룹별 평균을 (그룹명 알파벳순) 수치 벡터로 반환하는 solve <- function(werte, gruppe) 를 작성하라(이름 없이).",
       "starter": "solve <- function(werte, gruppe) {\n  # tapply(werte, gruppe, mean) -> 이름 제거\n  as.numeric(tapply(werte, gruppe, mean))\n}",
       "grader": {
         "type": "io_cases",
@@ -93,7 +93,7 @@
     {
       "id": "r6",
       "level": "현업",
-      "prompt": "선형 추계(예측): 연도 벡터 jahre 와 값 벡터 werte 에 회귀를 적합해 목표연도 ziel 의 값을 소수1자리로 예측하는 solve <- function(jahre, werte, ziel) 를 작성하라. 예: solve(c(2020,2021,2022), c(100,110,120), 2025) → 150.",
+      "prompt": "선형 추계(예측): 연도 벡터 jahre 와 값 벡터 werte 에 회귀를 적합해 목표연도 ziel 의 값을 소수1자리로 예측하는 solve <- function(jahre, werte, ziel) 를 작성하라.",
       "starter": "solve <- function(jahre, werte, ziel) {\n  m <- lm(werte ~ jahre)\n  round(as.numeric(predict(m, newdata = data.frame(jahre = ziel))), 1)\n}",
       "grader": {
         "type": "io_cases",

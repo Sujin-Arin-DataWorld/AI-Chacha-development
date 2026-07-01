@@ -8,7 +8,7 @@
     {
       "id": "c1",
       "level": "기초",
-      "prompt": "독일식 소수 문자열 리스트 werte 를 float 리스트로 변환하되, 빈 문자열('')과 None 은 결측으로 보고 결과에서 빼라(드롭). 예: ['12,5', '', '3,0', None] → [12.5, 3.0].",
+      "prompt": "독일식 소수 문자열 리스트 werte 를 float 리스트로 변환하되, 빈 문자열('')과 None 은 결측으로 보고 결과에서 빼라(드롭). 콤마는 소수점이다(예: '12,5' 는 12.5). 반환은 float 리스트. (테스트용 변수: werte)",
       "starter": "def solve(werte):\n    # ''/None 은 드롭, '12,5'->12.5\n    ...",
       "grader": {
         "type": "io_cases",
@@ -29,7 +29,7 @@
     {
       "id": "c2",
       "level": "기초",
-      "prompt": "구역명 문자열 리스트 namen 을 정제하라: 앞뒤 공백을 제거하고 각 단어 첫 글자만 대문자(Title Case)로 통일해 리스트로 반환. 예: ['  Mitte ', 'BIEBRICH ', ' dotzheim'] → ['Mitte', 'Biebrich', 'Dotzheim'].",
+      "prompt": "구역명 문자열 리스트 namen 을 정제하라: 앞뒤 공백을 제거하고 각 단어 첫 글자만 대문자(Title Case)로 통일해 리스트로 반환. (테스트용 변수: namen)",
       "starter": "def solve(namen):\n    # strip + title case\n    ...",
       "grader": {
         "type": "io_cases",
@@ -49,7 +49,7 @@
     {
       "id": "c3",
       "level": "심화",
-      "prompt": "중앙값 임퓨테이션: DataFrame df(컬럼 anzahl, 일부 NaN)에서 결측을 그 컬럼의 중앙값(median)으로 채우고, 채운 결과를 정수 리스트로 반환하라. 예: anzahl=[10, NaN, 20, 30, NaN] → 중앙값 20 → [10, 20, 20, 30, 20].",
+      "prompt": "중앙값 임퓨테이션: DataFrame df(컬럼 anzahl, 일부 NaN)에서 결측을 그 컬럼의 중앙값(median)으로 채우고, 채운 결과를 정수 리스트로 반환하라. (테스트용 변수: df)",
       "starter": "def solve(df):\n    # anzahl 의 median 으로 NaN 채우고 int 리스트로\n    ...",
       "grader": {
         "type": "io_cases",
@@ -68,7 +68,7 @@
     {
       "id": "c4",
       "level": "심화",
-      "prompt": "키 결측은 드롭, 값 결측은 보존: DataFrame df(컬럼 ob_id, wert)에서 ob_id(키)가 결측(NaN)인 행만 제거하고, 살아남은 행의 ob_id 를 오름차순 정수 리스트로 반환하라(wert 결측은 건드리지 않는다). 예: ob_id=[1, NaN, 3] → [1, 3].",
+      "prompt": "키 결측은 드롭, 값 결측은 보존: DataFrame df(컬럼 ob_id, wert)에서 ob_id(키)가 결측(NaN)인 행만 제거하고, 살아남은 행의 ob_id 를 오름차순 정수 리스트로 반환하라(wert 결측은 건드리지 않는다). (테스트용 변수: df)",
       "starter": "def solve(df):\n    # ob_id 가 NaN 인 행만 드롭, 남은 ob_id 를 정렬 리스트로\n    ...",
       "grader": {
         "type": "io_cases",
@@ -107,7 +107,7 @@
     {
       "id": "c6",
       "level": "현업",
-      "prompt": "그룹별 평균 임퓨테이션: DataFrame df(컬럼 bezirk, anzahl)에서 결측 anzahl 을 '같은 bezirk 의 평균'으로 채우고, 입력 순서를 유지한 정수 리스트로 반환하라. 예: bezirk=['M','M','M','B','B'], anzahl=[100,NaN,200,50,NaN] → [100,150,200,50,50].",
+      "prompt": "그룹별 평균 임퓨테이션: DataFrame df(컬럼 bezirk, anzahl)에서 결측 anzahl 을 '같은 bezirk 의 평균'으로 채우고, 입력 순서를 유지한 정수 리스트로 반환하라. (테스트용 변수: df)",
       "starter": "def solve(df):\n    # bezirk 별 평균으로 그 그룹의 NaN 을 채우고, 순서 유지 int 리스트\n    ...",
       "grader": {
         "type": "io_cases",

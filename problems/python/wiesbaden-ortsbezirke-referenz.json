@@ -67,7 +67,7 @@
     {
       "id": "o4",
       "level": "심화",
-      "prompt": "이름/ID 불일치 탐지(R-OB-NAME): 각 {'ortsbezirk_id': id, 'ortsbezirk_name': 이름} 리스트 rows 와 참조 referenz(id→공식명)가 주어질 때, 행의 이름이 공식명과 다른(깨진) id 를 오름차순 리스트로 반환하는 solve(rows, referenz) 를 작성하라. 예: id '06' 이름 'Hollerborn' 인데 공식은 'Rheingauviertel/Hollerborn' → 불일치.",
+      "prompt": "이름/ID 불일치 탐지(R-OB-NAME): 각 {'ortsbezirk_id': id, 'ortsbezirk_name': 이름} 리스트 rows 와 참조 referenz(id→공식명)가 주어질 때, 행의 이름이 공식명과 다른(깨진) id 를 오름차순 리스트로 반환하는 solve(rows, referenz) 를 작성하라. 비교는 이름 문자열을 있는 그대로(referenz[id] 와 정확히 일치하는지) 본다.",
       "starter": "def solve(rows, referenz):\n    # row 이름 != referenz[id] 인 id 모으기(정렬)\n    ...",
       "grader": {
         "type": "io_cases",
@@ -86,7 +86,7 @@
     {
       "id": "o5",
       "level": "현업",
-      "prompt": "합계행 중복 탐지(R-OB-GES / Dublettenprüfung): ortsbezirk_id 컬럼(문자열 리스트) ids 에서 두 번 이상 나타나는 id 를 오름차순 리스트로 반환하는 solve(ids) 를 작성하라. 예: 공식 참조에 합계행 '00' 이 두 번 들어간 경우처럼. ['00','01','02','00','01'] → ['00','01'].",
+      "prompt": "합계행 중복 탐지(R-OB-GES / Dublettenprüfung): ortsbezirk_id 컬럼(문자열 리스트) ids 에서 두 번 이상 나타나는 id 를 오름차순 리스트로 반환하는 solve(ids) 를 작성하라. 예를 들어 공식 참조에 합계행 '00' 이 두 번 들어간 경우처럼, 중복으로 등장한 id 만 모은다(한 번만 나온 id 는 제외).",
       "starter": "def solve(ids):\n    # 2회 이상 등장하는 id 를 정렬해 반환\n    ...",
       "grader": {
         "type": "io_cases",

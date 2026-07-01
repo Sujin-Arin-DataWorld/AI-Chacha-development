@@ -25,7 +25,7 @@
     {
       "id": "v2",
       "level": "기초",
-      "prompt": "FK 무결성(Fremdschlüsselintegrität): 팩트의 키 리스트 fact_ids 와 참조테이블의 유효 키 리스트 valid_ids 로, 참조에 없는(고아) 키를 중복 없이 오름차순으로 반환하는 solve(fact_ids, valid_ids) 를 작성하라. 예: fact ['01','02','99'], valid ['01','02','03'] → ['99'].",
+      "prompt": "FK 무결성(Fremdschlüsselintegrität): 팩트의 키 리스트 fact_ids 와 참조테이블의 유효 키 리스트 valid_ids 로, valid_ids 에 없는(고아) fact 키를 중복 없이 오름차순 리스트로 반환하는 solve(fact_ids, valid_ids) 를 작성하라.",
       "starter": "def solve(fact_ids, valid_ids):\n    # valid 에 없는 fact 키(고아), 중복 제거·정렬\n    ...",
       "grader": {
         "type": "io_cases",
@@ -59,7 +59,7 @@
     {
       "id": "v4",
       "level": "심화",
-      "prompt": "비율 합 검증(Anteilsrechnung): 전체를 나눈 비율(%) 리스트 shares 가 100%로 합쳐지는지 검사해 {'summe': 합(소수1자리), 'ok': |합−100|<0.1} 를 반환하는 solve(shares) 를 작성하라. 예: [50.0, 30.0, 20.0] → {'summe': 100.0, 'ok': True}.",
+      "prompt": "비율 합 검증(Anteilsrechnung): 전체를 나눈 비율(%) 리스트 shares 가 100%로 합쳐지는지 검사해 {'summe': 합(소수1자리), 'ok': |합−100|<0.1} 를 반환하는 solve(shares) 를 작성하라.",
       "starter": "def solve(shares):\n    # 합을 소수1자리로, 100과의 차이가 0.1 미만이면 ok\n    ...",
       "grader": {
         "type": "io_cases",
@@ -76,7 +76,7 @@
     {
       "id": "v5",
       "level": "현업",
-      "prompt": "시계열 완전성(Zeitreihenkonsistenz): 존재하는 연도 리스트 present 와 기대 범위 start~end 로, 빠진 연도를 오름차순 리스트로 반환하는 solve(present, start, end) 를 작성하라. 예: present [2020,2022,2023], 2020~2023 → [2021].",
+      "prompt": "시계열 완전성(Zeitreihenkonsistenz): 존재하는 연도 리스트 present 와 기대 범위 start~end(양끝 포함)로, 기대 범위 중 present 에 빠진 연도를 오름차순 리스트로 반환하는 solve(present, start, end) 를 작성하라.",
       "starter": "def solve(present, start, end):\n    # start~end 중 present 에 없는 연도\n    ...",
       "grader": {
         "type": "io_cases",

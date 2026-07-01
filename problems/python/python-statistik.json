@@ -8,7 +8,7 @@
     {
       "id": "st1",
       "level": "기초",
-      "prompt": "연평균성장률(CAGR): 시작값 start 가 years 년 뒤 end 가 됐을 때 연평균성장률(%)을 소수2자리로 반환하는 solve(start, end, years) 를 작성하라. CAGR = ((end/start)^(1/years) − 1) × 100. 예: solve(100, 121, 2) → 10.0.",
+      "prompt": "연평균성장률(CAGR): 시작값 start 가 years 년 뒤 end 가 됐을 때 연평균성장률(%)을 소수2자리로 반환하는 solve(start, end, years) 를 작성하라. CAGR = ((end/start)^(1/years) − 1) × 100.",
       "starter": "def solve(start, end, years):\n    # ((end/start) ** (1/years) - 1) * 100, 소수2자리\n    ...",
       "grader": {
         "type": "io_cases",
@@ -26,7 +26,7 @@
     {
       "id": "st2",
       "level": "기초",
-      "prompt": "전년比 변화율(YoY): 연도별 값 리스트 werte 에서 각 해의 전년 대비 변화율(%)을 소수1자리 리스트로 반환하는 solve(werte) 를 작성하라(첫 해는 비교 대상이 없어 제외). 예: [100, 110, 121] → [10.0, 10.0].",
+      "prompt": "전년比 변화율(YoY): 연도별 값 리스트 werte 에서 각 해의 전년 대비 변화율(%)을 소수1자리 리스트로 반환하는 solve(werte) 를 작성하라(첫 해는 비교 대상이 없어 제외).",
       "starter": "def solve(werte):\n    # i=1..: (werte[i]-werte[i-1])/werte[i-1]*100, 소수1자리\n    ...",
       "grader": {
         "type": "io_cases",
@@ -44,7 +44,7 @@
     {
       "id": "st3",
       "level": "심화",
-      "prompt": "선형회귀(최소제곱): x 리스트 xs 와 y 리스트 ys 에 직선을 최소제곱으로 적합해 (기울기, 절편)을 각각 소수2자리 튜플로 반환하는 solve(xs, ys) 를 작성하라. 예: xs=[1,2,3,4], ys=[2,4,6,8] → (2.0, 0.0). (np.polyfit 사용 가능)",
+      "prompt": "선형회귀(최소제곱): x 리스트 xs 와 y 리스트 ys 에 직선을 최소제곱으로 적합해 (기울기, 절편)을 각각 소수2자리 튜플로 반환하는 solve(xs, ys) 를 작성하라. (np.polyfit 사용 가능)",
       "starter": "def solve(xs, ys):\n    # np.polyfit(xs, ys, 1) -> (기울기, 절편), 각 소수2자리 튜플\n    ...",
       "grader": {
         "type": "io_cases",
@@ -61,7 +61,7 @@
     {
       "id": "st4",
       "level": "심화",
-      "prompt": "선형 추계(예측): (연도, 값) 관측점 리스트 points 에 선형회귀를 적합해 목표연도 ziel_jahr 의 값을 소수1자리로 예측하는 solve(points, ziel_jahr) 를 작성하라. 예: [(2020,100),(2021,110),(2022,120)], 2025 → 150.0.",
+      "prompt": "선형 추계(예측): (연도, 값) 관측점 리스트 points 에 선형회귀를 적합해 목표연도 ziel_jahr 의 값을 소수1자리로 예측하는 solve(points, ziel_jahr) 를 작성하라.",
       "starter": "def solve(points, ziel_jahr):\n    # 연도=x, 값=y 로 회귀 -> ziel_jahr 에서 예측\n    ...",
       "grader": {
         "type": "io_cases",
@@ -78,7 +78,7 @@
     {
       "id": "st5",
       "level": "현업",
-      "prompt": "기하학적 인구추계(성장률법): 현재 인구 pop, 연 성장률 rate_pct(%), jahre 년 후의 인구를 정수로 반올림해 반환하는 solve(pop, rate_pct, jahre) 를 작성하라. 예: solve(300000, 1.0, 3) → 309090.",
+      "prompt": "기하학적 인구추계(성장률법): 현재 인구 pop, 연 성장률 rate_pct(%), jahre 년 후의 인구를 정수로 반올림해 반환하는 solve(pop, rate_pct, jahre) 를 작성하라.",
       "starter": "def solve(pop, rate_pct, jahre):\n    # pop * (1 + rate_pct/100) ** jahre, 반올림 정수\n    ...",
       "grader": {
         "type": "io_cases",
@@ -95,7 +95,7 @@
     {
       "id": "st6",
       "level": "현업",
-      "prompt": "상관계수(Pearson): 두 변수 xs, ys 의 피어슨 상관계수 r 을 소수3자리로 반환하는 solve(xs, ys) 를 작성하라. r ∈ [−1, 1]. 예: xs=[1,2,3,4], ys=[2,4,6,8] → 1.0. (np.corrcoef 사용 가능)",
+      "prompt": "상관계수(Pearson): 두 변수 xs, ys 의 피어슨 상관계수 r 을 소수3자리로 반환하는 solve(xs, ys) 를 작성하라. r ∈ [−1, 1]. (np.corrcoef 사용 가능)",
       "starter": "def solve(xs, ys):\n    # np.corrcoef(xs, ys)[0,1], 소수3자리\n    ...",
       "grader": {
         "type": "io_cases",

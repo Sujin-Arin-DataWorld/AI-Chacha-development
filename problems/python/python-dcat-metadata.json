@@ -24,7 +24,7 @@
     {
       "id": "d2",
       "level": "기초",
-      "prompt": "필수필드 검증: 메타 dict meta 와 필수 키 리스트 required 로, 빠졌거나 비어있는(None/'') 필수 키를 오름차순 리스트로 반환하는 solve(meta, required) 를 작성하라. 예: solve({'title':'X','license':''}, ['title','license','publisher']) → ['license','publisher'].",
+      "prompt": "필수필드 검증: 메타 dict meta 와 필수 키 리스트 required 로, 빠졌거나 비어있는(None/'') 필수 키를 오름차순 리스트로 반환하는 solve(meta, required) 를 작성하라. (테스트용 변수: meta, required)",
       "starter": "def solve(meta, required):\n    # required 중 없거나 빈 값인 키\n    ...",
       "grader": {
         "type": "io_cases",
@@ -41,7 +41,7 @@
     {
       "id": "d3",
       "level": "심화",
-      "prompt": "라이선스 검증: 라이선스 문자열 license 가 허용된 오픈 라이선스인지 True/False 로 반환하는 solve(license) 를 작성하라. 허용: 'CC BY 4.0','CC0 1.0','ODbL','dl-de/by-2-0'. 예: solve('CC BY 4.0') → True.",
+      "prompt": "라이선스 검증: 라이선스 문자열 license 가 허용된 오픈 라이선스인지 True/False 로 반환하는 solve(license) 를 작성하라. 허용: 'CC BY 4.0','CC0 1.0','ODbL','dl-de/by-2-0'. (테스트용 변수: license)",
       "starter": "def solve(license):\n    # 허용 오픈 라이선스 집합에 있으면 True\n    ...",
       "grader": {
         "type": "io_cases",
@@ -59,7 +59,7 @@
     {
       "id": "d4",
       "level": "심화",
-      "prompt": "배포(distribution) 목록: (형식, URL) 쌍 리스트 pairs 로 DCAT distribution dict 리스트 [{'format','accessURL'}] 를 반환하는 solve(pairs) 를 작성하라. 예: [('CSV','http://a/d.csv'),('JSON','http://a/d.json')] → [{'format':'CSV','accessURL':'http://a/d.csv'},{'format':'JSON','accessURL':'http://a/d.json'}].",
+      "prompt": "배포(distribution) 목록: (형식, URL) 쌍 리스트 pairs 로, 각 쌍을 {'format': 형식, 'accessURL': URL} dict 로 바꾼 DCAT distribution dict 리스트를 입력 순서대로 반환하는 solve(pairs) 를 작성하라. (테스트용 변수: pairs)",
       "starter": "def solve(pairs):\n    # 각 (형식,URL) -> {'format','accessURL'}\n    ...",
       "grader": {
         "type": "io_cases",
@@ -76,7 +76,7 @@
     {
       "id": "d5",
       "level": "현업",
-      "prompt": "최신성 검사(Aktualität): 갱신일 modified, 오늘 today(둘 다 'YYYY-MM-DD'), 최대 허용일수 max_age_days 로, 데이터가 낡았는지(경과일 > max_age_days) True/False 로 반환하는 solve(modified, today, max_age_days) 를 작성하라. 예: solve('2023-01-01','2026-01-01',365) → True.",
+      "prompt": "최신성 검사(Aktualität): 갱신일 modified, 오늘 today(둘 다 'YYYY-MM-DD'), 최대 허용일수 max_age_days 로, 데이터가 낡았는지(경과일 > max_age_days) True/False 로 반환하는 solve(modified, today, max_age_days) 를 작성하라. (테스트용 변수: modified, today, max_age_days)",
       "starter": "def solve(modified, today, max_age_days):\n    # 두 날짜의 경과일 > max_age_days ?\n    from datetime import date\n    ...",
       "grader": {
         "type": "io_cases",

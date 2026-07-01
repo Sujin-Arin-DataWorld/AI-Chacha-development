@@ -8,7 +8,7 @@
     {
       "id": "q1",
       "level": "기초",
-      "prompt": "범위 검증(Anteil): 백분율 값 리스트 werte 에서 유효 범위 [0, 100] 을 벗어난(음수이거나 100 초과) 값의 개수를 정수로 반환하라. 예: [12.5, -3, 105, 50] → 2.",
+      "prompt": "범위 검증(Anteil): 백분율 값 리스트 werte 에서 유효 범위 [0, 100] 을 벗어난(음수이거나 100 초과) 값의 개수를 정수로 반환하라. 경계값 0 과 100 은 유효(포함).",
       "starter": "def solve(werte):\n    # 0 미만 또는 100 초과인 값의 개수\n    ...",
       "grader": {
         "type": "io_cases",
@@ -28,7 +28,7 @@
     {
       "id": "q2",
       "level": "기초",
-      "prompt": "타입·형식 검증: 연도 문자열 리스트 jahre 에서 '유효한 연도'가 아닌 값만 입력 순서대로 리스트로 반환하라. 유효 = 4자리 숫자이고 1900~2100 범위. 예: ['2024','99','2025','abcd','2030'] → ['99','abcd'].",
+      "prompt": "타입·형식 검증: 연도 문자열 리스트 jahre 에서 '유효한 연도'가 아닌 값만 입력 순서대로 리스트로 반환하라. 유효 = 4자리 숫자이고 1900~2100 범위. 입력은 문자열 리스트다.",
       "starter": "def solve(jahre):\n    # 4자리 숫자 & 1900~2100 이 아닌 값만 모아 반환\n    ...",
       "grader": {
         "type": "io_cases",
@@ -48,7 +48,7 @@
     {
       "id": "q3",
       "level": "심화",
-      "prompt": "IQR 이상치 탐지: 숫자 리스트 werte 에서 IQR 규칙([Q1−1.5·IQR, Q3+1.5·IQR] 밖)에 걸리는 이상치 값을 오름차순 리스트로 반환하라. 예: [10,50,51,52,53,54,55,56,200] → [10.0, 200.0].",
+      "prompt": "IQR 이상치 탐지: 숫자 리스트 werte 에서 IQR 규칙([Q1−1.5·IQR, Q3+1.5·IQR] 밖)에 걸리는 이상치 값을 오름차순 리스트로 반환하라. 반환은 float 값들의 리스트.",
       "starter": "def solve(werte):\n    # Q1, Q3, IQR -> 경계 밖 값들을 오름차순으로\n    ...",
       "grader": {
         "type": "io_cases",
@@ -67,7 +67,7 @@
     {
       "id": "q4",
       "level": "심화",
-      "prompt": "z-score 이상치 탐지: 숫자 리스트 werte 에서 표준점수 |z| > 2 인 값을 오름차순 리스트로 반환하라(표본 표준편차 ddof=1). 표준편차가 0이면 빈 리스트. 예: [10,10,10,10,10,10,10,10,10,100] → [100.0].",
+      "prompt": "z-score 이상치 탐지: 숫자 리스트 werte 에서 표준점수 |z| > 2 인 값을 오름차순 리스트로 반환하라(표본 표준편차 ddof=1). 표준편차가 0이면 빈 리스트. 반환은 float 값들의 리스트.",
       "starter": "def solve(werte):\n    # z = (x - mean) / std, |z|>2 인 값들\n    ...",
       "grader": {
         "type": "io_cases",
@@ -87,7 +87,7 @@
     {
       "id": "q5",
       "level": "현업",
-      "prompt": "시계열 급변 탐지(Plausibilität): (jahr, wert) 쌍의 시계열 reihe 와 임계 schwelle(비율)가 주어질 때, 전년 대비 |변화율| 이 schwelle 를 초과하는 해(jahr)를 리스트로 반환하라. 예: [(2019,2600),(2020,3200),(2021,1900),(2022,3000)], 0.3 → [2021, 2022].",
+      "prompt": "시계열 급변 탐지(Plausibilität): (jahr, wert) 쌍의 시계열 reihe 와 임계 schwelle(비율)가 주어질 때, 전년 대비 |변화율| 이 schwelle 를 초과하는 해(jahr)를 리스트로 반환하라. 입력 reihe 는 (연도, 값) 튜플의 리스트, schwelle 는 비율(예: 0.3)이다. 반환은 해당 jahr 들의 리스트.",
       "starter": "def solve(reihe, schwelle):\n    # 전년 대비 |(cur-prev)/prev| > schwelle 인 jahr 모으기\n    ...",
       "grader": {
         "type": "io_cases",
@@ -106,7 +106,7 @@
     {
       "id": "q6",
       "level": "현업",
-      "prompt": "행합 정합성(Konsistenz): 각 원소가 {'benzin','diesel','hybrid','elektro','gesamt'} 딕셔너리인 리스트 zeilen 에서, 네 항목의 합이 gesamt 와 다른 행의 인덱스(0-based)를 리스트로 반환하라. 예: 두 번째 행 benzin 이 8900 으로 합이 안 맞으면 → [1].",
+      "prompt": "행합 정합성(Konsistenz): 각 원소가 {'benzin','diesel','hybrid','elektro','gesamt'} 딕셔너리인 리스트 zeilen 에서, 네 항목(benzin·diesel·hybrid·elektro)의 합이 gesamt 와 다른 행의 인덱스(0-based)를 오름차순 리스트로 반환하라. 반환은 인덱스 정수들의 리스트.",
       "starter": "def solve(zeilen):\n    # benzin+diesel+hybrid+elektro != gesamt 인 행 인덱스\n    ...",
       "grader": {
         "type": "io_cases",

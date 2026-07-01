@@ -8,7 +8,7 @@
     {
       "id": "l1",
       "level": "기초",
-      "prompt": "정규(canonical) 정렬로 재현성 확보: 레코드 리스트 records(각 {'id':…, …})를 id 오름차순으로 정렬해 반환하는 solve(records) 를 작성하라. 같은 데이터면 입력 순서와 무관하게 항상 같은 출력이 나오게. 예: [{'id':2,'v':'b'},{'id':1,'v':'a'}] → [{'id':1,'v':'a'},{'id':2,'v':'b'}].",
+      "prompt": "정규(canonical) 정렬로 재현성 확보: 레코드 리스트 records(각 {'id':…, …})를 id 오름차순으로 정렬해 반환하는 solve(records) 를 작성하라. 같은 데이터면 입력 순서와 무관하게 항상 같은 출력이 나오게.",
       "starter": "def solve(records):\n    # id 오름차순 정렬\n    ...",
       "grader": {
         "type": "io_cases",
@@ -41,7 +41,7 @@
     {
       "id": "l3",
       "level": "심화",
-      "prompt": "데이터 계보(Lineage) 체인: 처리 단계 리스트 schritte(예: ['GENESIS','clean','aggregate','opendata'])를 ' → ' 로 이어 한 문자열로 반환하는 solve(schritte) 를 작성하라. 예: → 'GENESIS → clean → aggregate → opendata'.",
+      "prompt": "데이터 계보(Lineage) 체인: 처리 단계 이름 리스트 schritte(순서대로)를 ' → ' 로 이어 한 문자열로 반환하는 solve(schritte) 를 작성하라.",
       "starter": "def solve(schritte):\n    # ' → ' 로 연결\n    ...",
       "grader": {
         "type": "io_cases",
@@ -58,7 +58,7 @@
     {
       "id": "l4",
       "level": "심화",
-      "prompt": "버전 비교(추가·삭제): 이전 id 리스트 alt 와 새 id 리스트 neu 로 {'added': 새로 생긴 id(정렬), 'removed': 사라진 id(정렬)} 를 반환하는 solve(alt, neu) 를 작성하라. 예: alt ['01','02','03'], neu ['02','03','04'] → {'added':['04'],'removed':['01']}.",
+      "prompt": "버전 비교(추가·삭제): 이전 id 리스트 alt 와 새 id 리스트 neu 로 {'added': 새로 생긴 id(정렬), 'removed': 사라진 id(정렬)} 를 반환하는 solve(alt, neu) 를 작성하라.",
       "starter": "def solve(alt, neu):\n    # 집합 차로 added/removed\n    ...",
       "grader": {
         "type": "io_cases",
@@ -75,7 +75,7 @@
     {
       "id": "l5",
       "level": "현업",
-      "prompt": "버전 비교(값 변경): 이전·새 스냅샷 dict alt, neu(id→값)에서 양쪽에 다 있으면서 값이 바뀐 id 를 오름차순 리스트로 반환하는 solve(alt, neu) 를 작성하라. 예: alt {'01':100,'02':200}, neu {'01':100,'02':250} → ['02'].",
+      "prompt": "버전 비교(값 변경): 이전·새 스냅샷 dict alt, neu(id→값)에서 양쪽에 다 있으면서 값이 바뀐 id 를 오름차순 리스트로 반환하는 solve(alt, neu) 를 작성하라.",
       "starter": "def solve(alt, neu):\n    # 공통 id 중 값이 다른 것(정렬)\n    ...",
       "grader": {
         "type": "io_cases",

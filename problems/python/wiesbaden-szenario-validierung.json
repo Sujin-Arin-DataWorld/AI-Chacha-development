@@ -29,7 +29,7 @@
     {
       "id": "p2",
       "level": "기초",
-      "prompt": "② 숫자 표준(R-NUM): 셀 문자열 리스트 cells 에서 천단위 점 표기(예 '1.234', '12.000')를 쓴 셀의 개수를 반환하는 solve(cells) 를 작성하라. 천단위 패턴 = '숫자 1~3자리.숫자 3자리'(소수 콤마 '9,6' 는 위반 아님). 예: ['1.234','9,6','12.000','5'] → 2.",
+      "prompt": "② 숫자 표준(R-NUM): 셀 문자열 리스트 cells 에서 천단위 점 표기(예 '1.234', '12.000')를 쓴 셀의 개수를 반환하는 solve(cells) 를 작성하라. 천단위 패턴 = '숫자 1~3자리.숫자 3자리'(소수 콤마 '9,6' 는 위반 아님).",
       "starter": "def solve(cells):\n    # '\\d{1,3}\\.\\d{3}' 패턴(천단위 점) 셀 개수\n    ...",
       "grader": {
         "type": "io_cases",
@@ -67,7 +67,7 @@
     {
       "id": "p4",
       "level": "심화",
-      "prompt": "④ 합계행 검사(R-OB-GES): ortsbezirk_id 리스트 ids 에서 합계행 '00' 의 상태를 dict 로 반환하는 solve(ids) 를 작성하라. 반환: {'total_count': '00' 등장 횟수, 'duplicate': 2회 이상이면 True}. 예: ['00','01','00'] → {'total_count': 2, 'duplicate': True}.",
+      "prompt": "④ 합계행 검사(R-OB-GES): ortsbezirk_id 리스트 ids 에서 합계행 '00' 의 상태를 dict 로 반환하는 solve(ids) 를 작성하라. 반환: {'total_count': '00' 등장 횟수, 'duplicate': 2회 이상이면 True}.",
       "starter": "def solve(ids):\n    # '00' 개수와 중복 여부\n    ...",
       "grader": {
         "type": "io_cases",

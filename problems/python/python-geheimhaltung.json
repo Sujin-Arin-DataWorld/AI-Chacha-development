@@ -8,7 +8,7 @@
     {
       "id": "g1",
       "level": "기초",
-      "prompt": "1차 억제(Primärsperrung, Rule of 3): 빈도 리스트 counts 에서 개인 식별 위험이 있는 셀(값이 1 또는 2 = 0 초과 3 미만)의 인덱스를 리스트로 반환하는 solve(counts) 를 작성하라. 0(빈 셀)과 3 이상은 공개 가능. 예: [5,2,0,1,3] → [1,3].",
+      "prompt": "1차 억제(Primärsperrung, Rule of 3): 빈도 리스트 counts 에서 개인 식별 위험이 있는 셀(값이 1 또는 2 = 0 초과 3 미만)의 인덱스를 리스트로 반환하는 solve(counts) 를 작성하라. 0(빈 셀)과 3 이상은 공개 가능. 반환은 위험 셀의 인덱스 리스트.",
       "starter": "def solve(counts):\n    # 0 < c < 3 인 셀 인덱스\n    ...",
       "grader": {
         "type": "io_cases",
@@ -26,7 +26,7 @@
     {
       "id": "g2",
       "level": "기초",
-      "prompt": "억제 대상 개수: 빈도 리스트 counts 에서 1차 억제(0<c<3)가 필요한 셀의 개수를 반환하는 solve(counts) 를 작성하라. 예: [5,2,0,1,3] → 2.",
+      "prompt": "억제 대상 개수: 빈도 리스트 counts 에서 1차 억제(0<c<3)가 필요한 셀의 개수를 반환하는 solve(counts) 를 작성하라. 반환은 억제 대상 셀의 총 개수(정수).",
       "starter": "def solve(counts):\n    # 0 < c < 3 인 셀 개수\n    ...",
       "grader": {
         "type": "io_cases",
@@ -43,7 +43,7 @@
     {
       "id": "g3",
       "level": "심화",
-      "prompt": "2차 억제 필요 판정(Sekundärsperrung): 한 행의 빈도 리스트 counts 에서 1차 억제 셀이 정확히 1개면 행 합계로 그 값을 역산할 수 있어 위험하다. 이 경우 True(2차 억제 필요), 아니면 False 를 반환하는 solve(counts) 를 작성하라. 예: [10,2,20] → True.",
+      "prompt": "2차 억제 필요 판정(Sekundärsperrung): 한 행의 빈도 리스트 counts 에서 1차 억제 셀이 정확히 1개면 행 합계로 그 값을 역산할 수 있어 위험하다. 이 경우 True(2차 억제 필요), 아니면 False 를 반환하는 solve(counts) 를 작성하라.",
       "starter": "def solve(counts):\n    # 1차 억제 셀 수 == 1 이면 True\n    ...",
       "grader": {
         "type": "io_cases",
@@ -61,7 +61,7 @@
     {
       "id": "g4",
       "level": "심화",
-      "prompt": "보조 억제 셀 선택: 빈도 리스트 counts 와 1차 억제된 셀 인덱스 primary_idx 가 주어질 때, 함께 가릴 두 번째 셀로 '억제 안 된 셀 중 값이 가장 작은 것'의 인덱스를 반환하는 solve(counts, primary_idx) 를 작성하라(정보손실 최소화). 예: [10,2,20,5], primary_idx=1 → 3.",
+      "prompt": "보조 억제 셀 선택: 빈도 리스트 counts 와 1차 억제된 셀 인덱스 primary_idx 가 주어질 때, 함께 가릴 두 번째 셀로 '억제 안 된 셀 중 값이 가장 작은 것'의 인덱스를 반환하는 solve(counts, primary_idx) 를 작성하라(정보손실 최소화). 반환은 그 셀의 인덱스.",
       "starter": "def solve(counts, primary_idx):\n    # primary_idx 제외한 셀 중 최솟값의 인덱스\n    ...",
       "grader": {
         "type": "io_cases",
@@ -78,7 +78,7 @@
     {
       "id": "g5",
       "level": "현업",
-      "prompt": "표 전체 1차 억제 집계: 2차원 표 table(행들의 리스트, 각 행은 빈도 리스트)에서 1차 억제(0<c<3)가 필요한 셀의 총 개수를 반환하는 solve(table) 를 작성하라. 예: [[5,2],[1,10]] → 2.",
+      "prompt": "표 전체 1차 억제 집계: 2차원 표 table(행들의 리스트, 각 행은 빈도 리스트)에서 1차 억제(0<c<3)가 필요한 셀의 총 개수를 반환하는 solve(table) 를 작성하라. 반환은 표 전체에서 억제 대상 셀의 총 개수(정수).",
       "starter": "def solve(table):\n    # 모든 셀 중 0 < c < 3 개수\n    ...",
       "grader": {
         "type": "io_cases",
@@ -95,7 +95,7 @@
     {
       "id": "g6",
       "level": "현업",
-      "prompt": "우세 규칙(Dominanz, (n,k)-Regel): 크기형 데이터(예: 사업체 매출)에서 상위 n개 기여자가 전체의 k% 이상을 차지하면 한 주체가 지배해 재식별 위험 → 억제. 기여값 리스트 values, n, k 로 {'anteil': 상위n 점유율(%,소수1자리), 'suppress': k% 이상 여부} 를 반환하는 solve(values, n, k) 를 작성하라. 예: solve([90,5,5], 1, 85) → {'anteil': 90.0, 'suppress': True}.",
+      "prompt": "우세 규칙(Dominanz, (n,k)-Regel): 크기형 데이터(예: 사업체 매출)에서 상위 n개 기여자가 전체의 k% 이상을 차지하면 한 주체가 지배해 재식별 위험이 커 억제 대상. 기여값 리스트 values, n, k 로 {'anteil': 상위n 점유율(%,소수1자리), 'suppress': k% 이상 여부} 를 반환하는 solve(values, n, k) 를 작성하라.",
       "starter": "def solve(values, n, k):\n    # 상위 n 합/전체*100, k 이상이면 suppress\n    ...",
       "grader": {
         "type": "io_cases",
