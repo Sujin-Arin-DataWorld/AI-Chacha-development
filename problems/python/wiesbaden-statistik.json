@@ -120,7 +120,7 @@
     {
       "id": "q7",
       "level": "현업",
-      "prompt": "현업 데이터 정제: DataFrame df(컬럼 bezirk, anzahl_str)에서 anzahl_str 은 독일식 천단위 점 표기 문자열(예 '1.234' = 1234)이거나 빈 문자열/None 이다. 정수로 변환(점 제거)하되 변환 불가한 값은 0 으로 처리해, bezirk별 합계를 {bezirk: 합계} 딕셔너리로 반환하는 solve(df) 를 작성하라.",
+      "prompt": "현업 데이터 정제: DataFrame df(컬럼 bezirk, anzahl_str)에서 anzahl_str 은 독일식 천단위 점 표기 문자열(예 '1.234')이거나 빈 문자열/None 이다. 정수로 변환(점 제거)하되 변환 불가한 값은 0 으로 처리해, bezirk별 합계를 {bezirk: 합계} 딕셔너리로 반환하는 solve(df) 를 작성하라.",
       "starter": "def solve(df):\n    # '1.234' -> 1234, '' 나 None -> 0, bezirk 별 합을 dict 로\n    ...",
       "grader": {
         "type": "io_cases",

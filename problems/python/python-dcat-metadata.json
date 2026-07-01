@@ -93,7 +93,7 @@
     {
       "id": "d6",
       "level": "현업",
-      "prompt": "메타 완전성 점수(MQA식): 메타 dict meta 와 권장 필드 리스트 recommended 로, 채워진(None/'' 아님) 권장 필드의 비율을 %(소수1자리)로 반환하는 solve(meta, recommended) 를 작성하라. 예: meta={'title':'X','license':'CC BY 4.0','modified':'2026'}, recommended=['title','license','publisher','modified'] → 75.0.",
+      "prompt": "메타 완전성 점수(MQA식): 메타 dict meta 와 권장 필드 리스트 recommended 로, 채워진(None/'' 아님) 권장 필드의 비율을 %(소수1자리)로 반환하는 solve(meta, recommended) 를 작성하라.",
       "starter": "def solve(meta, recommended):\n    # 채워진 권장필드 수 / 전체 * 100\n    ...",
       "grader": {
         "type": "io_cases",

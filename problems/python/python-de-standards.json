@@ -90,7 +90,7 @@
     {
       "id": "s5",
       "level": "현업",
-      "prompt": "표준 행 정제: 원시 행 dict(문자열 값)를 표준 타입으로 정제하는 solve(row) 를 작성하라. row = {'ortsbezirk_id': '01', 'kaufkraft': '35.775', 'quote': '9,6', 'wert': '-'}. 반환: ortsbezirk_id 는 선행 0 유지 문자열, 숫자 컬럼(kaufkraft·quote·wert)은 parse_de_number 로 float/None. 예 결과: {'ortsbezirk_id': '01', 'kaufkraft': 35775.0, 'quote': 9.6, 'wert': None}.",
+      "prompt": "표준 행 정제: 원시 행 dict(문자열 값)를 표준 타입으로 정제하는 solve(row) 를 작성하라. row = {'ortsbezirk_id': '01', 'kaufkraft': '35.775', 'quote': '9,6', 'wert': '-'}. 반환: ortsbezirk_id 는 선행 0 유지 문자열, 숫자 컬럼(kaufkraft·quote·wert)은 parse_de_number 로 float/None. 반환 형식은 입력과 같은 키를 가진 dict.",
       "starter": "def solve(row):\n    # ortsbezirk_id 는 문자열 그대로(선행 0 유지), 나머지는 독일식 파싱\n    ...",
       "grader": {
         "type": "io_cases",

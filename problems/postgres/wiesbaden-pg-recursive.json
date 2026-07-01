@@ -21,7 +21,7 @@
     {
       "id": "r2",
       "level": "심화",
-      "prompt": "경로 문자열: 각 노드까지 루트부터의 경로를 '>' 로 이어 만들어라. 컬럼: name, pfad(예: 'Amtsleitung > Statistik > Analyse'). pfad 오름차순.",
+      "prompt": "경로 문자열: 각 노드까지 루트부터의 경로를 '>' 로 이어 만들어라(구분자는 ' > ', 앞뒤 공백 포함). 컬럼: name, pfad(형식: '루트 > … > 노드'). pfad 오름차순.",
       "starter": "WITH RECURSIVE t AS (\n  SELECT id, name, chef_id, name::text AS pfad FROM org WHERE chef_id IS NULL\n  UNION ALL\n  SELECT o.id, o.name, o.chef_id, t.pfad || ' > ' || o.name\n  FROM org o JOIN t ON o.chef_id = t.id\n)\nSELECT name, pfad FROM t ORDER BY pfad;",
       "solution_sql": "WITH RECURSIVE t AS (SELECT id, name, chef_id, name::text AS pfad FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.name, o.chef_id, t.pfad || ' > ' || o.name FROM org o JOIN t ON o.chef_id = t.id) SELECT name, pfad FROM t ORDER BY pfad;",
       "grader": { "type": "result_set", "order_matters": true },
