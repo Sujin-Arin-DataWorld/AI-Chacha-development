@@ -81,6 +81,7 @@ projects/postgis-ortsbezirke/    # 실제 Postgres+PostGIS 미니 프로젝트(�
 projects/opendata-quality-gate/  # 실제 pandera 검증 게이트 + GitHub Actions CI(green 검증)
 projects/postgres-advanced/      # 실 Postgres: 성능(EXPLAIN)·트랜잭션/동시성·PL/pgSQL·RLS·파티션·MatView
 projects/capstone-wiesbaden/     # end-to-end: 원데이터→검증→Geodaten 대시보드→3대상 산출물
+projects/hackathon-kit/          # 해커톤 스타터: 실제 오픈데이터 API→대시보드 한 방(+리허설 챌린지·피치)
 projects/powerbi-lagebild/       # Power BI 빌드 재료(DAX·M·스타스키마·CSV, 기대값 검증)
 prompts/generate-problemset.md   # 생성 엔진(루브릭+계약)
 schema/problemset.schema.json    # 문제세트 JSON 스키마
@@ -105,4 +106,5 @@ schema/problemset.schema.json    # 문제세트 JSON 스키마
 
 이 트레이너를 엔진으로 쓰는 7월→12월 마스터 로드맵은 **[ROADMAP.md](ROADMAP.md)** 참고.
 입사 후 심화용 **테마 랜드카드**(15 테마·우선순위)는 **[THEMEN.md](THEMEN.md)**.
+2026년 10월 **해커톤**(Civic Tech·Open Data) 준비 — 12주 커리큘럼·프랑크푸르트 씬·스타터 킷·리허설은 **[HACKATHON.md](HACKATHON.md)**.
 반성 로그는 `_PROGRESS_LOG.md`, 외부자료 복습 추적은 `_REVIEW_QUEUE.csv`.

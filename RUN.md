@@ -68,8 +68,21 @@ createdb dbadv && make all       # 성능(EXPLAIN)·재귀·트리거·RLS·파�
 make concurrency                 # 2세션 동시성(데드락·잠금대기) 실증
 ```
 
+## ⑦ 해커톤 스타터 킷 (새 오픈데이터 → 대시보드, 한 방) ⭐
+```bash
+cd projects/hackathon-kit
+pip install pandas pandera
+python run.py --offline                         # 네트워크 없이 번들 샘플로 end-to-end(첫 시도용)
+python run.py --portal wiesbaden --q "Bevölkerung"   # 라이브: 실제 포털에서 fetch→대시보드
+make serve                                       # out/ 정적서버(8000) → dashboard.html
+```
+- 파이프라인: fetch(재시도·캐시·오프라인폴백) → clean(독일 로캘·선행0 보존) → validate(pandera 게이트, 불량이면 발행 거부) → analyze(KPI) → dashboard(자체완결 HTML, geojson 있으면 코로플레스).
+- 포털: `wiesbaden`(piveau)·`hessen`·`govdata`(CKAN). 목록: `python fetch.py list --portal wiesbaden --q "..."`.
+- 코로플레스: `python run.py --q "..." --geojson data/sample/ortsbezirke_illustrativ.geojson --join-prop name`.
+- **해커톤 준비 전체**(12주 커리큘럼·프랑크푸르트 씬·리허설·피치)는 루트 **[HACKATHON.md](HACKATHON.md)** + `projects/hackathon-kit/challenges/`.
+
 ## 읽는 것 (실행 아님)
-- **ROADMAP.md** — 7월→12월 학습 시간축 · **THEMEN.md** — 15 테마 지도(우선순위)
+- **HACKATHON.md** — 해커톤(Civic Tech·Open Data) 12주 준비 · **ROADMAP.md** — 7월→12월 학습 시간축 · **THEMEN.md** — 15 테마 지도(우선순위)
 - **reference/** — 비채점 학습지 8종(EXPLAIN·PostGIS·pandera/dbt·통계·PL-300·Amt맥락·CI 등)
 - **_ENTSCHEIDUNGSPROTOKOLL.md**(결정 로그)·**_PROGRESS_LOG.md**(반성 로그) — 실무·학습 기록 템플릿
 

@@ -109,6 +109,7 @@
 ### T15. 성장 트랙 (새 영역) 🟢
 - **R**(본인 목표), **Power BI / Fabric**(PL-300 → DP-600 유보), **CI/스케줄링**(Make→GitHub Actions·cron), **고급 통계**(가설검정·회귀·추계 심화).
 - **어떻게**: ROADMAP.md 6장(Power BI 경로)·8장(엔지니어 트랙) 참조. R 은 트레이너 `wiesbaden-r`·`szenario-sozialindex` 로 시작.
+- **해커톤 트랙(응용)**: T1–T11 을 압박 속 속도로 통합하는 실전 = **[HACKATHON.md](HACKATHON.md)** + `projects/hackathon-kit/`(실제 오픈데이터 API→대시보드 한 방·리허설 챌린지·피치). 2026-10 Civic Tech·Open Data 해커톤 목표.
 
 ---
 

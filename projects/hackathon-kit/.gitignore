@@ -1,0 +1,7 @@
+# 실행 산출물·다운로드 캐시는 커밋하지 않음(재현은 run.py 로).
+out/
+data/cache/
+__pycache__/
+*.pyc
+venv/
+.venv/

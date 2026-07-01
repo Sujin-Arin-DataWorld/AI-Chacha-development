@@ -1,0 +1,129 @@
+{
+  "id": "python-geodaten-integration",
+  "lang": "python",
+  "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제)",
+  "source": "Jin 큐레이션 — 실재 해커톤 #hack4GDI_DE(BKG·Hochschule Mainz·i3mainz, Mainz) 7챌린지를 브라우저 채점 가능한 순수 파이썬으로. GeoJSON 파싱·Bounding Box·속성필터·Point-in-Polygon(레이캐스팅)·Shoelace 면적·Zuständigkeitsfinder·최근접 Haversine. shapely/pyproj 없이 알고리즘 자체를 손으로. 좌표는 GeoJSON 규약 [lon,lat](경도,위도). 반환은 순수 파이썬 값.",
+  "schema_note": "각 문제는 solve(...) 를 정의(순수 파이썬, import math 가능). 좌표 = [경도, 위도]. 폴리곤 ring = [[lon,lat], ...] 로 첫점=끝점(닫힌 고리). GeoJSON FeatureCollection = {'features':[{'properties':{...},'geometry':{'type':'Polygon','coordinates':[ring]}}]}. 채점은 반환값 == 기대값(정확 비교).",
+  "problems": [
+    {
+      "id": "g1",
+      "level": "기초",
+      "prompt": "GeoJSON 파싱 (hack4GDI Ch.7 KI-Chatbot/Katalog): FeatureCollection(변수 FC) 에서 각 Feature 의 properties.name 을 순서대로 리스트로 반환하는 solve(fc) 를 작성하라. 빈 FeatureCollection 이면 빈 리스트.",
+      "starter": "def solve(fc):\n    # fc['features'] 를 돌며 properties.name 추출\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import math\nMITTE = [[8.23,50.08],[8.26,50.08],[8.26,50.10],[8.23,50.10],[8.23,50.08]]\nNORDOST = [[8.26,50.10],[8.30,50.10],[8.30,50.13],[8.26,50.13],[8.26,50.10]]\nFC = {'type':'FeatureCollection','features':[{'type':'Feature','properties':{'name':'Mitte','ist_versiegelt':True},'geometry':{'type':'Polygon','coordinates':[MITTE]}},{'type':'Feature','properties':{'name':'Nordost','ist_versiegelt':False},'geometry':{'type':'Polygon','coordinates':[NORDOST]}}]}",
+        "cases": [
+          { "call": "solve(FC)", "expected": "['Mitte', 'Nordost']" },
+          { "call": "solve({'type':'FeatureCollection','features':[]})", "expected": "[]" }
+        ]
+      },
+      "hints": ["GeoJSON 구조: fc['features'] 는 Feature 리스트", "각 Feature 의 속성: f['properties']['name']", "리스트 컴프리헨션: [f['properties']['name'] for f in fc['features']]"],
+      "explanation": "모든 Geodaten 작업의 관문 = GeoJSON 구조 이해. FeatureCollection→features→각 Feature 의 properties(속성)+geometry(도형). 카탈로그·WFS 응답이 이 모양으로 온다. 챗봇이든 대시보드든 먼저 이걸 파싱해 이름·속성을 꺼낸다.",
+      "faq": [ { "q": "geometry 는 언제 쓰나?", "a": "속성(name·값)은 properties, 도형(좌표)은 geometry['coordinates']. Polygon 은 [[ring]], Point 는 [lon,lat], LineString 은 [[lon,lat],...]. 이 세트 뒤 문제들이 geometry 를 다룬다." } ]
+    },
+    {
+      "id": "g2",
+      "level": "기초",
+      "prompt": "Bounding Box (공간 필터·WFS bbox 질의 기초): 폴리곤 ring([[lon,lat],...]) 의 경계상자를 [min_lon, min_lat, max_lon, max_lat] 로 반환하는 solve(ring) 를 작성하라. (테스트용 변수: MITTE, NORDOST)",
+      "starter": "def solve(ring):\n    # 경도(0번)·위도(1번) 각각의 min/max\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import math\nMITTE = [[8.23,50.08],[8.26,50.08],[8.26,50.10],[8.23,50.10],[8.23,50.08]]\nNORDOST = [[8.26,50.10],[8.30,50.10],[8.30,50.13],[8.26,50.13],[8.26,50.10]]",
+        "cases": [
+          { "call": "solve(MITTE)", "expected": "[8.23, 50.08, 8.26, 50.1]" },
+          { "call": "solve(NORDOST)", "expected": "[8.26, 50.1, 8.3, 50.13]" }
+        ]
+      },
+      "hints": ["경도 리스트 = [p[0] for p in ring], 위도 = [p[1] for p in ring]", "min/max 각각", "[min(xs), min(ys), max(xs), max(ys)]"],
+      "explanation": "Bounding Box(경계상자)는 공간 질의의 1차 필터 — WFS/OGC API 에 bbox=minx,miny,maxx,maxy 로 '이 사각형 안 데이터만' 요청한다. 정밀한 교차판정 전에 bbox 로 후보를 좁히는 게 공간 인덱스(R-tree/GiST)의 원리. 값싼 사전필터.",
+      "faq": [ { "q": "왜 정밀 판정 전에 bbox?", "a": "폴리곤 교차는 비싸다. 먼저 bbox 로 '확실히 안 겹치는' 것을 빠르게 제외(broad phase)하고, 남은 소수만 정밀 판정(narrow phase). PostGIS 의 && 연산자가 이 bbox 필터다." } ]
+    },
+    {
+      "id": "g3",
+      "level": "심화",
+      "prompt": "속성 필터 — versiegelte Flächen (hack4GDI Ch.2 Flächenentsiegelung): FeatureCollection(변수 FC) 에서 properties.ist_versiegelt 가 True 인 Feature 의 name 만 순서대로 반환하는 solve(fc) 를 작성하라.",
+      "starter": "def solve(fc):\n    # ist_versiegelt 가 참인 것만\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import math\nMITTE = [[8.23,50.08],[8.26,50.08],[8.26,50.10],[8.23,50.10],[8.23,50.08]]\nNORDOST = [[8.26,50.10],[8.30,50.10],[8.30,50.13],[8.26,50.13],[8.26,50.10]]\nFC = {'type':'FeatureCollection','features':[{'type':'Feature','properties':{'name':'Mitte','ist_versiegelt':True},'geometry':{'type':'Polygon','coordinates':[MITTE]}},{'type':'Feature','properties':{'name':'Nordost','ist_versiegelt':False},'geometry':{'type':'Polygon','coordinates':[NORDOST]}}]}",
+        "cases": [
+          { "call": "solve(FC)", "expected": "['Mitte']" }
+        ]
+      },
+      "hints": ["properties.get('ist_versiegelt') 가 True 인 것만", "컴프리헨션에 if 조건", "[f['properties']['name'] for f in fc['features'] if f['properties'].get('ist_versiegelt')]"],
+      "explanation": "Flächenentsiegelung(포장면 해제) 챌린지의 1단계 — 속성으로 후보를 거른다. 실무는 versiegelt=True(비침투 포장) 면적을 골라 Entsiegelungspotenzial(해제 잠재력)을 평가한다. GIS 는 '도형'뿐 아니라 '속성'의 질의가 절반이다.",
+      "faq": [ { "q": "여러 조건이면?", "a": "and/or 로 결합: 예 versiegelt=True 이고 면적>1000. 실제 챌린지는 물리·기능·계획 요인을 가중합해 잠재력 점수를 만든다(이 세트 g5 면적과 결합)." } ]
+    },
+    {
+      "id": "g4",
+      "level": "심화",
+      "prompt": "Point-in-Polygon 레이캐스팅 (hack4GDI Ch.4 Zuständigkeitsfinder 핵심): 점 pt([lon,lat])가 폴리곤 ring 안에 있으면 True, 밖이면 False 를 반환하는 solve(ring, pt) 를 레이캐스팅으로 직접 작성하라(라이브러리 금지). (테스트용 변수: MITTE)",
+      "starter": "def solve(ring, pt):\n    x, y = pt\n    inside = False\n    # 각 변에 대해: 점의 수평선이 변과 교차하면 토글\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import math\nMITTE = [[8.23,50.08],[8.26,50.08],[8.26,50.10],[8.23,50.10],[8.23,50.08]]",
+        "cases": [
+          { "call": "solve(MITTE, [8.245, 50.09])", "expected": "True" },
+          { "call": "solve(MITTE, [8.28, 50.09])", "expected": "False" },
+          { "call": "solve(MITTE, [8.24, 50.081])", "expected": "True" }
+        ]
+      },
+      "hints": ["레이캐스팅: 점에서 오른쪽(또는 왼쪽)으로 수평 반직선을 쏴 폴리곤 변과 교차 횟수가 홀수면 안", "각 변 (x1,y1)-(x2,y2): (y1>y) != (y2>y) 이면 점의 y가 변의 y범위에 걸침", "그 때 교차 x = (x2-x1)*(y-y1)/(y2-y1)+x1, x < 교차x 이면 inside 토글"],
+      "explanation": "Zuständigkeitsfinder(관할 찾기)의 심장 = '이 주소(점)가 어느 구역(폴리곤) 안인가'. 레이캐스팅(ray casting)은 점에서 반직선을 쏴 폴리곤 경계와의 교차 횟수를 센다 — 홀수면 내부, 짝수면 외부. PostGIS 의 ST_Contains 가 하는 일을 알고리즘으로 이해하는 것. 실무는 ST_Contains 를 쓰지만 원리를 알면 경계·구멍(hole) 함정을 안다.",
+      "faq": [ { "q": "경계 위의 점은?", "a": "레이캐스팅은 경계 점에서 불안정하다(구현마다 다름). 실무 PostGIS 는 ST_Contains(경계 제외)·ST_Covers(경계 포함)를 구분한다. 관할 판정엔 경계 규칙을 명시해야 분쟁을 막는다." } ]
+    },
+    {
+      "id": "g5",
+      "level": "심화",
+      "prompt": "Shoelace 면적 (hack4GDI Ch.2 Entsiegelungspotenzial 순위): 폴리곤 ring 의 면적을 신발끈(Gauss) 공식으로 구해 abs 후 소수6자리 반올림해 반환하는 solve(ring) 를 작성하라. (좌표가 경위도라 단위는 도², 상대비교·순위용. 테스트용 변수: MITTE, NORDOST)",
+      "starter": "def solve(ring):\n    s = 0.0\n    # 각 변: x1*y2 - x2*y1 누적 → abs(s)/2\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import math\nMITTE = [[8.23,50.08],[8.26,50.08],[8.26,50.10],[8.23,50.10],[8.23,50.08]]\nNORDOST = [[8.26,50.10],[8.30,50.10],[8.30,50.13],[8.26,50.13],[8.26,50.10]]",
+        "cases": [
+          { "call": "solve(MITTE)", "expected": "0.0006" },
+          { "call": "solve(NORDOST)", "expected": "0.0012" }
+        ]
+      },
+      "hints": ["신발끈: Σ(x_i·y_{i+1} − x_{i+1}·y_i) / 2, 닫힌 고리라 마지막=처음", "부호는 방향(시계/반시계)이라 abs()", "round(abs(s)/2, 6)"],
+      "explanation": "Shoelace(Gauss) 공식은 폴리곤 꼭짓점만으로 면적을 준다 — Entsiegelung 잠재력 순위(더 큰 포장면 우선)에 쓴다. 주의: 경위도(도)로 계산하면 단위가 도²라 절대 m² 가 아니다 — 진짜 면적은 등면적 투영(EPSG:25832 UTM32 등)으로 변환 후 계산해야 한다. 여기선 상대비교·알고리즘 학습용.",
+      "faq": [ { "q": "왜 m² 가 아닌가?", "a": "경도 1도의 실제 거리는 위도에 따라 달라(적도≈111km, 극지 0). 그래서 면적은 등면적 투영(UTM/Gauss-Krüger)으로 좌표를 미터로 바꾼 뒤 shoelace 를 적용해야 정확하다. GDI-DE 는 보통 ETRS89/UTM32(EPSG:25832)." } ]
+    },
+    {
+      "id": "g6",
+      "level": "현업",
+      "prompt": "Zuständige Behörde 찾기 (hack4GDI Ch.4 완성): 점 pt 를 포함하는 첫 Feature 의 name 을 반환하고, 어디에도 없으면 None 을 반환하는 solve(fc, pt) 를 작성하라(레이캐스팅 재사용). (테스트용 변수: FC)",
+      "starter": "def solve(fc, pt):\n    # 각 feature 의 폴리곤에 pt 가 들어가는지(g4 로직) 검사\n    def inside(ring, p):\n        ...\n    for f in fc['features']:\n        ...\n    return None",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import math\nMITTE = [[8.23,50.08],[8.26,50.08],[8.26,50.10],[8.23,50.10],[8.23,50.08]]\nNORDOST = [[8.26,50.10],[8.30,50.10],[8.30,50.13],[8.26,50.13],[8.26,50.10]]\nFC = {'type':'FeatureCollection','features':[{'type':'Feature','properties':{'name':'Mitte','ist_versiegelt':True},'geometry':{'type':'Polygon','coordinates':[MITTE]}},{'type':'Feature','properties':{'name':'Nordost','ist_versiegelt':False},'geometry':{'type':'Polygon','coordinates':[NORDOST]}}]}",
+        "cases": [
+          { "call": "solve(FC, [8.245, 50.09])", "expected": "'Mitte'" },
+          { "call": "solve(FC, [8.28, 50.115])", "expected": "'Nordost'" },
+          { "call": "solve(FC, [8.10, 50.00])", "expected": "None" }
+        ]
+      },
+      "hints": ["feature 의 폴리곤 ring = f['geometry']['coordinates'][0]", "각 feature 에 point-in-polygon(g4) 적용", "포함되면 f['properties']['name'] 반환, 루프 끝나면 None"],
+      "explanation": "Zuständigkeitsfinder 완성형 — 주소(점)를 관할 구역(폴리곤 집합)과 대조해 담당 기관을 찾는다. Point-in-Polygon 을 FeatureCollection 전체에 돌리는 spatial join(공간조인)의 축소판. 실무는 PostGIS `SELECT name FROM bezirke WHERE ST_Contains(geom, punkt)` 한 줄이지만, 원리는 이것. 겹치는 구역·구멍은 규칙으로 처리.",
+      "faq": [ { "q": "여러 구역이 겹치면?", "a": "행정 관할은 보통 배타적(한 점=한 구역)이지만, 데이터 오류·경계 중첩이 있으면 여럿 매칭될 수 있다. 실무는 우선순위(Ebene)나 면적 최소 규칙으로 결정하고 충돌을 로그한다(데이터 품질)." } ]
+    },
+    {
+      "id": "g7",
+      "level": "현업",
+      "prompt": "최근접 POI · Erreichbarkeit (hack4GDI Ch.6): 점 pt 에서 Haversine 거리로 가장 가까운 POI 의 name 을 반환하는 solve(pt, pois) 를 작성하라. pois 는 [{'name':..., 'coord':[lon,lat]}, ...] 형식. 지구반경 6371km. (테스트용 변수: POIS)",
+      "starter": "import math\ndef solve(pt, pois):\n    def hav(a, b):\n        # Haversine: 두 [lon,lat] 사이 km\n        ...\n    # 최소 거리 POI 의 name\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import math\nPOIS = [{'name':'Hauptbahnhof','coord':[8.244,50.070]},{'name':'Marktplatz','coord':[8.241,50.083]},{'name':'Kurhaus','coord':[8.248,50.085]}]",
+        "cases": [
+          { "call": "solve([8.245, 50.082], POIS)", "expected": "'Marktplatz'" },
+          { "call": "solve([8.246, 50.084], POIS)", "expected": "'Kurhaus'" }
+        ]
+      },
+      "hints": ["Haversine: lon/lat 를 radians, dlat·dlon, h=sin(dlat/2)²+cos(lat1)cos(lat2)sin(dlon/2)², d=2·R·asin(√h)", "min(pois, key=lambda p: hav(pt, p['coord']))", "['name'] 만 반환"],
+      "explanation": "Erreichbarkeit(도달성) 챌린지의 기본 벽돌 = 최근접 탐색. Haversine 은 구면 위 두 점의 대권거리(직선 근사). '가장 가까운 정류장·시설'을 찾는다. 실무 도달성은 여기서 나아가 도로·ÖPNV 네트워크의 이동시간(isochrone)까지 — 하지만 최근접·직선거리가 1차 근사이자 정합성 체크의 기준선.",
+      "faq": [ { "q": "직선거리 vs 이동시간?", "a": "Haversine 은 새가 나는 직선. 실제 도달은 도로·환승·지연 때문에 훨씬 길다. hack4GDI Ch.6 은 GTFS(-RT) 실시간으로 multimodale Erreichbarkeit 를 본다. 직선거리는 상한 없는 하한(최소치)·이상치 탐지에 쓴다." } ]
+    }
+  ]
+}

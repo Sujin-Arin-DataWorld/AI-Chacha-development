@@ -1,0 +1,7 @@
+{
+  "title": "Kurzinfo Bevölkerungsbestand nach Ortsbezirken in Wiesbaden - Dezember 2025",
+  "url": "https://opendata.cloud.wiesbaden.de/api/hub/store//data/696a88a9ab5ad02500bdfa97",
+  "portal": "wiesbaden",
+  "license": "CC BY 4.0",
+  "note": "Offline-Sample für hackathon-kit (bei Netzausfall). Live neu laden mit run.py."
+}

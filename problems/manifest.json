@@ -183,6 +183,13 @@
       "count": 6
     },
     {
+      "id": "python-geodaten-integration",
+      "lang": "python",
+      "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제)",
+      "file": "python/python-geodaten-integration.json",
+      "count": 7
+    },
+    {
       "id": "wiesbaden-r-statistik",
       "lang": "r",
       "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R)",
