@@ -1,2 +1,3 @@
 .venv/
 pruefbericht.json
+__pycache__/
