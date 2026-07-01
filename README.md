@@ -63,15 +63,17 @@ problems/
              python-data-cleaning(정제), python-data-quality-detection(품질탐지),
              python-de-standards(독일표준·파싱), wiesbaden-ortsbezirke-referenz(이름/ID),
              python-api-ingest(인제스트 견고성), python-validation-gate(검증 게이트),
-             python-statistik(추계·회귀·상관), python-geheimhaltung(비밀보호),
-             python-lineage(재현성·출처), python-grossdaten(대용량),
+             python-statistik(추계·회귀·상관), python-statistik-advanced(SE·CI·가중),
+             python-geheimhaltung(비밀보호), python-lineage(재현성·출처),
+             python-grossdaten(대용량), python-dcat-metadata(메타데이터·발행),
              wiesbaden-szenario-bevoelkerung, wiesbaden-szenario-hitze,
              wiesbaden-szenario-validierung(검증 파이프라인 WAP)  # 시나리오
   r/         wiesbaden-r(base R), wiesbaden-r-statistik(회귀·상관),
              wiesbaden-szenario-sozialindex        # 시나리오
   # 시나리오 세트 = 실제 Amt 업무를 ①~⑥ 다단계로 재현(서사는 source, 단계는 prompt ①②③…)
 reference/   tier3-explain-indexe.md, tier4-postgis-advanced.md, geodaten-postgis-real.md,
-             quality-gate-pandera-dbt.md, statistik-literacy.md, powerbi-pl300-start.md  # 비채점 학습지
+             quality-gate-pandera-dbt.md, statistik-literacy.md, powerbi-pl300-start.md,
+             amt-kontext-tools.md, ci-scheduling.md  # 비채점 학습지
 projects/postgis-ortsbezirke/    # 실제 Postgres+PostGIS 미니 프로젝트(브라우저 밖, 검증됨)
 prompts/generate-problemset.md   # 생성 엔진(루브릭+계약)
 schema/problemset.schema.json    # 문제세트 JSON 스키마

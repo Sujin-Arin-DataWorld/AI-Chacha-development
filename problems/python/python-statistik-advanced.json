@@ -1,0 +1,111 @@
+{
+  "id": "python-statistik-advanced",
+  "lang": "python",
+  "title": "Python — 고급 통계 · 표준오차·신뢰구간·가중 (분석)",
+  "source": "Jin 큐레이션 — 통계 리터러시 심화(T15): 표준오차(SE)·z 표준화·95% 신뢰구간·가중평균·백분위 순위·변동계수(CV). '점 추정이 아니라 불확실성과 함께'가 핵심(belastbar). numpy 로. scipy 없이 계산 가능한 것만. 반환은 순수 파이썬 값으로.",
+  "schema_note": "각 문제는 solve(...) 를 정의한다. numpy(np)로 임포트되어 채점된다(setup). 표본표준편차는 ddof=1. 반환은 숫자/리스트/튜플로.",
+  "problems": [
+    {
+      "id": "sa1",
+      "level": "기초",
+      "prompt": "표준오차(Standardfehler): 표본 werte 의 평균의 표준오차 SE = s/√n (s=표본표준편차, ddof=1)를 소수3자리로 반환하는 solve(werte) 를 작성하라. 예: solve([2,4,6,8]) → 1.291.",
+      "starter": "def solve(werte):\n    a = np.array(werte, dtype=float)\n    return round(float(a.std(ddof=1) / np.sqrt(len(a))), 3)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import numpy as np",
+        "cases": [
+          { "call": "solve([2, 4, 6, 8])", "expected": "1.291" },
+          { "call": "solve([10, 10, 10, 10])", "expected": "0.0" }
+        ]
+      },
+      "hints": ["표본표준편차: a.std(ddof=1)", "SE = 표준편차 / √n", "np.sqrt(len(a))"],
+      "explanation": "표준오차는 '표본 평균이 참 평균에서 얼마나 흔들리나'를 잰다. 표본이 클수록(√n) 작아진다. 평균을 낼 때 '± 얼마'의 근거가 되며, 신뢰구간(sa3)의 재료다. 표준편차(개별 산포)와 표준오차(평균의 산포)를 혼동하지 말 것.",
+      "faq": [ { "q": "표준편차 vs 표준오차?", "a": "표준편차 s = 개별 값들의 산포. 표준오차 SE = s/√n = 평균 추정치의 산포. n 이 커도 s 는 안 줄지만 SE 는 준다." } ]
+    },
+    {
+      "id": "sa2",
+      "level": "기초",
+      "prompt": "z 표준화: werte 를 (x−평균)/표준편차(ddof=1)로 표준화한 리스트를 소수2자리로 반환하는 solve(werte) 를 작성하라. 예: solve([2,4,6,8]) → [-1.16, -0.39, 0.39, 1.16].",
+      "starter": "def solve(werte):\n    a = np.array(werte, dtype=float)\n    m, s = a.mean(), a.std(ddof=1)\n    return [round(float((x - m) / s), 2) for x in a]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import numpy as np",
+        "cases": [
+          { "call": "solve([2, 4, 6, 8])", "expected": "[-1.16, -0.39, 0.39, 1.16]" },
+          { "call": "solve([10, 20, 30])", "expected": "[-1.0, 0.0, 1.0]" }
+        ]
+      },
+      "hints": ["평균·표준편차(ddof=1) 계산", "각 값: (x − m) / s", "소수2자리 리스트로"],
+      "explanation": "z 표준화는 서로 다른 척도의 변수를 '평균0·표준편차1'로 맞춰 비교 가능하게 한다(예: 구매력과 연령을 같은 잣대로). 이상치 탐지(|z|>2)·표준화 지수(Sozialindex) 만들 때 쓴다. z 는 '평균에서 표준편차 몇 배'를 뜻한다.",
+      "faq": [ { "q": "왜 표준화하나?", "a": "단위·범위가 다른 지표를 합치거나 비교하려면 같은 잣대가 필요하다. z 표준화 후 가중합 = 복합지수(예: 사회지수)." } ]
+    },
+    {
+      "id": "sa3",
+      "level": "심화",
+      "prompt": "95% 신뢰구간(정규 근사): 표본 werte 의 평균에 대한 95% 신뢰구간 (하한, 상한)을 소수2자리 튜플로 반환하는 solve(werte) 를 작성하라. CI = 평균 ± 1.96·SE. 예: solve([2,4,6,8]) → (2.47, 7.53).",
+      "starter": "def solve(werte):\n    a = np.array(werte, dtype=float)\n    m = a.mean()\n    se = a.std(ddof=1) / np.sqrt(len(a))\n    return (round(float(m - 1.96 * se), 2), round(float(m + 1.96 * se), 2))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import numpy as np",
+        "cases": [
+          { "call": "solve([2, 4, 6, 8])", "expected": "(2.47, 7.53)" },
+          { "call": "solve([10, 12, 14, 16, 18])", "expected": "(11.23, 16.77)" }
+        ]
+      },
+      "hints": ["평균 m, 표준오차 se = std(ddof=1)/√n", "하한 = m − 1.96·se, 상한 = m + 1.96·se", "튜플로 소수2자리"],
+      "explanation": "신뢰구간은 '점 추정이 아니라 범위'로 말하는 belastbar 의 핵심 — '평균은 대략 2.5~7.5 사이'. 1.96 은 정규분포 95% 폭. 추계·설문 결과를 낼 때 구간을 붙이면 '거짓 확신'을 피한다. (엄밀히 소표본은 t-분포지만, 여기선 정규 근사.)",
+      "faq": [ { "q": "왜 구간으로 말하나?", "a": "표본은 항상 오차가 있다. '정확히 X'라고 하면 과신이다. 구간은 불확실성을 정직하게 전달한다 — 통계청 신뢰의 기반." } ]
+    },
+    {
+      "id": "sa4",
+      "level": "심화",
+      "prompt": "가중평균: 값 werte 와 가중치 gewichte 로 가중평균을 소수2자리로 반환하는 solve(werte, gewichte) 를 작성하라. 예: solve([10,20,30], [1,1,2]) → 22.5.",
+      "starter": "def solve(werte, gewichte):\n    return round(float(np.average(werte, weights=gewichte)), 2)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import numpy as np",
+        "cases": [
+          { "call": "solve([10, 20, 30], [1, 1, 2])", "expected": "22.5" },
+          { "call": "solve([5, 15], [3, 1])", "expected": "7.5" }
+        ]
+      },
+      "hints": ["np.average(werte, weights=gewichte)", "= Σ(값·가중치)/Σ가중치", "가중치가 모두 같으면 일반 평균"],
+      "explanation": "가중평균은 관측마다 중요도가 다를 때 쓴다 — 구역별 값을 인구로 가중해 도시 평균을 내거나, 물가지수를 소비 비중으로 가중. 단순평균(구역들을 동등 취급)과 가중평균(크기 반영)은 크게 다를 수 있어 어느 쪽인지 명시해야 한다.",
+      "faq": [ { "q": "언제 가중이 중요한가?", "a": "구역 인구가 제각각인데 '구역 평균의 평균'을 내면 작은 구역이 과대반영된다. 인구 가중이라야 '도시민 1인당' 평균이 된다(대용량 청크 평균과 같은 함정)." } ]
+    },
+    {
+      "id": "sa5",
+      "level": "현업",
+      "prompt": "백분위 순위(Perzentilrang): 값 wert 가 데이터 daten 에서 하위 몇 %인지(=wert 이하 비율×100)를 소수1자리로 반환하는 solve(wert, daten) 를 작성하라. 예: solve(30, [10,20,30,40,50]) → 60.0.",
+      "starter": "def solve(wert, daten):\n    a = np.array(daten, dtype=float)\n    return round(float((a <= wert).sum() / len(a) * 100), 1)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import numpy as np",
+        "cases": [
+          { "call": "solve(30, [10, 20, 30, 40, 50])", "expected": "60.0" },
+          { "call": "solve(1, [1, 2, 3])", "expected": "33.3" }
+        ]
+      },
+      "hints": ["wert 이하인 데이터 개수: (a <= wert).sum()", "비율 = 개수/전체", "×100, round(…,1)"],
+      "explanation": "백분위 순위는 '이 구역은 하위 60%'처럼 상대적 위치를 말한다. 절대값보다 직관적이라 리포트·대시보드에서 '평균 대비'와 함께 쓴다(SQL PERCENT_RANK/CUME_DIST 와 같은 개념). 순위는 분포를 전제하지 않아 robust 하다.",
+      "faq": [ { "q": "PERCENT_RANK 와 같나?", "a": "유사하다. 여기선 '이하 비율'(CUME_DIST 계열). SQL 의 CUME_DIST() = (이 값 이하 개수)/N 과 같은 정의." } ]
+    },
+    {
+      "id": "sa6",
+      "level": "현업",
+      "prompt": "변동계수(Variationskoeffizient): 표본 werte 의 변동계수 CV = 표준편차(ddof=1)/평균×100(%)을 소수1자리로 반환하는 solve(werte) 를 작성하라. 예: solve([2,4,6,8]) → 51.6.",
+      "starter": "def solve(werte):\n    a = np.array(werte, dtype=float)\n    return round(float(a.std(ddof=1) / a.mean() * 100), 1)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import numpy as np",
+        "cases": [
+          { "call": "solve([2, 4, 6, 8])", "expected": "51.6" },
+          { "call": "solve([100, 100, 100])", "expected": "0.0" }
+        ]
+      },
+      "hints": ["CV = 표준편차 / 평균 × 100", "표준편차는 ddof=1", "산포를 '평균 대비 %'로"],
+      "explanation": "변동계수는 산포를 평균 대비 비율로 재 '척도가 다른 것들의 산포를 비교'할 수 있게 한다(예: 인구 산포 vs 소득 산포). 표준편차는 단위에 묶여 비교가 어렵지만 CV 는 무차원(%)이다. 다만 평균이 0에 가까우면 불안정하니 주의.",
+      "faq": [ { "q": "표준편차로 비교하면 왜 안 되나?", "a": "단위·크기가 다르면(인구 만 단위 vs 비율 %) 표준편차 절대값 비교가 무의미하다. CV 로 상대화해야 '어느 쪽이 더 들쭉날쭉한가'를 비교할 수 있다." } ]
+    }
+  ]
+}

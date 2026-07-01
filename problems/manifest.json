@@ -148,6 +148,20 @@
       "count": 6
     },
     {
+      "id": "python-statistik-advanced",
+      "lang": "python",
+      "title": "Python — 고급 통계 · 표준오차·신뢰구간·가중 (분석)",
+      "file": "python/python-statistik-advanced.json",
+      "count": 6
+    },
+    {
+      "id": "python-dcat-metadata",
+      "lang": "python",
+      "title": "Python — DCAT-AP 메타데이터·Open Data 발행 (엔지니어)",
+      "file": "python/python-dcat-metadata.json",
+      "count": 6
+    },
+    {
       "id": "wiesbaden-r-statistik",
       "lang": "r",
       "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R)",

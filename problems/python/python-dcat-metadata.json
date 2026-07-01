@@ -1,0 +1,111 @@
+{
+  "id": "python-dcat-metadata",
+  "lang": "python",
+  "title": "Python — DCAT-AP 메타데이터·Open Data 발행 (엔지니어)",
+  "source": "Jin 큐레이션 — 데이터 표준의 메타데이터 축(T6): DCAT-AP.de 메타데이터 생성·필수필드 검증·라이선스·distribution·최신성(Aktualität)·완전성 점수(MQA). '데이터 verlinkt nicht gespiegelt' + 기계가독 메타로 GovData/Open Data Hessen 에서 발견. 반환은 순수 파이썬 값으로.",
+  "schema_note": "각 문제는 solve(...) 를 정의한다(순수 파이썬). DCAT-AP 데이터셋 메타 = {title, description, publisher, license, modified, distributions, ...}. 발행 전 메타 품질을 검사한다.",
+  "problems": [
+    {
+      "id": "d1",
+      "level": "기초",
+      "prompt": "메타데이터 생성: 제목 title, 발행처 publisher, 라이선스 license, 갱신일 modified 로 DCAT 메타 dict {'title','publisher','license','modified'} 를 반환하는 solve(title, publisher, license, modified) 를 작성하라.",
+      "starter": "def solve(title, publisher, license, modified):\n    # 4개 키의 메타 dict\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve('Bevölkerung nach Ortsbezirken', 'Amt 12', 'CC BY 4.0', '2026-04-20')", "expected": "{'title': 'Bevölkerung nach Ortsbezirken', 'publisher': 'Amt 12', 'license': 'CC BY 4.0', 'modified': '2026-04-20'}" }
+        ]
+      },
+      "hints": ["고정 키로 dict 구성", "{'title': title, 'publisher': publisher, 'license': license, 'modified': modified}"],
+      "explanation": "DCAT-AP.de 는 데이터셋의 '카탈로그 카드' 표준(제목·발행처·라이선스·갱신일·공간·테마). 기계가독 메타(JSON-LD)라야 GovData·data.europa.eu 가 자동 수집(Harvesting)해 유럽 전역에서 검색된다. 데이터 옆에 항상 메타를 붙이는 게 발행의 기본.",
+      "faq": [ { "q": "왜 메타가 중요?", "a": "데이터만 있고 출처·라이선스·기준일이 없으면 신뢰·재사용이 안 된다. 메타가 '이 숫자를 어떻게 쓰라'는 계약서다." } ]
+    },
+    {
+      "id": "d2",
+      "level": "기초",
+      "prompt": "필수필드 검증: 메타 dict meta 와 필수 키 리스트 required 로, 빠졌거나 비어있는(None/'') 필수 키를 오름차순 리스트로 반환하는 solve(meta, required) 를 작성하라. 예: solve({'title':'X','license':''}, ['title','license','publisher']) → ['license','publisher'].",
+      "starter": "def solve(meta, required):\n    # required 중 없거나 빈 값인 키\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve({'title': 'X', 'license': ''}, ['title', 'license', 'publisher'])", "expected": "['license', 'publisher']" },
+          { "call": "solve({'title': 'X', 'license': 'CC BY 4.0', 'publisher': 'A'}, ['title', 'license', 'publisher'])", "expected": "[]" }
+        ]
+      },
+      "hints": ["빠짐: k not in meta", "비어있음: meta.get(k) in (None, '')", "둘 중 하나면 수집, sorted"],
+      "explanation": "발행 게이트의 메타 버전 — DCAT-AP 필수필드(제목·라이선스·발행처 등)가 다 있는지 검사. 하나라도 없으면 GovData 수집에서 거부되거나 품질점수가 깎인다. 데이터 검증(validation-gate)과 같은 원리를 메타에 적용.",
+      "faq": [ { "q": "필수 vs 권장?", "a": "DCAT-AP 는 mandatory/recommended/optional 로 나뉜다. 필수는 없으면 실패(FEHLER), 권장은 점수(d6)에 반영. 둘을 구분해 관리." } ]
+    },
+    {
+      "id": "d3",
+      "level": "심화",
+      "prompt": "라이선스 검증: 라이선스 문자열 license 가 허용된 오픈 라이선스인지 True/False 로 반환하는 solve(license) 를 작성하라. 허용: 'CC BY 4.0','CC0 1.0','ODbL','dl-de/by-2-0'. 예: solve('CC BY 4.0') → True.",
+      "starter": "def solve(license):\n    # 허용 오픈 라이선스 집합에 있으면 True\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve('CC BY 4.0')", "expected": "True" },
+          { "call": "solve('ODbL')", "expected": "True" },
+          { "call": "solve('proprietär')", "expected": "False" }
+        ]
+      },
+      "hints": ["허용 집합: {'CC BY 4.0','CC0 1.0','ODbL','dl-de/by-2-0'}", "license in 집합", "화이트리스트 방식"],
+      "explanation": "Open Data 는 '열린 라이선스'라야 한다 — CC BY(출처표시), CC0(권리포기), ODbL(OSM), dl-de/by(독일 공식). 화이트리스트로 검증해 비오픈 라이선스 데이터가 실수로 공개되는 걸 막는다. 라이선스가 없거나 비오픈이면 발행 불가(법적 리스크).",
+      "faq": [ { "q": "CC BY 와 ODbL 차이?", "a": "둘 다 출처표시 필요. ODbL(OSM)은 '같은 라이선스로 재공유(share-alike)' 조건이 강하다. 데이터 출처의 라이선스를 그대로 승계해야 한다." } ]
+    },
+    {
+      "id": "d4",
+      "level": "심화",
+      "prompt": "배포(distribution) 목록: (형식, URL) 쌍 리스트 pairs 로 DCAT distribution dict 리스트 [{'format','accessURL'}] 를 반환하는 solve(pairs) 를 작성하라. 예: [('CSV','http://a/d.csv'),('JSON','http://a/d.json')] → [{'format':'CSV','accessURL':'http://a/d.csv'},{'format':'JSON','accessURL':'http://a/d.json'}].",
+      "starter": "def solve(pairs):\n    # 각 (형식,URL) -> {'format','accessURL'}\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([('CSV', 'http://a/d.csv'), ('JSON', 'http://a/d.json')])", "expected": "[{'format': 'CSV', 'accessURL': 'http://a/d.csv'}, {'format': 'JSON', 'accessURL': 'http://a/d.json'}]" },
+          { "call": "solve([])", "expected": "[]" }
+        ]
+      },
+      "hints": ["각 쌍 (f, u) 를 dict 로", "[{'format': f, 'accessURL': u} for f, u in pairs]", "여러 형식(CSV·JSON)을 각 distribution 으로"],
+      "explanation": "한 데이터셋은 여러 형식(CSV·JSON·GeoJSON)으로 배포될 수 있고, 각각이 distribution 이다. accessURL 은 실제 다운로드 링크 — '복제(spiegeln)'가 아니라 '연결(verlinken)'. 이용자가 원하는 형식을 고를 수 있게 한다.",
+      "faq": [ { "q": "downloadURL vs accessURL?", "a": "accessURL 은 접근점(포털 페이지 포함), downloadURL 은 직접 다운로드 파일. DCAT-AP 는 둘을 구분한다. 여기선 접근 URL 로 단순화." } ]
+    },
+    {
+      "id": "d5",
+      "level": "현업",
+      "prompt": "최신성 검사(Aktualität): 갱신일 modified, 오늘 today(둘 다 'YYYY-MM-DD'), 최대 허용일수 max_age_days 로, 데이터가 낡았는지(경과일 > max_age_days) True/False 로 반환하는 solve(modified, today, max_age_days) 를 작성하라. 예: solve('2023-01-01','2026-01-01',365) → True.",
+      "starter": "def solve(modified, today, max_age_days):\n    # 두 날짜의 경과일 > max_age_days ?\n    from datetime import date\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve('2023-01-01', '2026-01-01', 365)", "expected": "True" },
+          { "call": "solve('2026-01-01', '2026-03-01', 365)", "expected": "False" }
+        ]
+      },
+      "hints": ["from datetime import date; date.fromisoformat(...)", "경과일 = (today − modified).days", "> max_age_days 면 True(낡음)"],
+      "explanation": "'dynamisch' 이라 표시된 데이터가 몇 년째 안 바뀌면 신뢰가 깨진다. 갱신 주기를 넘긴 데이터셋을 자동 탐지해(Stale-Data-Monitor) 데이터 제공자에게 알린다. Lagebild 의 'Stand' 배지가 이 검사의 시각화 — 조용한 노후화 방지.",
+      "faq": [ { "q": "왜 자동 감시?", "a": "254개 데이터셋을 눈으로 못 챙긴다. 갱신주기 대비 경과일을 자동 검사해 알림을 보내면 '낡은 데이터가 최신인 척'하는 걸 막는다." } ]
+    },
+    {
+      "id": "d6",
+      "level": "현업",
+      "prompt": "메타 완전성 점수(MQA식): 메타 dict meta 와 권장 필드 리스트 recommended 로, 채워진(None/'' 아님) 권장 필드의 비율을 %(소수1자리)로 반환하는 solve(meta, recommended) 를 작성하라. 예: meta={'title':'X','license':'CC BY 4.0','modified':'2026'}, recommended=['title','license','publisher','modified'] → 75.0.",
+      "starter": "def solve(meta, recommended):\n    # 채워진 권장필드 수 / 전체 * 100\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve({'title': 'X', 'license': 'CC BY 4.0', 'modified': '2026'}, ['title', 'license', 'publisher', 'modified'])", "expected": "75.0" },
+          { "call": "solve({}, ['title', 'license'])", "expected": "0.0" }
+        ]
+      },
+      "hints": ["채워짐: k in meta and meta[k] not in (None, '')", "채워진 수 / len(recommended) * 100", "round(…, 1), 빈 recommended 면 0.0"],
+      "explanation": "EU 의 MQA(Metadata Quality Assessment)처럼 메타 완성도를 점수화한다. 권장 필드가 얼마나 채워졌나 = 발견가능성·재사용성의 척도. 점수를 대시보드로 보여주면(제안 D) 어느 데이터셋 메타를 보강할지 우선순위가 나온다. 품질을 '측정 가능'하게.",
+      "faq": [ { "q": "필수(d2)와 점수(d6) 차이?", "a": "필수는 통과/실패(게이트), 점수는 정도(개선 우선순위). 필수 없으면 발행 불가, 권장 부족은 점수 낮음 → 점진 개선." } ]
+    }
+  ]
+}
