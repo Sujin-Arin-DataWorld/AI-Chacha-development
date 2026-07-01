@@ -49,6 +49,17 @@ psql -d postgis_demo -f queries.sql     # 6개 실전 쿼리(ST_Within 등)
 
 ---
 
+## ⑤ 캡스톤 — 원데이터→제안 end-to-end ⭐ (실무 투입 시뮬)
+```bash
+cd projects/capstone-wiesbaden
+pip install pandas pandera
+make run          # ingest→pandera 검증→KPI→SVG 지도 대시보드→3대상 산출물
+make postgis      # (선택) PostGIS 변형: createdb postgis_demo 후
+# 결과: out/dashboard.html(코로플레스) · deliverables/(시민·Politik·Fachbereich)
+```
+- 대시보드는 `python3 -m http.server` 로 열어 `projects/capstone-wiesbaden/out/dashboard.html` 접속(또는 파일 직접 열기).
+- "실무 바로 투입" 기준은 `reference/job-ready-rubric.md`.
+
 ## 읽는 것 (실행 아님)
 - **ROADMAP.md** — 7월→12월 학습 시간축 · **THEMEN.md** — 15 테마 지도(우선순위)
 - **reference/** — 비채점 학습지 8종(EXPLAIN·PostGIS·pandera/dbt·통계·PL-300·Amt맥락·CI 등)

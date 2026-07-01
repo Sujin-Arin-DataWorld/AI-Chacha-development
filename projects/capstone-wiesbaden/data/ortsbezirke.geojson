@@ -1,0 +1,175 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "ortsbezirk_id": "01",
+    "name": "Mitte"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.23,
+       50.08
+      ],
+      [
+       8.25,
+       50.08
+      ],
+      [
+       8.25,
+       50.09
+      ],
+      [
+       8.23,
+       50.09
+      ],
+      [
+       8.23,
+       50.08
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ortsbezirk_id": "05",
+    "name": "Südost"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.25,
+       50.06
+      ],
+      [
+       8.27,
+       50.06
+      ],
+      [
+       8.27,
+       50.07
+      ],
+      [
+       8.25,
+       50.07
+      ],
+      [
+       8.25,
+       50.06
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ortsbezirk_id": "08",
+    "name": "Westend/Bleichstraße"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.21,
+       50.08
+      ],
+      [
+       8.23,
+       50.08
+      ],
+      [
+       8.23,
+       50.09
+      ],
+      [
+       8.21,
+       50.09
+      ],
+      [
+       8.21,
+       50.08
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ortsbezirk_id": "14",
+    "name": "Biebrich"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.22,
+       50.04
+      ],
+      [
+       8.24,
+       50.04
+      ],
+      [
+       8.24,
+       50.05
+      ],
+      [
+       8.22,
+       50.05
+      ],
+      [
+       8.22,
+       50.04
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "ortsbezirk_id": "19",
+    "name": "Sonnenberg"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       8.26,
+       50.1
+      ],
+      [
+       8.28,
+       50.1
+      ],
+      [
+       8.28,
+       50.11
+      ],
+      [
+       8.26,
+       50.11
+      ],
+      [
+       8.26,
+       50.1
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}
