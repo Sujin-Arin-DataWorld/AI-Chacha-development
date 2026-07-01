@@ -18,7 +18,7 @@
 | Ⅲ | **T9** 시각화 🟠✅(viz·lagebild) · **T10** 커뮤니케이션 🔴✅(SPICKZETTEL·문서) · **T11** 통계 🟠✅(statistik·statistik-advanced·r-statistik) | 트레이너+치트시트 |
 | Ⅳ | **T12** 역할경계 🔴✅(3 Rollen) · **T13** AI프레이밍 🔴✅(문서) · **T14** Amt맥락 🟠✅(amt-kontext-tools) · **T15** 성장 🟢✅(R·PL-300·CI·고급통계) | 문서·참조 |
 
-→ **P1 8/8·P2 6/6·P3(T15) 자산 완성.** 남은 것은 브라우저 밖 실습(실제 Power BI DAX 대시보드·실 CI 파이프라인 구축)과 **본인의 학습 실행**.
+→ **P1 8/8·P2 6/6·P3(T15) 자산 완성.** 실행 프로젝트 2개도 **진짜로 실행·검증**: `projects/postgis-ortsbezirke`(PostGIS, 로컬 검증) · `projects/opendata-quality-gate`(pandera + **GitHub Actions CI green 검증**). 남은 것은 **실제 Power BI DAX 대시보드**(macOS 헤드리스 실행 불가 → Power BI Desktop 필요)와 **본인의 학습 실행**.
 
 ---
 
