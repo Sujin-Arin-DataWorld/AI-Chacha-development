@@ -71,6 +71,13 @@
       "count": 6
     },
     {
+      "id": "wiesbaden-pg-star-schema",
+      "lang": "postgres",
+      "title": "PostgreSQL 고급 ⑥ 차원모델·OLAP (GENESIS Sternschema)",
+      "file": "postgres/wiesbaden-pg-star-schema.json",
+      "count": 6
+    },
+    {
       "id": "python-data-cleaning",
       "lang": "python",
       "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션",
@@ -96,6 +103,20 @@
       "lang": "python",
       "title": "Wiesbaden 통계청 — Ortsbezirke 참조·정규화 (엔지니어)",
       "file": "python/wiesbaden-ortsbezirke-referenz.json",
+      "count": 6
+    },
+    {
+      "id": "python-api-ingest",
+      "lang": "python",
+      "title": "Python — API 인제스트 견고성 (엔지니어)",
+      "file": "python/python-api-ingest.json",
+      "count": 6
+    },
+    {
+      "id": "python-validation-gate",
+      "lang": "python",
+      "title": "Python — 검증 게이트 · 10 Prüfroutinen (엔지니어)",
+      "file": "python/python-validation-gate.json",
       "count": 6
     },
     {
