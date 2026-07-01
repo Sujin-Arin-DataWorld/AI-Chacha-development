@@ -1,0 +1,35 @@
+name: opendata-audit
+on:
+  push:
+    paths:
+      - 'projects/opendata-quality-gate/**'
+      - '.github/workflows/opendata-audit.yml'
+  workflow_dispatch: {}
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/opendata-quality-gate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pandas pandera
+      - name: Audit — clean muss bestehen (exit 0)
+        run: python audit.py data/bevoelkerung_clean.csv
+      - name: Gate-Demo — broken muss abgelehnt werden (exit 1 erwartet)
+        run: |
+          if python audit.py data/bevoelkerung_broken.csv; then
+            echo "FEHLER: broken hätte fehlschlagen müssen"; exit 1
+          else
+            echo "OK: broken korrekt abgelehnt — Gate funktioniert."
+          fi
+      - name: Prüfbericht als Artefakt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pruefbericht
+          path: projects/opendata-quality-gate/pruefbericht.json
