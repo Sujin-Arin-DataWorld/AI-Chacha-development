@@ -21,6 +21,8 @@ node server.js          # 또는: npm start
 > 의존성 없음(`npm install` 불필요). Node 18+ 면 됨.
 > 실행 엔진(sql.js·Pyodide)·에디터(CodeMirror)는 CDN에서 로드되므로 **인터넷 연결 필요**.
 > Pyodide+pandas는 최초 1회 수 초~십수 초 다운로드(이후 캐시).
+>
+> 트레이너·프로젝트·게이트·Power BI **전체 실행 방법**은 **[RUN.md](RUN.md)** 참고.
 
 ## 사용 흐름
 

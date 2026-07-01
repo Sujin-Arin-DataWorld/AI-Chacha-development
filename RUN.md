@@ -1,0 +1,63 @@
+# 실행 방법 (전체)
+
+이 저장소는 **4가지**로 나뉜다: ① 브라우저 트레이너(매일), ② 품질 게이트(pandera), ③ PostGIS 프로젝트, ④ Power BI 재료. + 읽는 문서들.
+
+## 0. 준비
+- 이미 로컬: `~/Developer/python-sql-trainer`. 다른 PC면: `gh repo clone Sujin-Arin-DataWorld/Uebung-macht-Meister` (private).
+- 도구: **Node 18+**(트레이너) · **Python 3 + pip**(게이트) · **PostgreSQL+PostGIS**(PostGIS, 선택) · **Power BI Desktop/Windows**(BI, 선택).
+
+---
+
+## ① 브라우저 트레이너 ⭐ (핵심 — 매일 쓰는 것)
+```bash
+cd ~/Developer/python-sql-trainer
+node server.js            # → http://localhost:3000  (Ctrl+C 로 종료)
+```
+- **설치 불필요**(무의존성 서버). 단 **인터넷 필요** — 실행 엔진·에디터를 CDN에서 로드.
+- 브라우저에서: 왼쪽 **세트** 선택 → **문제** 선택 → 코드 작성 → **▶ 실행**(결과) / **✓ 채점**(통과·불일치) → 막히면 💡힌트→📖해설→❓Q&A.
+- 4엔진(SQLite·PostgreSQL·Python·R)은 **첫 채점 시 수 초 다운로드**(이후 캐시). 예: R 첫 채점은 WebR 로딩 ~10초.
+- 사이드바 **📋 오늘 복습 N** = 간격반복(진행은 브라우저 localStorage 에 저장, 새로고침해도 유지).
+- 규모: **32세트 210문제**.
+
+## ② Open-Data 품질 게이트 (실제 pandera 검증)
+```bash
+cd ~/Developer/python-sql-trainer/projects/opendata-quality-gate
+./run.sh                  # venv 생성 + pandera 설치 + clean/broken 자동 검증
+# 또는 수동:
+pip install pandas pandera
+python audit.py data/bevoelkerung_clean.csv     # → ✓ exit 0 (통과)
+python audit.py data/bevoelkerung_broken.csv    # → ✗ exit 1 + pruefbericht.json
+make audit        # clean 검증   |   make publish   # audit 통과가 전제
+```
+- **CI**: 이 폴더를 push 하면 GitHub Actions 가 자동 실행 → GitHub **Actions 탭**에서 green 확인(이미 검증됨).
+
+## ③ PostGIS 미니 프로젝트 (실제 PostgreSQL+PostGIS)
+```bash
+export PATH="$(brew --prefix postgresql@16)/bin:$PATH"   # psql 이 PATH 에 없을 때만
+cd ~/Developer/python-sql-trainer/projects/postgis-ortsbezirke
+createdb postgis_demo     # 최초 1회
+psql -d postgis_demo -f schema.sql      # 확장·테이블·시드·GiST 인덱스
+psql -d postgis_demo -f queries.sql     # 6개 실전 쿼리(ST_Within 등)
+# 또는:  ./run.sh
+```
+- 전제: PostgreSQL 서버 실행 중 + PostGIS 확장(로컬에서 3.6 확인됨).
+
+## ④ Power BI Lagebild (Windows 전용)
+- **macOS에선 실행 불가** — Power BI Desktop 은 Windows GUI.
+- Windows에서 Power BI Desktop 열고 `projects/powerbi-lagebild/README.md` 순서대로:
+  CSV 로드(de-DE) → 관계 2개 → 측정값 8개 붙여넣기 → 슬라이서 `jahr=2024` → **README 기대값 표와 대조**(맞으면 정확).
+
+---
+
+## 읽는 것 (실행 아님)
+- **ROADMAP.md** — 7월→12월 학습 시간축 · **THEMEN.md** — 15 테마 지도(우선순위)
+- **reference/** — 비채점 학습지 8종(EXPLAIN·PostGIS·pandera/dbt·통계·PL-300·Amt맥락·CI 등)
+- **_ENTSCHEIDUNGSPROTOKOLL.md**(결정 로그)·**_PROGRESS_LOG.md**(반성 로그) — 실무·학습 기록 템플릿
+
+## 새 문제 만들기 (무료)
+- Claude Code 에게 주제/JD 를 주면 `prompts/generate-problemset.md` 규칙대로 세트를 만들고 `problems/manifest.json` 에 등록 → 트레이너 새로고침하면 사이드바에 등장.
+
+## 매일 루틴 (요약)
+1. `node server.js` → localhost:3000 → 📋 오늘 복습부터 → 새 문제 인터리빙.
+2. 틀린 건 `_PROGRESS_LOG.md` 에 '왜 틀렸나' 한 줄.
+3. 주 1회 ②③ 프로젝트로 실무 감각, 문서로 방향 점검.
