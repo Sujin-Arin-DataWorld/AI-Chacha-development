@@ -344,23 +344,84 @@
     }
   }
 
+  const LANG_GROUP_ORDER = ['python', 'postgres', 'sql', 'r'];
+
   function renderSets() {
     const sets = (state.manifest && state.manifest.sets) || [];
     if (!sets.length) {
       $('sets').innerHTML = '<div class="muted">등록된 세트가 없습니다.</div>';
       return;
     }
-    $('sets').innerHTML = sets
-      .map(
-        (s) => `
-      <button class="set-btn" data-id="${escapeHtml(s.id)}">
-        <span class="lang-tag ${s.lang}">${langLabel(s.lang)}</span>
-        <span class="set-title">${escapeHtml(s.title)}</span>
-      </button>`
-      )
+
+    // lang 별로 그룹화. 그룹 순서: LANG_GROUP_ORDER 우선, manifest 에 존재하는 lang 만.
+    // 목록에 없는 lang 은 뒤에(첫 등장 순서로) 붙인다.
+    const byLang = {};
+    sets.forEach((s) => {
+      (byLang[s.lang] = byLang[s.lang] || []).push(s);
+    });
+    const knownLangs = LANG_GROUP_ORDER.filter((l) => byLang[l]);
+    const extraLangs = Object.keys(byLang).filter((l) => !LANG_GROUP_ORDER.includes(l));
+    const orderedLangs = knownLangs.concat(extraLangs);
+
+    $('sets').innerHTML = orderedLangs
+      .map((lang) => {
+        const items = byLang[lang];
+        const btns = items
+          .map(
+            (s) => `
+        <button class="set-btn" data-id="${escapeHtml(s.id)}" data-title="${escapeHtml(s.title.toLowerCase())}">
+          <span class="lang-tag ${s.lang}">${langLabel(s.lang)}</span>
+          <span class="set-title">${escapeHtml(s.title)}</span>
+        </button>`
+          )
+          .join('');
+        return `
+      <details class="set-group" open>
+        <summary><span>${langLabel(lang)}</span> <span class="grp-count">${items.length}</span></summary>
+        ${btns}
+      </details>`;
+      })
       .join('');
+
     $('sets').querySelectorAll('.set-btn').forEach((btn) => {
       btn.addEventListener('click', () => selectSet(btn.dataset.id));
+      if (state.setId && btn.dataset.id === state.setId) btn.classList.add('active');
+    });
+
+    bindSetSearch();
+  }
+
+  function bindSetSearch() {
+    const input = $('set-search');
+    if (!input || input.dataset.bound) return;
+    input.dataset.bound = '1';
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      const groups = $('sets').querySelectorAll('.set-group');
+      if (!q) {
+        groups.forEach((g) => {
+          g.classList.remove('hidden');
+          g.setAttribute('open', '');
+          g.querySelectorAll('.set-btn').forEach((b) => b.classList.remove('hidden'));
+          const countEl = g.querySelector('.grp-count');
+          if (countEl) countEl.textContent = g.querySelectorAll('.set-btn').length;
+        });
+        return;
+      }
+      groups.forEach((g) => {
+        let visibleCount = 0;
+        const total = g.querySelectorAll('.set-btn').length;
+        g.querySelectorAll('.set-btn').forEach((b) => {
+          const match = (b.dataset.title || '').includes(q);
+          b.classList.toggle('hidden', !match);
+          if (match) visibleCount++;
+        });
+        const anyVisible = visibleCount > 0;
+        g.classList.toggle('hidden', !anyVisible);
+        if (anyVisible) g.setAttribute('open', '');
+        const countEl = g.querySelector('.grp-count');
+        if (countEl) countEl.textContent = `${visibleCount}/${total}`;
+      });
     });
   }
 
