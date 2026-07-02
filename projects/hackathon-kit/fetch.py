@@ -15,11 +15,15 @@ import 용:
 """
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
+import socket
 import ssl
 import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 
 from portals import DEFAULT_PORTAL, PORTALS, get_portal
@@ -30,20 +34,122 @@ SAMPLE = os.path.join(HERE, "data", "sample")
 _CTX = ssl.create_default_context()
 _UA = "hackathon-kit/0.1 (civic-tech practice)"
 
+# 외부 오픈데이터만 허용. file:/ftp:/data: 등은 로컬파일 유출·SSRF 벡터라 거부.
+_ALLOWED_SCHEMES = {"http", "https"}
+_BLOCKED_HOSTNAMES = {"localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback"}
+
+
+class UrlNotAllowed(ValueError):
+    """SSRF/로컬파일 방어에 걸린 URL. (사설/루프백/링크로컬 IP·비허용 scheme 등)"""
+
+
+def _ip_is_blocked(ip_str):
+    """사설·루프백·링크로컬·예약·멀티캐스트·미지정 주소면 True(=차단)."""
+    try:
+        ip = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return True  # 파싱 불가 → 안전측(차단)
+    # IPv4-mapped IPv6 (::ffff:127.0.0.1 등)는 내부 IPv4로 환원해 재판정.
+    if getattr(ip, "ipv4_mapped", None) is not None:
+        ip = ip.ipv4_mapped
+    return (
+        ip.is_private or ip.is_loopback or ip.is_link_local
+        or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+    )
+
+
+def _validate_url(url):
+    """SSRF/로컬파일 방어. 통과하면 (scheme, host) 반환, 아니면 UrlNotAllowed.
+
+    검사:
+      1) scheme ∈ {http, https}  (file:/ftp:/data: 등 거부)
+      2) 호스트명이 localhost 계열이면 거부
+      3) getaddrinfo 로 실제 해석된 모든 IP 가 공인(公認)인지 확인.
+         하나라도 사설/루프백/링크로컬/예약이면 거부 (DNS rebinding·직접 IP 모두 차단)
+    """
+    parsed = urllib.parse.urlparse(url)
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in _ALLOWED_SCHEMES:
+        raise UrlNotAllowed(
+            f"Schema '{scheme or '(leer)'}' nicht erlaubt (nur http/https). URL={url!r}"
+        )
+    host = parsed.hostname
+    if not host:
+        raise UrlNotAllowed(f"Kein Hostname in URL={url!r}")
+    if host.lower() in _BLOCKED_HOSTNAMES:
+        raise UrlNotAllowed(f"Loopback-Hostname '{host}' blockiert. URL={url!r}")
+
+    # 호스트가 이미 IP 리터럴이면 직접, 아니면 DNS 해석해 모든 A/AAAA 를 검사.
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or (443 if scheme == "https" else 80),
+                                   proto=socket.IPPROTO_TCP)
+    except socket.gaierror as e:
+        raise UrlNotAllowed(f"Hostname '{host}' nicht auflösbar ({e}). URL={url!r}")
+    resolved = {sa[0] for (*_, sa) in infos}
+    if not resolved:
+        raise UrlNotAllowed(f"Keine IP für '{host}'. URL={url!r}")
+    for ip_str in resolved:
+        if _ip_is_blocked(ip_str):
+            raise UrlNotAllowed(
+                f"Host '{host}' löst auf gesperrte Adresse {ip_str} auf "
+                f"(privat/loopback/link-local). URL={url!r}"
+            )
+    return scheme, host
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """리다이렉트 목적지도 재검증. HTTPS→HTTP 다운그레이드 및 사설 IP 로의 우회 차단."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # 원 요청이 https 였는데 새 URL 이 http 면 다운그레이드 → 거부.
+        old_scheme = (urllib.parse.urlparse(req.full_url).scheme or "").lower()
+        new_scheme = (urllib.parse.urlparse(newurl).scheme or "").lower()
+        if old_scheme == "https" and new_scheme != "https":
+            raise UrlNotAllowed(
+                f"Redirect-Downgrade HTTPS→{new_scheme or '(leer)'} blockiert: {newurl!r}"
+            )
+        # 새 목적지 자체를 scheme·IP 재검증.
+        _validate_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+# 방어 리다이렉트 핸들러 + 기존 TLS 컨텍스트를 붙인 전용 opener (전역 상태 오염 없음).
+_OPENER = urllib.request.build_opener(
+    _SafeRedirectHandler,
+    urllib.request.HTTPSHandler(context=_CTX),
+)
+
 
 def _download(url, dest, retries=3, timeout=30):
-    """URL → dest. 지수 백오프 재시도. 마지막 예외는 올린다."""
+    """URL → dest. 지수 백오프 재시도. 마지막 예외는 올린다.
+
+    진입부에서 SSRF/로컬파일 방어(_validate_url). 리다이렉트는 _SafeRedirectHandler
+    가 매 홉 재검증. UrlNotAllowed 는 재시도 없이 즉시 올린다(설정 오류/공격이지 네트워크 문제 아님).
+    """
+    _validate_url(url)
     last = None
     for i in range(retries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": _UA})
-            with urllib.request.urlopen(req, timeout=timeout, context=_CTX) as r:
+            with _OPENER.open(req, timeout=timeout) as r:
                 data = r.read()
             if not data:
                 raise IOError("leere Antwort")
             with open(dest, "wb") as f:
                 f.write(data)
             return dest
+        except UrlNotAllowed:
+            raise  # 보안 거부는 재시도 안 함(공격/설정오류이지 일시적 네트워크 오류 아님).
+        except urllib.error.HTTPError as e:
+            # HTTPRedirectHandler 가 UrlNotAllowed 를 HTTPError 로 감싸 올릴 수 있음 → 원인 복원.
+            if isinstance(e.__cause__, UrlNotAllowed) or isinstance(getattr(e, "reason", None), UrlNotAllowed):
+                raise (e.__cause__ if isinstance(e.__cause__, UrlNotAllowed) else e.reason)
+            last = e
+            wait = 2 ** i
+            print(f"  ↻ Versuch {i+1}/{retries} fehlgeschlagen ({type(e).__name__}); warte {wait}s …",
+                  file=sys.stderr)
+            if i < retries - 1:
+                time.sleep(wait)
         except Exception as e:  # noqa: BLE001 — 네트워크 견고성용 광범위 캐치
             last = e
             wait = 2 ** i
