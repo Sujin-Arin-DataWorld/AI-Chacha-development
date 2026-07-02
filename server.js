@@ -1,6 +1,7 @@
 'use strict';
 // 의존성 없는 정적 서버 + 문제세트 로드 API. `node server.js`로 바로 실행.
 const http = require('node:http');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -23,8 +24,14 @@ const AI_GENERATE_MAX_TOKENS = Number.isFinite(aiGenerateMaxTokens)
   : 6500;
 const AI_PROFILE = process.env.AI_PROFILE || 'wiesbaden-open-data-coach';
 const AI_DE_ASSIST = String(process.env.AI_DE_ASSIST || 'compact').toLowerCase();
+const AI_FREE_FIRST = String(process.env.AI_FREE_FIRST || '1') !== '0';
+const AI_LOCAL_FALLBACK = String(process.env.AI_LOCAL_FALLBACK || '1') !== '0';
+const AI_CACHE_ENABLED = String(process.env.AI_CACHE || 'on').toLowerCase() !== 'off';
+const aiCacheMax = Number(process.env.AI_CACHE_MAX || 80);
+const AI_CACHE_MAX = Number.isFinite(aiCacheMax) ? Math.max(10, Math.min(500, aiCacheMax)) : 80;
 const AI_REQUEST_MAX_BYTES = 64 * 1024;
 const SET_LANGS = new Set(['sql', 'python', 'postgres', 'r']);
+const AI_HELP_CACHE = new Map();
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -182,6 +189,169 @@ function clip(value, max) {
   const text = String(value || '').trim();
   if (text.length <= max) return text;
   return text.slice(0, max) + '\n...[truncated]';
+}
+
+function compactText(value, max = 1200) {
+  return String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+function aiCacheKey(body) {
+  const problem = body.problem || {};
+  const payload = [
+    body.mode || 'hint',
+    compactText(body.question, 500),
+    problem.setTitle || '',
+    problem.lang || '',
+    problem.problemId || '',
+    compactText(problem.prompt, 700),
+    compactText(problem.currentCode, 700),
+    compactText(problem.recentOutput, 700),
+  ].join('\n---\n');
+  return crypto.createHash('sha256').update(payload).digest('hex');
+}
+
+function cacheGet(key) {
+  if (!AI_CACHE_ENABLED || !key) return null;
+  const hit = AI_HELP_CACHE.get(key);
+  if (!hit) return null;
+  AI_HELP_CACHE.delete(key);
+  AI_HELP_CACHE.set(key, hit);
+  return hit;
+}
+
+function cacheSet(key, value) {
+  if (!AI_CACHE_ENABLED || !key || !value) return;
+  AI_HELP_CACHE.set(key, value);
+  while (AI_HELP_CACHE.size > AI_CACHE_MAX) {
+    const oldest = AI_HELP_CACHE.keys().next().value;
+    AI_HELP_CACHE.delete(oldest);
+  }
+}
+
+const LOCAL_COACH_HINTS = [
+  {
+    re: /\bgroup\s+by\b|groupby|집계|aggregation|aggregate\(/i,
+    concept: '집계 / Aggregation',
+    ko: '여러 행을 그룹 기준으로 묶고, 각 그룹을 하나의 요약값으로 줄이는 패턴입니다. 먼저 "무엇으로 묶을지"와 "무엇을 계산할지"를 분리해 보세요.',
+    example: '예: 과일 판매표라면 과일명으로 묶고 가격 합계나 판매 건수를 계산합니다. 이 예시의 과일명/가격은 현재 문제의 컬럼이 아닙니다.',
+    de: 'DE: Aggregation (집계), Gruppierung (그룹화) · Satz: Ich aggregiere die Daten auf der passenden Ebene.',
+  },
+  {
+    re: /\bjoin\b|merge|verknuepf|verknüpf|외래|기본키|참조|결합/i,
+    concept: '조인 / Tabellenverknuepfung',
+    ko: '두 표를 공통 키로 옆으로 붙이는 패턴입니다. 먼저 왼쪽 표의 한 행이 오른쪽 표 몇 행과 만날 수 있는지 생각해 보세요.',
+    example: '예: 주문표의 customer_id를 고객표의 id와 연결하면 주문 행에 고객 이름을 붙일 수 있습니다. 지금 문제의 테이블명은 그대로 쓰지 마세요.',
+    de: 'DE: Schluessel (키), Tabellenverknuepfung (테이블 조인) · Satz: Ich verknuepfe Tabellen ueber stabile Schluessel.',
+  },
+  {
+    re: /row_number|rank|dense_rank|ntile|fenster|window|윈도우/i,
+    concept: '윈도우 함수 / Fensterfunktion',
+    ko: '행을 줄이지 않고, 같은 결과표 안에서 "그룹 안 순위/누적/이전값"을 계산하는 패턴입니다. GROUP BY처럼 행 수를 줄이는지, 아니면 행을 유지하는지부터 구분하세요.',
+    example: '예: 반별 학생 점수표에서 반별 순위를 붙이면 학생 행은 그대로 남고 순위 컬럼만 추가됩니다.',
+    de: 'DE: Fensterfunktion (윈도우 함수), Rangfolge (순위) · Satz: Ich nutze Fensterfunktionen fuer Vergleiche innerhalb einer Gruppe.',
+  },
+  {
+    re: /\bnull\b|\bna\b|nan|결측|missing|fehlwert/i,
+    concept: '결측 처리 / Fehlwertbehandlung',
+    ko: '결측은 0이나 빈 문자열과 다릅니다. 먼저 "없는 값인지", "측정값 0인지", "문자열로 들어온 결측 토큰인지"를 구분해야 합니다.',
+    example: '예: 온도 데이터에서 빈칸은 미측정이고 0도는 실제 측정값입니다. 둘을 같은 값으로 처리하면 평균이 왜곡됩니다.',
+    de: 'DE: Fehlwert (결측값), kennzeichnen (표시하다) · Satz: Ich kennzeichne fehlende Werte statt sie still zu ersetzen.',
+  },
+  {
+    re: /decimal comma|소수|천단위|1\.234|1,23|gsub|replace|parse/i,
+    concept: '독일식 숫자 파싱 / deutsche Zahlenformate',
+    ko: '독일 데이터에서는 콤마가 소수점이고 점이 천 단위 구분자인 경우가 많습니다. 변환 전에 천 단위 구분자를 제거하고 소수 콤마를 점으로 바꾸는 순서가 중요합니다.',
+    example: '예: "1.234,5"는 1.2345가 아니라 1234.5입니다. 문자열 정제 후 숫자로 바꾸세요.',
+    de: 'DE: Dezimalkomma (소수 콤마), Tausenderpunkt (천 단위 점) · Satz: Ich normalisiere Zahlenformate vor der Analyse.',
+  },
+  {
+    re: /\bapi\b|pagination|rate limit|retry|backoff|last_sync|ingest|수집/i,
+    concept: 'API 인제스트 / Datenschnittstelle',
+    ko: 'API 수집은 한 번 성공보다 반복 실행 가능성이 중요합니다. 페이지네이션, 재시도, 타임아웃, 중복 제거, 마지막 동기화 시점을 분리해서 봅니다.',
+    example: '예: 날씨 API를 매일 가져올 때 이미 저장한 날짜는 다시 넣지 않고, 실패한 요청만 짧게 기다렸다 재시도합니다.',
+    de: 'DE: Schnittstelle (API), Wiederholbarkeit (재현 가능성) · Satz: Ich sammle Daten reproduzierbar ueber eine Schnittstelle.',
+  },
+  {
+    re: /dcat|metadaten|metadata|lizenz|license|publisher|downloadurl|accessurl/i,
+    concept: '메타데이터 / Metadaten',
+    ko: '오픈데이터는 데이터 값만이 아니라 출처, 갱신일, 라이선스, 배포 URL이 함께 있어야 재사용 가능합니다. 분석 전에 이 네 가지가 있는지 확인하세요.',
+    example: '예: CSV 파일 하나를 공개할 때도 제목, 발행기관, Stand, 라이선스, 다운로드 링크가 있어야 포털에서 찾고 신뢰할 수 있습니다.',
+    de: 'DE: Metadaten (메타데이터), Lizenz (라이선스) · Satz: Ich dokumentiere Quelle, Stand und Lizenz.',
+  },
+  {
+    re: /geheim|bstatg|fallzahl|zellsperr|suppression|비밀|억제|n\s*<\s*3/i,
+    concept: '통계 비밀보호 / statistische Geheimhaltung',
+    ko: '작은 사례 수는 개인이 역산될 수 있어 공개 전에 억제나 집계가 필요합니다. 원값을 숨기는 1차 억제와, 합계로 역산되지 않게 하는 2차 억제를 구분하세요.',
+    example: '예: 지역별 진료 건수가 1 또는 2인 셀은 그대로 공개하지 않고, 필요하면 주변 범주와 합치거나 표시를 바꿉니다.',
+    de: 'DE: Zellsperrung (셀 억제), Rueckrechnung (역산) · Satz: Ich schuetze kleine Fallzahlen vor Rueckrechnung.',
+  },
+  {
+    re: /geojson|postgis|crs|srid|epsg|좌표|geodaten|공간/i,
+    concept: '공간데이터 / Geodaten',
+    ko: '공간데이터에서는 좌표계와 단위가 먼저입니다. 위경도(EPSG:4326)는 각도이고, 거리/면적 계산은 보통 미터 기반 좌표계로 변환해야 안전합니다.',
+    example: '예: 도시 안 두 지점 사이 거리를 재려면 위경도 그대로 빼기보다 미터 좌표계나 geography 계산을 사용합니다.',
+    de: 'DE: Koordinatenreferenzsystem (좌표계), Raumbezug (공간 참조) · Satz: Ich beachte das Koordinatenreferenzsystem vor der Distanzberechnung.',
+  },
+  {
+    re: /maplibre|layer|source|choropleth|popup|fitbounds|지도|karte/i,
+    concept: '웹 지도 레이어 / Kartenlayer',
+    ko: 'MapLibre에서는 데이터(source)와 보이는 방식(layer)을 분리합니다. 먼저 GeoJSON이 맞는지 보고, 그다음 색상·범례·팝업을 설계하세요.',
+    example: '예: 자전거 대여소 점 데이터는 source로 등록하고, circle layer로 표시한 뒤 클릭 시 이름을 팝업에 보여줄 수 있습니다.',
+    de: 'DE: Kartenlayer (지도 레이어), Legende (범례) · Satz: Ich trenne Datenquelle und Darstellung im Kartenstil.',
+  },
+];
+
+function localDebugHint(text) {
+  const tips = [];
+  if (text.includes('=>')) tips.push('`=>`는 SQL 비교 연산자가 아닙니다. "이상"은 보통 `>=`입니다.');
+  if (text.includes('=<')) tips.push('`=<`는 SQL 비교 연산자가 아닙니다. "이하"는 보통 `<=`입니다.');
+  if (text.includes('```')) tips.push('코드블록 표시 ``` 는 에디터에 넣지 말고 실제 코드만 실행하세요.');
+  if (text.includes('...')) tips.push('스타터의 `...` placeholder가 남아 있으면 실제 식이나 컬럼으로 바꿔야 합니다.');
+  if (/NameError/i.test(text)) tips.push('Python `NameError`는 이름을 정의하기 전에 사용했거나 오타가 있을 때 자주 납니다.');
+  if (/KeyError/i.test(text)) tips.push('Python/pandas `KeyError`는 컬럼명이나 dict key가 실제 데이터에 없을 때 자주 납니다.');
+  if (/IndentationError/i.test(text)) tips.push('Python `IndentationError`는 들여쓰기 칸 수가 섞였을 때 납니다. 같은 블록은 같은 칸 수로 맞추세요.');
+  if (/syntax error|near|at or near/i.test(text)) tips.push('SQL 문법 오류는 보통 쉼표, 괄호, 별칭, WHERE/GROUP BY 순서부터 확인합니다.');
+  return tips;
+}
+
+function shouldSkipLocal(body) {
+  const q = String(body.question || '').toLowerCase();
+  return /nvidia|chacha|유료|api로|실제 ai|deep dive|딥다이브|심화 적용/.test(q);
+}
+
+function localAiHelp(body) {
+  if (!AI_LOCAL_FALLBACK || shouldSkipLocal(body)) return null;
+  const problem = body.problem || {};
+  const mode = body.mode || 'hint';
+  const text = [
+    body.question,
+    problem.prompt,
+    problem.currentCode,
+    problem.recentOutput,
+    problem.schemaNote,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const debugTips = mode === 'debug' ? localDebugHint(text) : [];
+  const hit = LOCAL_COACH_HINTS.find((item) => item.re.test(text));
+  if (!debugTips.length && !hit) return null;
+  if (!AI_FREE_FIRST && mode !== 'debug') return null;
+
+  const lines = ['로컬 무료 힌트 (API 호출 없음)'];
+  if (hit) {
+    lines.push('', `개념: ${hit.concept}`, hit.ko, '', `다른 예시: ${hit.example}`);
+  }
+  if (debugTips.length) {
+    lines.push('', '먼저 확인할 것:');
+    debugTips.slice(0, 4).forEach((tip, i) => lines.push(`${i + 1}. ${tip}`));
+  }
+  lines.push('', '다음 질문: 지금 문제에서 "무엇으로 묶거나 연결하거나 변환하는지"를 한 문장으로 말해볼래요?');
+  if (hit && AI_DE_ASSIST !== 'off') lines.push(hit.de);
+  return lines.join('\n');
 }
 
 const AI_MODE_INSTRUCTIONS = {
@@ -542,14 +712,20 @@ async function callAi(messages, maxTokens, temperature) {
 }
 
 async function serveAiStatus(res) {
+  const upstreamEnabled = !!getAiApiKey();
   sendJson(res, 200, {
     provider: AI_PROVIDER,
     providerLabel: AI_PROVIDER_LABEL,
     coachName: AI_COACH_NAME,
     profile: AI_PROFILE,
     deAssist: AI_DE_ASSIST,
-    enabled: !!getAiApiKey(),
-    model: AI_MODEL,
+    freeFirst: AI_FREE_FIRST,
+    localFallback: AI_LOCAL_FALLBACK,
+    cacheEnabled: AI_CACHE_ENABLED,
+    cacheSize: AI_HELP_CACHE.size,
+    upstreamEnabled,
+    enabled: upstreamEnabled || AI_LOCAL_FALLBACK,
+    model: upstreamEnabled ? AI_MODEL : 'local-free-hints',
     baseUrl: AI_BASE_URL,
   });
 }
@@ -568,6 +744,24 @@ async function serveAiHelp(req, res) {
     return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
   }
 
+  const key = aiCacheKey(body);
+  const cached = cacheGet(key);
+  if (cached) {
+    return sendJson(res, 200, { ...cached, cached: true });
+  }
+
+  const local = localAiHelp(body);
+  if (local) {
+    const payload = {
+      provider: 'local',
+      model: 'free-local-template',
+      answer: local,
+      local: true,
+    };
+    cacheSet(key, payload);
+    return sendJson(res, 200, payload);
+  }
+
   const messages = [
     {
       role: 'system',
@@ -578,12 +772,24 @@ async function serveAiHelp(req, res) {
 
   try {
     const answer = await callAi(messages, AI_MAX_TOKENS, 0.25);
-    sendJson(res, 200, {
+    const payload = {
       provider: AI_PROVIDER,
       model: AI_MODEL,
       answer: answer || '응답 본문이 비어 있습니다.',
-    });
+    };
+    cacheSet(key, payload);
+    sendJson(res, 200, payload);
   } catch (e) {
+    const fallback = localAiHelp({ ...body, mode: 'debug' }) || localAiHelp({ ...body, mode: 'concept' });
+    if (fallback) {
+      return sendJson(res, 200, {
+        provider: 'local',
+        model: 'free-local-template',
+        answer: `${fallback}\n\n참고: ${AI_PROVIDER_LABEL} 호출은 실패해서 로컬 힌트로 대신 답했습니다.`,
+        local: true,
+        upstreamError: e.message || String(e),
+      });
+    }
     sendJson(res, e.statusCode || 502, { error: e.message || `${AI_PROVIDER_LABEL} API 요청 실패` });
   }
 }

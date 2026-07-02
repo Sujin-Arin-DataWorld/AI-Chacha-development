@@ -6,6 +6,8 @@ Chacha는 이 repo 안에서 세 가지 역할을 한다.
 2. **검증/피치 보조**: `npm run chacha:report`가 감사 결과를 읽고 검증 리포트, 해커톤 피치 초안, 모델 운영 메모를 만든다.
 3. **모델 실험 하네스**: `npm run chacha:eval -- --models modelA,modelB`로 같은 테스트 프롬프트를 여러 OpenAI-compatible 모델에 던져 수동 점수표를 만든다.
 
+돈을 아끼는 VS Code/로컬 우선 루트는 [free-vscode.md](free-vscode.md)를 먼저 본다.
+
 ## 기본 설정
 
 `.env`에는 실제 키를 넣고, `.env.example`은 템플릿으로 둔다.
@@ -16,6 +18,10 @@ AI_PROVIDER=nvidia
 AI_PROVIDER_LABEL=NVIDIA NIM
 AI_PROFILE=wiesbaden-open-data-coach
 AI_DE_ASSIST=compact
+AI_FREE_FIRST=1
+AI_LOCAL_FALLBACK=1
+AI_CACHE=on
+AI_CACHE_MAX=80
 AI_API_KEY=...
 AI_BASE_URL=https://integrate.api.nvidia.com/v1
 AI_MODEL=nvidia/nemotron-3-ultra-550b-a55b
@@ -24,6 +30,8 @@ AI_MODEL=nvidia/nemotron-3-ultra-550b-a55b
 기존 `NVIDIA_API_KEY`, `NVIDIA_BASE_URL`, `NVIDIA_MODEL`도 계속 작동한다.
 
 `AI_DE_ASSIST=compact`는 한국어 설명을 기본으로 유지하면서 답변 끝에 독일어 용어 1~3개와 짧은 업무 표현 1개만 붙이는 설정이다. 토큰을 아끼고 싶거나 집중 모드가 필요하면 `AI_DE_ASSIST=off`로 끈다.
+
+`AI_FREE_FIRST=1`은 기본 개념 질문을 로컬 템플릿으로 먼저 처리한다. `AI_LOCAL_FALLBACK=1`이면 API 키가 없거나 원격 호출이 실패해도 기본 힌트는 계속 나온다. `AI_CACHE=on`은 같은 문제/질문/코드 조합의 답변을 메모리에서 재사용한다.
 
 ## 다른 모델 가능성 열어두기
 
@@ -84,7 +92,13 @@ npm run chacha:eval -- --models nvidia/nemotron-3-ultra-550b-a55b,nvidia/nemotro
 
 ## VS Code Continue
 
-`.continue/config.yaml.example`을 Continue 설정에 복사하고 `apiKey`만 실제 키로 바꾼다.
+`.continue/config.yaml.example`을 Continue 설정에 복사한다. 기본 모델은 Ollama 로컬 모델이라 키가 필요 없다. NVIDIA는 선택 fallback으로만 둔다.
+
+무료 로컬 모델:
+
+```bash
+ollama pull qwen2.5-coder:7b
+```
 
 추천 질문:
 

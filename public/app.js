@@ -1044,7 +1044,13 @@
     const el = $('ai-status');
     if (!el) return;
     const enabled = status && status.enabled;
-    el.textContent = enabled ? `준비됨 · ${status.model}` : '키 필요';
+    const label =
+      enabled && status.upstreamEnabled === false
+        ? '무료 로컬 힌트'
+        : enabled
+          ? `준비됨 · ${status.model}`
+          : '키 필요';
+    el.textContent = label;
     el.classList.toggle('ready', !!enabled);
     el.classList.toggle('warn', !enabled);
     const btn = $('btn-ai-ask');
@@ -1072,6 +1078,8 @@
       setAiStatus(state.aiStatus);
       if (!state.aiStatus.enabled) {
         setAiAnswer('warn', '서버에 AI_API_KEY 또는 provider별 API 키를 설정하고 다시 시작하면 사용할 수 있습니다.');
+      } else if (state.aiStatus.upstreamEnabled === false) {
+        setAiAnswer('muted', '무료 로컬 힌트 모드입니다. 기본 개념은 API 호출 없이 답하고, 새 세트 생성은 API 키가 필요합니다.');
       }
       return;
     }
@@ -1081,8 +1089,11 @@
       setAiStatus(state.aiStatus);
       if (!state.aiStatus.enabled) {
         setAiAnswer('warn', '서버에 AI_API_KEY 또는 provider별 API 키를 설정하고 다시 시작하면 사용할 수 있습니다.');
+      } else if (state.aiStatus.upstreamEnabled === false) {
+        setAiAnswer('muted', '무료 로컬 힌트 모드입니다. 기본 개념은 API 호출 없이 답하고, 새 세트 생성은 API 키가 필요합니다.');
       } else {
-        setAiAnswer('muted', '현재 문제와 작성 중인 코드 맥락으로 질문할 수 있습니다.');
+        const prefix = state.aiStatus.freeFirst ? '무료 로컬 힌트/캐시를 먼저 쓰고, 필요할 때만 원격 모델을 호출합니다. ' : '';
+        setAiAnswer('muted', `${prefix}현재 문제와 작성 중인 코드 맥락으로 질문할 수 있습니다.`);
       }
     } catch (e) {
       state.aiStatus = { enabled: false, model: '' };

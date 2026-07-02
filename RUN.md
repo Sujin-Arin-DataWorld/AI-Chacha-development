@@ -17,6 +17,7 @@ node server.js            # → http://localhost:3000  (Ctrl+C 로 종료)
 - 브라우저에서: 왼쪽 **세트** 선택 → **문제** 선택 → 코드 작성 → **▶ 실행**(결과) / **✓ 채점**(통과·불일치) → 막히면 💡힌트→📖해설→❓Q&A.
 - **Chacha AI(선택, NVIDIA NIM 기본값)**: `cp .env.example .env` 후 `.env`에 `AI_API_KEY=...` 또는 provider별 API 키를 넣고 서버를 다시 시작하면 새 세트 생성과 문제별 힌트·오류 분석·개념 설명을 바로 요청할 수 있다. 다른 OpenAI-compatible 모델 실험은 `AI_BASE_URL`/`AI_MODEL`만 바꾼다.
 - **독일 취업용 표현 보조**: 기본값 `AI_DE_ASSIST=compact`는 한국어 설명을 유지하면서 독일어 용어 1~3개와 짧은 핵심 표현만 붙인다. 끄려면 `.env`에서 `AI_DE_ASSIST=off`.
+- **돈 아끼는 무료 우선 루틴**: Chacha/NVIDIA를 부르기 전에 `npm run free:check`와 VS Code Continue+Ollama를 먼저 쓴다. 자세한 설정은 `docs/free-vscode.md`.
 - 4엔진(SQLite·PostgreSQL·Python·R)은 **첫 채점 시 수 초 다운로드**(이후 캐시). 예: R 첫 채점은 WebR 로딩 ~10초.
 - 사이드바 **📋 오늘 복습 N** = 간격반복(진행은 브라우저 localStorage 에 저장, 새로고침해도 유지).
 - 규모: **36세트 235문제**(manifest 기준).
@@ -102,6 +103,7 @@ cd projects/flagship-hitze-potenzial && .venv/bin/python run.py --skip-fetch
 
 ## ⑨ Chacha 운영 자동화 (리포트·피치·모델 실험)
 ```bash
+npm run free:check       # 무료/로컬 검사: node --check + 설치된 Ruff/pytest/Ollama 등
 npm run chacha:report:dry   # API 호출 없이 audit context bundle 생성
 npm run chacha:report       # out/chacha/audit-report.md, pitch-draft.md, model-ops.md
 npm run chacha:eval:dry     # 모델 비교 fixture 확인

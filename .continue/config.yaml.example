@@ -1,17 +1,38 @@
-name: Chacha for python-sql-trainer
+name: Chacha free-first for python-sql-trainer
 version: 1.0.0
 schema: v1
 
-# Copy to your Continue config and replace the key placeholder.
-# Keep this example committed; never commit a real key.
+# Free-first VS Code setup:
+# 1) Install Ollama.
+# 2) Run: ollama pull qwen2.5-coder:7b
+# 3) Copy this file to your Continue config.
+# 4) Keep NVIDIA only as an optional fallback. Never commit a real key.
 models:
-  - name: Chacha NVIDIA Ultra
-    provider: nvidia
-    model: nvidia/nemotron-3-ultra-550b-a55b
-    apiKey: YOUR_NVIDIA_API_KEY
+  - name: Local Qwen Coder 7B
+    provider: ollama
+    model: qwen2.5-coder:7b
     roles:
       - chat
       - edit
+    defaultCompletionOptions:
+      temperature: 0.2
+      numCtx: 8192
+
+  - name: Local Phi Mini Reasoning
+    provider: ollama
+    model: phi4-mini-reasoning
+    roles:
+      - chat
+    defaultCompletionOptions:
+      temperature: 0.2
+      numCtx: 4096
+
+  - name: Chacha NVIDIA Ultra Optional
+    provider: nvidia
+    model: nvidia/nemotron-3-ultra-550b-a55b
+    apiKey: YOUR_NVIDIA_API_KEY_OPTIONAL
+    roles:
+      - chat
 
 context:
   - provider: code

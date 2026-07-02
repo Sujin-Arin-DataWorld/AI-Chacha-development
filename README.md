@@ -9,6 +9,7 @@ JD(채용공고)·학습 주제·분석하고 싶은 내용을 주면 **기초 �
 - **R**: `WebR`(R WASM, base R)로 코드 실행 → `all.equal` 기반 채점(data.frame은 행/열 순서·rownames 에 둔감). dplyr/tidyverse는 미설치 — 동등 표현은 문제 FAQ에.
 - 넷 다 **브라우저 안에서만** 실행 → 서버 코드 실행 없음 = 격리 위험 없음.
 - **문제 생성 / Chacha AI 코치(선택)**: OpenAI-compatible API 키가 있으면 앱 안에서 새 문제 세트를 만들고, 각 문제에서 힌트·오류 분석·SQL/MySQL 차이·Python/R 함수 설명·독일 공공데이터·데이터 파이프라인·API 수집·PDF/표 추출·데이터 정제·Wiesbaden/GENESIS·Geodaten·MapLibre·시각화 코칭을 요청할 수 있음. 기본값은 NVIDIA NIM/Nemotron.
+- **무료 우선 VS Code 루트**: API 키가 없어도 로컬 템플릿 힌트, 캐시, `npm run free:check`, Continue+Ollama 조합으로 기본 설명/검사를 먼저 처리할 수 있음.
 
 ## 실행
 
@@ -77,6 +78,7 @@ Geo 플래그십 6종의 캐시 기반 대시보드 재생성을 한 번에 확�
 Chacha로 감사 결과를 리포트/피치 초안으로 바꾸려면:
 
 ```bash
+npm run free:check       # 무료/로컬 검사 먼저
 npm run chacha:report:dry   # API 호출 없이 context bundle만 생성
 npm run chacha:report       # audit-report.md, pitch-draft.md, model-ops.md 생성
 npm run chacha:eval:dry     # 모델 비교 fixture 확인
@@ -132,9 +134,11 @@ projects/powerbi-lagebild/       # Power BI 빌드 재료(DAX·M·스타스키�
 requirements-hackathon.txt       # hackathon-kit 감사/실행 의존성
 requirements-geo.txt             # Geo 플래그십 감사/실행 의존성
 scripts/audit-hackathon.js       # trainer + hackathon/flagship end-to-end 감사
+scripts/free-first-check.js      # 무료/로컬 도구 우선 검사
 scripts/chacha-report.js         # 감사 결과 → Chacha 검증 리포트/피치/model 운영 메모
 scripts/chacha-model-eval.js     # OpenAI-compatible 모델 비교 실험 하네스
 docs/chacha-ops.md               # Chacha 운영·모델 실험·VS Code Continue 설정
+docs/free-vscode.md              # 구독 없이 쓰는 VS Code 무료 우선 환경
 prompts/generate-problemset.md   # 생성 엔진(루브릭+계약)
 schema/problemset.schema.json    # 문제세트 JSON 스키마
 ```

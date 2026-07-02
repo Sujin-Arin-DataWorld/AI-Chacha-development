@@ -11,7 +11,8 @@
     "chacha:report": "node scripts/chacha-report.js",
     "chacha:report:dry": "node scripts/chacha-report.js --dry-run",
     "chacha:eval": "node scripts/chacha-model-eval.js",
-    "chacha:eval:dry": "node scripts/chacha-model-eval.js --dry-run"
+    "chacha:eval:dry": "node scripts/chacha-model-eval.js --dry-run",
+    "free:check": "node scripts/free-first-check.js"
   },
   "engines": {
     "node": ">=18"
