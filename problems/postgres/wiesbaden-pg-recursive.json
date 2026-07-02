@@ -11,10 +11,10 @@
       "id": "r1",
       "level": "심화",
       "prompt": "계층 레벨: org 를 루트(chef_id IS NULL)부터 재귀 전개해 각 노드의 레벨(ebene, 루트=1)을 구하라. 컬럼: id, name, ebene. id 오름차순.",
-      "starter": "WITH RECURSIVE t AS (\n  SELECT id, name, chef_id, 1 AS ebene FROM org WHERE chef_id IS NULL\n  UNION ALL\n  SELECT o.id, o.name, o.chef_id, t.ebene + 1\n  FROM org o JOIN t ON o.chef_id = t.id\n)\nSELECT id, name, ebene FROM t ORDER BY id;",
+      "starter": "WITH RECURSIVE t AS (\n  -- 앵커: 루트 노드에서 시작, 레벨 초기값\n  SELECT id, name, chef_id, /* ??? */ AS ebene FROM org WHERE /* TODO: 루트 조건 */\n  UNION ALL\n  -- 재귀항: 자식을 직전 결과에 이어붙이며 레벨 증가\n  SELECT o.id, o.name, o.chef_id, ____ AS ebene\n  FROM org o JOIN t ON /* TODO: 부모-자식 연결 조건 */\n)\nSELECT id, name, ebene FROM t ORDER BY id;",
       "solution_sql": "WITH RECURSIVE t AS (SELECT id, name, chef_id, 1 AS ebene FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.name, o.chef_id, t.ebene + 1 FROM org o JOIN t ON o.chef_id = t.id) SELECT id, name, ebene FROM t ORDER BY id;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["앵커(비재귀): 루트 = WHERE chef_id IS NULL, ebene=1", "재귀항: 자식을 부모(t)에 JOIN, ebene = 부모+1", "UNION ALL 로 앵커+재귀 결합"],
+      "hints": ["앵커(비재귀)는 루트만 골라 레벨을 초기화한다 — 루트는 상위가 없다는 점에서 조건을 생각", "재귀항은 자식 행을 직전 결과에 연결하고 레벨을 한 단계 올린다", "앵커와 재귀항을 UNION ALL 로 결합한다"],
       "explanation": "WITH RECURSIVE 는 앵커(시작행) + 재귀항(직전 결과에 조인)으로 임의 깊이 트리를 전개한다. 조직도·분류(COICOP)·BOM 같은 계층에 필수. 레벨은 재귀 깊이 = 깊이만큼 부모+1.",
       "faq": [ { "q": "무한 재귀 위험은?", "a": "트리(사이클 없음)면 안전. 그래프(사이클 가능)면 방문 배열이나 홉 상한(r6)으로 가드해야 한다." } ]
     },

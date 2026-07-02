@@ -14,7 +14,7 @@
       "starter": "SELECT COUNT(*) AS cnt\nFROM bevoelkerung\nWHERE jahr = 2024\n  AND ...;",
       "solution_sql": "SELECT COUNT(*) AS cnt FROM bevoelkerung WHERE jahr = 2024 AND anzahl IS NOT NULL AND anzahl >= 0;",
       "grader": { "type": "result_set", "order_matters": false },
-      "hints": ["jahr = 2024 로 연도 필터", "결측은 anzahl IS NOT NULL, 음수 제외는 anzahl >= 0", "NULL 비교는 = 가 아니라 IS NOT NULL 로"],
+      "hints": ["연도 필터를 WHERE 에 건다", "유효 = 결측(NULL) 제외 + 음수 제외, 두 조건을 AND 로 결합", "NULL은 = 로 비교되지 않는다 — 결측 판정용 연산자를 쓴다"],
       "explanation": "통계청 업무의 출발점은 '유효 데이터만 세기'다. NULL은 = 로 비교되지 않으므로 반드시 IS NULL / IS NOT NULL 을 쓴다. 음수 인구는 명백한 오류라 제외한다.",
       "faq": [
         { "q": "anzahl != NULL 로 쓰면 안 되나?", "a": "안 된다. SQL에서 NULL과의 모든 = / != 비교는 NULL(거짓도 참도 아님)이 되어 행이 걸러진다. IS NULL / IS NOT NULL 만 작동한다." }
@@ -27,7 +27,7 @@
       "starter": "SELECT DISTINCT ...\nFROM bevoelkerung\nORDER BY ...;",
       "solution_sql": "SELECT DISTINCT altersgruppe FROM bevoelkerung ORDER BY altersgruppe;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["중복 제거는 SELECT DISTINCT", "ORDER BY altersgruppe 로 정렬"],
+      "hints": ["중복 제거는 SELECT DISTINCT", "결과를 알파벳 오름차순으로 정렬하는 절을 붙인다"],
       "explanation": "데이터에 어떤 범주값이 실제로 들어 있는지 파악하는 건 품질 점검의 기본. DISTINCT로 'unbekannt' 같은 비표준 값이 섞여 있음을 발견할 수 있다.",
       "faq": []
     },
@@ -38,7 +38,7 @@
       "starter": "SELECT name\nFROM bezirke\nORDER BY ...;",
       "solution_sql": "SELECT name FROM bezirke ORDER BY name;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["bezirke 테이블에서 name", "ORDER BY name"],
+      "hints": ["bezirke 테이블에서 name 컬럼을 선택", "이름 오름차순으로 정렬하는 절을 붙인다"],
       "explanation": "차원(Dimension) 테이블 조회. 인구 데이터(fact)와 지구(dimension)가 분리된 전형적 구조다.",
       "faq": []
     },
@@ -49,7 +49,7 @@
       "starter": "SELECT b.name, SUM(v.anzahl) AS einwohner\nFROM bevoelkerung v\nJOIN bezirke b ON ...\nWHERE v.jahr = 2024 AND ...\nGROUP BY b.id\nORDER BY ...;",
       "solution_sql": "SELECT b.name, SUM(v.anzahl) AS einwohner FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.jahr = 2024 AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id ORDER BY einwohner DESC;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["bevoelkerung 과 bezirke 를 bezirk_id = id 로 JOIN", "유효 행 필터(anzahl IS NOT NULL AND >= 0) 후 GROUP BY b.id", "SUM(v.anzahl) 을 einwohner 로, ORDER BY einwohner DESC"],
+      "hints": ["fact(bevoelkerung)와 dimension(bezirke)을 외래키-기본키로 JOIN", "연도 + 유효 행(결측·음수 제외) 필터 후 지구 키로 GROUP BY", "지구별 인구를 합계로 집계하고 인구 많은 순으로 정렬"],
       "explanation": "fact(bevoelkerung)와 dimension(bezirke)을 조인해 지구 단위로 집계하는 표준 패턴. GROUP BY는 이름이 아니라 키(b.id)로 묶어 안전하게.",
       "faq": [
         { "q": "왜 GROUP BY b.id 인가? b.name 으로 묶으면?", "a": "동명 지구가 생기면 b.name 묶음은 합쳐져 버린다. 고유키 b.id 로 묶고 name 은 함께 SELECT 하는 게 안전하다." }
@@ -62,7 +62,7 @@
       "starter": "SELECT altersgruppe, SUM(anzahl) AS summe\nFROM bevoelkerung\nWHERE jahr = 2024 AND altersgruppe IN (...)\nGROUP BY altersgruppe\nORDER BY altersgruppe;",
       "solution_sql": "SELECT altersgruppe, SUM(anzahl) AS summe FROM bevoelkerung WHERE jahr = 2024 AND altersgruppe IN ('0-17','18-64','65+') GROUP BY altersgruppe ORDER BY altersgruppe;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["altersgruppe IN ('0-17','18-64','65+') 로 비표준값 제외", "GROUP BY altersgruppe 후 SUM"],
+      "hints": ["표준 3개 연령대만 남기도록 altersgruppe 를 IN 목록으로 필터해 'unbekannt' 같은 비표준값 제외", "연령대로 묶어(GROUP BY) 인구를 합산"],
       "explanation": "범주(연령대) 단위 집계. IN 으로 표준 카테고리만 남겨 'unbekannt' 같은 잡음을 배제하는 게 Open-Data 공개 전 정제의 핵심.",
       "faq": []
     },
@@ -73,7 +73,7 @@
       "starter": "SELECT id, bezirk_id, jahr, altersgruppe, anzahl\nFROM bevoelkerung\nWHERE ... \nORDER BY id;",
       "solution_sql": "SELECT id, bezirk_id, jahr, altersgruppe, anzahl FROM bevoelkerung WHERE anzahl IS NULL OR anzahl < 0 ORDER BY id;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["두 조건을 OR 로: anzahl IS NULL OR anzahl < 0", "NULL은 IS NULL 로만 잡힌다"],
+      "hints": ["결측(NULL)이거나 음수인 행을 찾는다 — 두 조건을 OR 로 결합", "NULL은 비교 연산자로 안 잡히니 결측 판정용 연산자를 따로 쓴다"],
       "explanation": "JD의 'Sicherstellen der Datenqualität durch systematische Prüfroutinen'에 해당. 결측(NULL)과 비현실값(음수)을 한 번에 걸러내는 점검 쿼리다. 실무에선 이런 쿼리를 자동화 루틴으로 정기 실행한다.",
       "faq": [
         { "q": "anzahl < 0 만으로 NULL도 잡히지 않나?", "a": "아니다. NULL < 0 은 참이 아니라 NULL이라 누락된다. IS NULL 을 OR 로 명시해야 결측 행이 포함된다." }
@@ -83,10 +83,10 @@
       "id": "q7",
       "level": "현업",
       "prompt": "Bezirk별 2023→2024 인구 증감을 구하라. 표준 연령대·유효 행만 합산한다. 컬럼: name, einw_2023, einw_2024, differenz(=2024-2023). name 오름차순.",
-      "starter": "SELECT b.name,\n       SUM(CASE WHEN v.jahr = 2023 THEN v.anzahl ELSE 0 END) AS einw_2023,\n       SUM(CASE WHEN v.jahr = 2024 THEN v.anzahl ELSE 0 END) AS einw_2024,\n       SUM(CASE WHEN v.jahr = 2024 THEN v.anzahl ELSE 0 END)\n     - SUM(CASE WHEN v.jahr = 2023 THEN v.anzahl ELSE 0 END) AS differenz\nFROM bevoelkerung v\nJOIN bezirke b ON v.bezirk_id = b.id\nWHERE v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0\nGROUP BY b.id\nORDER BY b.name;",
+      "starter": "SELECT b.name,\n       /* ??? */ AS einw_2023,   -- TODO: 2023년 행만 골라 합산하는 조건부 집계\n       /* ??? */ AS einw_2024,   -- TODO: 2024년 행만 골라 합산하는 조건부 집계\n       /* ??? */ AS differenz    -- TODO: einw_2024 - einw_2023\nFROM bevoelkerung v\nJOIN bezirke b ON v.bezirk_id = b.id\nWHERE /* ??? */   -- TODO: 표준 연령대 + 유효 행 필터\nGROUP BY b.id\nORDER BY b.name;",
       "solution_sql": "SELECT b.name, SUM(CASE WHEN v.jahr = 2023 THEN v.anzahl ELSE 0 END) AS einw_2023, SUM(CASE WHEN v.jahr = 2024 THEN v.anzahl ELSE 0 END) AS einw_2024, SUM(CASE WHEN v.jahr = 2024 THEN v.anzahl ELSE 0 END) - SUM(CASE WHEN v.jahr = 2023 THEN v.anzahl ELSE 0 END) AS differenz FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id ORDER BY b.name;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["연도를 열로 펼치는 조건부 집계(피벗): SUM(CASE WHEN jahr=2023 THEN anzahl ELSE 0 END)", "differenz 는 두 합계의 차", "한 번의 GROUP BY 로 2023·2024 열을 동시에 만든다"],
+      "hints": ["연도를 열로 펼치려면 조건부 집계(피벗)를 쓴다 — 특정 연도의 행만 골라 합산하고 나머지는 0으로 처리", "differenz 는 두 연도 합계의 차", "한 번의 GROUP BY 로 2023·2024 열을 동시에 만든다"],
       "explanation": "행으로 쌓인 연도 데이터를 열로 펼치는 '조건부 집계(피벗)'. SUM(CASE WHEN ...) 패턴은 시계열 비교·대시보드 데이터 준비에서 가장 자주 쓰는 기법이다.",
       "faq": [
         { "q": "왜 ELSE 0 인가?", "a": "조건에 안 맞는 행은 0으로 더해 합계에 영향을 주지 않게 한다. ELSE 를 빼면 NULL이 되어 SUM에서 빠지지만, 명시적으로 0을 주는 편이 의도가 분명하다." }
@@ -96,10 +96,10 @@
       "id": "q8",
       "level": "현업",
       "prompt": "2024년 Bezirk별 총인구와 인구 순위를 구하라(많은 순 1위, 동점은 같은 순위=RANK). 표준 연령대·유효 행만. 컬럼: name, einwohner, rang. rang, name 순으로 정렬.",
-      "starter": "SELECT b.name,\n       SUM(v.anzahl) AS einwohner,\n       RANK() OVER (ORDER BY SUM(v.anzahl) DESC) AS rang\nFROM bevoelkerung v\nJOIN bezirke b ON v.bezirk_id = b.id\nWHERE v.jahr = 2024 AND v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl >= 0\nGROUP BY b.id\nORDER BY rang, b.name;",
+      "starter": "SELECT b.name,\n       SUM(v.anzahl) AS einwohner,\n       /* ??? */ AS rang   -- TODO: 총인구 많은 순 순위를 매기는 윈도우 함수(동점=같은 순위)\nFROM bevoelkerung v\nJOIN bezirke b ON v.bezirk_id = b.id\nWHERE v.jahr = 2024 AND /* ??? */   -- TODO: 표준 연령대 + 유효 행 필터\nGROUP BY b.id\nORDER BY rang, b.name;",
       "solution_sql": "SELECT b.name, SUM(v.anzahl) AS einwohner, RANK() OVER (ORDER BY SUM(v.anzahl) DESC) AS rang FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.jahr = 2024 AND v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id ORDER BY rang, b.name;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["집계 결과에 바로 윈도우를 얹는다: RANK() OVER (ORDER BY SUM(v.anzahl) DESC)", "윈도우의 ORDER BY 안에서도 집계식 SUM(...) 을 쓸 수 있다", "정렬은 ORDER BY rang, b.name"],
+      "hints": ["집계 결과에 바로 순위 윈도우 함수를 얹는다 — 동점에 같은 순위를 주는 함수를 고른다", "윈도우의 ORDER BY 안에서도 집계식(총인구 합)을 정렬 기준으로 쓸 수 있다", "결과 정렬은 순위 그다음 이름 순"],
       "explanation": "GROUP BY로 만든 집계 위에 순위 윈도우를 적용. RANK는 동점에 같은 순위를 주고 다음을 건너뛴다. 지구 랭킹·상위 N 분석의 표준 도구.",
       "faq": [
         { "q": "RANK / DENSE_RANK / ROW_NUMBER 차이는?", "a": "동점 처리: ROW_NUMBER는 무조건 유일번호(1,2,3), RANK는 같은 값 후 건너뜀(1,1,3), DENSE_RANK는 안 건너뜀(1,1,2)." }
@@ -109,7 +109,7 @@
       "id": "q9",
       "level": "현업",
       "prompt": "CTE를 사용해 2024년 각 Bezirk의 고령화 비율(65+ 인구 / 총인구 × 100, 소수 1자리 반올림)을 구하라. 표준 연령대·유효 행만. 컬럼: name, anteil_65plus. 비율 내림차순.",
-      "starter": "WITH t AS (\n  SELECT b.name,\n         SUM(CASE WHEN v.altersgruppe = '65+' THEN v.anzahl ELSE 0 END) AS senioren,\n         SUM(v.anzahl) AS gesamt\n  FROM bevoelkerung v\n  JOIN bezirke b ON v.bezirk_id = b.id\n  WHERE v.jahr = 2024 AND v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl >= 0\n  GROUP BY b.id\n)\nSELECT name, ROUND(senioren * 100.0 / gesamt, 1) AS anteil_65plus\nFROM t\nORDER BY anteil_65plus DESC;",
+      "starter": "WITH t AS (\n  SELECT b.name,\n         /* ??? */ AS senioren,   -- TODO: 65+ 인구만 골라 합산하는 조건부 집계\n         /* ??? */ AS gesamt      -- TODO: 총인구 합\n  FROM bevoelkerung v\n  JOIN bezirke b ON v.bezirk_id = b.id\n  WHERE v.jahr = 2024 AND /* ??? */   -- TODO: 표준 연령대 + 유효 행 필터\n  GROUP BY b.id\n)\nSELECT name,\n       /* ??? */ AS anteil_65plus   -- TODO: senioren/gesamt 비율(%)을 소수 1자리로 (정수 나눗셈 주의)\nFROM t\nORDER BY anteil_65plus DESC;",
       "solution_sql": "WITH t AS (SELECT b.name, SUM(CASE WHEN v.altersgruppe = '65+' THEN v.anzahl ELSE 0 END) AS senioren, SUM(v.anzahl) AS gesamt FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.jahr = 2024 AND v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id) SELECT name, ROUND(senioren * 100.0 / gesamt, 1) AS anteil_65plus FROM t ORDER BY anteil_65plus DESC;",
       "grader": { "type": "result_set", "order_matters": true },
       "hints": ["CTE(WITH)로 지구별 senioren(65+ 합)과 gesamt(총합)를 먼저 만든다", "비율은 senioren * 100.0 / gesamt (정수 나눗셈 피하려 100.0)", "ROUND(..., 1) 로 소수 1자리"],

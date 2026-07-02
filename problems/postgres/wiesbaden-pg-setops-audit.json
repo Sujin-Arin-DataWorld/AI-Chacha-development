@@ -11,10 +11,10 @@
       "id": "d1",
       "level": "심화",
       "prompt": "A 에는 있지만 B 에는 없는 구역(ob_id) — 즉 B 에서 누락된 키를 구하라. ob_id 오름차순.",
-      "starter": "SELECT ob_id FROM quelle_a\nEXCEPT\nSELECT ob_id FROM quelle_b\nORDER BY ob_id;",
+      "starter": "SELECT ob_id FROM quelle_a\n/* ??? */  -- TODO: 'A에는 있고 B에는 없는' 키만 남기는 집합연산자\nSELECT ob_id FROM quelle_b\nORDER BY ob_id;",
       "solution_sql": "SELECT ob_id FROM quelle_a EXCEPT SELECT ob_id FROM quelle_b ORDER BY ob_id;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["A에 있고 B에 없는 것 = A EXCEPT B (차집합)", "EXCEPT 는 위 SELECT 결과에서 아래 SELECT 결과를 뺀다", "ORDER BY 는 전체 집합연산 뒤에 한 번"],
+      "hints": ["'A에는 있고 B에는 없는' = 차집합. 어떤 집합연산자가 위 결과에서 아래 결과를 빼는지 떠올려 보라", "그 연산자는 위 SELECT 결과에서 아래 SELECT 결과를 뺀다", "ORDER BY 는 전체 집합연산 뒤에 한 번"],
       "explanation": "EXCEPT(차집합)는 두 출처 대사에서 '한쪽에만 있는 키'를 찾는 핵심 도구다. B에서 누락된 구역을 즉시 드러내 zurückfragen(되묻기)의 근거가 된다. 중복은 자동 제거된다.",
       "faq": [
         { "q": "방향이 중요한가?", "a": "그렇다. A EXCEPT B 는 'A에만', B EXCEPT A 는 'B에만'. 누락을 어느 쪽 기준으로 보느냐에 따라 방향을 바꾼다." },
@@ -25,10 +25,10 @@
       "id": "d2",
       "level": "심화",
       "prompt": "두 출처에 모두 존재하는 구역(ob_id) — 공통 키를 구하라. ob_id 오름차순.",
-      "starter": "SELECT ob_id FROM quelle_a\nINTERSECT\nSELECT ob_id FROM quelle_b\nORDER BY ob_id;",
+      "starter": "SELECT ob_id FROM quelle_a\n/* ??? */  -- TODO: 두 SELECT 결과에 '모두 있는' 키만 남기는 집합연산자\nSELECT ob_id FROM quelle_b\nORDER BY ob_id;",
       "solution_sql": "SELECT ob_id FROM quelle_a INTERSECT SELECT ob_id FROM quelle_b ORDER BY ob_id;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["양쪽 공통 = INTERSECT (교집합)", "INTERSECT 는 두 SELECT 모두에 있는 행만 남긴다", "중복은 제거된다"],
+      "hints": ["'양쪽에 모두 있는' = 교집합. 두 결과의 공통 행만 남기는 집합연산자를 떠올려 보라", "그 연산자는 두 SELECT 모두에 있는 행만 남긴다", "중복은 제거된다"],
       "explanation": "INTERSECT(교집합)는 '양쪽 모두에 있는 키'를 준다. 정합성 검증에서 '비교 가능한 모집단'을 정의하는 단계다 — 값 비교(d5)는 이 공통 키 위에서만 의미가 있다.",
       "faq": [
         { "q": "INTERSECT 결과로 값까지 같다고 보장되나?", "a": "아니다. 여기선 ob_id 만 비교했으므로 '키가 양쪽에 있다'만 보장한다. 값(einwohner)이 같은지는 별도 비교가 필요하다(d5/d6)." }
@@ -38,10 +38,10 @@
       "id": "d3",
       "level": "심화",
       "prompt": "두 출처를 합친 전체 구역 목록(ob_id) — 중복 없는 합집합을 구하라. ob_id 오름차순.",
-      "starter": "SELECT ob_id FROM quelle_a\nUNION\nSELECT ob_id FROM quelle_b\nORDER BY ob_id;",
+      "starter": "SELECT ob_id FROM quelle_a\n/* ??? */  -- TODO: 두 결과를 합치되 중복을 제거하는 집합연산자\nSELECT ob_id FROM quelle_b\nORDER BY ob_id;",
       "solution_sql": "SELECT ob_id FROM quelle_a UNION SELECT ob_id FROM quelle_b ORDER BY ob_id;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["전체 키 = A UNION B (합집합)", "UNION 은 중복을 제거한다(UNION ALL 은 제거 안 함)", "공통 키는 한 번만 나온다"],
+      "hints": ["'어느 한쪽에라도 있는 전체 키' = 합집합. 중복을 제거하는 쪽과 그대로 이어붙이는 쪽(...ALL) 중 어느 것이 필요한지 구분하라", "이 연산자는 중복을 제거한다(...ALL 변형은 제거 안 함)", "공통 키는 한 번만 나온다"],
       "explanation": "UNION(합집합)은 '어느 한쪽에라도 있는 모든 키'를 준다. 대사에서 '전체 모집단'을 정의하는 출발점이다. 중복 제거가 기본이라 공통 구역도 한 줄만 나온다.",
       "faq": [
         { "q": "UNION 과 UNION ALL?", "a": "UNION 은 중복 제거(정렬·해시 비용 있음), UNION ALL 은 그대로 이어붙인다(빠름). 키 목록엔 UNION, 행 수를 세거나 합산할 땐 의도에 맞게 고른다." }
@@ -51,10 +51,10 @@
       "id": "d4",
       "level": "현업",
       "prompt": "정확히 한 출처에만 있는 구역(ob_id) — 대칭차(A에만 있거나 B에만 있는 키)를 구하라. ob_id 오름차순.",
-      "starter": "(SELECT ob_id FROM quelle_a EXCEPT SELECT ob_id FROM quelle_b)\nUNION\n(SELECT ob_id FROM quelle_b EXCEPT SELECT ob_id FROM quelle_a)\nORDER BY ob_id;",
+      "starter": "(SELECT ob_id FROM quelle_a /* ??? */ SELECT ob_id FROM quelle_b)\n/* ??? */\n(SELECT ob_id FROM quelle_b /* ??? */ SELECT ob_id FROM quelle_a)\nORDER BY ob_id;\n-- TODO: 'A에만' 과 'B에만' 을 각각 차집합으로 구해 두 결과를 합쳐라 (합집합)",
       "solution_sql": "(SELECT ob_id FROM quelle_a EXCEPT SELECT ob_id FROM quelle_b) UNION (SELECT ob_id FROM quelle_b EXCEPT SELECT ob_id FROM quelle_a) ORDER BY ob_id;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["대칭차 = (A−B) ∪ (B−A)", "각 EXCEPT 를 괄호로 묶고 UNION 으로 합친다", "INTERSECT 가 UNION/EXCEPT 보다 먼저 묶이니, 괄호로 의도를 분명히"],
+      "hints": ["대칭차 = (A−B) ∪ (B−A). 'A에만' 과 'B에만' 을 각각 차집합으로 구한 뒤 합친다는 뜻", "각 차집합을 괄호로 묶고 합집합으로 이어라", "INTERSECT 가 UNION/EXCEPT 보다 먼저 묶이니, 괄호로 의도를 분명히"],
       "explanation": "집합연산을 조합한 실전형. (A EXCEPT B) UNION (B EXCEPT A) 는 '양쪽이 어긋나는 모든 키'(대칭차)를 한 번에 준다 — 누락·신규를 통째로 점검하는 데 쓴다. Postgres 는 INTERSECT 가 UNION/EXCEPT 보다 우선순위가 높으므로 괄호로 평가 순서를 못 박는 습관이 안전하다.",
       "faq": [
         { "q": "괄호가 꼭 필요한가?", "a": "UNION 과 EXCEPT 는 우선순위가 같아 왼쪽부터 묶인다. 괄호 없이 A EXCEPT B UNION B EXCEPT A 는 의도와 다르게 평가될 수 있어 괄호로 분리하는 게 안전하다." }
@@ -64,7 +64,7 @@
       "id": "d5",
       "level": "현업",
       "prompt": "값 불일치 탐지: 두 출처에 모두 있으나 einwohner 가 서로 다른 구역(ob_id)을 구하라. (전체 행 차집합과 공통 키를 결합) ob_id 오름차순.",
-      "starter": "SELECT ob_id FROM (\n  SELECT ob_id, einwohner FROM quelle_a\n  EXCEPT\n  SELECT ob_id, einwohner FROM quelle_b\n) d\nWHERE ob_id IN (\n  SELECT ob_id FROM quelle_a INTERSECT SELECT ob_id FROM quelle_b\n)\nORDER BY ob_id;",
+      "starter": "SELECT ob_id FROM (\n  SELECT ob_id, einwohner FROM quelle_a\n  /* ??? */  -- TODO: 전체 행(ob_id, einwohner) 차집합 — A에는 있으나 B와 똑같지 않은 행\n  SELECT ob_id, einwohner FROM quelle_b\n) d\nWHERE ob_id IN (\n  /* ??? */  -- TODO: 공통 키만 남기는 서브쿼리 (quelle_a, quelle_b 의 키 교집합)\n)\nORDER BY ob_id;",
       "solution_sql": "SELECT ob_id FROM (SELECT ob_id, einwohner FROM quelle_a EXCEPT SELECT ob_id, einwohner FROM quelle_b) d WHERE ob_id IN (SELECT ob_id FROM quelle_a INTERSECT SELECT ob_id FROM quelle_b) ORDER BY ob_id;",
       "grader": { "type": "result_set", "order_matters": true },
       "hints": ["전체 행(ob_id, einwohner) 차집합 = A에는 있는데 B와 똑같지 않은 행 → 'A에만 있는 키' + '값이 다른 키'", "거기서 공통 키(INTERSECT)만 남기면 '키는 같은데 값이 다른' 것만 걸러진다", "즉 (A행 EXCEPT B행) ∩ (공통 키)"],
