@@ -1006,7 +1006,7 @@
     if (state.aiStatus) {
       setAiStatus(state.aiStatus);
       if (!state.aiStatus.enabled) {
-        setAiAnswer('warn', '서버에 NVIDIA_API_KEY를 설정하고 다시 시작하면 사용할 수 있습니다.');
+        setAiAnswer('warn', '서버에 AI_API_KEY 또는 NVIDIA_API_KEY를 설정하고 다시 시작하면 사용할 수 있습니다.');
       }
       return;
     }
@@ -1015,7 +1015,7 @@
       state.aiStatus = await r.json();
       setAiStatus(state.aiStatus);
       if (!state.aiStatus.enabled) {
-        setAiAnswer('warn', '서버에 NVIDIA_API_KEY를 설정하고 다시 시작하면 사용할 수 있습니다.');
+        setAiAnswer('warn', '서버에 AI_API_KEY 또는 NVIDIA_API_KEY를 설정하고 다시 시작하면 사용할 수 있습니다.');
       } else {
         setAiAnswer('muted', '현재 문제와 작성 중인 코드 맥락으로 질문할 수 있습니다.');
       }

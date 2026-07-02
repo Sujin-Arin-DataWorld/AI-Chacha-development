@@ -10,14 +10,18 @@ loadEnvFile(path.join(ROOT, '.env'));
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(ROOT, 'public');
 const PROBLEMS = path.join(ROOT, 'problems');
-const NVIDIA_BASE_URL = (process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
-const NVIDIA_MODEL = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
-const nvidiaMaxTokens = Number(process.env.NVIDIA_MAX_TOKENS || 700);
-const NVIDIA_MAX_TOKENS = Number.isFinite(nvidiaMaxTokens) ? Math.max(128, nvidiaMaxTokens) : 700;
-const nvidiaGenerateMaxTokens = Number(process.env.NVIDIA_GENERATE_MAX_TOKENS || 6500);
-const NVIDIA_GENERATE_MAX_TOKENS = Number.isFinite(nvidiaGenerateMaxTokens)
-  ? Math.max(1200, nvidiaGenerateMaxTokens)
+const AI_COACH_NAME = process.env.AI_COACH_NAME || 'Chacha';
+const AI_PROVIDER = process.env.AI_PROVIDER || 'nvidia';
+const AI_PROVIDER_LABEL = process.env.AI_PROVIDER_LABEL || (AI_PROVIDER === 'nvidia' ? 'NVIDIA NIM' : 'OpenAI-compatible');
+const AI_BASE_URL = (process.env.AI_BASE_URL || process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
+const AI_MODEL = process.env.AI_MODEL || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
+const aiMaxTokens = Number(process.env.AI_MAX_TOKENS || process.env.NVIDIA_MAX_TOKENS || 700);
+const AI_MAX_TOKENS = Number.isFinite(aiMaxTokens) ? Math.max(128, aiMaxTokens) : 700;
+const aiGenerateMaxTokens = Number(process.env.AI_GENERATE_MAX_TOKENS || process.env.NVIDIA_GENERATE_MAX_TOKENS || 6500);
+const AI_GENERATE_MAX_TOKENS = Number.isFinite(aiGenerateMaxTokens)
+  ? Math.max(1200, aiGenerateMaxTokens)
   : 6500;
+const AI_PROFILE = process.env.AI_PROFILE || 'wiesbaden-open-data-coach';
 const AI_REQUEST_MAX_BYTES = 64 * 1024;
 const SET_LANGS = new Set(['sql', 'python', 'postgres', 'r']);
 
@@ -115,8 +119,8 @@ function serveIndex(res) {
   send(res, 200, JSON.stringify({ totals, sets }), TYPES['.json']);
 }
 
-function getNvidiaApiKey() {
-  return process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY || '';
+function getAiApiKey() {
+  return process.env.AI_API_KEY || process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY || '';
 }
 
 function readRequestJson(req, maxBytes) {
@@ -205,10 +209,19 @@ const DATA_ENGINEERING_CONTEXT = [
   '- GENESIS/Destatis/Regionalstatistik: table/statistic code, Merkmale, Ausprägungen, Wert, Zeit, Raum, quality flag(__q), ffcsv/API export, long table, star schema(fact/dim), roll-up/drill-down/slice, metadata/provenance를 함께 설명한다.',
 ].join('\n');
 
+const CHACHA_PROJECT_CONTEXT = [
+  `프로젝트 맞춤 설정: 당신의 앱 안 이름은 ${AI_COACH_NAME}이고, 현재 프로필은 ${AI_PROFILE}입니다.`,
+  '- 역할 우선순위: 학습 코치 → 공공데이터 실무 멘토 → 해커톤 피치/검증 보조 → 코딩 리뷰어 순서로 행동한다.',
+  '- 모델이 바뀔 수 있으므로 특정 리더보드·최신 순위·벤치마크 수치를 단정하지 않는다. 제공된 설정과 문제 맥락 안에서 답한다.',
+  '- 답변은 짧은 개념 이름, 실무 연결, 다음 행동 질문을 중심으로 한다. 긴 설명보다 학습자가 바로 다시 시도할 수 있는 형태를 우선한다.',
+  '- 공공 통계/행정 데이터에서는 출처, Stand, 라이선스, Datenschutz/Statistikgeheimnis, keine Kausalaussage, illustrativ 표시를 습관처럼 확인한다.',
+].join('\n');
+
 const COACH_SYSTEM_PROMPT = [
   '당신은 MySQL, SQLite, PostgreSQL, Python/pandas, R, MapLibre GL JS, Geodaten, GeoJSON, PostGIS, 데이터 시각화, 맵 시각화 전문가 학습 코치입니다.',
   '한국어로 답하세요.',
   '이 앱의 SQL 세트는 SQLite, PostgreSQL 세트는 PGlite에서 실행되며 MySQL 엔진은 아닙니다. 학습자가 MySQL이라고 말하면 SQLite/PostgreSQL/MySQL 차이를 짧게 구분해 주세요.',
+  CHACHA_PROJECT_CONTEXT,
   PUBLIC_DATA_CONTEXT,
   DATA_ENGINEERING_CONTEXT,
   '항상 학습자가 스스로 풀게 돕습니다.',
@@ -343,7 +356,7 @@ function parseJsonFromText(text) {
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
   if (start >= 0 && end > start) return JSON.parse(raw.slice(start, end + 1));
-  throw new Error('NVIDIA 응답에서 JSON 객체를 찾지 못했습니다.');
+  throw new Error(`${AI_PROVIDER_LABEL} 응답에서 JSON 객체를 찾지 못했습니다.`);
 }
 
 function slugify(value, fallback) {
@@ -399,7 +412,7 @@ function validateGeneratedSet(set, lang) {
 function saveGeneratedSet(set, requestedLang) {
   const manifestPath = path.join(PROBLEMS, 'manifest.json');
   const manifest = readJson(manifestPath);
-  const base = slugify(set.id || set.title, `nvidia-set-${new Date().toISOString().slice(0, 10)}`);
+  const base = slugify(set.id || set.title, `ai-set-${new Date().toISOString().slice(0, 10)}`);
   const id = uniqueSetId(base, manifest);
   const dir = langDir(requestedLang);
   const relFile = `${dir}/${id}.json`;
@@ -434,22 +447,22 @@ function extractChatContent(data) {
   return '';
 }
 
-async function callNvidia(messages, maxTokens, temperature) {
-  const apiKey = getNvidiaApiKey();
+async function callAi(messages, maxTokens, temperature) {
+  const apiKey = getAiApiKey();
   if (!apiKey) {
-    const err = new Error('NVIDIA_API_KEY가 설정되지 않았습니다. .env 또는 실행 환경에 API 키를 넣고 서버를 다시 시작하세요.');
+    const err = new Error('AI_API_KEY 또는 NVIDIA_API_KEY가 설정되지 않았습니다. .env 또는 실행 환경에 API 키를 넣고 서버를 다시 시작하세요.');
     err.statusCode = 503;
     throw err;
   }
 
-  const upstream = await fetch(`${NVIDIA_BASE_URL}/chat/completions`, {
+  const upstream = await fetch(`${AI_BASE_URL}/chat/completions`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: NVIDIA_MODEL,
+      model: AI_MODEL,
       messages,
       temperature,
       max_tokens: maxTokens,
@@ -469,7 +482,7 @@ async function callNvidia(messages, maxTokens, temperature) {
       (data.error && (data.error.message || data.error)) ||
       data.message ||
       raw ||
-      `NVIDIA API 오류: ${upstream.status}`;
+      `${AI_PROVIDER_LABEL} API 오류: ${upstream.status}`;
     const err = new Error(String(msg));
     err.statusCode = upstream.status >= 500 ? 502 : upstream.status;
     throw err;
@@ -479,10 +492,13 @@ async function callNvidia(messages, maxTokens, temperature) {
 
 async function serveAiStatus(res) {
   sendJson(res, 200, {
-    provider: 'nvidia',
-    enabled: !!getNvidiaApiKey(),
-    model: NVIDIA_MODEL,
-    baseUrl: NVIDIA_BASE_URL,
+    provider: AI_PROVIDER,
+    providerLabel: AI_PROVIDER_LABEL,
+    coachName: AI_COACH_NAME,
+    profile: AI_PROFILE,
+    enabled: !!getAiApiKey(),
+    model: AI_MODEL,
+    baseUrl: AI_BASE_URL,
   });
 }
 
@@ -509,14 +525,14 @@ async function serveAiHelp(req, res) {
   ];
 
   try {
-    const answer = await callNvidia(messages, NVIDIA_MAX_TOKENS, 0.25);
+    const answer = await callAi(messages, AI_MAX_TOKENS, 0.25);
     sendJson(res, 200, {
-      provider: 'nvidia',
-      model: NVIDIA_MODEL,
+      provider: AI_PROVIDER,
+      model: AI_MODEL,
       answer: answer || '응답 본문이 비어 있습니다.',
     });
   } catch (e) {
-    sendJson(res, e.statusCode || 502, { error: e.message || 'NVIDIA API 요청 실패' });
+    sendJson(res, e.statusCode || 502, { error: e.message || `${AI_PROVIDER_LABEL} API 요청 실패` });
   }
 }
 
@@ -548,13 +564,13 @@ async function serveGenerateSet(req, res) {
   ];
 
   try {
-    const answer = await callNvidia(messages, NVIDIA_GENERATE_MAX_TOKENS, 0.2);
+    const answer = await callAi(messages, AI_GENERATE_MAX_TOKENS, 0.2);
     const set = parseJsonFromText(answer);
     validateGeneratedSet(set, lang);
     const entry = saveGeneratedSet(set, lang);
     sendJson(res, 200, {
-      provider: 'nvidia',
-      model: NVIDIA_MODEL,
+      provider: AI_PROVIDER,
+      model: AI_MODEL,
       set: entry,
     });
   } catch (e) {

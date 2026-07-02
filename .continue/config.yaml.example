@@ -1,0 +1,19 @@
+name: Chacha for python-sql-trainer
+version: 1.0.0
+schema: v1
+
+# Copy to your Continue config and replace the key placeholder.
+# Keep this example committed; never commit a real key.
+models:
+  - name: Chacha NVIDIA Ultra
+    provider: nvidia
+    model: nvidia/nemotron-3-ultra-550b-a55b
+    apiKey: YOUR_NVIDIA_API_KEY
+    roles:
+      - chat
+      - edit
+
+context:
+  - provider: code
+  - provider: docs
+  - provider: diff

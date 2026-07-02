@@ -15,7 +15,7 @@ node server.js            # → http://localhost:3000  (Ctrl+C 로 종료)
 ```
 - **설치 불필요**(무의존성 서버). 단 **인터넷 필요** — 실행 엔진·에디터를 CDN에서 로드.
 - 브라우저에서: 왼쪽 **세트** 선택 → **문제** 선택 → 코드 작성 → **▶ 실행**(결과) / **✓ 채점**(통과·불일치) → 막히면 💡힌트→📖해설→❓Q&A.
-- **Chacha AI(선택, NVIDIA NIM)**: `cp .env.example .env` 후 `.env`에 `NVIDIA_API_KEY=...`를 넣고 서버를 다시 시작하면 새 세트 생성과 문제별 힌트·오류 분석·개념 설명을 바로 요청할 수 있다.
+- **Chacha AI(선택, NVIDIA NIM 기본값)**: `cp .env.example .env` 후 `.env`에 `AI_API_KEY=...` 또는 `NVIDIA_API_KEY=...`를 넣고 서버를 다시 시작하면 새 세트 생성과 문제별 힌트·오류 분석·개념 설명을 바로 요청할 수 있다. 다른 OpenAI-compatible 모델 실험은 `AI_BASE_URL`/`AI_MODEL`만 바꾼다.
 - 4엔진(SQLite·PostgreSQL·Python·R)은 **첫 채점 시 수 초 다운로드**(이후 캐시). 예: R 첫 채점은 WebR 로딩 ~10초.
 - 사이드바 **📋 오늘 복습 N** = 간격반복(진행은 브라우저 localStorage 에 저장, 새로고침해도 유지).
 - 규모: **36세트 235문제**(manifest 기준).
@@ -98,6 +98,17 @@ cd projects/flagship-hitze-potenzial && .venv/bin/python run.py --skip-fetch
 - `flagship-barrierefrei` — Wiesbaden Barrierefrei-Radar.
 - `flagship-oepnv-schatten` — Wiesbaden ÖPNV Schattenkarte.
 - Python 의존성은 루트 `requirements-geo.txt`, hackathon-kit 의존성은 `requirements-hackathon.txt`.
+
+## ⑨ Chacha 운영 자동화 (리포트·피치·모델 실험)
+```bash
+npm run chacha:report:dry   # API 호출 없이 audit context bundle 생성
+npm run chacha:report       # out/chacha/audit-report.md, pitch-draft.md, model-ops.md
+npm run chacha:eval:dry     # 모델 비교 fixture 확인
+npm run chacha:eval -- --models nvidia/nemotron-3-ultra-550b-a55b,nvidia/nemotron-3-super-120b-a12b
+```
+- `chacha:report`는 `npm run audit:hackathon` 결과와 플래그십 산출물을 읽어 검증 리포트, 5분 피치 초안, 모델 운영 메모를 만든다.
+- `chacha:eval`은 같은 6개 테스트 프롬프트를 여러 모델에 던지고 `out/chacha/model-evals/`에 수동 점수표를 만든다.
+- VS Code Continue 예시는 `.continue/config.yaml.example`, 운영 메모는 `docs/chacha-ops.md`.
 
 ## 읽는 것 (실행 아님)
 - **HACKATHON.md** — 해커톤(Civic Tech·Open Data) 12주 준비 · **ROADMAP.md** — 7월→12월 학습 시간축 · **THEMEN.md** — 15 테마 지도(우선순위)

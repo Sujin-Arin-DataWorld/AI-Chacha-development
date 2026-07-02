@@ -28,18 +28,20 @@ node server.js          # 또는: npm start
 
 ```bash
 cp .env.example .env
-# .env 안의 NVIDIA_API_KEY= 에 NVIDIA Build API key 입력
+# .env 안의 AI_API_KEY= 또는 NVIDIA_API_KEY= 에 NVIDIA Build API key 입력
 node server.js
 ```
 
 브라우저는 로컬 서버의 `/api/ai/*`만 호출하고, API 키는 서버 환경변수에서만 읽는다. 모델은
-기본값 `nvidia/nemotron-3-ultra-550b-a55b`이며 `.env`의 `NVIDIA_MODEL`로 바꿀 수 있다.
+기본값 `nvidia/nemotron-3-ultra-550b-a55b`이며 `.env`의 `AI_MODEL` 또는 `NVIDIA_MODEL`로 바꿀 수 있다.
 AI 코치는 정답을 바로 주지 않고, 개념 이름 → 다른 예시 → 직접 풀 질문 순서로 답한다.
 같은 문제·같은 모드에서 3번 이상 막혔을 때만 작은 코드 조각을 허용한다.
 `DE Open Data` 모드는 GovData, DCAT-AP.de, piveau, GDI-DE, 라이선스, DSGVO/BStatG,
 발행 전 품질검증 같은 독일 공공데이터 실무 맥락을 함께 설명한다.
 `Pipeline`, `API 수집`, `PDF/표`, `정제`, `Wiesbaden`, `GENESIS` 모드는 수집→정제→검증→발행 흐름,
 API 인제스트, PDF 표 추출, Wiesbaden Amt 업무, Destatis/Regionalstatistik 통계표 구조를 문제와 연결해 설명한다.
+OpenAI-compatible 모델 실험은 코드 수정 없이 `.env`의 `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`,
+`AI_PROVIDER_LABEL`만 바꿔서 할 수 있다. 자세한 운영법은 [docs/chacha-ops.md](docs/chacha-ops.md).
 
 ## 사용 흐름
 
@@ -55,7 +57,7 @@ API 인제스트, PDF 표 추출, Wiesbaden Amt 업무, Destatis/Regionalstatist
 - "이커머스 마케팅 분석가 JD야: [붙여넣기]. 이걸로 SQL 문제세트 만들어줘."
 - "pandas 시계열 입문으로 Python 세트 9문제 만들어줘."
 
-서버가 NVIDIA 응답을 JSON으로 검증한 뒤 `problems/<lang>/<slug>.json`에 저장하고
+서버가 AI 응답을 JSON으로 검증한 뒤 `problems/<lang>/<slug>.json`에 저장하고
 `problems/manifest.json`에 등록한다. 생성이 끝나면 새 세트로 바로 이동한다.
 
 ## 전체 감사
@@ -68,6 +70,14 @@ npm run audit:hackathon
 Geo 플래그십 6종의 캐시 기반 대시보드 재생성을 한 번에 확인한다. 필요한 Python 패키지는
 `/tmp` 아래 임시 venv에 설치한다. 이미 환경이 준비돼 있으면 `npm run audit:hackathon:no-install`로
 설치 없이 검사할 수 있다.
+
+Chacha로 감사 결과를 리포트/피치 초안으로 바꾸려면:
+
+```bash
+npm run chacha:report:dry   # API 호출 없이 context bundle만 생성
+npm run chacha:report       # audit-report.md, pitch-draft.md, model-ops.md 생성
+npm run chacha:eval:dry     # 모델 비교 fixture 확인
+```
 
 ## 구조
 
@@ -119,6 +129,9 @@ projects/powerbi-lagebild/       # Power BI 빌드 재료(DAX·M·스타스키�
 requirements-hackathon.txt       # hackathon-kit 감사/실행 의존성
 requirements-geo.txt             # Geo 플래그십 감사/실행 의존성
 scripts/audit-hackathon.js       # trainer + hackathon/flagship end-to-end 감사
+scripts/chacha-report.js         # 감사 결과 → Chacha 검증 리포트/피치/model 운영 메모
+scripts/chacha-model-eval.js     # OpenAI-compatible 모델 비교 실험 하네스
+docs/chacha-ops.md               # Chacha 운영·모델 실험·VS Code Continue 설정
 prompts/generate-problemset.md   # 생성 엔진(루브릭+계약)
 schema/problemset.schema.json    # 문제세트 JSON 스키마
 ```

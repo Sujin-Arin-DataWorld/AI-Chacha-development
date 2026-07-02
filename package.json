@@ -7,7 +7,11 @@
   "scripts": {
     "start": "node server.js",
     "audit:hackathon": "node scripts/audit-hackathon.js",
-    "audit:hackathon:no-install": "node scripts/audit-hackathon.js --no-install"
+    "audit:hackathon:no-install": "node scripts/audit-hackathon.js --no-install",
+    "chacha:report": "node scripts/chacha-report.js",
+    "chacha:report:dry": "node scripts/chacha-report.js --dry-run",
+    "chacha:eval": "node scripts/chacha-model-eval.js",
+    "chacha:eval:dry": "node scripts/chacha-model-eval.js --dry-run"
   },
   "engines": {
     "node": ">=18"
