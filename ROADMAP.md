@@ -108,7 +108,7 @@ node server.js          # → http://localhost:3000
 | `python-data-cleaning` | python | 2/2/2 | 독일 로캘 파싱, 중앙값·그룹평균 임퓨테이션, 방어적 try/except |
 | `python-data-quality-detection` | python | 2/2/2 | 범위/타입 검증, IQR·z-score 이상치, 시계열 급변, **행합 정합성(면접 재현)** |
 
-**백로그 (도달 시 Claude Code에게 생성 요청 — 안 쓸 세트 사전 양산 금지):**
+**백로그 (도달 시 Chacha/Codex에게 생성 요청 — 안 쓸 세트 사전 양산 금지):**
 
 | 우선 | slug | 엔진 | 주제 |
 |---|---|---|---|
@@ -120,7 +120,7 @@ node server.js          # → http://localhost:3000
 | 🟡 9월+ | `python-cohort-analysis` · `python-analytics-kpis` · `python-visualization-design` | python | 코호트·KPI(YoY/per-capita/Altenquotient)·차트선택 |
 | 🟡 선택 | `wiesbaden-sql-selfjoin` | sql | 자기조인 계층·사이클 |
 
-> 생성 방법: Claude Code에게 주제를 주면 `prompts/generate-problemset.md` 규칙을 따라 만들고 `manifest.json`에 등록한다. 예: *"`python-data-profiling` 세트 6문제(2/2/2) 만들어줘 — describe 해석, 결측률, cardinality."*
+> 생성 방법: 앱의 **＋ Chacha 새 세트** 또는 Codex에게 주제를 주면 `prompts/generate-problemset.md` 규칙을 따라 만들고 `manifest.json`에 등록한다. 예: *"`python-data-profiling` 세트 6문제(2/2/2) 만들어줘 — describe 해석, 결측률, cardinality."*
 
 ---
 
@@ -140,7 +140,7 @@ node server.js          # → http://localhost:3000
 |---|---|---|---|---|---|---|
 | pg-window-functions | w8 | 현업 | ✗ | WHERE에서 윈도우 필터 시도 | CTE로 감싸야 함 | 25분 |
 
-하루 끝에 2줄: *오늘 제일 어려웠던 것 / Claude에 물을 질문 / 내일 목표*.
+하루 끝에 2줄: *오늘 제일 어려웠던 것 / Chacha나 Codex에 물을 질문 / 내일 목표*.
 
 ### (c) 주간 리추얼 (일요일 30–60분)
 - 첫시도 통과율·재시도 성공률 집계(뱃지 통계 + 로그).
@@ -174,7 +174,7 @@ node server.js          # → http://localhost:3000
 | 1h45 | **시나리오 심층** | 시나리오 1개, 2–3단계 연속. 모든 필터·가정 결정을 문서화 |
 | 45분 | 점심 + 성찰 | 식사 후 10분: "오늘 뭘 오해했나" → 로그 |
 | 45분 | 간격복습 | 복습 큐(due) 처리. 내 해설 노트 먼저 읽고 재풀이 |
-| 1h | 레퍼런스/비동기 | 실패문제 해설 정독, 변형 1개, Claude에 질문 모아 던지기 |
+| 1h | 레퍼런스/비동기 | 실패문제 해설 정독, 변형 1개, Chacha/Codex에 질문 모아 던지기 |
 
 ### P2/P3 · 입사 후 (평일 1.5–2h + 주말)
 **8/1의 강도 절벽은 이 계획의 가장 중요한 현실 조정이다.** 직장인이 하루 5시간 순수 학습은 불가능하니, 부정하지 말고 설계에 반영한다.
@@ -182,7 +182,7 @@ node server.js          # → http://localhost:3000
 - **평일(~90분):** 워밍업 15분 + 인터리빙 2문제 45분(신규1+재시도1) + 간격복습/실무질문 30분. **오후 심층 블록은 실제 업무가 대체.**
 - **주말:** 시나리오 진행 + 현업 신규 + 약점보강 3–4h 블록 (+ P3는 PL-300).
 
-**일관성 규칙:** 같은 자리·같은 시간 · 하루 최소 1로그행 · 빠진 날 몰아치기 금지 · 한 문제 45분+ 막히면 skip→Claude→내일 재시도 · **일요일은 OFF**.
+**일관성 규칙:** 같은 자리·같은 시간 · 하루 최소 1로그행 · 빠진 날 몰아치기 금지 · 한 문제 45분+ 막히면 skip→Chacha/Codex→내일 재시도 · **일요일은 OFF**.
 
 ---
 
@@ -241,8 +241,8 @@ node server.js          # → http://localhost:3000
 | 데이터품질 SQL | `wiesbaden-pg-stats` · `pg-setops-audit` | sql-정복 kap08 |
 | 윈도우·집계·추세 | `pg-window-functions` · `lagebild-kpi` | sql-정복 kap06 |
 | 공간(PostGIS) | SQLite Geo(실행) + `reference/geodaten-postgis-real.md` | kap09_postgis_REFERENCE |
-| GENESIS·성형스키마(OLAP) | 백로그 `wiesbaden-pg-star-schema` | GENESIS ffcsv · kap12 |
-| API 인제스트·재시도·자동화 | 백로그 `python-api-ingest` | request.py(GENESIS) · profi_05(retry) |
+| GENESIS·성형스키마(OLAP) | `wiesbaden-pg-star-schema` ✅ | GENESIS ffcsv · kap12 |
+| API 인제스트·재시도·자동화 | `python-api-ingest` ✅ | request.py(GENESIS) · profi_05(retry) |
 
 **원칙**: 이 트레이너는 기존 방대한 커리큘럼(SQL 13장·Python 3주·ETL 파이프라인)을 **브라우저 즉시 실행·채점 + 간격반복**으로 보완한다 — 중복이 아니라 "손에 붙이는" 층. 두 트랙의 수렴점은 **Prüfroutinen(검증을 스프레드시트가 아닌 자동화로)** = 이 직무의 핵심 differentiator.
 

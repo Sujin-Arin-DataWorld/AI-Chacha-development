@@ -1,6 +1,6 @@
 # 실행 방법 (전체)
 
-이 저장소는 **4가지**로 나뉜다: ① 브라우저 트레이너(매일), ② 품질 게이트(pandera), ③ PostGIS 프로젝트, ④ Power BI 재료. + 읽는 문서들.
+이 저장소는 **5가지**로 나뉜다: ① 브라우저 트레이너(매일), ② 품질 게이트(pandera), ③ PostGIS/DB 프로젝트, ④ 해커톤·Geo 플래그십, ⑤ Power BI 재료. + 읽는 문서들.
 
 ## 0. 준비
 - 이미 로컬: `~/Developer/python-sql-trainer`. 다른 PC면: `gh repo clone Sujin-Arin-DataWorld/Uebung-macht-Meister` (private).
@@ -15,9 +15,10 @@ node server.js            # → http://localhost:3000  (Ctrl+C 로 종료)
 ```
 - **설치 불필요**(무의존성 서버). 단 **인터넷 필요** — 실행 엔진·에디터를 CDN에서 로드.
 - 브라우저에서: 왼쪽 **세트** 선택 → **문제** 선택 → 코드 작성 → **▶ 실행**(결과) / **✓ 채점**(통과·불일치) → 막히면 💡힌트→📖해설→❓Q&A.
+- **Chacha AI(선택, NVIDIA NIM)**: `cp .env.example .env` 후 `.env`에 `NVIDIA_API_KEY=...`를 넣고 서버를 다시 시작하면 새 세트 생성과 문제별 힌트·오류 분석·개념 설명을 바로 요청할 수 있다.
 - 4엔진(SQLite·PostgreSQL·Python·R)은 **첫 채점 시 수 초 다운로드**(이후 캐시). 예: R 첫 채점은 WebR 로딩 ~10초.
 - 사이드바 **📋 오늘 복습 N** = 간격반복(진행은 브라우저 localStorage 에 저장, 새로고침해도 유지).
-- 규모: **32세트 210문제**.
+- 규모: **36세트 235문제**(manifest 기준).
 
 ## ② Open-Data 품질 게이트 (실제 pandera 검증)
 ```bash
@@ -81,13 +82,30 @@ make serve                                       # out/ 정적서버(8000) → d
 - 코로플레스: `python run.py --q "..." --geojson data/sample/ortsbezirke_illustrativ.geojson --join-prop name`.
 - **해커톤 준비 전체**(12주 커리큘럼·프랑크푸르트 씬·리허설·피치)는 루트 **[HACKATHON.md](HACKATHON.md)** + `projects/hackathon-kit/challenges/`.
 
+## ⑧ Geo/Civic 플래그십 6종 (해커톤 데모 후보) ⭐
+```bash
+# 전체 감사(필요하면 /tmp 에 venv 자동 생성)
+npm run audit:hackathon
+
+# 개별 예시: 캐시/번들 데이터로 오프라인 재현
+cd projects/flagship-zustaendigkeitsfinder && ../flagship-erreichbarkeit/.venv/bin/python run.py --skip-fetch
+cd projects/flagship-hitze-potenzial && .venv/bin/python run.py --skip-fetch
+```
+- `flagship-hitze-potenzial` — Mainz/RLP ALKIS 기반 Entsiegelung/Hitze 후보지도.
+- `flagship-hitze-gerechtigkeit` — Herne 실제 Hitze-WFS × 65+ 형평 지도.
+- `flagship-zustaendigkeitsfinder` — Wiesbaden 관할찾기 + Behörden 도달성.
+- `flagship-erreichbarkeit` — Wiesbaden 15분 도시 결핍지도.
+- `flagship-barrierefrei` — Wiesbaden Barrierefrei-Radar.
+- `flagship-oepnv-schatten` — Wiesbaden ÖPNV Schattenkarte.
+- Python 의존성은 루트 `requirements-geo.txt`, hackathon-kit 의존성은 `requirements-hackathon.txt`.
+
 ## 읽는 것 (실행 아님)
 - **HACKATHON.md** — 해커톤(Civic Tech·Open Data) 12주 준비 · **ROADMAP.md** — 7월→12월 학습 시간축 · **THEMEN.md** — 15 테마 지도(우선순위)
 - **reference/** — 비채점 학습지 8종(EXPLAIN·PostGIS·pandera/dbt·통계·PL-300·Amt맥락·CI 등)
 - **_ENTSCHEIDUNGSPROTOKOLL.md**(결정 로그)·**_PROGRESS_LOG.md**(반성 로그) — 실무·학습 기록 템플릿
 
-## 새 문제 만들기 (무료)
-- Claude Code 에게 주제/JD 를 주면 `prompts/generate-problemset.md` 규칙대로 세트를 만들고 `problems/manifest.json` 에 등록 → 트레이너 새로고침하면 사이드바에 등장.
+## 새 문제 만들기
+- 앱 상단 **＋ Chacha 새 세트**에서 주제/JD 를 주면 `prompts/generate-problemset.md` 규칙에 맞춰 세트를 만들고 `problems/manifest.json` 에 등록 → 생성 후 바로 사이드바에 등장.
 
 ## 매일 루틴 (요약)
 1. `node server.js` → localhost:3000 → 📋 오늘 복습부터 → 새 문제 인터리빙.

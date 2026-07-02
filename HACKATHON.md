@@ -1,9 +1,11 @@
 # 🏆 해커톤 준비 — Civic Tech · Open Data (2026년 10월 목표)
 
-> **TL;DR** — 기술 토대는 이미 충분(트레이너 35세트 + 실행 프로젝트 6개 + `projects/hackathon-kit/`).
+> **TL;DR** — 기술 토대는 이미 충분(트레이너 **36세트 235문제** + 실행 프로젝트 **12개** + `projects/hackathon-kit/`).
 > 남은 갭은 기술이 아니라 **속도 · 팀 · 피치 · 압박 리허설**. 이 문서는 (1) 실제 프랑크푸르트권 씬(사실확인),
 > (2) 스킬 체크리스트→자산 매핑, (3) 7월→10월 12주 타임라인, (4) 팀·피치 전략을 담는다.
 > **가장 현실적인 타깃 = Wiesbaden 자체 "Open Data Hackathon"** (도시가 개발자 모집 중 = 입사 예정지 데이터 = 네트워킹 겸).
+> 데모 후보는 Geo/Civic 플래그십 **6종**까지 구현됨: Entsiegelung/Hitze, HitzeGerechtigkeit, Zuständigkeitsfinder,
+> Erreichbarkeit, Barrierefrei, ÖPNV-Schatten.
 
 작성 기준일 **2026-07-01**. 입사 **2026-08-01** (Amt für Statistik und Stadtforschung, Smart-City-Dezernat).
 
@@ -66,13 +68,32 @@
 | **품질 게이트(정직성)** | "발표한 숫자가 틀리면 끝" | `hackathon-kit/validate.py`, `projects/opendata-quality-gate/` |
 | **빠른 KPI·시각화** | 심사위원은 한 장을 본다 | `hackathon-kit/analyze.py`+`dashboard.py`, 세트 `wiesbaden-viz` |
 | **Geodaten / 코로플레스** | 시민·구역 이야기 = 지도 | `hackathon-kit --geojson`, `projects/postgis-ortsbezirke`, 세트 `wiesbaden-geo` |
-| **SQL 즉석 분석** | 데이터 탐색 속도 | 트레이너 postgres 9세트(윈도우·재귀·jsonb…) |
+| **SQL 즉석 분석** | 데이터 탐색 속도 | 트레이너 postgres 11세트(윈도우·재귀·jsonb·시나리오…) |
 | **3대상 커뮤니케이션** | 시민·Politik·Fachbereich 언어 | `hackathon-kit/pitch_template.md`, `projects/capstone-wiesbaden/deliverables/` |
 | **데이터 정직성/거버넌스** | 비밀보호·인과 아님·출처 | 세트 `python-geheimhaltung`, `python-lineage` |
 | **git-for-teams** | 팀 병렬 작업·충돌 해결 | ↓ §4 (연습 필요 — 새 항목) |
 | **피치·시연** | 5분에 승부 | ↓ 리허설 챌린지 |
 
 **결론:** 개별 기술은 상급. 진짜 리허설이 필요한 3가지 = **① 압박 속 속도(타임드 챌린지), ② 팀 git 워크플로우, ③ 5분 피치.**
+
+### 플래그십 데모 포트폴리오 — 구현 완료
+
+| 프로젝트 | 도시/데이터 | 핵심 질문 | 실행 |
+|---|---|---|---|
+| `projects/flagship-hitze-potenzial` | Mainz/RLP ALKIS OGC-API | 어디를 먼저 entsiegeln 할까? | `run.py --skip-fetch` |
+| `projects/flagship-hitze-gerechtigkeit` | Herne Hitze-WFS + Eurostat 65+ | 열노출과 취약성이 어디서 겹치나? | `run.py` |
+| `projects/flagship-zustaendigkeitsfinder` | Wiesbaden OSM Grenzen/Behörden | 어느 Ortsbezirk/Behörde가 담당이고 얼마나 닿기 쉬운가? | `run.py --skip-fetch` |
+| `projects/flagship-erreichbarkeit` | Wiesbaden OSM POI + Eurostat | 15분 도시 결핍은 어디인가? | `run.py --no-fetch` |
+| `projects/flagship-barrierefrei` | Wiesbaden OSM Barrieren + Eurostat | 보행 가능하지만 rollstuhl 관점에서 막히는 곳은? | `run.py --no-fetch` |
+| `projects/flagship-oepnv-schatten` | Wiesbaden OSM ÖPNV + Eurostat | Haltestelle 600m 밖 Schatten은 어디인가? | `run.py --no-fetch` |
+
+전체 재현 감사:
+
+```bash
+npm run audit:hackathon
+```
+
+각 프로젝트는 자체완결 `out/dashboard.html`을 만들며, README에 출처·Stand·한계(illustrativ, keine Kausalaussage)를 적어 둔다.
 
 ---
 

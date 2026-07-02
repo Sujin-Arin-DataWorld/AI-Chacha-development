@@ -22,6 +22,10 @@
     reviewOnly: false, // '복습 대상만 보기' 필터: 현재 세트에서 due 문제만 표시
     home: false, // 현재 #problem-view 가 Meisterweg 홈 대시보드인지
     busy: false, // 실행/채점 요청 진행 중 — 버튼 disabled와 별개로 키보드 단축키 재진입 방지용
+    aiStatus: null,
+    aiBusy: false,
+    aiAskCounts: {},
+    setGenBusy: false,
   };
 
   // ---- 유틸 ----
@@ -271,6 +275,91 @@
     renderHeatmap();
   }
 
+  function renderNewSetForm() {
+    state.home = false;
+    state.pIndex = -1;
+    $('sets')
+      .querySelectorAll('.set-btn')
+      .forEach((b) => b.classList.remove('active'));
+    $('set-info').innerHTML = '';
+    $('problem-view').innerHTML = `
+      <div class="problem-card new-set-card">
+        <div class="problem-head">
+          <span class="badge level-현업">Chacha</span>
+          <span class="qid">새 문제 세트 생성</span>
+        </div>
+        <div class="new-set-grid">
+          <label class="field">
+            <span>언어</span>
+            <select id="new-set-lang">
+              <option value="python">Python</option>
+              <option value="sql">SQL / SQLite</option>
+              <option value="postgres">PostgreSQL</option>
+              <option value="r">R</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>문제 수</span>
+            <input id="new-set-count" type="number" min="3" max="12" value="9" />
+          </label>
+        </div>
+        <label class="field">
+          <span>주제 또는 JD</span>
+          <textarea id="new-set-topic" rows="8" placeholder="예: pandas 시계열 입문, Wiesbaden 오픈데이터 품질검증, 이커머스 코호트 분석 JD"></textarea>
+        </label>
+        <div class="toolbar">
+          <button class="btn primary" id="btn-generate-set">Chacha로 생성</button>
+          <button class="btn ghost" id="btn-generate-cancel">취소</button>
+        </div>
+        <div class="output" id="new-set-output"></div>
+      </div>`;
+
+    const topic = $('new-set-topic');
+    if (topic) topic.focus();
+    $('btn-generate-set').addEventListener('click', generateSetWithNvidia);
+    $('btn-generate-cancel').addEventListener('click', renderHome);
+  }
+
+  function setGenerateBusy(on) {
+    state.setGenBusy = on;
+    ['btn-generate-set', 'btn-generate-cancel'].forEach((id) => {
+      const btn = $(id);
+      if (btn) btn.disabled = on;
+    });
+  }
+
+  async function generateSetWithNvidia() {
+    if (state.setGenBusy) return;
+    const lang = $('new-set-lang').value;
+    const count = Number($('new-set-count').value || 9);
+    const topic = $('new-set-topic').value.trim();
+    const out = $('new-set-output');
+    if (!topic) {
+      out.innerHTML = banner('err', '주제 또는 JD를 입력하세요.');
+      return;
+    }
+
+    setGenerateBusy(true);
+    out.innerHTML = banner('info', 'Chacha가 문제세트를 생성 중입니다. 보통 30초에서 2분 정도 걸릴 수 있습니다.');
+    try {
+      const r = await fetch('/api/ai/generate-set', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang, count, topic }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || '문제세트 생성 실패');
+
+      delete state.setCache[data.set.id];
+      await loadManifest();
+      await selectSet(data.set.id);
+    } catch (e) {
+      out.innerHTML = banner('err', '생성 실패') + `<pre class="errbox">${escapeHtml(e.message || e)}</pre>`;
+    } finally {
+      setGenerateBusy(false);
+    }
+  }
+
   // ---- 학습 히트맵(최근 16주 × 7일, GitHub 스타일 기여 그래프) ----
   function heatmapLevel(count) {
     if (!count) return 0;
@@ -330,6 +419,25 @@
       .join('');
   }
 
+  async function openQueueItem(item) {
+    if (!item) return;
+    if (!(state.setId === item.sid && state.set && !state.home)) {
+      await selectSet(item.sid, { preserveProblemList: true });
+    }
+    selectProblem(Number(item.idx));
+  }
+
+  function bindQueueItems(list) {
+    list.querySelectorAll('.review-q').forEach((el) => {
+      el.addEventListener('click', () => {
+        openQueueItem({
+          sid: el.dataset.sid,
+          idx: Number(el.dataset.idx),
+        });
+      });
+    });
+  }
+
   // 모든 세트에 걸친 due(복습 예정) 문제를 모아 보여주고, 클릭 시 해당 세트·문제로 점프.
   async function openReviewQueue() {
     const myGen = ++state.listGen;
@@ -377,15 +485,7 @@
         </div>`
         )
         .join('');
-    list.querySelectorAll('.review-q').forEach((el) => {
-      el.addEventListener('click', async () => {
-        const sid = el.dataset.sid;
-        const idx = Number(el.dataset.idx);
-        if (state.setId === sid && state.set) renderProblemList();
-        else await selectSet(sid);
-        selectProblem(idx);
-      });
-    });
+    bindQueueItems(list);
     const back = $('review-back');
     if (back) {
       back.addEventListener('click', () => {
@@ -475,15 +575,7 @@
         </div>`
         )
         .join('');
-    list.querySelectorAll('.review-q').forEach((el) => {
-      el.addEventListener('click', async () => {
-        const sid = el.dataset.sid;
-        const idx = Number(el.dataset.idx);
-        if (state.setId === sid && state.set) renderProblemList();
-        else await selectSet(sid);
-        selectProblem(idx);
-      });
-    });
+    bindQueueItems(list);
     const back = $('session-back');
     if (back) {
       back.addEventListener('click', () => {
@@ -491,6 +583,7 @@
         else list.innerHTML = '<div class="muted">왼쪽에서 세트를 고르세요.</div>';
       });
     }
+    openQueueItem(items[0]);
   }
 
   // ---- 초기 로드 ----
@@ -599,23 +692,31 @@
     });
   }
 
-  async function selectSet(id) {
+  async function selectSet(id, options = {}) {
     if (state.setId === id && state.set && !state.home) return;
     state.listGen++; // 진행 중인 복습큐 렌더를 무효화
     $('sets')
       .querySelectorAll('.set-btn')
       .forEach((b) => b.classList.toggle('active', b.dataset.id === id));
-    $('problem-list').innerHTML = '<div class="muted">불러오는 중…</div>';
+    if (!options.preserveProblemList) {
+      $('problem-list').innerHTML = '<div class="muted">불러오는 중…</div>';
+    }
     try {
       const data = await fetchSet(id);
       state.set = data;
       state.setId = id;
       state.pIndex = -1;
       renderSetInfo();
-      renderProblemList();
-      if (data.problems && data.problems.length) selectProblem(0);
+      if (!options.preserveProblemList) {
+        renderProblemList();
+        if (data.problems && data.problems.length) selectProblem(0);
+      }
     } catch (e) {
-      $('problem-list').innerHTML = `<div class="muted">세트 로드 실패: ${escapeHtml(e.message || e)}</div>`;
+      if (!options.preserveProblemList) {
+        $('problem-list').innerHTML = `<div class="muted">세트 로드 실패: ${escapeHtml(e.message || e)}</div>`;
+      } else {
+        $('problem-view').innerHTML = `<div class="empty">세트 로드 실패: ${escapeHtml(e.message || e)}</div>`;
+      }
     }
   }
 
@@ -687,7 +788,11 @@
   function highlightActiveProblem() {
     $('problem-list')
       .querySelectorAll('.p-item')
-      .forEach((it) => it.classList.toggle('active', Number(it.dataset.idx) === state.pIndex));
+      .forEach((it) => {
+        const sameIdx = Number(it.dataset.idx) === state.pIndex;
+        const sameSet = !it.dataset.sid || it.dataset.sid === state.setId;
+        it.classList.toggle('active', sameIdx && sameSet);
+      });
   }
 
   function selectProblem(idx) {
@@ -713,6 +818,12 @@
           `<div class="faq-q">Q. ${escapeHtml(f.q)}</div><div class="faq-a">A. ${escapeHtml(f.a)}</div>`
       )
       .join('');
+    const aiChips = aiModeDefs(lang)
+      .map(
+        (m, i) =>
+          `<button type="button" class="ai-chip ${i === 0 ? 'active' : ''}" data-ai-mode="${escapeHtml(m.mode)}">${escapeHtml(m.label)}</button>`
+      )
+      .join('');
 
     const schemaReminder =
       lang === 'sql' && s.schema_note
@@ -734,6 +845,19 @@
         </div>
         <div class="output" id="output"></div>
         <div class="help">
+          <details class="help-box ai-help-box" open>
+            <summary><span>Chacha AI 코치</span><span id="ai-status" class="ai-status">확인 중</span></summary>
+            <div class="help-body ai-body">
+              <div class="ai-presets" role="group" aria-label="AI 도움 유형">
+                ${aiChips}
+              </div>
+              <textarea id="ai-question" class="ai-question" rows="3" placeholder="지금 막힌 점을 적어주세요"></textarea>
+              <div class="ai-actions">
+                <button type="button" class="btn" id="btn-ai-ask">Chacha에게 묻기</button>
+              </div>
+              <div id="ai-answer" class="ai-answer muted">준비 중…</div>
+            </div>
+          </details>
           ${schemaReminder}
           ${hints ? `<details class="help-box"><summary>💡 힌트 (${p.hints.length})</summary><div class="help-body"><div class="spoiler-note">스스로 먼저 시도해 보세요.</div>${hints}</div></details>` : ''}
           ${p.explanation ? `<details class="help-box"><summary>📖 해설</summary><div class="help-body">${escapeHtml(p.explanation)}</div></details>` : ''}
@@ -768,6 +892,215 @@
       state.cm.setValue(p.starter || '');
       $('output').innerHTML = '';
     });
+    bindAiCoach(s, p);
+  }
+
+  // ---- Chacha AI 코치 (NVIDIA NIM) ----
+  const AI_DEFAULT_QUESTIONS = {
+    hint: '다음 한 단계 힌트만 주세요.',
+    debug: '내 코드에서 어디를 먼저 고쳐야 하는지 알려주세요.',
+    concept: '이 문제의 핵심 개념을 쉬운 예시로 설명해 주세요.',
+    syntax: '이 문제를 풀 때 알아야 하는 문법과 연산자를 설명해 주세요.',
+    function: '이 문제에 필요한 함수나 메서드를 초보자에게 설명해 주세요.',
+    dialect: '이 SQL을 MySQL과 비교해서 어떤 차이가 있는지 설명해 주세요.',
+    opendata: '이 문제를 독일 공공데이터/Open Data 실무 관점에서 설명해 주세요.',
+    pipeline: '이 문제를 데이터 파이프라인 단계로 나눠 설명해 주세요.',
+    api: '이 문제를 데이터 API 수집/인제스트 실무 관점에서 설명해 주세요.',
+    pdf: 'PDF에서 자료와 표를 추출한다면 어떤 절차와 함정을 봐야 하는지 설명해 주세요.',
+    cleaning: '이 문제를 데이터 정제와 품질검증 관점에서 설명해 주세요.',
+    wiesbaden: '이 문제를 Wiesbaden Amt/Open Data 업무 맥락과 연결해 설명해 주세요.',
+    genesis: '이 문제를 GENESIS/Destatis/Regionalstatistik 데이터 구조와 연결해 설명해 주세요.',
+    geo: '이 문제를 Geodaten 관점에서 설명해 주세요.',
+    viz: '이 문제를 데이터 시각화 관점에서 설명해 주세요.',
+    maplibre: '이 내용을 MapLibre 웹 지도 시각화와 연결해서 설명해 주세요.',
+    interview: '이 접근을 데이터 직무 면접 답변처럼 정리해 주세요.',
+  };
+
+  function aiModeDefs(lang) {
+    if (isSqlLike(lang)) {
+      return [
+        { mode: 'hint', label: '힌트' },
+        { mode: 'syntax', label: 'SQL 문법' },
+        { mode: 'dialect', label: 'MySQL 차이' },
+        { mode: 'opendata', label: 'DE Open Data' },
+        { mode: 'pipeline', label: 'Pipeline' },
+        { mode: 'api', label: 'API 수집' },
+        { mode: 'pdf', label: 'PDF/표' },
+        { mode: 'cleaning', label: '정제' },
+        { mode: 'wiesbaden', label: 'Wiesbaden' },
+        { mode: 'genesis', label: 'GENESIS' },
+        { mode: 'geo', label: 'Geodaten' },
+        { mode: 'viz', label: '시각화' },
+        { mode: 'maplibre', label: 'MapLibre' },
+        { mode: 'debug', label: '오류 분석' },
+        { mode: 'concept', label: '개념' },
+        { mode: 'interview', label: '면접 답변' },
+      ];
+    }
+    if (lang === 'python') {
+      return [
+        { mode: 'hint', label: '힌트' },
+        { mode: 'function', label: '함수 설명' },
+        { mode: 'opendata', label: 'DE Open Data' },
+        { mode: 'pipeline', label: 'Pipeline' },
+        { mode: 'api', label: 'API 수집' },
+        { mode: 'pdf', label: 'PDF/표' },
+        { mode: 'cleaning', label: '정제' },
+        { mode: 'wiesbaden', label: 'Wiesbaden' },
+        { mode: 'genesis', label: 'GENESIS' },
+        { mode: 'geo', label: 'Geodaten' },
+        { mode: 'viz', label: '시각화' },
+        { mode: 'maplibre', label: 'MapLibre' },
+        { mode: 'debug', label: '오류 분석' },
+        { mode: 'concept', label: '개념' },
+        { mode: 'interview', label: '면접 답변' },
+      ];
+    }
+    return [
+      { mode: 'hint', label: '힌트' },
+      { mode: 'function', label: '함수 설명' },
+      { mode: 'opendata', label: 'DE Open Data' },
+      { mode: 'pipeline', label: 'Pipeline' },
+      { mode: 'api', label: 'API 수집' },
+      { mode: 'pdf', label: 'PDF/표' },
+      { mode: 'cleaning', label: '정제' },
+      { mode: 'wiesbaden', label: 'Wiesbaden' },
+      { mode: 'genesis', label: 'GENESIS' },
+      { mode: 'geo', label: 'Geodaten' },
+      { mode: 'viz', label: '시각화' },
+      { mode: 'maplibre', label: 'MapLibre' },
+      { mode: 'debug', label: '오류 분석' },
+      { mode: 'concept', label: '개념' },
+      { mode: 'interview', label: '면접 답변' },
+    ];
+  }
+
+  function setAiStatus(status) {
+    const el = $('ai-status');
+    if (!el) return;
+    const enabled = status && status.enabled;
+    el.textContent = enabled ? `준비됨 · ${status.model}` : '키 필요';
+    el.classList.toggle('ready', !!enabled);
+    el.classList.toggle('warn', !enabled);
+    const btn = $('btn-ai-ask');
+    if (btn) btn.disabled = state.aiBusy || !enabled;
+  }
+
+  function setAiBusy(on) {
+    state.aiBusy = on;
+    const btn = $('btn-ai-ask');
+    if (btn) btn.disabled = on || !(state.aiStatus && state.aiStatus.enabled);
+    document.querySelectorAll('.ai-chip').forEach((chip) => {
+      chip.disabled = on || !(state.aiStatus && state.aiStatus.enabled);
+    });
+  }
+
+  function setAiAnswer(kind, text) {
+    const el = $('ai-answer');
+    if (!el) return;
+    el.className = `ai-answer ${kind || 'muted'}`;
+    el.textContent = text;
+  }
+
+  async function refreshAiStatus() {
+    if (state.aiStatus) {
+      setAiStatus(state.aiStatus);
+      if (!state.aiStatus.enabled) {
+        setAiAnswer('warn', '서버에 NVIDIA_API_KEY를 설정하고 다시 시작하면 사용할 수 있습니다.');
+      }
+      return;
+    }
+    try {
+      const r = await fetch('/api/ai/status');
+      state.aiStatus = await r.json();
+      setAiStatus(state.aiStatus);
+      if (!state.aiStatus.enabled) {
+        setAiAnswer('warn', '서버에 NVIDIA_API_KEY를 설정하고 다시 시작하면 사용할 수 있습니다.');
+      } else {
+        setAiAnswer('muted', '현재 문제와 작성 중인 코드 맥락으로 질문할 수 있습니다.');
+      }
+    } catch (e) {
+      state.aiStatus = { enabled: false, model: '' };
+      setAiStatus(state.aiStatus);
+      setAiAnswer('warn', 'AI 상태를 확인하지 못했습니다.');
+    }
+  }
+
+  function bindAiCoach(s, p) {
+    let selectedMode = 'hint';
+    refreshAiStatus();
+
+    const question = $('ai-question');
+    const askBtn = $('btn-ai-ask');
+    const chips = Array.from(document.querySelectorAll('.ai-chip'));
+
+    function setMode(mode) {
+      selectedMode = mode || 'hint';
+      chips.forEach((chip) => chip.classList.toggle('active', chip.dataset.aiMode === selectedMode));
+    }
+
+    chips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        setMode(chip.dataset.aiMode);
+        if (question && !question.value.trim()) question.value = AI_DEFAULT_QUESTIONS[selectedMode];
+        askAi(s, p, selectedMode);
+      });
+    });
+
+    if (askBtn) {
+      askBtn.addEventListener('click', () => askAi(s, p, selectedMode));
+    }
+  }
+
+  async function askAi(s, p, mode) {
+    if (state.aiBusy || !(state.aiStatus && state.aiStatus.enabled)) return;
+    const questionEl = $('ai-question');
+    const question = (questionEl && questionEl.value.trim()) || AI_DEFAULT_QUESTIONS[mode] || AI_DEFAULT_QUESTIONS.hint;
+    const activeKey = keyOf(p);
+    const countKey = `${activeKey}::${mode}`;
+    const attemptCount = (state.aiAskCounts[countKey] || 0) + 1;
+    state.aiAskCounts[countKey] = attemptCount;
+    setAiBusy(true);
+    setAiAnswer('muted', `Chacha가 생각 중… (${attemptCount}번째 도움 요청)`);
+    try {
+      const output = $('output');
+      const r = await fetch('/api/ai/help', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode,
+          question,
+          attemptCount,
+          problem: {
+            setTitle: s.title,
+            lang: s.lang,
+            level: p.level,
+            problemId: p.id,
+            prompt: p.prompt,
+            schemaNote: s.schema_note || '',
+            starter: p.starter || '',
+            hints: (p.hints || []).join('\n'),
+            explanation: p.explanation || '',
+            referenceSolution: p.solution_sql || '',
+            graderSummary: p.grader ? JSON.stringify(p.grader) : '',
+            currentCode: state.cm ? state.cm.getValue() : '',
+            recentOutput: output ? output.innerText : '',
+          },
+        }),
+      });
+      const data = await r.json();
+      if (state.set && state.pIndex >= 0 && keyOf(state.set.problems[state.pIndex]) !== activeKey) return;
+      if (!r.ok) throw new Error(data.error || 'AI 요청 실패');
+      setAiAnswer('ok', data.answer || '응답이 비어 있습니다.');
+      if (state.aiStatus && data.model) {
+        state.aiStatus.model = data.model;
+        setAiStatus(state.aiStatus);
+      }
+    } catch (e) {
+      setAiAnswer('warn', e.message || String(e));
+    } finally {
+      setAiBusy(false);
+    }
   }
 
   // ---- 출력 헬퍼 ----
@@ -777,6 +1110,47 @@
   }
   function setOutput(html) {
     $('output').innerHTML = html;
+  }
+  function sqlErrorHelp(error, query) {
+    const msg = String(error || '');
+    const src = String(query || '');
+    const tips = [];
+
+    if (src.includes('=>')) {
+      tips.push('`=>` 는 SQL 연산자가 아닙니다. “이상”은 `>=` 로 쓰세요.');
+    }
+    if (src.includes('=<')) {
+      tips.push('`=<` 는 SQL 연산자가 아닙니다. “이하”는 `<=` 로 쓰세요.');
+    }
+    if (
+      /(?:near|at or near)\s+["']>["']/i.test(msg) &&
+      !src.includes('=>') &&
+      !src.includes('=<')
+    ) {
+      tips.push('`>` 주변 문법 오류입니다. 비교 연산자는 `>`, `>=`, `<`, `<=` 처럼 씁니다.');
+    }
+    if (/(?:near|at or near)\s+["']>=["']/i.test(msg) || /\b(?:AND|OR)\s+>=/i.test(src)) {
+      tips.push('`>=` 앞에 비교할 컬럼/식이 빠졌을 수 있습니다. 예: `AND anzahl >= 0`.');
+    }
+    if (/(?:near|at or near)\s+["']<=["']/i.test(msg) || /\b(?:AND|OR)\s+<=/i.test(src)) {
+      tips.push('`<=` 앞에 비교할 컬럼/식이 빠졌을 수 있습니다. 예: `AND anzahl <= 100`.');
+    }
+    if (src.includes('...')) {
+      tips.push('스타터 코드의 `...` 자리는 실제 컬럼명, 조건식, 집계식으로 바꿔야 합니다.');
+    }
+    if (/\/\*\s*\?\?\?\s*\*\//.test(src)) {
+      tips.push('`/* ??? */` placeholder가 남아 있으면 그 자리를 SQL 표현식으로 채워야 합니다.');
+    }
+    if (src.includes('```')) {
+      tips.push('Markdown 코드블록 표시인 ``` 는 빼고 SQL만 실행하세요.');
+    }
+
+    if (!tips.length) return '';
+    return `
+      <div class="sql-help">
+        <div class="sql-help-title">빠른 점검</div>
+        <ul>${tips.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
+      </div>`;
   }
   function busy(on) {
     state.busy = on;
@@ -827,7 +1201,11 @@
         setOutput(banner('info', '실행 중…'));
         const r = await engine.runQuery(s.seed_sql, code, (m) => setOutput(banner('info', m)));
         if (!r.ok) {
-          setOutput(banner('err', '⚠ SQL 오류') + `<pre class="errbox">${escapeHtml(r.error)}</pre>`);
+          setOutput(
+            banner('err', '⚠ SQL 오류') +
+              `<pre class="errbox">${escapeHtml(r.error)}</pre>` +
+              sqlErrorHelp(r.error, code)
+          );
         } else {
           setOutput(banner('info', '실행 결과 (채점 아님)') + sqlTable(r.result));
         }
@@ -863,7 +1241,11 @@
         setOutput(banner('info', '채점 중…'));
         const r = await engine.grade(s.seed_sql, code, p.solution_sql, !!(p.grader && p.grader.order_matters), (m) => setOutput(banner('info', m)));
         if (r.reason === 'error') {
-          setOutput(banner('err', '⚠ 쿼리 오류 — 먼저 실행이 되도록 고치세요') + `<pre class="errbox">${escapeHtml(r.error)}</pre>`);
+          setOutput(
+            banner('err', '⚠ 쿼리 오류 — 먼저 실행이 되도록 고치세요') +
+              `<pre class="errbox">${escapeHtml(r.error)}</pre>` +
+              sqlErrorHelp(r.error, code)
+          );
         } else if (r.reason === 'solution-error') {
           setOutput(banner('err', '⚠ 문제 데이터 오류(정답 쿼리 실패) — 세트 점검 필요') + `<pre class="errbox">${escapeHtml(r.error)}</pre>`);
         } else if (r.ok) {
@@ -933,6 +1315,8 @@
       }
     });
   }
+  const newSetOpen = $('new-set-open');
+  if (newSetOpen) newSetOpen.addEventListener('click', renderNewSetForm);
   renderReviewBar();
   loadManifest();
 })();

@@ -8,7 +8,7 @@ JD(채용공고)·학습 주제·분석하고 싶은 내용을 주면 **기초 �
 - **Python**: `Pyodide`(CPython WASM + pandas)로 코드 실행 → 테스트 케이스 채점.
 - **R**: `WebR`(R WASM, base R)로 코드 실행 → `all.equal` 기반 채점(data.frame은 행/열 순서·rownames 에 둔감). dplyr/tidyverse는 미설치 — 동등 표현은 문제 FAQ에.
 - 넷 다 **브라우저 안에서만** 실행 → 서버 코드 실행 없음 = 격리 위험 없음.
-- **문제 생성 / 자유 Q&A**: Claude Code가 담당(영구 무료, API 키 불필요). 앱은 문제 JSON을 로드하고 문제별 힌트·해설·FAQ를 보여줌.
+- **문제 생성 / Chacha AI 코치(선택)**: NVIDIA NIM/Nemotron API 키가 있으면 앱 안에서 새 문제 세트를 만들고, 각 문제에서 힌트·오류 분석·SQL/MySQL 차이·Python/R 함수 설명·독일 공공데이터·데이터 파이프라인·API 수집·PDF/표 추출·데이터 정제·Wiesbaden/GENESIS·Geodaten·MapLibre·시각화 코칭을 요청할 수 있음.
 
 ## 실행
 
@@ -24,6 +24,23 @@ node server.js          # 또는: npm start
 >
 > 트레이너·프로젝트·게이트·Power BI **전체 실행 방법**은 **[RUN.md](RUN.md)** 참고.
 
+### Chacha AI 코치 켜기 (선택)
+
+```bash
+cp .env.example .env
+# .env 안의 NVIDIA_API_KEY= 에 NVIDIA Build API key 입력
+node server.js
+```
+
+브라우저는 로컬 서버의 `/api/ai/*`만 호출하고, API 키는 서버 환경변수에서만 읽는다. 모델은
+기본값 `nvidia/nemotron-3-ultra-550b-a55b`이며 `.env`의 `NVIDIA_MODEL`로 바꿀 수 있다.
+AI 코치는 정답을 바로 주지 않고, 개념 이름 → 다른 예시 → 직접 풀 질문 순서로 답한다.
+같은 문제·같은 모드에서 3번 이상 막혔을 때만 작은 코드 조각을 허용한다.
+`DE Open Data` 모드는 GovData, DCAT-AP.de, piveau, GDI-DE, 라이선스, DSGVO/BStatG,
+발행 전 품질검증 같은 독일 공공데이터 실무 맥락을 함께 설명한다.
+`Pipeline`, `API 수집`, `PDF/표`, `정제`, `Wiesbaden`, `GENESIS` 모드는 수집→정제→검증→발행 흐름,
+API 인제스트, PDF 표 추출, Wiesbaden Amt 업무, Destatis/Regionalstatistik 통계표 구조를 문제와 연결해 설명한다.
+
 ## 사용 흐름
 
 1. 왼쪽에서 **문제 세트** 선택 → 단계별(기초/심화/현업) 문제 목록 표시
@@ -31,16 +48,26 @@ node server.js          # 또는: npm start
 3. **▶ 실행**: 결과/출력 확인(채점 아님) · **✓ 채점**: 통과/불일치 + 기대값 비교
 4. 막히면 **💡 힌트 → 📖 해설 → ❓ Q&A** 순으로 펼쳐보기
 
-## 새 문제 세트 만들기 (무료)
+## 새 문제 세트 만들기
 
-Claude Code에게 JD/주제를 주면 됨. 예:
+상단 **＋ Chacha 새 세트** 버튼을 누르고 언어·문제 수·JD/주제를 입력하면 된다. 예:
 
-> "이커머스 마케팅 분석가 JD야: [붙여넣기]. 이걸로 SQL 문제세트 만들어줘."
-> "pandas 시계열 입문으로 Python 세트 9문제 만들어줘."
+- "이커머스 마케팅 분석가 JD야: [붙여넣기]. 이걸로 SQL 문제세트 만들어줘."
+- "pandas 시계열 입문으로 Python 세트 9문제 만들어줘."
 
-Claude Code는 `prompts/generate-problemset.md`(난이도 루브릭 + JSON 계약)를 따라
-`problems/<lang>/<slug>.json`을 만들고 `problems/manifest.json`에 등록한다.
-브라우저를 새로고침하면 새 세트가 사이드바에 나타난다.
+서버가 NVIDIA 응답을 JSON으로 검증한 뒤 `problems/<lang>/<slug>.json`에 저장하고
+`problems/manifest.json`에 등록한다. 생성이 끝나면 새 세트로 바로 이동한다.
+
+## 전체 감사
+
+```bash
+npm run audit:hackathon
+```
+
+이 명령은 Node 문법, 문제 manifest(36세트 235문제), `hackathon-kit` 보안 테스트/오프라인 실행,
+Geo 플래그십 6종의 캐시 기반 대시보드 재생성을 한 번에 확인한다. 필요한 Python 패키지는
+`/tmp` 아래 임시 venv에 설치한다. 이미 환경이 준비돼 있으면 `npm run audit:hackathon:no-install`로
+설치 없이 검사할 수 있다.
 
 ## 구조
 
@@ -48,7 +75,7 @@ Claude Code는 `prompts/generate-problemset.md`(난이도 루브릭 + JSON 계�
 server.js                  # 무의존성 정적 서버 + 문제세트 API
 public/
   index.html  styles.css
-  app.js                   # UI(세트→문제→실행→채점→힌트/해설/FAQ)
+  app.js                   # UI(세트→문제→실행→채점→힌트/해설/FAQ/Chacha AI 코치)
   sql-runner.js            # sql.js(SQLite) 실행 + 결과집합 채점
   pg-runner.js             # PGlite(PostgreSQL) 실행 + 결과집합 채점
   python-runner.js         # Pyodide 실행 + io_cases 채점
@@ -82,7 +109,16 @@ projects/opendata-quality-gate/  # 실제 pandera 검증 게이트 + GitHub Acti
 projects/postgres-advanced/      # 실 Postgres: 성능(EXPLAIN)·트랜잭션/동시성·PL/pgSQL·RLS·파티션·MatView
 projects/capstone-wiesbaden/     # end-to-end: 원데이터→검증→Geodaten 대시보드→3대상 산출물
 projects/hackathon-kit/          # 해커톤 스타터: 실제 오픈데이터 API→대시보드 한 방(+리허설 챌린지·피치)
+projects/flagship-hitze-potenzial/        # Mainz/RLP ALKIS 기반 Entsiegelung/Hitze 후보지도
+projects/flagship-hitze-gerechtigkeit/    # Herne 실제 Hitze-WFS × 65+ 형평 지도
+projects/flagship-zustaendigkeitsfinder/  # Wiesbaden 관할찾기 + Behörden 도달성
+projects/flagship-erreichbarkeit/         # Wiesbaden 15분 도시 결핍지도
+projects/flagship-barrierefrei/           # Wiesbaden Barrierefrei-Radar
+projects/flagship-oepnv-schatten/         # Wiesbaden ÖPNV Schattenkarte
 projects/powerbi-lagebild/       # Power BI 빌드 재료(DAX·M·스타스키마·CSV, 기대값 검증)
+requirements-hackathon.txt       # hackathon-kit 감사/실행 의존성
+requirements-geo.txt             # Geo 플래그십 감사/실행 의존성
+scripts/audit-hackathon.js       # trainer + hackathon/flagship end-to-end 감사
 prompts/generate-problemset.md   # 생성 엔진(루브릭+계약)
 schema/problemset.schema.json    # 문제세트 JSON 스키마
 ```
@@ -99,7 +135,7 @@ schema/problemset.schema.json    # 문제세트 JSON 스키마
 
 - 정답(`solution_sql`/`expected`)은 브라우저로 전송되는 JSON 안에 있어, UI엔 안 보여도
   개발자도구로는 볼 수 있다. 개인 학습용으론 충분하지만 공개 배포 시엔 서버 채점이 필요.
-- 인앱 실시간 생성·자유 Q&A는 Anthropic API 키를 꽂으면 켜지는 별도 단계(현재 미구현).
+- Chacha AI 코치는 현재 문제·작성 코드·최근 출력만 보조 설명용으로 보낸다. 공개 서비스로 확장하려면 사용량 제한, 로그 정책, 서버 채점 분리가 필요하다.
 - 진행상황·복습 일정은 **localStorage 에 저장**(새로고침해도 유지, `progress.js`). 단 브라우저/기기 간 동기화는 안 됨(같은 브라우저에서만).
 
 ## 학습 로드맵

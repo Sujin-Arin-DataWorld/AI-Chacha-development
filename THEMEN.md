@@ -5,7 +5,7 @@
 > 아래 15 테마 = 4 클러스터. 각 테마: **현재상태 · 목표 · 어떻게 · 우선순위**.
 > 우선순위: 🔴 P1(입사 0–3개월) · 🟠 P2(3–6개월) · 🟢 P3(6개월+ 성장).
 >
-> **빌드 현황(2026-07):** 트레이너 30세트+ · 실행 프로젝트(PostGIS) · 참조 8종으로 **P1·P2·P3 연습 자산 대부분 완성**. 각 테마 ✅ = **자산 준비 완료**(≠ 학습 완료 — 실제 숙련은 본인 실행). 정성 테마(T10 커뮤니케이션·T12 역할·T13 AI·T14 맥락)는 트레이너 세트가 아니라 **문서·참조**로 커버.
+> **빌드 현황(2026-07):** 트레이너 **36세트 235문제** · 실행 프로젝트 **12개** · 참조 8종+으로 **P1·P2·P3 연습 자산 완성**. 각 테마 ✅ = **자산 준비 완료**(≠ 학습 완료 — 실제 숙련은 본인 실행). 정성 테마(T10 커뮤니케이션·T12 역할·T13 AI·T14 맥락)는 트레이너 세트가 아니라 **문서·참조**로 커버.
 
 ---
 
@@ -18,7 +18,7 @@
 | Ⅲ | **T9** 시각화 🟠✅(viz·lagebild) · **T10** 커뮤니케이션 🔴✅(SPICKZETTEL·문서) · **T11** 통계 🟠✅(statistik·statistik-advanced·r-statistik) | 트레이너+치트시트 |
 | Ⅳ | **T12** 역할경계 🔴✅(3 Rollen) · **T13** AI프레이밍 🔴✅(문서) · **T14** Amt맥락 🟠✅(amt-kontext-tools) · **T15** 성장 🟢✅(R·PL-300·CI·고급통계) | 문서·참조 |
 
-→ **P1 8/8·P2 6/6·P3(T15) 자산 완성.** 실행 프로젝트 2개도 **진짜로 실행·검증**: `projects/postgis-ortsbezirke`(PostGIS, 로컬 검증) · `projects/opendata-quality-gate`(pandera + **GitHub Actions CI green 검증**). 남은 것은 **실제 Power BI DAX 대시보드**(macOS 헤드리스 실행 불가 → Power BI Desktop 필요)와 **본인의 학습 실행**.
+→ **P1 8/8·P2 6/6·P3(T15) 자산 완성.** 실행 프로젝트는 `projects/postgis-ortsbezirke`, `opendata-quality-gate`, `postgres-advanced`, `capstone-wiesbaden`, `hackathon-kit`, `powerbi-lagebild`, Geo/Civic 플래그십 6종까지 **진짜로 실행·검증** 가능하다. 남은 것은 **실제 Power BI Desktop에서의 DAX 대시보드 조작**(macOS 헤드리스 실행 불가)과 **본인의 학습 실행**.
 
 ---
 
@@ -42,7 +42,7 @@
 ### T4. GENESIS · 공식통계 🟠
 - **현재**: ffcsv·Merkmal/Ausprägung/Ebene·성형스키마 설명, request.py.
 - **목표**: GENESIS API 자동 인제스트 → dim/fakt 적재 → OLAP(roll-up/drill-down/slice-dice) 반사화. COICOP 계층, Regionalstatistik, 지수·추계 방법론.
-- **어떻게**: 백로그 트레이너 세트 `wiesbaden-pg-star-schema` 생성(요청 시) + Dimensionales-Denken 연습문제 풀이.
+- **어떻게**: 트레이너 `wiesbaden-pg-star-schema` + Dimensionales-Denken 연습문제 풀이.
 
 ---
 
@@ -139,7 +139,7 @@
 | 품질 게이트 | szenario-validierung·setops-audit·ortsbezirke-referenz | opendata-pipeline(validierung) | pandera·Great Expectations |
 | 표준·메타 | de-standards | DATENSTANDARDS·OpenData_Verbesserungen | DCAT-AP.de |
 | Geo/PostGIS | SQLite Geo + reference/geodaten-postgis-real | kap09·profi_11/12 | PostGIS 로컬 |
-| GENESIS/OLAP | (백로그 pg-star-schema) | GENESIS 이론심화·kap12·Dimensionales-Denken | Destatis GENESIS |
+| GENESIS/OLAP | pg-star-schema · python-dcat-metadata | GENESIS 이론심화·kap12·Dimensionales-Denken | Destatis GENESIS |
 | 시각화 | viz·lagebild-kpi | Lagebild v2.8 | Wilke dataviz |
 | 커뮤니케이션 | — | SPICKZETTEL_HEUTE·Interview 스크립트 | — |
 | 역할·AI | — | 3 Rollen·Werkzeug-vs-Mensch | — |

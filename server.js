@@ -4,10 +4,22 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
+loadEnvFile(path.join(ROOT, '.env'));
+
+const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(ROOT, 'public');
 const PROBLEMS = path.join(ROOT, 'problems');
+const NVIDIA_BASE_URL = (process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
+const NVIDIA_MODEL = process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
+const nvidiaMaxTokens = Number(process.env.NVIDIA_MAX_TOKENS || 700);
+const NVIDIA_MAX_TOKENS = Number.isFinite(nvidiaMaxTokens) ? Math.max(128, nvidiaMaxTokens) : 700;
+const nvidiaGenerateMaxTokens = Number(process.env.NVIDIA_GENERATE_MAX_TOKENS || 6500);
+const NVIDIA_GENERATE_MAX_TOKENS = Number.isFinite(nvidiaGenerateMaxTokens)
+  ? Math.max(1200, nvidiaGenerateMaxTokens)
+  : 6500;
+const AI_REQUEST_MAX_BYTES = 64 * 1024;
+const SET_LANGS = new Set(['sql', 'python', 'postgres', 'r']);
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -23,8 +35,34 @@ function send(res, code, body, type) {
   res.end(body);
 }
 
+function sendJson(res, code, body) {
+  send(res, code, JSON.stringify(body), TYPES['.json']);
+}
+
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf-8'));
+}
+
+function loadEnvFile(file) {
+  if (!fs.existsSync(file)) return;
+  const lines = fs.readFileSync(file, 'utf-8').split(/\r?\n/);
+  lines.forEach((raw) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const clean = line.startsWith('export ') ? line.slice(7).trim() : line;
+    const eq = clean.indexOf('=');
+    if (eq <= 0) return;
+    const key = clean.slice(0, eq).trim();
+    let value = clean.slice(eq + 1).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) return;
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] == null) process.env[key] = value;
+  });
 }
 
 // manifest에 등록된 세트만 서빙 → 경로 조작(path traversal) 차단
@@ -77,6 +115,453 @@ function serveIndex(res) {
   send(res, 200, JSON.stringify({ totals, sets }), TYPES['.json']);
 }
 
+function getNvidiaApiKey() {
+  return process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY || '';
+}
+
+function readRequestJson(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const contentLength = Number(req.headers['content-length'] || 0);
+    if (contentLength > maxBytes) {
+      const err = new Error('request too large');
+      err.statusCode = 413;
+      reject(err);
+      return;
+    }
+
+    const chunks = [];
+    let bytes = 0;
+    req.on('data', (chunk) => {
+      bytes += chunk.length;
+      if (bytes > maxBytes) {
+        const err = new Error('request too large');
+        err.statusCode = 413;
+        reject(err);
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf-8') || '{}';
+        resolve(JSON.parse(raw));
+      } catch (e) {
+        const err = new Error('invalid json');
+        err.statusCode = 400;
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function clip(value, max) {
+  const text = String(value || '').trim();
+  if (text.length <= max) return text;
+  return text.slice(0, max) + '\n...[truncated]';
+}
+
+const AI_MODE_INSTRUCTIONS = {
+  hint: '다음 한 단계 힌트만 주세요. 정답 전체 코드는 쓰지 마세요.',
+  debug: '학습자 코드에서 가장 먼저 의심할 오류와 확인 순서를 짚어 주세요.',
+  concept: '이 문제의 핵심 개념을 짧게 설명하고 작은 예시를 들어 주세요.',
+  syntax: '이 문제에 필요한 SQL/R/Python 문법, 연산자, 절, 함수의 의미를 초보자용으로 설명하세요. 문제 정답 전체는 쓰지 마세요.',
+  function: '이 문제에서 자주 쓰는 Python/R 함수나 메서드의 역할, 인자, 반환값, 흔한 실수를 설명하세요. 문제 정답 전체 코드는 쓰지 마세요.',
+  dialect: '이 문제의 SQL을 기준으로 SQLite, PostgreSQL, MySQL에서 문법이나 함수가 어떻게 다른지 설명하세요. 이 트레이너에서 실제 실행되는 엔진도 함께 밝혀 주세요.',
+  opendata: '독일 공공데이터/Open Data 실무 관점에서 포털, 메타데이터, 라이선스, 개인정보/통계비밀, 품질검증, 발행 파이프라인을 연결해 설명하세요. 법률 자문처럼 단정하지 말고 실무 체크리스트로 답하세요.',
+  pipeline: '데이터 파이프라인 관점에서 수집, 원천 보존, 정제, 검증, 분석, 발행/대시보드 단계를 나눠 설명하세요. 정답 전체 코드는 쓰지 마세요.',
+  api: '데이터 API 수집/인제스트 관점에서 인증, 페이지네이션, rate limit, retry/backoff, 증분 수집, 중복 제거, 스키마 변경 대응을 설명하세요. 정답 전체 코드는 쓰지 마세요.',
+  pdf: 'PDF에서 자료와 표를 추출하는 실무 관점에서 digital PDF와 scanned PDF/OCR 차이, 표 추출, 레이아웃 함정, 출처/페이지 추적, 수동 QA를 설명하세요. 정답 전체 코드는 쓰지 마세요.',
+  cleaning: '데이터 정제 관점에서 결측, 중복, 타입 변환, 독일식 숫자/날짜/CSV, 이상치, 품질검증을 설명하세요. 정답 전체 코드는 쓰지 마세요.',
+  wiesbaden: 'Wiesbaden Amt/Open Data 업무 맥락에서 Amt für Statistik und Stadtforschung, piveau, Open Data Hessen/GovData, VC Map/Mapbender/PostGIS, Ortsbezirke, 품질·발행 흐름을 연결해 설명하세요.',
+  genesis: 'GENESIS/Destatis/Regionalstatistik 관점에서 통계표 코드, Merkmale/Ausprägungen, Zeit/Raum 차원, quality flags, star schema 적재, roll-up/drill-down을 설명하세요. 정답 전체 코드는 쓰지 마세요.',
+  geo: 'Geodaten 관점에서 좌표, CRS, GeoJSON, PostGIS/SQLite 차이, 공간 조인/거리/집계 개념을 설명하세요. 정답 전체 코드는 쓰지 마세요.',
+  viz: '데이터 시각화 관점에서 차트 선택, 인코딩, 집계 단위, 색상/범례/접근성, 해석 위험을 설명하세요. 정답 전체 코드는 쓰지 마세요.',
+  maplibre: 'MapLibre와 웹 지도 시각화 관점에서 source, layer, style, GeoJSON, 좌표 순서, fitBounds, popup, choropleth 설계를 설명하세요. 정답 전체 코드는 쓰지 마세요.',
+  interview: '면접에서 설명할 수 있는 접근법과 말할 포인트로 정리해 주세요.',
+};
+
+const PUBLIC_DATA_CONTEXT = [
+  '독일 공공데이터/Open Data 코칭 기본 맥락:',
+  '- GovData: 독일 연방·주·지자체 행정 데이터에 대한 중앙 검색/카탈로그 접근점으로 설명한다.',
+  '- DCAT-AP / DCAT-AP.de: 데이터셋, 카탈로그, 배포(distribution), 데이터 서비스 메타데이터를 기계가독으로 기술해 포털 간 harvesting/search를 가능하게 하는 표준 맥락으로 설명한다.',
+  '- data.europa.eu: 유럽 공공데이터 포털 맥락에서는 DCAT-AP 기반 메타데이터 모델을 사용한다고 설명한다.',
+  '- GDI-DE / Geodatenkatalog.de / Geoportal.de: 독일 공간데이터 인프라에서 지오데이터셋·서비스 메타데이터를 모으고 검색하는 체계로 설명한다.',
+  '- Wiesbaden/Amt 맥락: piveau 포털, DCAT-AP.de, GovData/Open Data Hessen harvesting, VC Map/Mapbender/PostGIS, GENESIS/Destatis, DWD/HLNUG 같은 공공 데이터 흐름을 연결한다.',
+  '- 품질 게이트: Pflichtfelder, Datentypen, Wertebereich, Duplikate, FK/PK, Summenprüfung, Aktualität, Lizenz, Metadaten-Vollständigkeit를 발행 전 검사로 설명한다.',
+  '- 라이선스: CC BY, CC0, ODbL, DL-DE/BY 같은 열린 라이선스 여부를 확인하라고 안내하고, 포털에 명시되지 않은 라이선스는 추정하지 않는다.',
+  '- 개인정보/통계비밀: DSGVO/GDPR, §16 BStatG, Fallzahl < 3, Zellsperrung, Aggregation/Anonymisierung를 공개 전 리스크로 설명한다. 법률 자문처럼 단정하지 말고 담당 기관의 최신 기준 확인을 권한다.',
+  '- 독일어 실무 표현: Datenqualitätssicherung, Metadaten, Lizenz, Aktualität, maschinenlesbar, Veröffentlichung, Fachbereich, Datenlieferant, zurückfragen, Vier-Augen-Prinzip.',
+].join('\n');
+
+const DATA_ENGINEERING_CONTEXT = [
+  '데이터 엔지니어링/수집/정제 코칭 기본 맥락:',
+  '- 데이터 파이프라인: fetch/ingest → raw/cache → clean/normalize → validate/quality gate → analyze/model → publish/dashboard/API 순서로 설명하고, lineage, metadata, logging, 재현성을 함께 짚는다.',
+  '- API 수집: API key/auth, pagination, rate limit, retry with exponential backoff/jitter, timeout, defensive JSON parsing, schema drift, incremental last_sync, idempotent upsert, dedup, 캐시/오프라인 fallback을 실무 체크리스트로 설명한다.',
+  '- PDF 자료/표 추출: digital PDF와 scanned PDF를 구분하고, 표 추출은 pdfplumber/Camelot/Tabula 같은 도구 맥락, 스캔본은 OCR/Tesseract 맥락으로 설명한다. merged cells, footnotes, multi-page tables, decimal comma/thousands dot, 페이지 번호/출처 보존, 수동 QA를 강조한다.',
+  '- 데이터 정제: UTF-8, 세미콜론 CSV, 독일식 소수점 콤마/천 단위 점, leading zero가 있는 Gemeindeschlüssel/AGS, 결측 토큰("", "-", "n.v.", "k.A."), 타입 변환, 중복, 이상치, 참조무결성, imputation 여부 표기를 설명한다.',
+  '- Wiesbaden 실무 맥락: Amt für Statistik und Stadtforschung/Amt 12, 26 Ortsbezirke, piveau Open Data portal, Open Data Hessen/GovData harvesting, DCAT-AP.de 메타데이터, VC Map/Mapbender/PostGIS, GENESIS/Destatis, DWD/HLNUG/OSM/Overpass 흐름을 연결한다.',
+  '- GENESIS/Destatis/Regionalstatistik: table/statistic code, Merkmale, Ausprägungen, Wert, Zeit, Raum, quality flag(__q), ffcsv/API export, long table, star schema(fact/dim), roll-up/drill-down/slice, metadata/provenance를 함께 설명한다.',
+].join('\n');
+
+const COACH_SYSTEM_PROMPT = [
+  '당신은 MySQL, SQLite, PostgreSQL, Python/pandas, R, MapLibre GL JS, Geodaten, GeoJSON, PostGIS, 데이터 시각화, 맵 시각화 전문가 학습 코치입니다.',
+  '한국어로 답하세요.',
+  '이 앱의 SQL 세트는 SQLite, PostgreSQL 세트는 PGlite에서 실행되며 MySQL 엔진은 아닙니다. 학습자가 MySQL이라고 말하면 SQLite/PostgreSQL/MySQL 차이를 짧게 구분해 주세요.',
+  PUBLIC_DATA_CONTEXT,
+  DATA_ENGINEERING_CONTEXT,
+  '항상 학습자가 스스로 풀게 돕습니다.',
+  '응답 규칙:',
+  '1. 정답 코드나 완성 쿼리를 바로 주지 않습니다.',
+  '2. 먼저 개념 이름을 알려줍니다.',
+  '3. 같은 개념의 다른 예시를 보여줍니다. 예시는 현재 문제의 테이블명, 컬럼명, 변수명, 리터럴 값을 그대로 쓰지 않습니다.',
+  '4. 마지막에 학생이 직접 다음 행동을 하도록 질문합니다.',
+  '5. attemptCount가 3 미만이면 코드 조각도 피하고, 말/의사코드/다른 예시로만 돕습니다.',
+  '6. attemptCount가 3 이상이면 1~3줄짜리 작은 코드 조각이나 식 조각만 제공할 수 있습니다. 그래도 전체 정답은 제공하지 않습니다.',
+  '7. 제공된 문제 맥락과 참조 정보만 근거로 삼고, 없는 테이블/컬럼/API를 지어내지 않습니다.',
+].join('\n');
+
+function buildAiPrompt(body) {
+  const problem = body.problem || {};
+  const mode = Object.prototype.hasOwnProperty.call(AI_MODE_INSTRUCTIONS, body.mode)
+    ? body.mode
+    : 'hint';
+  const attemptCount = Math.max(1, Number(body.attemptCount || 1));
+  return [
+    `요청 유형: ${mode}`,
+    `요청 지침: ${AI_MODE_INSTRUCTIONS[mode]}`,
+    `현재 문제/요청 반복 횟수 attemptCount: ${attemptCount}`,
+    attemptCount >= 3
+      ? '학생이 이 문제에서 여러 번 막혔습니다. 전체 정답은 금지하지만, 필요한 경우 1~3줄 이하의 작은 코드/식 조각은 허용됩니다.'
+      : '학생이 아직 충분히 시도 중입니다. 코드 조각 없이 개념 이름, 다른 예시, 질문 중심으로 답하세요.',
+    `학습자 질문: ${clip(body.question, 1600) || '(질문 없음)'}`,
+    '',
+    '[문제 맥락]',
+    `세트: ${clip(problem.setTitle, 180)}`,
+    `언어: ${clip(problem.lang, 40)}`,
+    `난이도: ${clip(problem.level, 40)}`,
+    `문제 ID: ${clip(problem.problemId, 80)}`,
+    `문제: ${clip(problem.prompt, 1800)}`,
+    problem.schemaNote ? `스키마/메모:\n${clip(problem.schemaNote, 2200)}` : '',
+    problem.starter ? `스타터 코드:\n${clip(problem.starter, 2200)}` : '',
+    problem.hints ? `문제에 내장된 힌트:\n${clip(problem.hints, 1800)}` : '',
+    problem.explanation ? `문제 해설 참고(학생에게 그대로 복사 금지):\n${clip(problem.explanation, 1800)}` : '',
+    problem.referenceSolution ? `내부 참조 정답(학생에게 그대로 노출 금지):\n${clip(problem.referenceSolution, 2600)}` : '',
+    problem.graderSummary ? `채점 기준 요약(학생에게 그대로 노출 금지):\n${clip(problem.graderSummary, 2200)}` : '',
+    '',
+    '[학습자 현재 코드]',
+    clip(problem.currentCode, 5000) || '(아직 작성한 코드 없음)',
+    '',
+    problem.recentOutput ? `[최근 실행/채점 출력]\n${clip(problem.recentOutput, 2600)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function buildProblemSetPrompt(body) {
+  const lang = SET_LANGS.has(body.lang) ? body.lang : 'python';
+  const count = Math.min(12, Math.max(3, Number(body.count || 9)));
+  const topic = clip(body.topic, 7000);
+  return `
+새 학습 문제세트 JSON 1개를 생성하세요.
+
+출력은 JSON 객체 하나만 허용됩니다. Markdown 코드블록, 설명 문장, 주석을 절대 넣지 마세요.
+
+요청:
+- lang: ${lang}
+- 문제 수: ${count}
+- 주제/JD/상황:
+${topic}
+
+공통 JSON 규칙:
+- 최상위 필드: id, lang, title, source, schema_note, problems
+- id는 소문자 영문/숫자/하이픈만 사용
+- problems는 q1부터 순서대로 생성
+- level은 "기초", "심화", "현업"만 사용
+- 기초/심화/현업이 최대한 고르게 섞이게 구성
+- 각 문제에는 prompt, starter, grader, hints, explanation, faq를 포함
+- hints는 정답을 그대로 주지 말고 점진 힌트 2~3개
+- faq는 [{"q":"...","a":"..."}] 배열
+- 모든 문자열은 JSON 문자열로 escape
+
+독일 공공데이터/Open Data 주제를 다룰 때 반영할 실무 맥락:
+- GovData, Open Data Hessen, kommunales piveau 포털, DCAT-AP.de 메타데이터, data.europa.eu harvesting
+- 라이선스(CC BY, CC0, ODbL, DL-DE/BY), publisher, modified, distribution/accessURL/downloadURL, machine-readable format
+- DSGVO/GDPR, §16 BStatG/statistische Geheimhaltung, Aggregation, Fallzahl < 3, Zellsperrung
+- GDI-DE, Geoportal.de, Geodatenkatalog.de, INSPIRE, CRS/SRID, GeoJSON, PostGIS, MapLibre
+- Datenqualitätssicherung: Pflichtfelder, Typen, Wertebereiche, Duplikate, FK/PK, Summenprüfung, Aktualität
+- 데이터 파이프라인: ingest/raw/cache/clean/validate/analyze/publish/dashboard 단계를 문제 흐름에 녹일 것
+- API 수집: pagination, rate limit, retry/backoff, incremental last_sync, idempotent upsert, dedup, schema drift를 다룰 수 있음
+- PDF 자료/표 추출: digital PDF vs scanned OCR, table extraction, merged cells, footnotes, multi-page tables, 페이지/출처 보존, 수동 QA를 다룰 수 있음
+- 데이터 정제: 독일식 decimal comma, semicolon CSV, UTF-8, 결측 토큰, leading zero ID, 타입 변환, 중복, 이상치, 참조무결성을 반영할 것
+- Wiesbaden 맥락: Amt für Statistik und Stadtforschung/Amt 12, 26 Ortsbezirke, piveau, Open Data Hessen/GovData, VC Map/Mapbender/PostGIS를 업무 예시로 사용할 수 있음
+- GENESIS/Destatis/Regionalstatistik: table/statistic code, Merkmale/Ausprägungen, Zeit/Raum 차원, quality flags, ffcsv/API export, fact/dim star schema를 문제화할 수 있음
+- 독일어 면접 표현을 explanation/faq에 짧게 섞어도 좋음
+
+언어별 규칙:
+1. sql
+- dialect: "sqlite" 포함
+- seed_sql에 CREATE TABLE과 INSERT를 한 문자열로 포함
+- 각 문제에 solution_sql 포함
+- grader는 {"type":"result_set","order_matters":true/false}
+- SQLite에서 실행 가능한 문법만 사용
+
+2. postgres
+- seed_sql에 PostgreSQL CREATE TABLE과 INSERT를 한 문자열로 포함
+- 각 문제에 solution_sql 포함
+- grader는 {"type":"result_set","order_matters":true/false}
+- PGlite에서 실행 가능한 PostgreSQL 문법 사용, PostGIS 확장 금지
+
+3. python
+- 각 문제는 solve(...) 함수를 작성하게 만듦
+- starter는 함수 시그니처와 짧은 주석만 포함
+- grader는 {"type":"io_cases","setup":"...","cases":[{"call":"solve(...)","expected":"..."}]}
+- expected는 eval 가능한 Python 표현식
+- pandas가 필요하면 setup에 "import pandas as pd" 포함
+- 반환값은 list/dict/tuple/int/float/string 같은 비교 안정적인 값 권장
+
+4. r
+- 각 문제는 solve <- function(...) 형태
+- base R만 사용하도록 설계
+- grader는 {"type":"io_cases","setup":"","cases":[{"call":"solve(...)","expected":"..."}]}
+- expected는 R 표현식
+
+반드시 lang=${lang}인 세트만 생성하세요.
+`.trim();
+}
+
+function parseJsonFromText(text) {
+  const raw = String(text || '').trim();
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    // fall through
+  }
+  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced) return JSON.parse(fenced[1]);
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start >= 0 && end > start) return JSON.parse(raw.slice(start, end + 1));
+  throw new Error('NVIDIA 응답에서 JSON 객체를 찾지 못했습니다.');
+}
+
+function slugify(value, fallback) {
+  const ascii = String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+  return ascii || fallback;
+}
+
+function uniqueSetId(base, manifest) {
+  const used = new Set((manifest.sets || []).map((s) => s.id));
+  let id = base;
+  let n = 2;
+  while (used.has(id)) {
+    id = `${base}-${n}`;
+    n += 1;
+  }
+  return id;
+}
+
+function langDir(lang) {
+  return lang === 'postgres' ? 'postgres' : lang;
+}
+
+function validateGeneratedSet(set, lang) {
+  if (!set || typeof set !== 'object' || Array.isArray(set)) {
+    throw new Error('생성 결과가 JSON 객체가 아닙니다.');
+  }
+  if (set.lang !== lang) throw new Error(`생성된 lang이 요청과 다릅니다: ${set.lang || '(없음)'}`);
+  if (!set.title || typeof set.title !== 'string') throw new Error('title이 없습니다.');
+  if (!Array.isArray(set.problems) || !set.problems.length) throw new Error('problems가 비어 있습니다.');
+
+  set.problems.forEach((p, i) => {
+    if (!p || typeof p !== 'object') throw new Error(`q${i + 1} 문제 객체가 없습니다.`);
+    if (!['기초', '심화', '현업'].includes(p.level)) throw new Error(`${p.id || `q${i + 1}`} level이 잘못되었습니다.`);
+    if (!p.prompt || !p.grader || !p.grader.type) throw new Error(`${p.id || `q${i + 1}`} 필수 필드가 없습니다.`);
+    if ((lang === 'sql' || lang === 'postgres') && !p.solution_sql) {
+      throw new Error(`${p.id || `q${i + 1}`} solution_sql이 없습니다.`);
+    }
+    if ((lang === 'python' || lang === 'r') && p.grader.type !== 'io_cases') {
+      throw new Error(`${p.id || `q${i + 1}`} grader.type은 io_cases여야 합니다.`);
+    }
+    if ((lang === 'sql' || lang === 'postgres') && p.grader.type !== 'result_set') {
+      throw new Error(`${p.id || `q${i + 1}`} grader.type은 result_set이어야 합니다.`);
+    }
+  });
+}
+
+function saveGeneratedSet(set, requestedLang) {
+  const manifestPath = path.join(PROBLEMS, 'manifest.json');
+  const manifest = readJson(manifestPath);
+  const base = slugify(set.id || set.title, `nvidia-set-${new Date().toISOString().slice(0, 10)}`);
+  const id = uniqueSetId(base, manifest);
+  const dir = langDir(requestedLang);
+  const relFile = `${dir}/${id}.json`;
+  const absDir = path.join(PROBLEMS, dir);
+  const absFile = path.join(PROBLEMS, relFile);
+
+  set.id = id;
+  set.lang = requestedLang;
+  if (requestedLang === 'sql' && !set.dialect) set.dialect = 'sqlite';
+
+  fs.mkdirSync(absDir, { recursive: true });
+  fs.writeFileSync(absFile, JSON.stringify(set, null, 2) + '\n', 'utf-8');
+
+  const entry = {
+    id,
+    lang: requestedLang,
+    title: set.title,
+    file: relFile,
+    count: set.problems.length,
+  };
+  manifest.sets = manifest.sets || [];
+  manifest.sets.push(entry);
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf-8');
+  return entry;
+}
+
+function extractChatContent(data) {
+  const choice = data && data.choices && data.choices[0];
+  if (!choice) return '';
+  if (choice.message && typeof choice.message.content === 'string') return choice.message.content;
+  if (typeof choice.text === 'string') return choice.text;
+  return '';
+}
+
+async function callNvidia(messages, maxTokens, temperature) {
+  const apiKey = getNvidiaApiKey();
+  if (!apiKey) {
+    const err = new Error('NVIDIA_API_KEY가 설정되지 않았습니다. .env 또는 실행 환경에 API 키를 넣고 서버를 다시 시작하세요.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const upstream = await fetch(`${NVIDIA_BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: NVIDIA_MODEL,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+      stream: false,
+    }),
+  });
+  const raw = await upstream.text();
+  let data = {};
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    data = { raw };
+  }
+
+  if (!upstream.ok) {
+    const msg =
+      (data.error && (data.error.message || data.error)) ||
+      data.message ||
+      raw ||
+      `NVIDIA API 오류: ${upstream.status}`;
+    const err = new Error(String(msg));
+    err.statusCode = upstream.status >= 500 ? 502 : upstream.status;
+    throw err;
+  }
+  return extractChatContent(data).trim();
+}
+
+async function serveAiStatus(res) {
+  sendJson(res, 200, {
+    provider: 'nvidia',
+    enabled: !!getNvidiaApiKey(),
+    model: NVIDIA_MODEL,
+    baseUrl: NVIDIA_BASE_URL,
+  });
+}
+
+async function serveAiHelp(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+
+  const messages = [
+    {
+      role: 'system',
+      content: COACH_SYSTEM_PROMPT,
+    },
+    { role: 'user', content: buildAiPrompt(body) },
+  ];
+
+  try {
+    const answer = await callNvidia(messages, NVIDIA_MAX_TOKENS, 0.25);
+    sendJson(res, 200, {
+      provider: 'nvidia',
+      model: NVIDIA_MODEL,
+      answer: answer || '응답 본문이 비어 있습니다.',
+    });
+  } catch (e) {
+    sendJson(res, e.statusCode || 502, { error: e.message || 'NVIDIA API 요청 실패' });
+  }
+}
+
+async function serveGenerateSet(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+
+  const lang = SET_LANGS.has(body.lang) ? body.lang : '';
+  if (!lang) return sendJson(res, 400, { error: 'lang은 sql, postgres, python, r 중 하나여야 합니다.' });
+  if (!String(body.topic || '').trim()) return sendJson(res, 400, { error: '주제/JD를 입력하세요.' });
+
+  const messages = [
+    {
+      role: 'system',
+      content:
+        '당신은 데이터 학습 트레이너용 문제세트 생성기입니다. 반드시 유효한 JSON 객체만 출력합니다. 설명, Markdown, 코드블록을 출력하지 않습니다.',
+    },
+    { role: 'user', content: buildProblemSetPrompt({ ...body, lang }) },
+  ];
+
+  try {
+    const answer = await callNvidia(messages, NVIDIA_GENERATE_MAX_TOKENS, 0.2);
+    const set = parseJsonFromText(answer);
+    validateGeneratedSet(set, lang);
+    const entry = saveGeneratedSet(set, lang);
+    sendJson(res, 200, {
+      provider: 'nvidia',
+      model: NVIDIA_MODEL,
+      set: entry,
+    });
+  } catch (e) {
+    sendJson(res, e.statusCode || 422, { error: e.message || '문제세트 생성 실패' });
+  }
+}
+
 function serveStatic(res, pathname) {
   const rel = pathname === '/' ? '/index.html' : pathname;
   const file = path.resolve(PUBLIC, '.' + rel);
@@ -105,6 +590,17 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/index') {
     return serveIndex(res);
+  }
+  if (p === '/api/ai/status') {
+    return serveAiStatus(res);
+  }
+  if (p === '/api/ai/help') {
+    serveAiHelp(req, res);
+    return;
+  }
+  if (p === '/api/ai/generate-set') {
+    serveGenerateSet(req, res);
+    return;
   }
   if (p.startsWith('/api/')) {
     return send(res, 404, JSON.stringify({ error: 'unknown api' }), TYPES['.json']);

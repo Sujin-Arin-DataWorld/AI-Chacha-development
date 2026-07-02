@@ -121,11 +121,13 @@ body {
   margin-left: auto;
   font-size: 12px;
   color: var(--accent);
+  background: transparent;
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 4px 12px;
-  cursor: default;
+  cursor: pointer;
 }
+#topbar .gen-hint:hover { border-color: var(--accent); }
 .theme-toggle {
   font-size: 12px;
   color: var(--muted);
@@ -286,6 +288,50 @@ details.jd .jd-body, .schema-box {
 .problem-head .qid { color: var(--muted); font-size: 12px; }
 .problem-prompt { font-size: 15px; line-height: 1.6; margin-bottom: 12px; }
 
+.new-set-card { max-width: 860px; }
+.new-set-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(120px, 180px);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.field > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font: inherit;
+}
+.field textarea {
+  min-height: 170px;
+  resize: vertical;
+  line-height: 1.55;
+}
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (max-width: 700px) {
+  .new-set-grid { grid-template-columns: 1fr; }
+}
+
 .editor-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .CodeMirror { height: auto; min-height: 150px; font-family: var(--mono); font-size: 13.5px; }
 .CodeMirror-scroll { min-height: 150px; }
@@ -326,6 +372,17 @@ pre.stdout {
   border-radius: 8px; padding: 11px 13px; overflow-x: auto;
   font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap;
 }
+.sql-help {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 13px;
+  margin: 8px 0 10px;
+  font-size: 12.5px;
+}
+.sql-help-title { color: var(--amber); font-weight: 700; margin-bottom: 5px; }
+.sql-help ul { margin: 0; padding-left: 18px; }
+.sql-help li + li { margin-top: 3px; }
 
 .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 table.rs { border-collapse: collapse; width: 100%; font-size: 12.5px; }
@@ -358,6 +415,63 @@ details.help-box {
 }
 details.help-box summary { cursor: pointer; padding: 7px 0; font-size: 13px; font-weight: 600; }
 details.help-box .help-body { padding: 4px 0 10px; line-height: 1.65; }
+.ai-help-box summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ai-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+.ai-status.ready { color: var(--green); border-color: var(--ok-bd); }
+.ai-status.warn { color: var(--amber); border-color: var(--warn-bd); }
+.ai-body { display: flex; flex-direction: column; gap: 9px; }
+.ai-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-chip {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ai-chip:hover { border-color: var(--accent); color: var(--accent); }
+.ai-chip.active { background: var(--active-bg); border-color: var(--accent); color: var(--text); }
+.ai-chip:disabled { opacity: 0.5; cursor: progress; }
+.ai-question {
+  width: 100%;
+  resize: vertical;
+  min-height: 70px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ai-question::placeholder { color: var(--muted); }
+.ai-actions { display: flex; align-items: center; gap: 8px; }
+.ai-answer {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.ai-answer.ok { color: var(--text); }
+.ai-answer.warn { color: var(--amber); border-color: var(--warn-bd); background: var(--warn-bg); }
 .hint-item { padding: 5px 0; border-top: 1px dashed var(--border); }
 .hint-item:first-child { border-top: none; }
 .faq-q { font-weight: 600; margin-top: 8px; }

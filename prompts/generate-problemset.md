@@ -1,12 +1,13 @@
-# 문제세트 생성 지침 (Claude Code 전용)
+# 문제세트 생성 지침 (AI 생성용)
 
-> Jin이 JD·학습 주제·분석하고 싶은 내용을 주면, Claude Code가 이 지침을 따라
+> Jin이 JD·학습 주제·분석하고 싶은 내용을 주면, AI 생성기가 이 지침을 따라
 > 새 문제세트 JSON을 만들어 `problems/<lang>/<slug>.json`에 저장하고 `manifest.json`에 등록한다.
-> **API 키 불필요 — 생성은 Claude Code(Max 구독)가 직접 수행한다.**
+> 앱 안에서는 NVIDIA NIM/Nemotron API가 이 역할을 수행한다.
 
 ## 입력 → 산출물
 
 - 입력 예: "이커머스 분석가 JD", "pandas 시계열 입문", "이 CSV로 코호트 분석 연습"
+- 공공데이터/현업 입력 예: "Wiesbaden Open Data API 수집", "GENESIS 통계표를 star schema로 적재", "PDF 보고서 표 추출 후 정제", "데이터 파이프라인 품질 게이트"
 - 산출물: 위 스키마(`schema/problemset.schema.json`)를 만족하는 문제세트 1개
   - 보통 9문제(기초 3 · 심화 3 · 현업 3) 권장. 요청에 따라 조절.
 
@@ -69,6 +70,14 @@
 2. 주제: Top-N(막대), 비율(파이/100%누적), 비닝(히스토그램), long↔wide(pivot/melt), 코로플레스 정규화(밀도/비율), 이동평균(추세), 다지표 KPI(대시보드 헤더).
 3. **FAQ에 시각화 의사결정**(어떤 차트를 언제, 코로플레스 정규화/MAUP, tidy/long의 이유, chartjunk, 접근성)을 담는다 — 면접에서 묻는 건 코드보다 '왜 이 차트'.
 
+## 데이터 수집/정제/GENESIS 세트 규칙
+
+1. 데이터 파이프라인 문제는 `ingest → raw/cache → clean → validate → analyze → publish/dashboard` 흐름 중 어느 단계인지 prompt에 드러내고, lineage/source/date 같은 재현성 메타데이터를 FAQ에 포함한다.
+2. API 수집 문제는 pagination, rate limit, retry/backoff, timeout, incremental `last_sync`, idempotent upsert, dedup, schema drift 대응 중 2개 이상을 다룬다.
+3. PDF 자료/표 추출 문제는 digital PDF와 scanned OCR 차이, merged cells, footnotes, multi-page table, 페이지/출처 보존, 수동 QA를 정답이 아닌 설명/FAQ 맥락으로 담는다.
+4. 데이터 정제 문제는 독일식 decimal comma, semicolon CSV, UTF-8, 결측 토큰(`-`, `n.v.`, `k.A.`), leading zero ID, 타입 변환, 중복, 이상치, 참조무결성 중 2개 이상을 포함한다.
+5. Wiesbaden/GENESIS 문제는 Amt für Statistik und Stadtforschung, 26 Ortsbezirke, piveau/Open Data Hessen/GovData, Destatis/Regionalstatistik, Merkmale/Ausprägungen, Zeit/Raum 차원, quality flags, star schema를 업무 맥락으로 연결한다.
+
 ## 시나리오 세트 작성 규칙 (모의 업무 재현)
 
 1. 개념 단위(atomic) 대신 **하나의 실제 업무를 6단계로 재현**. 서사는 `source`에(분석가 역할 + 상황), 데이터셋은 `seed_sql`(SQL/PG) 또는 io_cases 입력(Python/R)에.
@@ -111,5 +120,5 @@
 
 ## 자유 Q&A
 
-앱 내 Q&A는 문제별 hints/explanation/faq로 커버한다. 그 밖의 질문(왜 내 쿼리가 틀렸지? 다른 풀이는?)은
-Jin이 Claude Code에 직접 물어보면 된다. (API 키를 꽂으면 인앱 실시간 Q&A로 확장 가능 — 현재 범위 밖)
+앱 내 Q&A는 문제별 hints/explanation/faq와 NVIDIA AI 코치로 커버한다. AI 코치는 현재 문제,
+작성 중인 코드, 최근 실행/채점 출력만 받아 힌트·오류 분석·개념 설명을 제공한다.
