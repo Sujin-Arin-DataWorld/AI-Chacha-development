@@ -58,7 +58,7 @@
       "starter": "SELECT bezirk, monat, umsatz,\n  /* ??? */ AS gruppe\n  -- TODO: 매출 오름차순 정렬 후 2분위로 균등 분할하는 윈도우 함수\nFROM verkauf\nORDER BY umsatz, bezirk;",
       "solution_sql": "SELECT bezirk, monat, umsatz, NTILE(2) OVER (ORDER BY umsatz) AS gruppe FROM verkauf ORDER BY umsatz, bezirk;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["NTILE(n) 은 정렬된 행을 n개 그룹으로 균등 분할", "NTILE 에 그룹 수를 주고 OVER 로 매출 오름차순 정렬 → 하위 절반=1, 상위 절반=2", "6행이면 3·3"],
+      "hints": ["이 문제는 윈도우 함수의 분위(quantile) 분할 패턴 — 정렬된 행을 n개의 균등한 그룹으로 나눈다", "예: 도시 8곳을 인구순으로 정렬해 4분위로 나눈다고 하자. 이때 쓰는 윈도우 함수는 '몇 개 그룹으로 나눌지'를 괄호 안 인자로 받고, 정렬 기준은 다른 순위 함수들과 똑같이 OVER 절 안의 정렬 명세로 지정한다 — 각 그룹은 가능한 한 같은 행 수를 갖고, 정렬 순서상 앞쪽 그룹이 번호가 낮다", "전체 행수가 그룹 수로 나누어떨어지지 않으면 앞쪽 그룹부터 1행씩 더 배정된다(예: 7행을 3그룹이면 3·2·2)"],
       "explanation": "NTILE 은 정렬 후 행을 n개 버킷으로 나눈다(분위수 그룹). NTILE(4)=사분위, NTILE(10)=십분위. '상위 50% 매출', '소득 사분위' 같은 그룹핑에. WIDTH_BUCKET(값 기준)과 달리 NTILE 은 개수 기준.",
       "faq": [ { "q": "NTILE vs WIDTH_BUCKET?", "a": "NTILE(개수 균등: 각 그룹 같은 행수), WIDTH_BUCKET(값 균등: 각 구간 같은 폭). '분위'는 NTILE, '히스토그램 구간'은 WIDTH_BUCKET." } ]
     },

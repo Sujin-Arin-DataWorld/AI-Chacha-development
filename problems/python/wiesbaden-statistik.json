@@ -111,7 +111,7 @@
           { "call": "solve(pd.DataFrame({'bezirk_id': [1, 1, 2, 3], 'jahr': [2024, 2024, 2024, 2023], 'anzahl': [100, 50, 200, 90]}), pd.DataFrame({'bezirk_id': [1, 2, 3], 'name': ['Mitte', 'Biebrich', 'Dotzheim']}))", "expected": "[('Biebrich', 200), ('Mitte', 150)]" }
         ]
       },
-      "hints": ["먼저 bev[bev['jahr'] == 2024] 로 필터", "bev.merge(bezirke, on='bezirk_id')", "groupby('name')['anzahl'].sum().sort_values(ascending=False)", "[(k, int(v)) for k, v in series.items()] 로 변환"],
+      "hints": ["이 문제는 fact 테이블과 dimension 테이블을 조인해 집계·정렬하는 패턴 — SQL의 WHERE + JOIN + GROUP BY + ORDER BY DESC 를 pandas로 그대로 옮기는 것과 같다.", "다른 예시로 보자. 주문 orders(컬럼 store_id, monat, umsatz)와 매장 stores(컬럼 store_id, stadt)가 있을 때, 1월 매출을 도시별로 합산해 매출 많은 순으로 보고 싶다면: 먼저 monat==1 조건으로 orders 를 걸러내고, store_id 키로 두 표를 이은 뒤, stadt 별로 groupby 해 umsatz 를 합산하고, 그 결과를 내림차순 정렬한다. 마지막엔 (도시, 합계) 튜플들의 리스트로 바꿔 반환한다.", "함정: groupby.sum() 의 결과는 Series다. 채점기가 원하는 자료형(list of tuple)으로 명시적으로 바꾸지 않으면 타입이 안 맞을 수 있다."],
       "explanation": "fact(bev)와 dimension(bezirke)을 키로 병합해 집계하는 SQL JOIN+GROUP BY의 pandas판. 필터→merge→groupby→정렬→순수 파이썬 변환은 통계청 데이터 파이프라인의 축소판이다. 2023년 행은 필터에서 빠져 결과에 없다.",
       "faq": [
         { "q": "merge 의 on 은?", "a": "두 표를 어떤 키로 이을지 지정. on='bezirk_id' 는 SQL의 JOIN ... ON bev.bezirk_id = bezirke.bezirk_id 와 같다." }
@@ -130,10 +130,10 @@
           { "call": "solve(pd.DataFrame({'bezirk': ['Dotzheim'], 'anzahl_str': [None]}))", "expected": "{'Dotzheim': 0}" }
         ]
       },
-      "hints": ["각 값을 try/except 로 파싱: int(s.replace('.', ''))", "None/'' 은 replace 나 int 에서 예외 -> except 에서 0 처리", "행을 돌며 dict 에 누적(out.get(b, 0) + val)"],
+      "hints": ["이 문제는 '방어적 파싱(defensive parsing)' 패턴 — 형식이 들쭉날쭉한 원본 문자열을 숫자로 바꾸되, 깨진 값 때문에 파이프라인 전체가 죽지 않게 막는 것이 핵심이다.", "다른 예시로 감이 잡힐 것이다. 가격 문자열 리스트 preise = ['3.500', '', None, '2.000'] 를 정수로 바꾼다고 하자. 정상 값은 구분자를 제거한 뒤 정수 변환 함수를 적용하면 되지만, 빈 문자열이나 None 처럼 그 변환이 아예 실패할 수 있는 값이 섞여 있다 — 이럴 땐 '일단 시도해보고, 실패하면 정해둔 대체값을 쓴다'는 제어 흐름으로 감싸는 게 핵심이다. 이 패턴을 리스트에 순회 적용하면 [3500, 0, 0, 2000] 이 나온다.", "함정: 실패를 잡아내는 범위를 너무 좁게 잡으면(예: 특정 예외 클래스 하나만) None 에서 나는 예외 타입을 놓칠 수 있다. None 과 빈 문자열이 각각 어떤 예외를 던지는지 먼저 직접 확인해보라."],
       "explanation": "독일식 천단위 구분(점)과 결측이 섞인 더러운 문자열을 안전하게 정수로 바꾸는 방어적 파싱. '실패는 0으로'를 try/except로 처리해 파이프라인이 중간에 죽지 않게 하는 게 자동화(Automatisierung)의 핵심이다. (참고: 콤마 천단위면 ','를, 점 천단위면 '.'를 제거 — 로캘을 항상 확인하라.)",
       "faq": [
-        { "q": "None.replace 에서 에러가 난다", "a": "맞다. None 과 '' 는 replace/int 에서 예외가 나는데, 그걸 except 로 잡아 0 으로 처리하면 된다. except (AttributeError, ValueError, TypeError) 로 폭넓게 잡자." }
+        { "q": "None.replace 에서 에러가 난다", "a": "맞다. None 과 '' 는 서로 다른 이유로 예외를 던질 수 있다(둘 다 시도해서 어떤 예외 클래스인지 직접 확인해보라). 두 경우를 모두 포괄하도록 except 절의 예외 타입 범위를 잡고, 잡히면 0으로 처리하면 된다." }
       ]
     }
   ]

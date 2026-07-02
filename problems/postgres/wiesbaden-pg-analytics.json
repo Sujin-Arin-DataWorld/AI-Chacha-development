@@ -14,7 +14,7 @@
       "starter": "SELECT DISTINCT ON (/* ??? */) ob_id, jahr, einwohner\nFROM fact_bevoelkerung\n-- TODO: 선행 컬럼은 DISTINCT ON 키와 일치, 그 뒤로 '어느 행을 남길지' 정렬\nORDER BY ____;",
       "solution_sql": "SELECT DISTINCT ON (ob_id) ob_id, jahr, einwohner FROM fact_bevoelkerung ORDER BY ob_id, jahr DESC;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["DISTINCT ON (그룹키)는 그룹별 '첫 행'을 남긴다", "어떤 행이 '첫'인지는 ORDER BY 가 결정 → 그룹키로 먼저 정렬한 뒤, '최신 연도'가 위로 오도록 연도를 내림차순 정렬한다", "ORDER BY 의 선행 컬럼은 DISTINCT ON 컬럼과 일치해야 한다"],
+      "hints": ["이 문제는 DISTINCT ON — '그룹별 대표 1행 뽑기' 패턴이다", "예: 과일별로 최신 입고 기록 1건만 보고 싶다면 SELECT DISTINCT ON (fruit) fruit, arrival_date, price FROM stock ORDER BY fruit, arrival_date DESC — ORDER BY 앞부분(fruit)이 그룹을 나누고, 뒷부분(arrival_date DESC)이 그 그룹 안에서 '어느 행을 대표로 남길지' 순서를 정한다", "ORDER BY 의 선행 컬럼은 DISTINCT ON 의 괄호 안 컬럼과 항상 일치해야 한다. 빠지면 결과가 비결정적"],
       "explanation": "DISTINCT ON 은 PostgreSQL 고유 문법으로, '그룹별 1행'을 ROW_NUMBER()=1 보다 짧게 쓴다. ORDER BY 의 앞부분이 그룹키, 뒷부분이 '어느 행을 고를지'를 정한다. 구역별 최신 스냅샷 추출에 자주 쓴다.",
       "faq": [
         { "q": "ROW_NUMBER 로는?", "a": "SELECT ob_id, jahr, einwohner FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY ob_id ORDER BY jahr DESC) rn FROM fact_bevoelkerung) t WHERE rn=1. 이식성은 좋지만 길다. DISTINCT ON 이 Postgres에선 간결." },
@@ -28,7 +28,7 @@
       "starter": "SELECT o.name, x.preis\nFROM dim_ortsbezirk o\nCROSS JOIN LATERAL (\n  SELECT preis FROM angebote a\n  -- TODO: 바깥 행 o 와 상관: 이 구역의 매물만, 비싼 순으로 Top-2\n  WHERE /* ??? */\n  ORDER BY ____\n  LIMIT /* ??? */\n) x\nORDER BY o.name, x.preis DESC;",
       "solution_sql": "SELECT o.name, x.preis FROM dim_ortsbezirk o CROSS JOIN LATERAL (SELECT preis FROM angebote a WHERE a.ob_id = o.ob_id ORDER BY preis DESC LIMIT 2) x ORDER BY o.name, x.preis DESC;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["LATERAL 서브쿼리는 바깥 행(o)의 컬럼을 참조할 수 있다 → WHERE 절에서 서브쿼리 테이블의 ob_id 를 바깥 o.ob_id 와 맞춘다", "각 구역마다 '가격 내림차순 + 상위 2건 제한' 이 따로 실행된다", "윈도우(ROW_NUMBER<=2)로도 되지만 LATERAL 이 표현력이 좋다"],
+      "hints": ["이 문제는 LATERAL — '그룹별 Top-N' 을 상관 서브쿼리로 푸는 패턴이다", "예: 도시(city)별 기온이 가장 높은 날 2건을 알고 싶다면, CROSS JOIN LATERAL (SELECT temp FROM readings r WHERE r.city = c.city ORDER BY temp DESC LIMIT 2) x — 서브쿼리 안에서 바깥 테이블 c 의 컬럼을 참조해 '이 도시에 속한 행만' 걸러내고, 그 안에서 원하는 순서·개수로 자른다", "LATERAL 은 바깥 행마다 서브쿼리가 통째로 다시 실행된다는 점을 기억하라. 서브쿼리 안의 필터·정렬·LIMIT 은 모두 '지금 바깥 행 기준' 이다"],
       "explanation": "LATERAL JOIN 은 '각 바깥 행마다 서브쿼리를 실행'한다(상관 서브쿼리를 FROM 절에서). 그룹별 Top-N 의 정석이며, 서브쿼리 안에서 LIMIT·정렬·집계를 자유롭게 쓸 수 있어 윈도우 함수보다 유연한 경우가 많다.",
       "faq": [
         { "q": "윈도우로는 어떻게?", "a": "SELECT name, preis FROM (SELECT o.name, a.preis, ROW_NUMBER() OVER (PARTITION BY a.ob_id ORDER BY a.preis DESC) rn FROM angebote a JOIN dim_ortsbezirk o USING(ob_id)) t WHERE rn<=2. LATERAL 은 서브쿼리에 LIMIT/추가 조인을 넣기 더 쉽다." },

@@ -14,7 +14,7 @@
       "starter": "SELECT c.label, f.wert\nFROM fakt_cpi f\nJOIN dim_coicop c ON /* ??? */  -- TODO: 팩트 code 를 dim_coicop 에 연결\nJOIN dim_zeit z ON /* ??? */    -- TODO: 팩트 zeit_id 를 dim_zeit 에 연결\nWHERE /* ??? */                 -- TODO: 2023년으로 시간 슬라이스\nORDER BY c.label;",
       "solution_sql": "SELECT c.label, f.wert FROM fakt_cpi f JOIN dim_coicop c ON f.code = c.code JOIN dim_zeit z ON f.zeit_id = z.zeit_id WHERE z.jahr = 2023 ORDER BY c.label;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["fakt 를 dim_coicop(코드→라벨)과 dim_zeit(zeit_id→연도)에 각각 조인", "WHERE z.jahr = 2023 로 시간 슬라이스", "라벨 정렬"],
+      "hints": ["이 문제는 차원모델 조인의 'slice' 패턴 — 팩트를 여러 차원에 연결한 뒤 한 차원의 값을 고정해 단면을 자른다", "예: 판매기록(도시, 연도, 매출)이 있을 때 dim_stadt(도시코드→도시명)와 dim_jahr(연도코드→연도)에 각각 조인하고, 연도 차원의 특정 해만 남기면 그 해의 도시별 매출 단면이 나온다 — 같은 구조를 코드→라벨, zeit_id→연도 조인에 적용", "차원 테이블의 '값' 컬럼(여기선 연도)에 조건을 거는 것이지 팩트 테이블 컬럼이 아니다"],
       "explanation": "차원모델의 기본 동작 — 팩트(측정값)를 차원(코드→이름, 시간)과 조인해 사람이 읽는 결과로. GENESIS 는 코드(CC13-071)로 오지만 리포트엔 label(Kauf von Fahrzeugen)이 필요하다. WHERE 로 한 차원을 고정하는 게 OLAP 의 'slice'.",
       "faq": [ { "q": "왜 코드/라벨을 나눠 저장하나?", "a": "정규화 — 라벨은 dim_coicop 한 곳에만. 팩트엔 코드만 두어 중복·표기 불일치를 막고, 계층(parent)도 dim 에서 관리한다." } ]
     },

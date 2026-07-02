@@ -69,7 +69,7 @@
       "starter": "SELECT meta->>'titel' AS titel\nFROM datensaetze\nWHERE /* ??? */  -- TODO: jahr=2024 를 객체 포함(@>)으로\n  AND /* ??? */  -- TODO: formate 배열에 'CSV' 원소 존재(?)로\nORDER BY titel;",
       "solution_sql": "SELECT meta->>'titel' AS titel FROM datensaetze WHERE meta @> '{\"jahr\":2024}' AND meta->'formate' ? 'CSV' ORDER BY titel;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["jahr 조건: meta 전체에 {jahr:2024} 객체를 @> 로 포함 검사", "형식 조건: formate 배열에 'CSV' 원소가 있는지 ? 로 검사", "AND 로 결합"],
+      "hints": ["이 문제는 jsonb 복합 필터 패턴 — '스칼라 값 매칭'엔 포함(@>), '배열 원소 매칭'엔 존재(?) 연산자를 서로 다른 대상에 건다.", "예: 도시 메타 city_meta = {\"land\":\"BW\", \"maerkte\":[\"Wochenmarkt\",\"Flohmarkt\"]} 라면, land 가 'BW'인지는 city_meta @> '{\"land\":\"BW\"}' 로, maerkte 배열에 'Flohmarkt' 가 있는지는 city_meta->'maerkte' ? 'Flohmarkt' 로 각각 검사한다.", "두 조건 모두 만족해야 하므로 AND 로 결합한다. 왼쪽 피연산자가 @> 는 전체 jsonb 객체, ? 는 배열(또는 -> 로 뽑아낸 하위 jsonb)이라는 점에 유의."],
       "explanation": "실무 jsonb 필터는 여러 조건 결합 — 객체 값 포함(@>)과 배열 원소 존재(?)를 함께. 'CSV 로 받을 수 있는 2024 데이터셋'을 카탈로그에서 찾는 식. 두 연산자 모두 GIN 인덱스로 가속 가능.",
       "faq": [ { "q": "왜 두 연산자를 섞나?", "a": "jahr(스칼라 값)은 @> 로 값까지 매칭, formate(배열)의 'CSV' 는 ? 로 원소 존재. 데이터 모양에 맞는 연산자를 고른다." } ]
     }
