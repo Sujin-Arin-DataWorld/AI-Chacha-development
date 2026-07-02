@@ -35,6 +35,65 @@ Kontrollzahl: Summe der Bezirksflächen = **51,4 km²** — reale Fläche Herne 
 
 ---
 
+## Warum Herne — und nicht Wiesbaden/Mainz? (Datenlücke, ehrlich)
+
+Es lag nahe, dieses Flagship auf **Wiesbaden** (oder **Mainz/RLP**) umzustellen.
+Der Versuch wurde **live geprüft** (Netz-Proben 2026-07-02, unabhängig erneut
+bestätigt) und **bewusst nicht erzwungen** — die tragende Schicht dieses Projekts,
+die **Hitze-Exposition** (kleinräumige Hitzezonen *innerhalb* der Stadt), hat für
+keine der beiden Städte ein reales offenes Äquivalent:
+
+| Schicht | Wiesbaden | Mainz / RLP | Herne (genutzt) |
+|---|---|---|---|
+| Grenzen (Ortsbezirke) | erreichbar (Overpass `admin_level=9`: **26** Ortsbezirke, live geprüft: Mitte, Westend/Bleichstraße, …) | erreichbar | **live** (4 Bezirke) |
+| **Hitze-Exposition** | **keine** — Portal-Datensatzsuche (`.../api/hub/search/search?filter=dataset`) liefert für `Hitze`, `Hitzebelastung`, `Klima`, `Wärme` jeweils **count = 0** (HTTP 200, kein WAF nötig). Ein direkter Wiesbaden-GeoServer-WFS ist **nicht erreichbar** (`geoportal.wiesbaden.de` → HTTP 404, `geodaten.wiesbaden.de` → DNS n/a) | **keine** — RLP OGC-API `spatial-objects/519/collections` liefert nur **3 ALKIS-Kataster-Collections** (`Flurstueck`, `GebaeudeBauwerk`, `Nutzung`), keine Hitzezonen | **WFS live** (zone1=4357 · zone2=6229 · zone4=3982) |
+| Verwundbarkeit (65+) | Eurostat NUTS3 vorhanden | Eurostat `DEB35` (Mainz) **live geprüft, OK** (TOTAL + Altersbänder vorhanden) | Eurostat `DEA56` — live (25,0 %) |
+
+> **Präzisierung zur Wiesbaden-Portalsuche (§0):** Die generische Suche
+> `.../search/search?q=Klima` (ohne `filter=dataset`) liefert scheinbar „10 Treffer",
+> das sind aber **EU-Vokabular-Konzepte** (z. B. „Directorate-General for Climate
+> Action"), **keine Wiesbaden-Datensätze**. Erst `filter=dataset` zeigt die reale
+> Datensatzzahl — und die ist für alle Hitze-/Klima-Begriffe **0**. Der einzige
+> Ortsbezirks-Datensatz („Ortsbezirke in Wiesbaden") hat zudem nur eine
+> **CSV**-Distribution (keine GeoJSON-Geometrie), weshalb der Repoint für Grenzen
+> ohnehin über **Overpass** liefe.
+
+**Fazit (§0 — keine erfundenen Quellen):** Für Wiesbaden/Mainz ließen sich Grenzen
+und 65+ real umstellen, aber **die eigentliche Hitze-Schicht nicht**. DWD-Tages­klima
+(erreichbar, **575** Stationen `kl/recent`, heute geprüft) ist ein
+**Stations-Zeitreihen-Proxy** (Punkt, Tropennächte), **kein** kleinräumiges
+Hitze-*Polygon* — es als Flächen-Hitzesignal auszugeben würde genau die räumliche
+Aussage **fabrizieren**, auf der die Karte beruht.
+Deshalb bleibt das Flagship bei **Herne**, wo alle drei Schichten **echt und live**
+sind (`python run.py --refresh` am 2026-07-02 erneut end-to-end bestätigt: Overpass
+**4 Bezirke** (Wanne, Eickel, Sodingen, Herne-Mitte), WFS **4357/6229/3982** Features,
+Eurostat **25,01 %**; Dashboard mit 4 Bezirk-Polygonen neu erzeugt).
+
+### Umstellen auf eine andere Stadt (Repoint-Rezept)
+
+Sobald eine Stadt **eine reale, offene Hitzezonen-Schicht** (WFS/OGC-API/GeoJSON)
+veröffentlicht, ist der Umbau lokal auf `fetch.py` begrenzt — Analyse/Dashboard sind
+stadt-agnostisch:
+
+1. **Grenzen** — in `fetch_bezirke()` die Overpass-Query anpassen:
+   `area["name"="Herne"]["admin_level"="6"]` → Zielstadt; ggf. `admin_level` der
+   Ortsbezirke prüfen (Wiesbaden nutzt ebenfalls `9`).
+2. **Hitze** — `HERNE_WFS` + `HITZE_LAYERS` auf den neuen Dienst zeigen (Rollen­abbildung
+   `heat_very_high` / `heat` / `cooling` beibehalten; liefert der Dienst nur *eine*
+   Hitzeklasse, `zone2`/`zone4` leer lassen — `analyze.py` verträgt fehlende Rollen).
+   Für eine **OGC-API**-Quelle statt WFS den Kit-Connector nutzen:
+   `projects/hackathon-kit/connectors/ogc_features.py` (`get_items(base=…, collection=…)`).
+3. **Verwundbarkeit** — `HERNE_NUTS3` auf den NUTS3-Code der Stadt setzen
+   (Mainz = `DEB35`, live geprüft). Rest von `fetch_population()` bleibt gleich.
+4. Labels/Stand in `analyze.py` (`"city": "Herne (NRW)"`) und dieser README-Tabelle
+   nachziehen. `python run.py --refresh` → Erfolg, wenn `n_bezirke` Polygone im
+   Dashboard erscheinen.
+
+> Bis dahin gilt: **Werte illustrativ**, **Quelle + Stand** ausgewiesen, **keine
+> Kausalaussage** — s. Abschnitt *Ehrlichkeit* unten.
+
+---
+
 ## Ausführen
 
 ```bash

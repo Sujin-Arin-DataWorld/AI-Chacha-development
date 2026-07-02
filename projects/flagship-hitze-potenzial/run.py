@@ -2,7 +2,7 @@
 run.py — Ein-Klick-Pipeline: fetch -> analyze -> dashboard.
 
 Ablauf:
-  1. fetch.py     : reale WFS-Layer (Herne Klimafolgenanpassung) live laden
+  1. fetch.py     : reale OGC-API-Features (Mainz ALKIS Nutzung) live laden
   2. analyze.py   : raeumliche Priorisierung (geopandas, EPSG:25832)
   3. dashboard.py : selbst-enthaltenes HTML (out/dashboard.html)
 
@@ -28,7 +28,7 @@ def main() -> int:
     t0 = time.time()
 
     print("################ HITZE-POTENZIAL PIPELINE ################")
-    if skip_fetch and (HERE / "out" / "raw" / "verkehrsflaechen.geojson").exists():
+    if skip_fetch and (HERE / "out" / "raw" / "nutzung.geojson").exists():
         print("[1/3] fetch  : uebersprungen (--skip-fetch, nutze out/raw/*)")
     else:
         print("[1/3] fetch  : reale Open-Data laden ...")
@@ -43,7 +43,7 @@ def main() -> int:
     dt = time.time() - t0
     print("################ FERTIG ################")
     print(f"Dashboard : {html_path}")
-    print(f"Kandidaten in Hitze-Naehe: {metrics['kandidaten_in_hitze_naehe']} / {metrics['kandidaten_gesamt']}")
+    print(f"Kandidaten mit Score: {metrics['kandidaten_mit_score']} / {metrics['kandidaten_gesamt']}")
     print(f"Laufzeit  : {dt:.1f}s")
     if not html_path.exists() or html_path.stat().st_size < 1000:
         print("[FEHLER] dashboard.html fehlt oder ist zu klein.", file=sys.stderr)

@@ -1,7 +1,7 @@
 """
 dashboard.py — Selbst-enthaltenes HTML-Dashboard (KEINE externen Abhaengigkeiten).
 
-Rendert eine Choropleth-Karte der priorisierten Entsiegelungs-Kandidaten (Herne)
+Rendert eine Choropleth-Karte der priorisierten Entsiegelungs-Kandidaten (Mainz)
 als reines Inline-SVG. Kein Leaflet, kein CDN, kein JS-Framework — die HTML-Datei
 laeuft offline (wichtig fuer Hackathon-Demo ohne Netz).
 
@@ -82,9 +82,8 @@ def build() -> Path:
 
     def color(score):
         t = (score / smax) ** 0.5  # Wurzel-Skalierung fuer bessere Spreizung
-        # von hellgelb (#ffeda0) nach dunkelrot (#bd0026)
-        c0 = (255, 237, 160)
-        c1 = (189, 0, 38)
+        c0 = (255, 237, 160)       # hellgelb #ffeda0
+        c1 = (189, 0, 38)          # dunkelrot #bd0026
         r = int(c0[0] + (c1[0] - c0[0]) * t)
         g = int(c0[1] + (c1[1] - c0[1]) * t)
         b = int(c0[2] + (c1[2] - c0[2]) * t)
@@ -95,10 +94,11 @@ def build() -> Path:
     for f in feats:
         p = f["properties"]
         fill = color(p.get("score", 0))
-        title = (f"Rang {p.get('rang')} | {p.get('gml_id')} | "
+        title = (f"Rang {p.get('rang')} | {p.get('nutzart')} "
+                 f"({p.get('bez') or '—'}) | "
                  f"Flaeche {p.get('flaeche_m2', 0):,.0f} m2 | "
-                 f"Score {p.get('score', 0):,.0f} | "
-                 f"Anteil Naehe Hitze {p.get('anteil_naehe_hitze', 0):.0%}")
+                 f"Kuehl-Defizit {p.get('kuehl_defizit', 0):.0%} | "
+                 f"Score {p.get('score', 0):,.0f}")
         for ring in _iter_rings(f["geometry"]):
             pts = " ".join(f"{project(lon, lat)[0]:.1f},{project(lon, lat)[1]:.1f}"
                            for lon, lat in ring)
@@ -116,11 +116,11 @@ def build() -> Path:
         rows.append(
             "<tr>"
             f"<td>{p.get('rang')}</td>"
-            f"<td>{html.escape(str(p.get('gml_id')))}</td>"
+            f"<td>{html.escape(str(p.get('nutzart')))}</td>"
+            f"<td>{html.escape(str(p.get('bez') or '—'))}</td>"
             f"<td class='num'>{p.get('flaeche_m2', 0):,.0f}</td>"
-            f"<td class='num'>{p.get('nachbar_zone1_m2', 0):,.0f}</td>"
-            f"<td class='num'>{p.get('nachbar_zone2_m2', 0):,.0f}</td>"
-            f"<td class='num'>{p.get('anteil_naehe_hitze', 0):.0%}</td>"
+            f"<td class='num'>{p.get('gruen_naehe_m2', 0):,.0f}</td>"
+            f"<td class='num'>{p.get('kuehl_defizit', 0):.0%}</td>"
             f"<td class='num'><b>{p.get('score', 0):,.0f}</b></td>"
             "</tr>"
         )
@@ -129,13 +129,19 @@ def build() -> Path:
     src = fetch_log.get("source", {})
     fetched_at = fetch_log.get("fetched_at", "?")
     puffer = metrics.get("nachbarschaft_puffer_m_illustrativ", "?")
+    stand_obj = fetch_log.get("stand_timePosition", {}) or {}
+    if stand_obj.get("min") and stand_obj.get("max"):
+        stand = f"{stand_obj['min']} bis {stand_obj['max']} ({stand_obj.get('distinct', '?')} Fortfuehrungs-Daten)"
+    else:
+        stand = "?"
+    features_geladen = fetch_log.get("features_total", 0)
 
     doc = f"""<!DOCTYPE html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Entsiegelungs-Potenzial in Hitzezonen — Herne</title>
+<title>Entsiegelungs-Potenzial — Mainz</title>
 <style>
   :root {{ --ink:#1a1a1a; --muted:#555; --line:#e2e2e2; --accent:#bd0026; }}
   * {{ box-sizing:border-box; }}
@@ -168,21 +174,21 @@ def build() -> Path:
 </head>
 <body>
 <div class="wrap">
-  <h1>Entsiegelungs-Potenzial in Hitzezonen — Herne</h1>
-  <p class="sub">Priorisierung versiegelter Verkehrsflaechen nach Naehe zu staedtischen Hitzebelastungs-Zonen.
-     Datenstand: {html.escape(src.get('dataset','?'))}, Abruf {html.escape(fetched_at)}.</p>
+  <h1>Entsiegelungs-Potenzial — Mainz</h1>
+  <p class="sub">Priorisierung versiegelter Nutzungsflaechen nach fehlender kuehlender Gruen-Nachbarschaft.
+     Datensatz: {html.escape(src.get('dataset','?'))}, Stand (timePosition) {html.escape(stand)}, Abruf {html.escape(fetched_at)}.</p>
 
   <div class="cards">
-    <div class="card"><div class="k">Kandidaten gesamt</div><div class="v">{metrics['kandidaten_gesamt']:,}</div></div>
-    <div class="card"><div class="k">in Hitze-Naehe ({puffer:.0f} m)</div><div class="v">{metrics['kandidaten_in_hitze_naehe']:,}</div></div>
+    <div class="card"><div class="k">Kandidaten (versiegelt)</div><div class="v">{metrics['kandidaten_gesamt']:,}</div></div>
+    <div class="card"><div class="k">mit Score &gt; 0</div><div class="v">{metrics['kandidaten_mit_score']:,}</div></div>
+    <div class="card"><div class="k">ohne Gruen in {puffer:.0f} m</div><div class="v">{metrics['kandidaten_ohne_gruen_naehe']:,}</div></div>
     <div class="card"><div class="k">Kandidatenflaeche</div><div class="v">{metrics['kandidatenflaeche_gesamt_m2']/10000:,.1f} ha</div></div>
-    <div class="card"><div class="k">Hitze-Naehe gesamt</div><div class="v">{metrics['hitze_naehe_gesamt_m2']/10000:,.1f} ha</div></div>
   </div>
 
   <div class="grid">
     <div class="panel">
       <svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" role="img"
-           aria-label="Karte priorisierter Entsiegelungs-Kandidaten in Herne">
+           aria-label="Karte priorisierter Entsiegelungs-Kandidaten in Mainz">
         <rect x="0" y="0" width="{W}" height="{H}" fill="#f0f4f8"/>
         {svg_polys}
       </svg>
@@ -192,9 +198,8 @@ def build() -> Path:
       <h2 style="font-size:1rem;margin:2px 0 10px;">Top-10 Kandidaten (Score)</h2>
       <table>
         <thead><tr>
-          <th>#</th><th>ID</th><th class="num">Flaeche m2</th>
-          <th class="num">Z1-Naehe m2</th><th class="num">Z2-Naehe m2</th>
-          <th class="num">Anteil</th><th class="num">Score</th>
+          <th>#</th><th>Nutzungsart</th><th>Bezeichnung</th><th class="num">Flaeche m2</th>
+          <th class="num">Gruen-Naehe m2</th><th class="num">Kuehl-Defizit</th><th class="num">Score</th>
         </tr></thead>
         <tbody>
         {table_rows}
@@ -206,20 +211,21 @@ def build() -> Path:
   <div class="note">
     <b>Methodik &amp; Ehrlichkeitshinweise (oeffentliche Statistik):</b><br>
     Datenquelle: {html.escape(src.get('portal','?'))} — Datensatz
-    <code>{html.escape(src.get('dataset','?'))}</code>, CRS {html.escape(src.get('crs','?'))}.
+    <code>{html.escape(src.get('dataset','?'))}</code>, Antwort-CRS {html.escape(src.get('crs_response','?'))}.
     Analyse in EPSG:25832 (metrisch), Kartendarstellung in EPSG:4326.<br>
-    <b>Score</b> = Naehe-Flaeche zu Zone 1 &times; {metrics['gewichte_illustrativ']['zone1']}
-    + Naehe zu Zone 2 &times; {metrics['gewichte_illustrativ']['zone2']}.
-    Gewichte und der Nachbarschafts-Puffer ({puffer:.0f} m) sind <b>illustrativ</b>
-    (Planungsannahme, nicht amtlich kalibriert).<br>
+    <b>Klassifikation</b> aus der ALKIS-Nutzungsart: versiegelt (Kandidaten) vs. kuehlend/gruen
+    (Referenz) — beides aus DERSELBEN realen Ebene, kein erfundener Hitze-Layer.<br>
+    <b>Score</b> = Flaeche &times; Kuehl-Defizit, wobei
+    Kuehl-Defizit = 1 &minus; min(1, Gruen-Flaeche im {puffer:.0f}-m-Puffer / eigene Flaeche).
+    Der Puffer und die Klassifikation sind <b>illustrativ</b> (Planungsannahme, nicht amtlich kalibriert).<br>
     Der Score ist eine <b>Priorisierungs-Heuristik</b>, <b>keine</b> Messung einer Abkuehlungs-Wirkung
-    und <b>keine</b> Kausalaussage. Direkte Ueberlappung von Verkehrsflaechen und Hitzezonen ist
-    gering ({metrics['hitze_direkt_ueberlapp_gesamt_m2']:,.0f} m2); planungsrelevant ist die Nachbarschaft.
-    Geheimhaltung ist hier nicht betroffen (Geodaten ohne Personenbezug).
+    und <b>keine</b> Kausalaussage. Mainz/Wiesbaden stellen keine offene amtliche Hitzezonen-Ebene bereit;
+    das Hitze-Signal ist hier rein aus der Nutzung abgeleitet.
+    Geheimhaltung ist nicht betroffen (Geodaten ohne Personenbezug).
   </div>
 
   <footer>
-    Erzeugt aus Live-Open-Data ({sum(v.get('features',0) for v in fetch_log.get('layers',{}).values()):,} Features geladen).
+    Erzeugt aus Live-Open-Data ({features_geladen:,} Nutzungs-Features geladen).
     Lizenz der Rohdaten: {html.escape(src.get('lizenz','?'))}.
   </footer>
 </div>

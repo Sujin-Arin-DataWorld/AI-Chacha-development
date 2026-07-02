@@ -46,9 +46,40 @@ hackathon-kit übernommen (dort live getestet) — nur Standardbibliothek.
 | Nahversorgungs-POI | **OpenStreetMap** (ODbL) via Overpass | `shop=supermarket`, `amenity=pharmacy/kindergarten/doctors`, `highway=bus_stop`. |
 | Einwohner | **Eurostat** `demo_r_pjangrp3` | NUTS3 **DE714** = Wiesbaden, kreisfreie Stadt; Gesamtbevölkerung neuestes Jahr. |
 
-Aktueller Lauf (Stand siehe Dashboard-Footer): 26 Ortsbezirke · **1.916 POI**
-(Supermarkt 189 · Apotheke 87 · Kita 186 · Arztpraxis 216 · ÖPNV-Haltestelle 1.238) ·
-Einwohner Wiesbaden **288.850** (Jahr 2025, Eurostat, Stand 2026-06-11).
+Aktueller Lauf (Stand siehe Dashboard-Footer): 26 Ortsbezirke · **1.918 POI**
+(Supermarkt 189 · Apotheke 87 · Kita 186 · Arztpraxis 216 · ÖPNV-Haltestelle 1.240) ·
+Einwohner Wiesbaden **288.850** (Jahr 2025, Eurostat, Stand 2026-06-11). Stadt-Defizit
+(einwohner-gewichtet) 63,1 · Ampel 17 rot / 5 gelb / 4 grün.
+
+> **Overpass-Ratelimit (Gotcha):** Der öffentliche `overpass-api.de`-Endpoint hat
+> nur 2 Slots und wirft bei zu schneller Folge `429/504`. `fetch.py` fängt das mit
+> Retry/Backoff ab; bei einem Volllauf holt es die 5 POI-Kategorien nacheinander.
+> Falls ein POI-Layer trotzdem leer bleibt, einfach POI erneut ziehen und offline
+> weiterrechnen: `python fetch.py --only pois && python run.py --no-fetch`.
+
+---
+
+## Warum Wiesbaden — und wie auf Mainz/RLP umstellen
+
+**Warum Wiesbaden bleibt (kein Datengap):** Alle drei Layer sind für Wiesbaden am
+2026-07-02 live per Python verifiziert — OSM-Ortsbezirke (`admin_level=9`, 26 Polygone),
+OSM-Nahversorgungs-POI und Eurostat `DE714`. Es gibt hier **keinen** Grund für einen
+Wechsel. (Hinweis aus der Quellen-Recherche: Wiesbadens eigenes Open-Data-Portal
+`opendata.cloud.wiesbaden.de` führt zwar Ortsbezirks-Geometrien, aber **keine**
+Klima/Hitze-Datensätze; der direkte GeoServer-WFS lieferte 404. Für *diese*
+Erreichbarkeits-Analyse ist das irrelevant, weil die Grenzen ohnehin robuster aus
+OSM/Overpass kommen.)
+
+**Umstellen auf Mainz/RLP (falls je gewünscht):** Das Design ist quellen-agnostisch —
+drei Stellen genügen. In `fetch.py`:
+`WIESBADEN_BBOX` → Mainzer bbox, den Overpass-`area["name"="Wiesbaden"]`-Filter in
+`fetch_ortsbezirke()` → `"Mainz"` (RLP nutzt `admin_level=9`/`10` je nach Gliederung
+prüfen), und `NUTS3_WIESBADEN = "DE714"` → `"DEB35"` (Mainz, kreisfreie Stadt) für
+Eurostat. Für amtliche Mainzer Flurstücke/Bodennutzung statt OSM-Grenzen steht die
+RLP-Geodateninfrastruktur bereit: `geoportal.rlp.de` OGC-API Features
+(„WFS RP ALKIS Vereinfacht", GeoJSON) — anbindbar über den Kit-Connector
+`hackathon-kit/connectors/ogc_features.py`. `analyze.py`/`dashboard.py` bleiben
+unverändert; sie lesen nur `data/*.geojson`.
 
 ---
 

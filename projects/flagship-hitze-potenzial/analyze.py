@@ -1,25 +1,30 @@
 """
-analyze.py — Raeumliche Analyse: Entsiegelungs-Potenzial in Hitzezonen (Herne).
+analyze.py — Raeumliche Analyse: Entsiegelungs-Potenzial in Mainz (ALKIS Nutzung).
 
 Idee (ehrlich, heuristisch — KEINE Kausalaussage):
-  Versiegelte Verkehrsflaechen, die INNERHALB oder in unmittelbarer NAEHE von
-  Hitzebelastungs-Zonen liegen, sind bevorzugte KANDIDATEN fuer Entsiegelung:
-  eine Entsiegelung dort koennte die lokale Hitzebelastung mindern.
-  Wir priorisieren, wir messen keine Wirkung.
+  Aus der einen realen Ebene "Tatsaechliche Nutzung" (ALKIS, RLP) leiten wir zwei
+  Klassen ab:
+    * VERSIEGELT (Kandidaten fuer Entsiegelung): Strassen-/Wege-/Platz-/Bahn-/
+      Industrie-/Gewerbe- und funktional gepraegte Flaechen.
+    * KUEHLEND/GRUEN (Referenz): Sport-/Freizeit-/Erholung, Gehoelz, Wald,
+      Landwirtschaft, Gewaesser, Unland/Vegetationslos.
+  Eine versiegelte Flaeche ist umso eher Entsiegelungs-VORRANG, je GROESSER sie ist
+  und je WENIGER kuehlendes Gruen in ihrer NACHBARSCHAFT liegt (Hitze-exponiert).
+  Wir priorisieren, wir messen keine Temperatur- oder Abkuehlungs-Wirkung.
 
-Datenbefund (ehrlich dokumentiert):
-  Hitzezonen (v.a. dichte Bebauung) und Verkehrsflaechen (Strassen/Plaetze) sind
-  raeumlich weitgehend KOMPLEMENTAER — direkte Ueberlappung ist daher gering.
-  Planungsrelevant ist die NACHBARSCHAFT: eine versiegelte Flaeche neben einer
-  Hitzezone kann diese mit-aufheizen. Deshalb bewerten wir zusaetzlich per
-  Puffer (NACHBARSCHAFT_M, illustrativ), nicht nur die reine Schnittflaeche.
+Warum kein amtlicher Hitze-Layer:
+  Mainz/Wiesbaden stellen keine offene staedtische Hitzezonen-Ebene bereit
+  (siehe fetch.py / README "Repointing"). Statt eine Hitzekarte zu ERFINDEN,
+  nutzen wir ausschliesslich das reale Nutzungs-Signal: versiegelt ohne kuehlende
+  Nachbarschaft = planerischer Hitze-Verdacht. Das ist transparent und faelschungssicher.
 
 Vorgehen (geopandas, alles in EPSG:25832 -> metrische Flaechen):
-  1. Verkehrsflaechen (Kandidaten) + Hitzezonen 1/2 laden, dissolve je Zone.
-  2. Reine Ueberlappungs-Flaeche je Kandidat x Zone via overlay(intersection).
-  3. Nachbarschaft: Kandidat um NACHBARSCHAFT_M puffern, Schnittflaeche mit Zone.
-  4. Score = nachbar_zone1_m2 * G1 + nachbar_zone2_m2 * G2
-     (G1 > G2, da Zone 1 = sehr hohe Betroffenheit). Gewichte/Puffer ILLUSTRATIV.
+  1. Nutzung laden; per nutzart in versiegelt (Kandidaten) und kuehlend (Gruen) teilen.
+  2. Gruenflaechen zu EINER Geometrie verschmelzen (union_all).
+  3. Je Kandidat: metrische Flaeche + kuehlende Gruenflaeche im NACHBARSCHAFT_M-Puffer.
+  4. kuehl_defizit = 1 - min(1, gruen_naehe_m2 / flaeche_m2)  (0 = viel Gruen nebenan,
+     1 = kein Gruen in Reichweite).  Score = flaeche_m2 * kuehl_defizit.
+     Puffer/Formel ILLUSTRATIV, nicht amtlich kalibriert.
   5. Ausgabe: priorisierte Kandidaten als GeoJSON (WGS84 fuers Dashboard) + Kennzahlen.
 
 CRS-Handhabung (pyproj/geopandas):
@@ -29,6 +34,7 @@ CRS-Handhabung (pyproj/geopandas):
 from __future__ import annotations
 
 import json
+import math
 import warnings
 from pathlib import Path
 
@@ -43,129 +49,159 @@ OUT = HERE / "out"
 CRS_METRIC = "EPSG:25832"   # ETRS89 / UTM 32N — metrisch, fuer Flaechen
 CRS_WGS84 = "EPSG:4326"     # fuer Karten-Export
 
-# ILLUSTRATIVE Gewichte (keine amtliche Kalibrierung):
-#   Zone 1 (sehr hohe Hitzebelastung) hoeher gewichtet als Zone 2.
-GEWICHT = {"zone1": 1.0, "zone2": 0.5}
+# Klassifizierung ueber ALKIS-Nutzungsart (nutzart). Live aus den Daten inventarisiert
+# (fetch_log.json "nutzarten_count"). Alles nicht Gelistete zaehlt als "sonstige"
+# und geht NICHT in die Kandidaten ein (konservativ, keine Erfindung).
+VERSIEGELT_NUTZART = {
+    "Straßenverkehr",
+    "Weg",
+    "Platz",
+    "Bahnverkehr",
+    "Schiffsverkehr",
+    "Industrie- und Gewerbefläche",
+    "Fläche besonderer funktionaler Prägung",
+    "Fläche gemischter Nutzung",
+    "Hafenbecken",
+}
+KUEHLEND_NUTZART = {
+    "Sport-, Freizeit- und Erholungsfläche",
+    "Gehölz",
+    "Wald",
+    "Landwirtschaft",
+    "Fließgewässer",
+    "Stehendes Gewässer",
+    "Unland, Vegetationslose Fläche",
+}
 
-# ILLUSTRATIVER Nachbarschafts-Puffer (m): wie weit "wirkt" eine versiegelte
-# Flaeche in eine Hitzezone hinein bzw. umgekehrt. Planungsannahme, nicht kalibriert.
-NACHBARSCHAFT_M = 25.0
+# ILLUSTRATIVER Nachbarschafts-Puffer (m): Reichweite, in der kuehlendes Gruen die
+# Hitze-Exposition einer versiegelten Flaeche mindert. Planungsannahme, nicht kalibriert.
+NACHBARSCHAFT_M = 50.0
 
 
-def _load(name: str) -> gpd.GeoDataFrame:
-    gdf = gpd.read_file(RAW / f"{name}.geojson")
+def _load_nutzung() -> gpd.GeoDataFrame:
+    gdf = gpd.read_file(RAW / "nutzung.geojson")
+    # OGC-Antwort ist CRS84/WGS84; falls kein CRS gesetzt, als WGS84 annehmen, dann metrisch.
     if gdf.crs is None:
-        gdf = gdf.set_crs(CRS_METRIC)
-    else:
-        gdf = gdf.to_crs(CRS_METRIC)
-    # Ungueltige Geometrien reparieren (buffer(0) ist der geopandas-Standardtrick).
-    gdf["geometry"] = gdf.geometry.buffer(0)
+        gdf = gdf.set_crs(CRS_WGS84)
+    gdf = gdf.to_crs(CRS_METRIC)
+    gdf["geometry"] = gdf.geometry.buffer(0)  # ungueltige Geometrien reparieren
     gdf = gdf[~gdf.geometry.is_empty & gdf.geometry.notna()].copy()
     return gdf
 
 
-def _dissolve_zone(name: str) -> gpd.GeoDataFrame:
-    """Eine Hitzezone zu EINER (Multi-)Flaeche verschmelzen — reduziert tausende Fragmente."""
-    gdf = _load(name)
-    merged = gdf.union_all()
-    return gpd.GeoDataFrame({"zone": [name]}, geometry=[merged], crs=CRS_METRIC)
+def _classify(nutzart: str | None) -> str:
+    if nutzart in VERSIEGELT_NUTZART:
+        return "versiegelt"
+    if nutzart in KUEHLEND_NUTZART:
+        return "kuehlend"
+    return "sonstige"
+
+
+def _json_safe(records: list[dict]) -> list[dict]:
+    """pandas-NaN/NaT -> None, damit metrics.json valides JSON bleibt (kein bares NaN)."""
+    out = []
+    for rec in records:
+        clean = {}
+        for k, v in rec.items():
+            if isinstance(v, float) and math.isnan(v):
+                clean[k] = None
+            else:
+                clean[k] = v
+        out.append(clean)
+    return out
 
 
 def analyze() -> dict:
     print("== analyze.py — raeumliche Analyse (geopandas, EPSG:25832) ==")
 
-    kandidaten = _load("verkehrsflaechen")
-    kandidaten = kandidaten.reset_index(drop=True)
+    gdf = _load_nutzung()
+    gdf["klasse"] = gdf.get("nutzart").map(_classify)
+    n_by_class = gdf["klasse"].value_counts().to_dict()
+    print(f"-> geladen: {len(gdf)} Flaechen | Klassen {n_by_class}")
+
+    kandidaten = gdf[gdf["klasse"] == "versiegelt"].reset_index(drop=True).copy()
+    kuehlend = gdf[gdf["klasse"] == "kuehlend"].copy()
     kandidaten["cand_id"] = kandidaten.index.astype(int)
     kandidaten["flaeche_m2"] = kandidaten.geometry.area
-    print(f"-> Kandidaten (Verkehrsflaechen): {len(kandidaten)} | Gesamtflaeche {kandidaten['flaeche_m2'].sum():,.0f} m2")
+    print(f"-> Kandidaten (versiegelt): {len(kandidaten)} | "
+          f"Gesamtflaeche {kandidaten['flaeche_m2'].sum():,.0f} m2")
+    print(f"-> Kuehlend (gruen/Wasser): {len(kuehlend)} | "
+          f"Gesamtflaeche {kuehlend.geometry.area.sum():,.0f} m2")
 
-    zonen = {z: _dissolve_zone(z) for z in ("zone1", "zone2")}
-    for z, g in zonen.items():
-        print(f"-> {z} verschmolzen: Flaeche {g.geometry.area.sum():,.0f} m2")
+    if len(kuehlend):
+        gruen_geom = kuehlend.union_all()
+    else:
+        gruen_geom = None
+        print("  [WARN] keine kuehlenden Flaechen gefunden — kuehl_defizit = 1.0 fuer alle.")
 
-    # Kandidaten-Puffer (Nachbarschaft) fuer die Wirk-Naehe-Bewertung.
+    # Kuehlende Gruenflaeche in der Nachbarschaft je Kandidat.
     kandidaten["geom_puffer"] = kandidaten.geometry.buffer(NACHBARSCHAFT_M)
+    if gruen_geom is not None:
+        gruen_naehe = gpd.GeoSeries(
+            kandidaten["geom_puffer"], crs=CRS_METRIC
+        ).intersection(gruen_geom).area.fillna(0.0)
+    else:
+        gruen_naehe = kandidaten["flaeche_m2"] * 0.0
+    kandidaten["gruen_naehe_m2"] = gruen_naehe
 
-    for z in ("zone1", "zone2"):
-        zone_geom = zonen[z].geometry.iloc[0]
+    # Kuehl-Defizit: 0 = viel Gruen nebenan, 1 = kein kuehlendes Gruen in Reichweite.
+    deckung = (kandidaten["gruen_naehe_m2"] / kandidaten["flaeche_m2"]).clip(upper=1.0)
+    kandidaten["kuehl_defizit"] = (1.0 - deckung).clip(lower=0.0).round(4)
 
-        # (a) reine Ueberlappung (Kandidat schneidet Zone direkt)
-        direkt = kandidaten.geometry.intersection(zone_geom).area
-        kandidaten[f"ueberlapp_{z}_m2"] = direkt.fillna(0.0)
+    # Score (illustrativ): grosse versiegelte Flaeche + wenig Gruen nebenan = hoher Vorrang.
+    kandidaten["score"] = (kandidaten["flaeche_m2"] * kandidaten["kuehl_defizit"]).round(1)
 
-        # (b) Nachbarschaft: gepufferter Kandidat schneidet Zone
-        nah = gpd.GeoSeries(kandidaten["geom_puffer"], crs=CRS_METRIC).intersection(zone_geom).area
-        kandidaten[f"nachbar_{z}_m2"] = nah.fillna(0.0)
-
-        print(f"-> Zone {z}: direkt betroffen {(kandidaten[f'ueberlapp_{z}_m2'] > 0).sum()} | "
-              f"in {NACHBARSCHAFT_M:.0f} m Naehe {(kandidaten[f'nachbar_{z}_m2'] > 0).sum()} Kandidaten")
-
-    # Score (illustrativ gewichtet) auf Basis der NACHBARSCHAFT (planungsrelevant).
-    kandidaten["score"] = (
-        kandidaten["nachbar_zone1_m2"] * GEWICHT["zone1"]
-        + kandidaten["nachbar_zone2_m2"] * GEWICHT["zone2"]
-    )
-    kandidaten["hitze_ueberlapp_m2"] = (
-        kandidaten["ueberlapp_zone1_m2"] + kandidaten["ueberlapp_zone2_m2"]
-    )
-    kandidaten["hitze_naehe_m2"] = (
-        kandidaten["nachbar_zone1_m2"] + kandidaten["nachbar_zone2_m2"]
-    )
-    kandidaten["anteil_naehe_hitze"] = (
-        kandidaten["hitze_naehe_m2"] / kandidaten["flaeche_m2"]
-    ).clip(upper=1.0).round(4)
+    hitze_verdacht = (kandidaten["kuehl_defizit"] >= 0.999).sum()
+    print(f"-> Kandidaten ganz ohne kuehlendes Gruen in {NACHBARSCHAFT_M:.0f} m: {hitze_verdacht}")
 
     relevante = kandidaten[kandidaten["score"] > 0].copy()
     relevante = relevante.sort_values("score", ascending=False).reset_index(drop=True)
     relevante["rang"] = relevante.index + 1
-
-    # Runden fuer lesbare Ausgabe.
-    for col in ("flaeche_m2", "ueberlapp_zone1_m2", "ueberlapp_zone2_m2",
-                "nachbar_zone1_m2", "nachbar_zone2_m2", "hitze_ueberlapp_m2",
-                "hitze_naehe_m2", "score"):
+    for col in ("flaeche_m2", "gruen_naehe_m2", "score"):
         relevante[col] = relevante[col].round(1)
 
-    # Export fuers Dashboard: WGS84, nur relevante Kandidaten (Original-Geometrie, nicht gepuffert).
-    export_cols = ["rang", "cand_id", "gml_id", "flaeche_m2",
-                   "ueberlapp_zone1_m2", "ueberlapp_zone2_m2",
-                   "nachbar_zone1_m2", "nachbar_zone2_m2",
-                   "hitze_ueberlapp_m2", "hitze_naehe_m2", "anteil_naehe_hitze",
-                   "score"]
+    # Export fuers Dashboard: WGS84, nur relevante Kandidaten (Original-Geometrie).
+    export_cols = ["rang", "cand_id", "gml_id", "nutzart", "bez",
+                   "flaeche_m2", "gruen_naehe_m2", "kuehl_defizit", "score"]
     export_cols = [c for c in export_cols if c in relevante.columns]
-    relevante_wgs = relevante.set_geometry("geometry")[export_cols + ["geometry"]].to_crs(CRS_WGS84)
+    relevante_wgs = (
+        relevante.set_geometry("geometry")[export_cols + ["geometry"]].to_crs(CRS_WGS84)
+    )
     geojson_path = OUT / "kandidaten_priorisiert.geojson"
     relevante_wgs.to_file(geojson_path, driver="GeoJSON")
 
-    # Kennzahlen zusammenfassen.
     metrics = {
+        "stadt": "Mainz (RLP)",
+        "flaechen_gesamt": int(len(gdf)),
+        "klassen_count": {k: int(v) for k, v in n_by_class.items()},
         "kandidaten_gesamt": int(len(kandidaten)),
-        "kandidaten_in_hitze_naehe": int(len(relevante)),
+        "kandidaten_mit_score": int(len(relevante)),
+        "kandidaten_ohne_gruen_naehe": int(hitze_verdacht),
         "nachbarschaft_puffer_m_illustrativ": NACHBARSCHAFT_M,
         "kandidatenflaeche_gesamt_m2": round(float(kandidaten["flaeche_m2"].sum()), 1),
-        "hitze_direkt_ueberlapp_gesamt_m2": round(float(kandidaten["hitze_ueberlapp_m2"].sum()), 1),
-        "hitze_naehe_gesamt_m2": round(float(kandidaten["hitze_naehe_m2"].sum()), 1),
-        "zone1_naehe_gesamt_m2": round(float(kandidaten["nachbar_zone1_m2"].sum()), 1),
-        "zone2_naehe_gesamt_m2": round(float(kandidaten["nachbar_zone2_m2"].sum()), 1),
-        "gewichte_illustrativ": GEWICHT,
+        "kuehlflaeche_gesamt_m2": round(float(kuehlend.geometry.area.sum()), 1) if len(kuehlend) else 0.0,
+        "gruen_naehe_gesamt_m2": round(float(kandidaten["gruen_naehe_m2"].sum()), 1),
+        "score_summe": round(float(kandidaten["score"].sum()), 1),
         "crs_analyse": CRS_METRIC,
         "crs_export": CRS_WGS84,
-        "top5": relevante.head(5)[[c for c in ["rang", "gml_id", "flaeche_m2",
-                 "nachbar_zone1_m2", "nachbar_zone2_m2", "score"] if c in relevante.columns]]
-                 .to_dict(orient="records"),
+        "klassifikation_illustrativ": {
+            "versiegelt_nutzart": sorted(VERSIEGELT_NUTZART),
+            "kuehlend_nutzart": sorted(KUEHLEND_NUTZART),
+        },
+        "top5": _json_safe(relevante.head(5)[[c for c in ["rang", "gml_id", "nutzart", "bez",
+                 "flaeche_m2", "gruen_naehe_m2", "kuehl_defizit", "score"]
+                 if c in relevante.columns]].to_dict(orient="records")),
     }
     (OUT / "metrics.json").write_text(
         json.dumps(metrics, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
-    print(f"-> Relevante Kandidaten (Hitze in {NACHBARSCHAFT_M:.0f} m Naehe): "
-          f"{metrics['kandidaten_in_hitze_naehe']} / {metrics['kandidaten_gesamt']}")
-    print(f"-> Direkte Ueberlappung gesamt: {metrics['hitze_direkt_ueberlapp_gesamt_m2']:,.0f} m2 | "
-          f"Naehe gesamt: {metrics['hitze_naehe_gesamt_m2']:,.0f} m2")
+    print(f"-> Relevante Kandidaten (Score > 0): "
+          f"{metrics['kandidaten_mit_score']} / {metrics['kandidaten_gesamt']}")
     print(f"-> Export: {geojson_path.name} ({len(relevante_wgs)} Features), metrics.json")
     if metrics["top5"]:
         top = metrics["top5"][0]
-        print(f"-> Top-1: {top.get('gml_id')} | Score {top.get('score'):,.0f}")
+        print(f"-> Top-1: {top.get('gml_id')} ({top.get('nutzart')}) | Score {top.get('score'):,.0f}")
     return metrics
 
 

@@ -46,8 +46,12 @@ import urllib.parse
 import urllib.request
 
 # 세션에서 라이브 검증된 엔드포인트(환각 금지 — 지어내지 말 것).
-# 미러: overpass-api.de(주), kumi.systems 등. 여기선 주 엔드포인트만.
-DEFAULT_ENDPOINT = "https://overpass-api.de/api/interpreter"
+# 미러: overpass-api.de(주), kumi.systems 등. 주 엔드포인트가 429(Rate-Limit)
+# 로 응답할 때 운영자가 OVERPASS_ENDPOINT 환경변수로 검증된 미러를 지정할 수
+# 있다(데이터 자체를 바꾸지 않음 — 동일 OSM, 다른 서버). 미지정 시 주 엔드포인트.
+DEFAULT_ENDPOINT = os.environ.get(
+    "OVERPASS_ENDPOINT", "https://overpass-api.de/api/interpreter"
+)
 
 _CTX = ssl.create_default_context()
 _UA = "hackathon-kit/0.1 (civic-tech practice; Overpass connector)"
