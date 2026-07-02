@@ -1,0 +1,27 @@
+{
+  "geo": "DE714",
+  "geo_label": "Wiesbaden, Kreisfreie Stadt",
+  "jahr": "2025",
+  "einwohner_total": 288850,
+  "aeltere_65plus": 57472,
+  "anteil_65plus": 0.199,
+  "altersgruppen": [
+    "Y65-69",
+    "Y70-74",
+    "Y75-79",
+    "Y80-84",
+    "Y_GE85"
+  ],
+  "werte_je_gruppe": {
+    "Y65-69": 15296,
+    "Y70-74": 12555,
+    "Y75-79": 10301,
+    "Y80-84": 9963,
+    "Y_GE85": 9357
+  },
+  "source": "ESTAT",
+  "source_label": "Population on 1 January by age group, sex and NUTS 3 region",
+  "stand": "2026-06-11T23:00:00+0200",
+  "dataset": "demo_r_pjangrp3",
+  "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/demo_r_pjangrp3?format=JSON&lang=EN&sex=T&geo=DE714"
+}
