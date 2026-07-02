@@ -3,7 +3,7 @@
   "lang": "postgres",
   "dialect": "postgres",
   "title": "시나리오 · Open Data & statistische Geheimhaltung (PostgreSQL)",
-  "source": "모의 시나리오 (직무 핵심). Wiesbaden은 Open-Data-Plattform(Piveau + DKSR Civora, 2026-02 베타)에 구역 통계를 공개한다. 너는 Amt 분석가로서 구역별 Geburten 데이터를 '공개 가능한 형태'로 만든다: 출처 조인 → statistische Geheimhaltung(소수 사례 차단, §16 BStatG, Rule of 3) → 2차 차단 → 정합성 검증 → 누락 점검 → 머신리더블 출판표. 실제 데이터엔 Heßloch(673명, 최소 구역)처럼 사례수 1~2가 나와 그대로 공개하면 개인 식별 위험이 있다.",
+  "source": "모의 시나리오 (직무 핵심). Wiesbaden은 Open-Data-Plattform(Piveau + DKSR Civora, 2026-02 베타)에 구역 통계를 공개한다. 너는 Amt 분석가로서 구역별 Geburten 데이터를 '공개 가능한 형태'로 만든다: 출처 조인 → statistische Geheimhaltung(소수 사례 차단, §16 BStatG, Rule of 3) → 2차 차단 → 정합성 검증 → 누락 점검 → 머신리더블 출판표. 실제 데이터엔 Heßloch(인구 약 673명, Wiesbaden 최소 구역)처럼 사례수 1~2가 나와 그대로 공개하면 개인 식별 위험이 있다.",
   "seed_sql": "CREATE TABLE bezirke (id int PRIMARY KEY, name text); CREATE TABLE melde (bezirk_id int, jahr int, merkmal text, anzahl int); CREATE TABLE kontrolle (jahr int, gesamt int); INSERT INTO bezirke VALUES (1,'Mitte'),(2,'Biebrich'),(3,'Heßloch'),(4,'Dotzheim'); INSERT INTO melde VALUES (1,2023,'Geburten',180),(1,2024,'Geburten',195),(2,2023,'Geburten',210),(2,2024,'Geburten',205),(3,2023,'Geburten',2),(3,2024,'Geburten',1),(4,2023,'Geburten',95); INSERT INTO kontrolle VALUES (2023,487),(2024,405);",
   "schema_note": "bezirke(id, name)\nmelde(bezirk_id, jahr, merkmal, anzahl)  — 구역·연도·특성별 사례수. 일부 anzahl < 3 (Geheimhaltung 대상). Dotzheim 2024는 데이터 없음(누락).\nkontrolle(jahr, gesamt)  — 연도별 도시 전체 통제합계\n엔진: PostgreSQL(PGlite). Rule of 3: anzahl < 3 이면 공개 차단.",
   "problems": [

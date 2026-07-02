@@ -70,7 +70,7 @@
         ]
       },
       "hints": ["각 쌍 (f, u) 를 dict 로", "[{'format': f, 'accessURL': u} for f, u in pairs]", "여러 형식(CSV·JSON)을 각 distribution 으로"],
-      "explanation": "한 데이터셋은 여러 형식(CSV·JSON·GeoJSON)으로 배포될 수 있고, 각각이 distribution 이다. accessURL 은 실제 다운로드 링크 — '복제(spiegeln)'가 아니라 '연결(verlinken)'. 이용자가 원하는 형식을 고를 수 있게 한다.",
+      "explanation": "한 데이터셋은 여러 형식(CSV·JSON·GeoJSON)으로 배포될 수 있고, 각각이 distribution 이다. accessURL 은 데이터 접근점(포털 페이지 포함 가능) — '복제(spiegeln)'가 아니라 '연결(verlinken)'. 이용자가 원하는 형식을 고를 수 있게 한다.",
       "faq": [ { "q": "downloadURL vs accessURL?", "a": "accessURL 은 접근점(포털 페이지 포함), downloadURL 은 직접 다운로드 파일. DCAT-AP 는 둘을 구분한다. 여기선 접근 URL 로 단순화." } ]
     },
     {

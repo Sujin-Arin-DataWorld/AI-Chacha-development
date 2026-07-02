@@ -9,7 +9,7 @@
       "id": "sa1",
       "level": "기초",
       "prompt": "표준오차(Standardfehler): 표본 werte 의 평균의 표준오차 SE = s/√n (s=표본표준편차, ddof=1)를 소수3자리로 반환하는 solve(werte) 를 작성하라.",
-      "starter": "def solve(werte):\n    a = np.array(werte, dtype=float)\n    return round(float(a.std(ddof=1) / np.sqrt(len(a))), 3)",
+      "starter": "def solve(werte):\n    # 표본표준오차(SE), 소수3자리\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import numpy as np",
@@ -26,7 +26,7 @@
       "id": "sa2",
       "level": "기초",
       "prompt": "z 표준화: werte 를 (x−평균)/표준편차(ddof=1)로 표준화한 리스트를 소수2자리로 반환하는 solve(werte) 를 작성하라. 입력 순서 그대로 각 값의 z 를 담은 리스트를 반환한다.",
-      "starter": "def solve(werte):\n    a = np.array(werte, dtype=float)\n    m, s = a.mean(), a.std(ddof=1)\n    return [round(float((x - m) / s), 2) for x in a]",
+      "starter": "def solve(werte):\n    # z 표준화 값 리스트(입력 순서 그대로), 소수2자리\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import numpy as np",
@@ -43,7 +43,7 @@
       "id": "sa3",
       "level": "심화",
       "prompt": "95% 신뢰구간(정규 근사): 표본 werte 의 평균에 대한 95% 신뢰구간 (하한, 상한)을 소수2자리 튜플로 반환하는 solve(werte) 를 작성하라. CI = 평균 ± 1.96·SE.",
-      "starter": "def solve(werte):\n    a = np.array(werte, dtype=float)\n    m = a.mean()\n    se = a.std(ddof=1) / np.sqrt(len(a))\n    return (round(float(m - 1.96 * se), 2), round(float(m + 1.96 * se), 2))",
+      "starter": "def solve(werte):\n    # 95% 신뢰구간 (하한, 상한) 튜플, 소수2자리\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import numpy as np",
@@ -60,7 +60,7 @@
       "id": "sa4",
       "level": "심화",
       "prompt": "가중평균: 값 werte 와 가중치 gewichte 로 가중평균을 소수2자리로 반환하는 solve(werte, gewichte) 를 작성하라.",
-      "starter": "def solve(werte, gewichte):\n    return round(float(np.average(werte, weights=gewichte)), 2)",
+      "starter": "def solve(werte, gewichte):\n    # 가중평균, 소수2자리\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import numpy as np",
@@ -77,7 +77,7 @@
       "id": "sa5",
       "level": "현업",
       "prompt": "백분위 순위(Perzentilrang): 값 wert 가 데이터 daten 에서 하위 몇 %인지(=wert 이하 비율×100)를 소수1자리로 반환하는 solve(wert, daten) 를 작성하라.",
-      "starter": "def solve(wert, daten):\n    a = np.array(daten, dtype=float)\n    return round(float((a <= wert).sum() / len(a) * 100), 1)",
+      "starter": "def solve(wert, daten):\n    # wert 의 백분위 순위(%, 하위 비율), 소수1자리\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import numpy as np",
@@ -94,7 +94,7 @@
       "id": "sa6",
       "level": "현업",
       "prompt": "변동계수(Variationskoeffizient): 표본 werte 의 변동계수 CV = 표준편차(ddof=1)/평균×100(%)을 소수1자리로 반환하는 solve(werte) 를 작성하라.",
-      "starter": "def solve(werte):\n    a = np.array(werte, dtype=float)\n    return round(float(a.std(ddof=1) / a.mean() * 100), 1)",
+      "starter": "def solve(werte):\n    # 변동계수(CV, %), 소수1자리\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import numpy as np",

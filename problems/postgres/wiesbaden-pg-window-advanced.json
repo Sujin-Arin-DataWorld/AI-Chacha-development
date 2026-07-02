@@ -21,8 +21,8 @@
     {
       "id": "wa2",
       "level": "심화",
-      "prompt": "구성비(ratio-to-report): 각 매출이 그 구역 월합계에서 차지하는 비율(%, 소수1자리)을 구하라. 컬럼: bezirk, monat, anteil. bezirk, monat 오름차순.",
-      "starter": "SELECT bezirk, monat,\n  /* ??? */ AS anteil\n  -- TODO: umsatz를 구역 월합계로 나눈 구성비(%, 소수1자리). 윈도우 SUM을 분모로, ::numeric 캐스팅, ROUND(,1)\nFROM verkauf\nORDER BY bezirk, monat;",
+      "prompt": "구성비(ratio-to-report): 각 매출이 그 구역 전체(전 기간) 합계에서 차지하는 비율(%, 소수1자리)을 구하라. 컬럼: bezirk, monat, anteil. bezirk, monat 오름차순.",
+      "starter": "SELECT bezirk, monat,\n  /* ??? */ AS anteil\n  -- TODO: umsatz를 구역 전체(전 기간) 합계로 나눈 구성비(%, 소수1자리). 윈도우 SUM을 분모로, ::numeric 캐스팅, ROUND(,1)\nFROM verkauf\nORDER BY bezirk, monat;",
       "solution_sql": "SELECT bezirk, monat, ROUND(umsatz::numeric / SUM(umsatz) OVER (PARTITION BY bezirk) * 100, 1) AS anteil FROM verkauf ORDER BY bezirk, monat;",
       "grader": { "type": "result_set", "order_matters": true },
       "hints": ["분모 = SUM(umsatz) OVER (PARTITION BY bezirk) = 구역 전체", "umsatz::numeric 캐스팅 후 나눗셈(정수나눗셈 회피)", "×100, ROUND(,1)"],
