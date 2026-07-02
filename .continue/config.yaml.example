@@ -4,19 +4,20 @@ schema: v1
 
 # Free-first VS Code setup:
 # 1) Install Ollama.
-# 2) Run: ollama pull qwen2.5-coder:7b
+# 2) Run: ollama pull qwen2.5-coder:3b
 # 3) Copy this file to your Continue config.
 # 4) Keep NVIDIA only as an optional fallback. Never commit a real key.
+# If your Mac has enough memory later, replace 3b with qwen2.5-coder:7b.
 models:
-  - name: Local Qwen Coder 7B
+  - name: Local Qwen Coder 3B
     provider: ollama
-    model: qwen2.5-coder:7b
+    model: qwen2.5-coder:3b
     roles:
       - chat
       - edit
     defaultCompletionOptions:
       temperature: 0.2
-      numCtx: 8192
+      numCtx: 4096
 
   - name: Local Phi Mini Reasoning
     provider: ollama

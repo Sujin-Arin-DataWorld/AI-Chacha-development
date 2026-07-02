@@ -21,10 +21,10 @@
 2. 무료 로컬 AI가 필요하면 Ollama를 설치하고 모델을 받는다.
 
 ```bash
-ollama pull qwen2.5-coder:7b
+ollama pull qwen2.5-coder:3b
 ```
 
-3. `.continue/config.yaml.example`을 Continue 설정으로 복사한다. 첫 모델은 `Local Qwen Coder 7B`라서 API 키가 필요 없다.
+3. `.continue/config.yaml.example`을 Continue 설정으로 복사한다. 첫 모델은 `Local Qwen Coder 3B`라서 API 키가 필요 없다. Mac 메모리가 넉넉하면 나중에 `qwen2.5-coder:7b`로 올리면 된다.
 
 4. VS Code Command Palette에서 `Tasks: Run Task`를 열고 먼저 이것을 실행한다.
 
