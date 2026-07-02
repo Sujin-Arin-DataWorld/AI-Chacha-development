@@ -15,7 +15,8 @@ node server.js            # → http://localhost:3000  (Ctrl+C 로 종료)
 ```
 - **설치 불필요**(무의존성 서버). 단 **인터넷 필요** — 실행 엔진·에디터를 CDN에서 로드.
 - 브라우저에서: 왼쪽 **세트** 선택 → **문제** 선택 → 코드 작성 → **▶ 실행**(결과) / **✓ 채점**(통과·불일치) → 막히면 💡힌트→📖해설→❓Q&A.
-- **Chacha AI(선택, NVIDIA NIM 기본값)**: `cp .env.example .env` 후 `.env`에 `AI_API_KEY=...` 또는 `NVIDIA_API_KEY=...`를 넣고 서버를 다시 시작하면 새 세트 생성과 문제별 힌트·오류 분석·개념 설명을 바로 요청할 수 있다. 다른 OpenAI-compatible 모델 실험은 `AI_BASE_URL`/`AI_MODEL`만 바꾼다.
+- **Chacha AI(선택, NVIDIA NIM 기본값)**: `cp .env.example .env` 후 `.env`에 `AI_API_KEY=...` 또는 provider별 API 키를 넣고 서버를 다시 시작하면 새 세트 생성과 문제별 힌트·오류 분석·개념 설명을 바로 요청할 수 있다. 다른 OpenAI-compatible 모델 실험은 `AI_BASE_URL`/`AI_MODEL`만 바꾼다.
+- **독일 취업용 표현 보조**: 기본값 `AI_DE_ASSIST=compact`는 한국어 설명을 유지하면서 독일어 용어 1~3개와 짧은 핵심 표현만 붙인다. 끄려면 `.env`에서 `AI_DE_ASSIST=off`.
 - 4엔진(SQLite·PostgreSQL·Python·R)은 **첫 채점 시 수 초 다운로드**(이후 캐시). 예: R 첫 채점은 WebR 로딩 ~10초.
 - 사이드바 **📋 오늘 복습 N** = 간격반복(진행은 브라우저 localStorage 에 저장, 새로고침해도 유지).
 - 규모: **36세트 235문제**(manifest 기준).
@@ -107,7 +108,7 @@ npm run chacha:eval:dry     # 모델 비교 fixture 확인
 npm run chacha:eval -- --models nvidia/nemotron-3-ultra-550b-a55b,nvidia/nemotron-3-super-120b-a12b
 ```
 - `chacha:report`는 `npm run audit:hackathon` 결과와 플래그십 산출물을 읽어 검증 리포트, 5분 피치 초안, 모델 운영 메모를 만든다.
-- `chacha:eval`은 같은 6개 테스트 프롬프트를 여러 모델에 던지고 `out/chacha/model-evals/`에 수동 점수표를 만든다.
+- `chacha:eval`은 같은 테스트 프롬프트를 여러 모델에 던지고 `out/chacha/model-evals/`에 수동 점수표를 만든다. 점수표에는 KO+DE 간결성도 포함된다.
 - VS Code Continue 예시는 `.continue/config.yaml.example`, 운영 메모는 `docs/chacha-ops.md`.
 
 ## 읽는 것 (실행 아님)

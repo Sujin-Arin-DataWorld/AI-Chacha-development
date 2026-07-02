@@ -410,6 +410,42 @@ table.rs td.null { color: var(--muted); font-style: italic; }
 .case-row code { color: var(--text); word-break: break-all; }
 
 .help { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.de-assist {
+  margin: 10px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  padding: 3px 10px;
+}
+.de-assist summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 0;
+}
+.de-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 7px;
+}
+.de-terms span {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 3px 8px;
+}
+.de-phrase {
+  border-top: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 7px 0 8px;
+}
 details.help-box {
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 4px 12px;
 }

@@ -44,6 +44,17 @@ function readJsonIfExists(file, fallback = null) {
   }
 }
 
+function providerApiKey(provider) {
+  const key = String(provider || '').toLowerCase();
+  if (key === 'zai' || key === 'z.ai' || key === 'glm') return process.env.ZAI_API_KEY || '';
+  if (key === 'kimi' || key === 'moonshot') return process.env.MOONSHOT_API_KEY || process.env.KIMI_API_KEY || '';
+  if (key === 'kimi-code') return process.env.KIMI_API_KEY || process.env.MOONSHOT_API_KEY || '';
+  if (key === 'openai') return process.env.OPENAI_API_KEY || '';
+  if (key === 'deepseek') return process.env.DEEPSEEK_API_KEY || '';
+  if (key === 'openrouter') return process.env.OPENROUTER_API_KEY || '';
+  return '';
+}
+
 function getAiConfig(root, overrides = {}) {
   loadEnvFile(path.join(root, '.env'));
   const provider = overrides.provider || process.env.AI_PROVIDER || 'nvidia';
@@ -63,10 +74,16 @@ function getAiConfig(root, overrides = {}) {
     process.env.NVIDIA_MODEL ||
     'nvidia/nemotron-3-ultra-550b-a55b';
   const apiKey =
-    overrides.apiKey || process.env.AI_API_KEY || process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY || '';
+    overrides.apiKey ||
+    process.env.AI_API_KEY ||
+    providerApiKey(provider) ||
+    process.env.NVIDIA_API_KEY ||
+    process.env.NIM_API_KEY ||
+    '';
   const coachName = process.env.AI_COACH_NAME || 'Chacha';
   const profile = process.env.AI_PROFILE || 'wiesbaden-open-data-coach';
-  return { provider, providerLabel, baseUrl, model, apiKey, coachName, profile };
+  const deAssist = String(process.env.AI_DE_ASSIST || 'compact').toLowerCase();
+  return { provider, providerLabel, baseUrl, model, apiKey, coachName, profile, deAssist };
 }
 
 function extractChatContent(data) {
@@ -79,7 +96,7 @@ function extractChatContent(data) {
 
 async function callChat(config, messages, options = {}) {
   if (!config.apiKey) {
-    throw new Error('AI_API_KEY 또는 NVIDIA_API_KEY가 없습니다. .env에 키를 넣어 주세요.');
+    throw new Error('AI_API_KEY 또는 provider별 API 키가 없습니다. .env에 키를 넣어 주세요.');
   }
   const maxTokens = Number(options.maxTokens || process.env.AI_REPORT_MAX_TOKENS || 2500);
   const temperature = Number(options.temperature == null ? 0.25 : options.temperature);
@@ -125,6 +142,7 @@ module.exports = {
   ensureDir,
   getAiConfig,
   loadEnvFile,
+  providerApiKey,
   readJsonIfExists,
   timestampForFile,
 };

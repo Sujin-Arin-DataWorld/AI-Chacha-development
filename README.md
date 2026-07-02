@@ -8,7 +8,7 @@ JD(채용공고)·학습 주제·분석하고 싶은 내용을 주면 **기초 �
 - **Python**: `Pyodide`(CPython WASM + pandas)로 코드 실행 → 테스트 케이스 채점.
 - **R**: `WebR`(R WASM, base R)로 코드 실행 → `all.equal` 기반 채점(data.frame은 행/열 순서·rownames 에 둔감). dplyr/tidyverse는 미설치 — 동등 표현은 문제 FAQ에.
 - 넷 다 **브라우저 안에서만** 실행 → 서버 코드 실행 없음 = 격리 위험 없음.
-- **문제 생성 / Chacha AI 코치(선택)**: NVIDIA NIM/Nemotron API 키가 있으면 앱 안에서 새 문제 세트를 만들고, 각 문제에서 힌트·오류 분석·SQL/MySQL 차이·Python/R 함수 설명·독일 공공데이터·데이터 파이프라인·API 수집·PDF/표 추출·데이터 정제·Wiesbaden/GENESIS·Geodaten·MapLibre·시각화 코칭을 요청할 수 있음.
+- **문제 생성 / Chacha AI 코치(선택)**: OpenAI-compatible API 키가 있으면 앱 안에서 새 문제 세트를 만들고, 각 문제에서 힌트·오류 분석·SQL/MySQL 차이·Python/R 함수 설명·독일 공공데이터·데이터 파이프라인·API 수집·PDF/표 추출·데이터 정제·Wiesbaden/GENESIS·Geodaten·MapLibre·시각화 코칭을 요청할 수 있음. 기본값은 NVIDIA NIM/Nemotron.
 
 ## 실행
 
@@ -28,7 +28,7 @@ node server.js          # 또는: npm start
 
 ```bash
 cp .env.example .env
-# .env 안의 AI_API_KEY= 또는 NVIDIA_API_KEY= 에 NVIDIA Build API key 입력
+# .env 안의 AI_API_KEY= 또는 provider별 API key 입력
 node server.js
 ```
 
@@ -36,12 +36,15 @@ node server.js
 기본값 `nvidia/nemotron-3-ultra-550b-a55b`이며 `.env`의 `AI_MODEL` 또는 `NVIDIA_MODEL`로 바꿀 수 있다.
 AI 코치는 정답을 바로 주지 않고, 개념 이름 → 다른 예시 → 직접 풀 질문 순서로 답한다.
 같은 문제·같은 모드에서 3번 이상 막혔을 때만 작은 코드 조각을 허용한다.
+한국어 설명은 항상 유지하고, 독일어는 `AI_DE_ASSIST=compact` 기본값에서 용어 1~3개와 짧은 핵심 표현만 덧붙인다.
+문제 화면의 `DE 용어 · 핵심 표현` 박스는 기존 문제도 로컬 키워드로 최대 3개 용어를 추론하므로 API 토큰을 쓰지 않는다.
 `DE Open Data` 모드는 GovData, DCAT-AP.de, piveau, GDI-DE, 라이선스, DSGVO/BStatG,
 발행 전 품질검증 같은 독일 공공데이터 실무 맥락을 함께 설명한다.
 `Pipeline`, `API 수집`, `PDF/표`, `정제`, `Wiesbaden`, `GENESIS` 모드는 수집→정제→검증→발행 흐름,
 API 인제스트, PDF 표 추출, Wiesbaden Amt 업무, Destatis/Regionalstatistik 통계표 구조를 문제와 연결해 설명한다.
 OpenAI-compatible 모델 실험은 코드 수정 없이 `.env`의 `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`,
-`AI_PROVIDER_LABEL`만 바꿔서 할 수 있다. 자세한 운영법은 [docs/chacha-ops.md](docs/chacha-ops.md).
+`AI_PROVIDER_LABEL`만 바꿔서 할 수 있다. `ZAI_API_KEY`, `MOONSHOT_API_KEY`, `KIMI_API_KEY` 같은
+provider별 별칭도 지원한다. 자세한 운영법은 [docs/chacha-ops.md](docs/chacha-ops.md).
 
 ## 사용 흐름
 

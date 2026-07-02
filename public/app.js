@@ -829,6 +829,7 @@
       lang === 'sql' && s.schema_note
         ? `<details class="help-box"><summary>📋 스키마</summary><div class="help-body schema-box" style="margin:0">${escapeHtml(s.schema_note)}</div></details>`
         : '';
+    const deAssist = renderGermanAssist(p, s);
 
     $('problem-view').innerHTML = `
       <div class="problem-card">
@@ -837,6 +838,7 @@
           <span class="qid">${escapeHtml(p.id)} · ${langLabel(lang)}</span>
         </div>
         <div class="problem-prompt">${escapeHtml(p.prompt)}</div>
+        ${deAssist}
         <div class="editor-wrap"><textarea id="editor"></textarea></div>
         <div class="toolbar">
           <button class="btn primary" id="btn-grade" title="⌘/Ctrl+Enter">✓ 채점 <span class="key-hint">⌘/Ctrl+Enter</span></button>
@@ -895,7 +897,70 @@
     bindAiCoach(s, p);
   }
 
-  // ---- Chacha AI 코치 (NVIDIA NIM) ----
+  const GERMAN_TERM_BANK = [
+    { re: /window|윈도우|row_number|rank|ntile|lag|lead/i, term: 'Fensterfunktion — 윈도우 함수', phrase: 'Ich nutze Fensterfunktionen fuer Vergleiche innerhalb einer Gruppe.' },
+    { re: /join|merge|foreign|primary|외래|기본키|참조|결합/i, term: 'Tabellenverknuepfung — 테이블 조인', phrase: 'Ich verknuepfe Tabellen ueber stabile Schluessel.' },
+    { re: /group by|aggregate|aggregation|집계|groupby|aggregate\(/i, term: 'Aggregation — 집계', phrase: 'Ich aggregiere die Daten auf der passenden Ebene.' },
+    { re: /qualit|품질|validate|validation|pruef|prüf|gate|검증|정합성/i, term: 'Datenqualitaetssicherung — 데이터 품질 보증', phrase: 'Ich pruefe die Daten vor der Veroeffentlichung.' },
+    { re: /metadata|metadaten|dcat|publisher|distribution|메타/i, term: 'Metadaten — 메타데이터', phrase: 'Ich dokumentiere Quelle, Stand und Lizenz.' },
+    { re: /lizenz|license|cc by|cc0|odbl|dl-de|라이선스/i, term: 'Lizenz — 이용 허가 조건', phrase: 'Ich veroeffentliche Daten nur mit klarer Lizenz.' },
+    { re: /geheim|bstatg|fallzahl|zellsperr|suppression|비밀|억제|n<3/i, term: 'Zellsperrung — 셀 억제', phrase: 'Ich schuetze kleine Fallzahlen vor Rueckrechnung.' },
+    { re: /privacy|datenschutz|dsgvo|gdpr|개인정보/i, term: 'Datenschutz — 개인정보보호', phrase: 'Ich pruefe Datenschutzrisiken vor der Freigabe.' },
+    { re: /api|ingest|pagination|rate limit|retry|backoff|수집|증분/i, term: 'Datenschnittstelle — 데이터 API', phrase: 'Ich sammle Daten reproduzierbar ueber eine Schnittstelle.' },
+    { re: /pipeline|raw|cache|lineage|provenance|재현|출처|계보/i, term: 'Datenherkunft — 데이터 출처 추적', phrase: 'Ich halte Herkunft und Verarbeitungsschritte nachvollziehbar.' },
+    { re: /clean|cleaning|정제|decimal comma|semicolon|결측|중복|타입/i, term: 'Datenbereinigung — 데이터 정제', phrase: 'Ich bereinige Formate, Fehlwerte und Duplikate.' },
+    { re: /pdf|ocr|table extraction|표 추출|스캔/i, term: 'Tabellenextraktion — 표 추출', phrase: 'Ich sichere Seitenbezug und manuelle Plausibilitaetspruefung.' },
+    { re: /genesis|destatis|regionalstatistik|merkmal|auspraegung|ausprägung/i, term: 'Merkmal und Auspraegung — 통계 특성과 값', phrase: 'Ich modelliere Statistikdaten mit Zeit, Raum und Merkmalen.' },
+    { re: /geo|geodaten|geojson|postgis|crs|srid|좌표|공간/i, term: 'Geodaten — 공간데이터', phrase: 'Ich beachte Koordinatenreferenzsysteme und Raumbezug.' },
+    { re: /maplibre|choropleth|karte|지도|시각화|dashboard|대시보드/i, term: 'Datenvisualisierung — 데이터 시각화', phrase: 'Ich waehle die Darstellung passend zur Aussage.' },
+    { re: /regression|correlation|median|confidence|통계|회귀|상관|신뢰구간/i, term: 'Statistische Auswertung — 통계 분석', phrase: 'Ich trenne Beschreibung, Schaetzung und Kausalitaet.' },
+  ];
+
+  function inferGermanAssist(p, s) {
+    const haystack = [s.title, s.schema_note, p.prompt, p.explanation]
+      .filter(Boolean)
+      .join('\n')
+      .toLowerCase();
+    const terms = [];
+    let phrase = '';
+    for (const item of GERMAN_TERM_BANK) {
+      if (!item.re.test(haystack)) continue;
+      if (!terms.includes(item.term)) terms.push(item.term);
+      if (!phrase) phrase = item.phrase;
+      if (terms.length >= 3 && phrase) break;
+    }
+    return { terms, phrase };
+  }
+
+  function renderGermanAssist(p, s) {
+    const explicitTerms = Array.isArray(p.de_terms)
+      ? p.de_terms.filter(Boolean).slice(0, 3)
+      : typeof p.de_terms === 'string' && p.de_terms.trim()
+        ? [p.de_terms.trim()]
+        : [];
+    const inferred = inferGermanAssist(p, s);
+    const terms = explicitTerms.slice();
+    for (const term of inferred.terms) {
+      if (terms.length >= 3) break;
+      if (!terms.includes(term)) terms.push(term);
+    }
+    const phrase = typeof p.de_phrase === 'string' && p.de_phrase.trim()
+      ? p.de_phrase.trim()
+      : inferred.phrase;
+    if (!terms.length && !phrase) return '';
+    const termList = terms.length
+      ? `<div class="de-terms">${terms.map((t) => `<span>${escapeHtml(t)}</span>`).join('')}</div>`
+      : '';
+    const phraseHtml = phrase ? `<div class="de-phrase">${escapeHtml(phrase)}</div>` : '';
+    return `
+      <details class="de-assist">
+        <summary>DE 용어 · 핵심 표현</summary>
+        ${termList}
+        ${phraseHtml}
+      </details>`;
+  }
+
+  // ---- Chacha AI 코치 (OpenAI-compatible) ----
   const AI_DEFAULT_QUESTIONS = {
     hint: '다음 한 단계 힌트만 주세요.',
     debug: '내 코드에서 어디를 먼저 고쳐야 하는지 알려주세요.',
@@ -1006,7 +1071,7 @@
     if (state.aiStatus) {
       setAiStatus(state.aiStatus);
       if (!state.aiStatus.enabled) {
-        setAiAnswer('warn', '서버에 AI_API_KEY 또는 NVIDIA_API_KEY를 설정하고 다시 시작하면 사용할 수 있습니다.');
+        setAiAnswer('warn', '서버에 AI_API_KEY 또는 provider별 API 키를 설정하고 다시 시작하면 사용할 수 있습니다.');
       }
       return;
     }
@@ -1015,7 +1080,7 @@
       state.aiStatus = await r.json();
       setAiStatus(state.aiStatus);
       if (!state.aiStatus.enabled) {
-        setAiAnswer('warn', '서버에 AI_API_KEY 또는 NVIDIA_API_KEY를 설정하고 다시 시작하면 사용할 수 있습니다.');
+        setAiAnswer('warn', '서버에 AI_API_KEY 또는 provider별 API 키를 설정하고 다시 시작하면 사용할 수 있습니다.');
       } else {
         setAiAnswer('muted', '현재 문제와 작성 중인 코드 맥락으로 질문할 수 있습니다.');
       }
@@ -1077,6 +1142,8 @@
             level: p.level,
             problemId: p.id,
             prompt: p.prompt,
+            deTerms: Array.isArray(p.de_terms) ? p.de_terms.join('\n') : p.de_terms || '',
+            dePhrase: p.de_phrase || '',
             schemaNote: s.schema_note || '',
             starter: p.starter || '',
             hints: (p.hints || []).join('\n'),

@@ -28,6 +28,17 @@
         "id": { "type": "string" },
         "level": { "enum": ["기초", "심화", "현업"] },
         "prompt": { "type": "string" },
+        "de_terms": {
+          "type": "array",
+          "description": "선택. 독일 취업/실무 용어 보조. 최대 3개 권장, 예: Datenqualitätssicherung — 데이터 품질 보증",
+          "maxItems": 3,
+          "items": { "type": "string" }
+        },
+        "de_phrase": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "선택. 독일어 면접/업무 핵심 표현 1문장. 전체 번역이 아니라 짧은 보조 표현"
+        },
         "starter": { "type": "string", "description": "에디터 초기 코드" },
         "solution_sql": { "type": "string", "description": "SQL 전용. 채점 기준이 되는 정답 쿼리(UI 비노출)" },
         "grader": { "$ref": "#/definitions/grader" },

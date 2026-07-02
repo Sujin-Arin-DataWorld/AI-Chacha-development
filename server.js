@@ -22,6 +22,7 @@ const AI_GENERATE_MAX_TOKENS = Number.isFinite(aiGenerateMaxTokens)
   ? Math.max(1200, aiGenerateMaxTokens)
   : 6500;
 const AI_PROFILE = process.env.AI_PROFILE || 'wiesbaden-open-data-coach';
+const AI_DE_ASSIST = String(process.env.AI_DE_ASSIST || 'compact').toLowerCase();
 const AI_REQUEST_MAX_BYTES = 64 * 1024;
 const SET_LANGS = new Set(['sql', 'python', 'postgres', 'r']);
 
@@ -119,8 +120,25 @@ function serveIndex(res) {
   send(res, 200, JSON.stringify({ totals, sets }), TYPES['.json']);
 }
 
+function getProviderApiKey(provider) {
+  const key = String(provider || '').toLowerCase();
+  if (key === 'zai' || key === 'z.ai' || key === 'glm') return process.env.ZAI_API_KEY || '';
+  if (key === 'kimi' || key === 'moonshot') return process.env.MOONSHOT_API_KEY || process.env.KIMI_API_KEY || '';
+  if (key === 'kimi-code') return process.env.KIMI_API_KEY || process.env.MOONSHOT_API_KEY || '';
+  if (key === 'openai') return process.env.OPENAI_API_KEY || '';
+  if (key === 'deepseek') return process.env.DEEPSEEK_API_KEY || '';
+  if (key === 'openrouter') return process.env.OPENROUTER_API_KEY || '';
+  return '';
+}
+
 function getAiApiKey() {
-  return process.env.AI_API_KEY || process.env.NVIDIA_API_KEY || process.env.NIM_API_KEY || '';
+  return (
+    process.env.AI_API_KEY ||
+    getProviderApiKey(AI_PROVIDER) ||
+    process.env.NVIDIA_API_KEY ||
+    process.env.NIM_API_KEY ||
+    ''
+  );
 }
 
 function readRequestJson(req, maxBytes) {
@@ -217,11 +235,23 @@ const CHACHA_PROJECT_CONTEXT = [
   '- 공공 통계/행정 데이터에서는 출처, Stand, 라이선스, Datenschutz/Statistikgeheimnis, keine Kausalaussage, illustrativ 표시를 습관처럼 확인한다.',
 ].join('\n');
 
+const GERMAN_ASSIST_CONTEXT =
+  AI_DE_ASSIST === 'off'
+    ? ''
+    : [
+        '독일 취업 준비용 언어 규칙:',
+        '- 본문 설명은 반드시 한국어가 중심입니다. 독일어만으로 답하지 않습니다.',
+        '- 독일어는 전체 번역이 아니라 핵심 용어/면접 표현 보조로만 씁니다.',
+        '- 응답 마지막에 한 줄만 추가합니다: "DE: Begriff (한국어 뜻), Begriff (한국어 뜻) · Satz: 짧은 독일어 표현"',
+        '- DE 줄은 최대 용어 3개 + 짧은 문장 1개로 제한합니다. 관련 독일어가 없으면 생략해도 됩니다.',
+      ].join('\n');
+
 const COACH_SYSTEM_PROMPT = [
   '당신은 MySQL, SQLite, PostgreSQL, Python/pandas, R, MapLibre GL JS, Geodaten, GeoJSON, PostGIS, 데이터 시각화, 맵 시각화 전문가 학습 코치입니다.',
   '한국어로 답하세요.',
   '이 앱의 SQL 세트는 SQLite, PostgreSQL 세트는 PGlite에서 실행되며 MySQL 엔진은 아닙니다. 학습자가 MySQL이라고 말하면 SQLite/PostgreSQL/MySQL 차이를 짧게 구분해 주세요.',
   CHACHA_PROJECT_CONTEXT,
+  GERMAN_ASSIST_CONTEXT,
   PUBLIC_DATA_CONTEXT,
   DATA_ENGINEERING_CONTEXT,
   '항상 학습자가 스스로 풀게 돕습니다.',
@@ -256,6 +286,8 @@ function buildAiPrompt(body) {
     `난이도: ${clip(problem.level, 40)}`,
     `문제 ID: ${clip(problem.problemId, 80)}`,
     `문제: ${clip(problem.prompt, 1800)}`,
+    problem.deTerms ? `독일어 보조 용어:\n${clip(problem.deTerms, 500)}` : '',
+    problem.dePhrase ? `독일어 핵심 표현:\n${clip(problem.dePhrase, 220)}` : '',
     problem.schemaNote ? `스키마/메모:\n${clip(problem.schemaNote, 2200)}` : '',
     problem.starter ? `스타터 코드:\n${clip(problem.starter, 2200)}` : '',
     problem.hints ? `문제에 내장된 힌트:\n${clip(problem.hints, 1800)}` : '',
@@ -297,6 +329,13 @@ ${topic}
 - hints는 정답을 그대로 주지 말고 점진 힌트 2~3개
 - faq는 [{"q":"...","a":"..."}] 배열
 - 모든 문자열은 JSON 문자열로 escape
+
+한국어/독일어 작성 규칙(토큰 절약):
+- prompt, hints, explanation, faq의 본문은 한국어를 기본으로 작성
+- 독일어 전체 번역은 금지. 독일 취업/실무에 유용한 용어와 짧은 표현만 보조로 추가
+- 각 문제에 선택 필드 de_terms를 넣을 수 있음: 최대 3개 문자열, 예: ["Datenqualitätssicherung — 데이터 품질 보증", "Zellsperrung — 셀 억제"]
+- 각 문제에 선택 필드 de_phrase를 넣을 수 있음: 독일어 면접/업무 표현 1문장, 90자 이내
+- de_terms/de_phrase는 문제 해결에 필요한 정답 단서가 아니라 용어 학습 보조여야 함
 
 독일 공공데이터/Open Data 주제를 다룰 때 반영할 실무 맥락:
 - GovData, Open Data Hessen, kommunales piveau 포털, DCAT-AP.de 메타데이터, data.europa.eu harvesting
@@ -395,6 +434,18 @@ function validateGeneratedSet(set, lang) {
 
   set.problems.forEach((p, i) => {
     if (!p || typeof p !== 'object') throw new Error(`q${i + 1} 문제 객체가 없습니다.`);
+    if (p.de_terms != null) {
+      const terms = Array.isArray(p.de_terms) ? p.de_terms : [p.de_terms];
+      p.de_terms = terms
+        .map((term) => String(term || '').trim())
+        .filter(Boolean)
+        .slice(0, 3);
+      if (!p.de_terms.length) delete p.de_terms;
+    }
+    if (p.de_phrase != null) {
+      p.de_phrase = String(p.de_phrase || '').trim().slice(0, 160);
+      if (!p.de_phrase) delete p.de_phrase;
+    }
     if (!['기초', '심화', '현업'].includes(p.level)) throw new Error(`${p.id || `q${i + 1}`} level이 잘못되었습니다.`);
     if (!p.prompt || !p.grader || !p.grader.type) throw new Error(`${p.id || `q${i + 1}`} 필수 필드가 없습니다.`);
     if ((lang === 'sql' || lang === 'postgres') && !p.solution_sql) {
@@ -450,7 +501,7 @@ function extractChatContent(data) {
 async function callAi(messages, maxTokens, temperature) {
   const apiKey = getAiApiKey();
   if (!apiKey) {
-    const err = new Error('AI_API_KEY 또는 NVIDIA_API_KEY가 설정되지 않았습니다. .env 또는 실행 환경에 API 키를 넣고 서버를 다시 시작하세요.');
+    const err = new Error('AI_API_KEY 또는 provider별 API 키가 설정되지 않았습니다. .env 또는 실행 환경에 API 키를 넣고 서버를 다시 시작하세요.');
     err.statusCode = 503;
     throw err;
   }
@@ -496,6 +547,7 @@ async function serveAiStatus(res) {
     providerLabel: AI_PROVIDER_LABEL,
     coachName: AI_COACH_NAME,
     profile: AI_PROFILE,
+    deAssist: AI_DE_ASSIST,
     enabled: !!getAiApiKey(),
     model: AI_MODEL,
     baseUrl: AI_BASE_URL,

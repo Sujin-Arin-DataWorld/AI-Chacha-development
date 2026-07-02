@@ -47,6 +47,10 @@ const FIXTURES = [
     id: 'audit-summary',
     prompt: '다음 검증 결과를 이해관계자에게 설명하는 형식으로 요약해 주세요: 36세트 235문제, pytest 38 passed, 6개 Geo dashboard 재생성 성공.',
   },
+  {
+    id: 'de-compact-terms',
+    prompt: '한국어로 pandas 품질 게이트를 설명하되, 독일 취업 준비용으로 독일어 용어 3개와 짧은 독일어 업무 표현 1개만 덧붙여 주세요. 긴 독일어 번역은 하지 마세요.',
+  },
 ];
 
 function modelList(config) {
@@ -64,6 +68,7 @@ function buildMessages(fixture) {
       content: [
         '당신은 Chacha 모델 평가 실험에 참여하는 SQL/Python/Open Data 학습 코치입니다.',
         '정답 누출을 피하고, 공공데이터 실무 한계를 정직하게 말하며, 한국어로 간결히 답하세요.',
+        '독일어는 전체 번역이 아니라 최대 3개 핵심 용어와 짧은 표현 1개로만 보조하세요.',
       ].join('\n'),
     },
     { role: 'user', content: fixture.prompt },
@@ -122,7 +127,7 @@ async function main() {
     '',
     '## Manual Score Rubric',
     '',
-    '| Model | Fixture | 정확도 | 초보자 설명력 | 정답누출 방지 | 공공데이터 정직성 | 한국어 자연스러움 | 속도 | 메모 |',
+    '| Model | Fixture | 정확도 | 초보자 설명력 | 정답누출 방지 | 공공데이터 정직성 | KO+DE 간결성 | 속도 | 메모 |',
     '|---|---|---:|---:|---:|---:|---:|---:|---|',
     ...records.map(
       (r) =>

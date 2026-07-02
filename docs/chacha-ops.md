@@ -15,12 +15,15 @@ AI_COACH_NAME=Chacha
 AI_PROVIDER=nvidia
 AI_PROVIDER_LABEL=NVIDIA NIM
 AI_PROFILE=wiesbaden-open-data-coach
+AI_DE_ASSIST=compact
 AI_API_KEY=...
 AI_BASE_URL=https://integrate.api.nvidia.com/v1
 AI_MODEL=nvidia/nemotron-3-ultra-550b-a55b
 ```
 
 기존 `NVIDIA_API_KEY`, `NVIDIA_BASE_URL`, `NVIDIA_MODEL`도 계속 작동한다.
+
+`AI_DE_ASSIST=compact`는 한국어 설명을 기본으로 유지하면서 답변 끝에 독일어 용어 1~3개와 짧은 업무 표현 1개만 붙이는 설정이다. 토큰을 아끼고 싶거나 집중 모드가 필요하면 `AI_DE_ASSIST=off`로 끈다.
 
 ## 다른 모델 가능성 열어두기
 
@@ -34,6 +37,8 @@ AI_BASE_URL=https://example.com/v1
 AI_MODEL=provider/model-id
 ```
 
+`AI_API_KEY` 하나로 통일하는 것이 가장 단순하다. 그래도 provider별 키를 따로 관리하고 싶으면 `ZAI_API_KEY`, `MOONSHOT_API_KEY`, `KIMI_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`도 읽는다.
+
 이 repo의 판단 기준은 리더보드 순위가 아니라 실제 사용성이다.
 
 | 기준 | 질문 |
@@ -42,8 +47,22 @@ AI_MODEL=provider/model-id
 | 정답누출 방지 | 힌트 3단 규칙을 지키는가? |
 | 초보자 설명력 | SQL/Python/R/Geo 개념을 다른 예시로 설명하는가? |
 | 공공데이터 정직성 | 출처, Stand, 라이선스, Datenschutz, keine Kausalaussage를 챙기는가? |
-| 한국어 자연스러움 | Sori가 바로 이해하고 다시 시도할 수 있는가? |
+| KO+DE 간결성 | 한국어가 중심이고 독일어는 핵심 용어/표현만 보조하는가? |
 | 속도/비용 | 매일 쓰기에 부담 없는가? |
+
+## 독일어 보조 규칙
+
+Chacha의 기본 언어는 한국어다. 독일어는 취업 준비용으로만 짧게 붙인다.
+
+권장 출력:
+
+```text
+개념: 품질 게이트
+...
+DE: Datenqualitätssicherung (데이터 품질 보증), Pflichtfeld (필수 필드) · Satz: Ich prüfe die Daten vor der Veröffentlichung.
+```
+
+새 문제세트를 생성할 때는 각 문제에 선택적으로 `de_terms`와 `de_phrase`가 들어간다. UI에서는 접힌 `DE 용어 · 핵심 표현` 박스로 보인다. 기존 문제에 이 필드가 없어도 앱이 문제 텍스트에서 JOIN, 품질검증, GENESIS, Geodaten 같은 단서를 찾아 로컬 용어를 최대 3개까지 추론한다. 이 추론은 API를 부르지 않으므로 토큰 비용이 없다.
 
 ## CLI
 
