@@ -14,6 +14,9 @@
   --l2: #8a6cff;
   --l3: #ef8fb6;
   --progress: #37b98a;
+  --heatmap-lvl1-bg: #164534;
+  --heatmap-lvl2-bg: #1e6d4e;
+  --heatmap-border: var(--progress);
   --active-bg: #1b2735;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --tag-sql-bg: #173a2a;
@@ -58,6 +61,9 @@ html[data-theme="day"] {
   --l2: #6a4fd0;
   --l3: #c2557f;
   --progress: #1d9e75;
+  --heatmap-lvl1-bg: #cdece0;
+  --heatmap-lvl2-bg: #7fcdac;
+  --heatmap-border: #166b47;
   --active-bg: #e4e0d2;
   --tag-sql-bg: #dcefe4;
   --tag-sql-fg: #166b47;
@@ -492,4 +498,58 @@ details.help-box .help-body { padding: 4px 0 10px; line-height: 1.65; }
   padding: 10px 14px;
   font-size: 13px;
   color: var(--text);
+}
+
+/* ---- 오늘의 세션 버튼 ---- */
+.mw-session-btn {
+  align-self: flex-start;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: #07111f;
+  font-weight: 600;
+  font-size: 13.5px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.mw-session-btn:hover { opacity: 0.9; }
+
+/* ---- 학습 히트맵 ---- */
+.mw-heatmap-wrap {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.mw-heatmap-title { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
+.mw-heatmap {
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+}
+.mw-hm-col { display: flex; flex-direction: column; gap: 3px; }
+.mw-hm-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+.mw-hm-cell.lvl-future { background: transparent; border-color: transparent; }
+.mw-hm-cell.lvl0 { background: var(--panel-2); }
+/* opacity 대신 고정 색 + 뚜렷한 border 사용 — 저활동 칸(lvl1/lvl2)이 배경과 색만으로,
+   그것도 낮은 대비로만 구분되는 것을 방지. border는 --heatmap-border(3:1 이상 확보)로
+   고정해 최소한 lvl0/미래 칸과의 형태 경계는 항상 남긴다. */
+.mw-hm-cell.lvl1 { background: var(--heatmap-lvl1-bg); border-color: var(--heatmap-border); }
+.mw-hm-cell.lvl2 { background: var(--heatmap-lvl2-bg); border-color: var(--heatmap-border); }
+.mw-hm-cell.lvl3 { background: var(--progress); border-color: var(--heatmap-border); }
+
+/* ---- 채점/실행 버튼 단축키 힌트 ---- */
+.key-hint {
+  font-size: 11px;
+  color: inherit;
+  opacity: 0.65;
+  margin-left: 6px;
+  font-weight: 400;
 }

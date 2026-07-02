@@ -6,6 +6,7 @@ const Progress = (() => {
   'use strict';
 
   const KEY = 'pst-progress-v1';
+  const ACTIVITY_KEY = 'pst-activity-v1';
   const DAY_MS = 86400000;
   const INTERVALS = [1, 3, 7]; // 통과 streak 1·2·3 후 다음 복습까지 일수
 
@@ -25,6 +26,25 @@ const Progress = (() => {
   }
   let db = load();
 
+  // 일별 활동 로그: { "YYYY-MM-DD": <그날 시도 횟수> }. db(진행 기록)와 완전히 분리된
+  // 별도 키에 보관 — solvedKeys()/stats() 등이 db 를 문제키 맵으로 순회하므로 메타 데이터를
+  // 절대 db 에 섞지 않는다.
+  function loadActivity() {
+    try {
+      return JSON.parse(localStorage.getItem(ACTIVITY_KEY)) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function saveActivity() {
+    try {
+      localStorage.setItem(ACTIVITY_KEY, JSON.stringify(activity));
+    } catch (e) {
+      /* localStorage 불가 — 메모리로만 동작 */
+    }
+  }
+  let activity = loadActivity();
+
   // app 이 manifest 로드 후 설정. manifest 에서 사라진(이름 변경/삭제) 세트의 진행 키는
   // due 집계에서 제외 → 뱃지 카운트와 복습 큐가 어긋나지 않게 한다(데이터는 보존, 표시만 제외).
   let knownSets = null;
@@ -36,8 +56,16 @@ const Progress = (() => {
     return i < 0 ? key : key.slice(0, i);
   };
 
-  const todayStr = () => new Date().toISOString().slice(0, 10);
-  const addDays = (n) => new Date(Date.now() + n * DAY_MS).toISOString().slice(0, 10);
+  // 로컬(브라우저) 날짜 기준 "YYYY-MM-DD". toISOString()은 UTC 기준이라 음수 UTC
+  // 오프셋 지역(예: 미주)에서 로컬 자정~UTC 자정 사이 하루가 밀리는 문제가 있어 사용하지 않는다.
+  function localDateStr(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  const todayStr = () => localDateStr(new Date());
+  const addDays = (n) => localDateStr(new Date(Date.now() + n * DAY_MS));
 
   function get(key) {
     return db[key] || null;
@@ -45,6 +73,9 @@ const Progress = (() => {
 
   // 채점 결과 기록. passed=true(통과)/false(불일치). 다음 복습일(due)을 갱신해 반환.
   function record(key, passed) {
+    const day = todayStr();
+    activity[day] = (activity[day] || 0) + 1;
+    saveActivity();
     const e =
       db[key] ||
       { attempts: 0, passes: 0, fails: 0, streak: 0, firstTry: null, lastAttempt: null, due: null, status: 'new' };
@@ -100,5 +131,64 @@ const Progress = (() => {
     save();
   }
 
-  return { record, get, isSolved, isArchived, isDue, dueKeys, dueCount, solvedKeys, stats, reset, setKnownSets };
+  // 일별 활동 로그 맵 반환: { "YYYY-MM-DD": count }.
+  function getActivity() {
+    return activity;
+  }
+
+  // 오늘(또는 오늘 활동이 없으면 어제)에서 뒤로 연속 활동일 수를 센다.
+  // 오늘 활동이 없어도 어제까지 연속이 있었다면 당일 중에는 streak 이 0으로 떨어지지 않는다.
+  function streak() {
+    let cursor = new Date();
+    const todayKey = todayStr();
+    if (!activity[todayKey]) {
+      cursor = new Date(Date.now() - DAY_MS); // 오늘 활동 없음 → 어제를 종점으로
+    }
+    let count = 0;
+    while (true) {
+      const key = localDateStr(cursor);
+      if (!activity[key]) break;
+      count += 1;
+      cursor = new Date(cursor.getTime() - DAY_MS);
+    }
+    return count;
+  }
+
+  // 역대 최장 연속 활동일 수(선택 기능).
+  function longestStreak() {
+    const days = Object.keys(activity)
+      .filter((k) => activity[k] > 0)
+      .sort();
+    if (!days.length) return 0;
+    let longest = 1;
+    let run = 1;
+    for (let i = 1; i < days.length; i++) {
+      const prev = new Date(days[i - 1] + 'T00:00:00Z').getTime();
+      const cur = new Date(days[i] + 'T00:00:00Z').getTime();
+      if (cur - prev === DAY_MS) {
+        run += 1;
+      } else {
+        run = 1;
+      }
+      if (run > longest) longest = run;
+    }
+    return longest;
+  }
+
+  return {
+    record,
+    get,
+    isSolved,
+    isArchived,
+    isDue,
+    dueKeys,
+    dueCount,
+    solvedKeys,
+    stats,
+    reset,
+    setKnownSets,
+    activity: getActivity,
+    streak,
+    longestStreak,
+  };
 })();

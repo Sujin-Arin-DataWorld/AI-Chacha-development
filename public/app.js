@@ -3,6 +3,7 @@
   'use strict';
 
   const LEVEL_ORDER = ['기초', '심화', '현업'];
+  const DAY_MS_LOCAL = 86400000;
   const LANG_LABEL = { sql: 'SQL', postgres: 'PG', python: 'PYTHON', r: 'R' };
   const langLabel = (l) => LANG_LABEL[l] || String(l).toUpperCase();
   const isSqlLike = (l) => l === 'sql' || l === 'postgres';
@@ -20,6 +21,7 @@
     listGen: 0, // #problem-list 렌더 세대 토큰(비동기 복습큐 스테일 렌더 방지)
     reviewOnly: false, // '복습 대상만 보기' 필터: 현재 세트에서 due 문제만 표시
     home: false, // 현재 #problem-view 가 Meisterweg 홈 대시보드인지
+    busy: false, // 실행/채점 요청 진행 중 — 버튼 disabled와 별개로 키보드 단축키 재진입 방지용
   };
 
   // ---- 유틸 ----
@@ -235,8 +237,12 @@
             <div class="mw-metric-label">오늘 복습</div>
           </div>
           <div class="mw-metric">
-            <div class="mw-metric-val">${st.attempted}</div>
-            <div class="mw-metric-label">시도</div>
+            <div class="mw-metric-val">${Progress.streak()}일</div>
+            <div class="mw-metric-label">연속</div>
+          </div>
+          <div class="mw-metric">
+            <div class="mw-metric-val">${Progress.longestStreak()}일</div>
+            <div class="mw-metric-label">최장 연속</div>
           </div>
           <div class="mw-metric">
             <div class="mw-metric-val">${ftRate}%</div>
@@ -251,7 +257,77 @@
         <div class="mw-levels">${levelRows}</div>
 
         <div class="mw-nudge">🧭 오늘의 한 걸음 — ${nudgeMsg}</div>
+
+        <button id="today-session-btn" class="mw-session-btn">🎯 오늘의 세션 시작</button>
+
+        <div class="mw-heatmap-wrap">
+          <div class="mw-heatmap-title">최근 16주 활동</div>
+          <div id="mw-heatmap" class="mw-heatmap"></div>
+        </div>
       </div>`;
+
+    const sessionBtn = $('today-session-btn');
+    if (sessionBtn) sessionBtn.addEventListener('click', openTodaySession);
+    renderHeatmap();
+  }
+
+  // ---- 학습 히트맵(최근 16주 × 7일, GitHub 스타일 기여 그래프) ----
+  function heatmapLevel(count) {
+    if (!count) return 0;
+    if (count <= 2) return 1;
+    if (count <= 5) return 2;
+    return 3;
+  }
+
+  // 로컬 날짜 "YYYY-MM-DD" 문자열. Progress.record()가 저장하는 activity 키와 동일 기준
+  // (둘 다 로컬 달력 날짜)으로 맞춰야 UTC 음수 오프셋 지역에서 칸이 하루 밀리지 않는다.
+  function localDateStr(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function renderHeatmap() {
+    const el = $('mw-heatmap');
+    if (!el) return;
+    const activity = Progress.activity();
+    const WEEKS = 16;
+    const DAYS = WEEKS * 7;
+
+    // 오늘을 포함해 뒤로 DAYS-1 일 전까지, 월요일 시작 주 단위로 정렬.
+    const today = new Date();
+    const todayKey = localDateStr(today);
+    const todayDow = (today.getDay() + 6) % 7; // 0=월 ... 6=일
+    const gridEnd = new Date(today.getTime() + (6 - todayDow) * DAY_MS_LOCAL); // 이번 주 일요일
+    const gridStart = new Date(gridEnd.getTime() - (DAYS - 1) * DAY_MS_LOCAL);
+
+    const cells = [];
+    for (let i = 0; i < DAYS; i++) {
+      const d = new Date(gridStart.getTime() + i * DAY_MS_LOCAL);
+      const key = localDateStr(d);
+      const count = activity[key] || 0;
+      const lvl = heatmapLevel(count);
+      const future = key > todayKey;
+      cells.push({ key, count, lvl, future });
+    }
+
+    // 열(주) 단위로 그룹화 — 각 열은 월~일 7칸.
+    const cols = [];
+    for (let w = 0; w < WEEKS; w++) cols.push(cells.slice(w * 7, w * 7 + 7));
+
+    el.innerHTML = cols
+      .map(
+        (col) =>
+          `<div class="mw-hm-col">${col
+            .map((c) =>
+              c.future
+                ? `<span class="mw-hm-cell lvl-future"></span>`
+                : `<span class="mw-hm-cell lvl${c.lvl}" title="${escapeHtml(c.key)} · ${c.count}회"></span>`
+            )
+            .join('')}</div>`
+      )
+      .join('');
   }
 
   // 모든 세트에 걸친 due(복습 예정) 문제를 모아 보여주고, 클릭 시 해당 세트·문제로 점프.
@@ -311,6 +387,104 @@
       });
     });
     const back = $('review-back');
+    if (back) {
+      back.addEventListener('click', () => {
+        if (state.set) renderProblemList();
+        else list.innerHTML = '<div class="muted">왼쪽에서 세트를 고르세요.</div>';
+      });
+    }
+  }
+
+  // ---- 오늘의 세션 추천기 ----
+  // 큐 구성: (a) 복습 due 전부 + (b) 기초→심화→현업 순서로, 현재 레벨이 다 찰 때까지 미해결
+  // 문제로 목표 10개까지 채움(완료율이 낮다고 상급 레벨을 기초보다 앞세우지 않는다).
+  // 정답류 필드는 절대 쓰지 않음(state.index 에는 id/level 만 존재 — 서버가 이미 정답 필드 제거).
+  const TODAY_SESSION_TARGET = 10;
+  function buildTodaySessionKeys() {
+    const dueKeys = Progress.dueKeys();
+    const picked = new Set(dueKeys);
+    const ordered = [...dueKeys];
+
+    if (ordered.length < TODAY_SESSION_TARGET && state.index && state.index.sets) {
+      // 기초→심화→현업 순서를 항상 존중: 완료율이 100% 미만인 가장 낮은 레벨부터 채우고,
+      // 그 레벨의 미해결 문제가 소진되거나 목표치를 채운 뒤에만 다음 레벨로 넘어간다.
+      // (완료율만으로 정렬하면 기초를 조금만 풀고 심화/현업을 0%로 방치했을 때
+      // 미착수 상급 레벨이 기초보다 먼저 추천되는 문제가 있었다.)
+      for (const lvl of LEVEL_ORDER) {
+        if (ordered.length >= TODAY_SESSION_TARGET) break;
+        for (const set of state.index.sets) {
+          if (ordered.length >= TODAY_SESSION_TARGET) break;
+          for (const p of set.problems || []) {
+            if (ordered.length >= TODAY_SESSION_TARGET) break;
+            if (p.level !== lvl) continue;
+            const key = `${set.id}::${p.id}`;
+            if (picked.has(key)) continue;
+            if (Progress.isSolved(key)) continue; // 미해결만
+            picked.add(key);
+            ordered.push(key);
+          }
+        }
+      }
+    }
+    return ordered; // due 는 전부 포함, 채워넣기는 위에서 이미 TARGET 까지만 추가됨
+  }
+
+  async function openTodaySession() {
+    const myGen = ++state.listGen;
+    const keys = buildTodaySessionKeys();
+    const list = $('problem-list');
+    list.innerHTML = '<div class="muted">오늘의 세션 구성 중…</div>';
+    const bySet = {};
+    keys.forEach((k) => {
+      const i = k.indexOf('::');
+      if (i < 0) return;
+      const sid = k.slice(0, i);
+      const pid = k.slice(i + 2);
+      (bySet[sid] = bySet[sid] || []).push(pid);
+    });
+    const items = [];
+    for (const sid of Object.keys(bySet)) {
+      let data;
+      try {
+        data = await fetchSet(sid);
+      } catch (e) {
+        continue; // manifest에서 사라진 세트는 건너뜀
+      }
+      bySet[sid].forEach((pid) => {
+        const idx = (data.problems || []).findIndex((p) => p.id === pid);
+        if (idx >= 0) {
+          const p = data.problems[idx];
+          items.push({ sid, idx, lang: data.lang, level: p.level, prompt: p.prompt });
+        }
+      });
+    }
+    if (myGen !== state.listGen) return; // 로딩 중 다른 뷰로 이동 → 스테일 렌더 방지
+    if (!items.length) {
+      list.innerHTML = '<div class="muted">오늘 세션 없음 — 모두 완료. 🎉</div>';
+      return;
+    }
+    list.innerHTML =
+      `<div class="review-head"><span>오늘의 세션 (${items.length})</span><button id="session-back" class="link-btn">← 세트 보기</button></div>` +
+      items
+        .map(
+          (it) => `
+        <div class="p-item review-q" data-sid="${escapeHtml(it.sid)}" data-idx="${it.idx}">
+          <span class="lang-tag ${it.lang}">${langLabel(it.lang)}</span>
+          <span class="level-label level-${it.level}">${it.level}</span>
+          <span class="p-title">${escapeHtml(it.prompt.slice(0, 36))}${it.prompt.length > 36 ? '…' : ''}</span>
+        </div>`
+        )
+        .join('');
+    list.querySelectorAll('.review-q').forEach((el) => {
+      el.addEventListener('click', async () => {
+        const sid = el.dataset.sid;
+        const idx = Number(el.dataset.idx);
+        if (state.setId === sid && state.set) renderProblemList();
+        else await selectSet(sid);
+        selectProblem(idx);
+      });
+    });
+    const back = $('session-back');
     if (back) {
       back.addEventListener('click', () => {
         if (state.set) renderProblemList();
@@ -554,8 +728,8 @@
         <div class="problem-prompt">${escapeHtml(p.prompt)}</div>
         <div class="editor-wrap"><textarea id="editor"></textarea></div>
         <div class="toolbar">
-          <button class="btn primary" id="btn-grade">✓ 채점</button>
-          <button class="btn" id="btn-run">▶ 실행</button>
+          <button class="btn primary" id="btn-grade" title="⌘/Ctrl+Enter">✓ 채점 <span class="key-hint">⌘/Ctrl+Enter</span></button>
+          <button class="btn" id="btn-run" title="Shift+Enter">▶ 실행 <span class="key-hint">Shift+Enter</span></button>
           <button class="btn ghost" id="btn-reset">↺ 초기화</button>
         </div>
         <div class="output" id="output"></div>
@@ -577,6 +751,11 @@
       indentUnit: lang === 'python' ? 4 : 2,
       tabSize: lang === 'python' ? 4 : 2,
       viewportMargin: Infinity,
+      extraKeys: {
+        'Cmd-Enter': () => onGrade(),
+        'Ctrl-Enter': () => onGrade(),
+        'Shift-Enter': () => onRun(),
+      },
     });
     state.cm.setValue(initial);
     state.cm.on('change', () => {
@@ -600,6 +779,7 @@
     $('output').innerHTML = html;
   }
   function busy(on) {
+    state.busy = on;
     ['btn-run', 'btn-grade'].forEach((id) => {
       const b = $(id);
       if (b) b.disabled = on;
@@ -636,6 +816,7 @@
 
   // ---- 실행 ----
   async function onRun() {
+    if (state.busy) return; // 실행/채점 진행 중 — 단축키로 재입력 무시(버튼 disabled 우회 방지)
     const s = state.set;
     const p = s.problems[state.pIndex];
     const code = state.cm.getValue();
@@ -671,6 +852,7 @@
 
   // ---- 채점 ----
   async function onGrade() {
+    if (state.busy) return; // 실행/채점 진행 중 — 단축키로 재입력 무시(버튼 disabled 우회 방지)
     const s = state.set;
     const p = s.problems[state.pIndex];
     const code = state.cm.getValue();
