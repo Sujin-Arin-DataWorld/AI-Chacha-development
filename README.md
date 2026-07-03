@@ -17,6 +17,11 @@ JD(채용공고)·학습 주제·분석하고 싶은 내용을 주면 **기초 �
 cd Uebung-macht-Meister
 node server.js          # 또는: npm start
 # → http://localhost:3000
+
+cd /Users/sujinpark/Developer/python-sql-trainer
+npm start
+
+node server.js
 ```
 
 > 의존성 없음(`npm install` 불필요). Node 18+ 면 됨.
