@@ -8,7 +8,11 @@
     "expected": {
       "provider": "ollama",
       "model": "llama3.2:3b",
-      "retrievalNeeded": false
+      "retrievalNeeded": false,
+      "maxCost": 1,
+      "maxLatency": 2,
+      "minQuality": 8,
+      "minValueScore": 20
     }
   },
   {
@@ -21,7 +25,10 @@
     "expected": {
       "provider": "ollama",
       "model": "qwen2.5-coder:3b",
-      "retrievalNeeded": false
+      "retrievalNeeded": false,
+      "maxCost": 1,
+      "maxLatency": 1,
+      "minQuality": 8
     }
   },
   {
@@ -34,7 +41,9 @@
       "provider": "ollama",
       "model": "llama3.2:3b",
       "matchedIncludes": ["easy/explain/analogy/summary"],
-      "hasScoreFields": true
+      "hasScoreFields": true,
+      "maxCost": 1,
+      "minValueScore": 20
     }
   },
   {
@@ -49,7 +58,10 @@
       "retrievalNeeded": true,
       "allowRemote": true,
       "matchedIncludes": ["genesis/wiesbaden/open-data"],
-      "hasScoreFields": true
+      "hasScoreFields": true,
+      "maxCost": 8,
+      "maxLatency": 5,
+      "minQuality": 10
     }
   },
   {
@@ -64,7 +76,27 @@
     "expected": {
       "provider": "ollama",
       "model": "llama3.2:3b",
-      "fallback": true
+      "fallback": true,
+      "maxCost": 1
+    }
+  },
+  {
+    "id": "feedback_learning_adjusts_value_score",
+    "input": {
+      "text": "Open Data에 대해 설명해줘.",
+      "mode": "concept",
+      "learning": {
+        "adjustments": {
+          "nvidia": -6,
+          "llama": 4
+        }
+      }
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "llama3.2:3b",
+      "maxCost": 1,
+      "hasScoreFields": true
     }
   },
   {
@@ -76,7 +108,9 @@
     },
     "expected": {
       "provider": "nvidia",
-      "retrievalNeeded": true
+      "retrievalNeeded": true,
+      "maxCost": 8,
+      "minQuality": 10
     }
   },
   {

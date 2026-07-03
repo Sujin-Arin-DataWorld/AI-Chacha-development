@@ -51,10 +51,10 @@ routeAiRequest({ text, problemId, mode, studentCode, hasAttachment })
 `valueScore`는 현재 다음 보수적 공식으로 계산한다:
 
 ```text
-valueScore = qualityScore * 2 + intentScore * 3 - costScore - latencyScore
+valueScore = qualityScore * 2 + intentScore * 3 - costScore - latencyScore + feedbackAdjustment
 ```
 
-기본 profile은 Qwen `cost=1 latency=1 quality=8`, Llama `cost=1 latency=2 quality=8`, NVIDIA `cost=8 latency=5 quality=10`이다. 그래서 NVIDIA는 도메인/문서/생성 intent가 충분히 강할 때만 이기도록 설계되어 있다.
+기본 profile은 Qwen `cost=1 latency=1 quality=8`, Llama `cost=1 latency=2 quality=8`, NVIDIA `cost=8 latency=5 quality=10`이다. 그래서 NVIDIA는 도메인/문서/생성 intent가 충분히 강할 때만 이기도록 설계되어 있다. `feedbackAdjustment`는 `AI_ROUTER_LEARNING=1`일 때만 적용된다.
 
 ## 환경 변수
 
@@ -67,6 +67,7 @@ AI_ROUTER=auto
 AI_ROUTER_MIN_CONFIDENCE=0.6
 AI_ROUTER_REMOTE_MIN_CONFIDENCE=0.72
 AI_ROUTER_LOG=on
+AI_ROUTER_LEARNING=0
 AI_OLLAMA_BASE_URL=http://127.0.0.1:11434
 AI_OLLAMA_MODEL=qwen2.5-coder:3b
 AI_OLLAMA_STRONG_MODEL=qwen2.5-coder:3b
@@ -79,6 +80,7 @@ AI_REMOTE_HELP_MODES=opendata,pipeline,api,pdf,wiesbaden,genesis,interview
 `AI_ALLOW_REMOTE=false`로 두면 API 키가 있어도 NVIDIA/remote 호출을 막는다.
 GLM/Kimi 계열 유료 provider는 `AI_ALLOW_PAID_PROVIDERS=1`이 명시되지 않으면 비활성 상태로 둔다.
 `AI_ROUTER_REMOTE_MIN_CONFIDENCE`보다 NVIDIA confidence가 낮으면 로컬 Llama/Qwen으로 내린다.
+`AI_ROUTER_LEARNING=1`이면 `knowledge/router_learning.json`의 feedback adjustment를 valueScore에 더한다. 기본값은 안정성을 위해 off다.
 
 NVIDIA 호출 전에는 `knowledge/local_hints.json`, `knowledge/de_terms.json`, `knowledge/wrong_patterns.json`에서 top 1-3 snippets만 검색해 프롬프트에 붙인다. `.env`나 API key처럼 보이는 값은 모델 호출 전에 `[REDACTED_SECRET]`로 가린다.
 
@@ -113,3 +115,20 @@ npm run chacha:router:eval
 ```bash
 npm run chacha:router:report
 ```
+
+라우터 HTML 대시보드:
+
+```bash
+npm run chacha:router:dashboard
+```
+
+출력 파일은 `out/chacha/router-dashboard.html`이다.
+
+피드백 기반 learning 파일 생성:
+
+```bash
+npm run chacha:router:learn
+npm run chacha:router:learn -- --write
+```
+
+첫 명령은 dry-run으로 provider별 feedback adjustment 후보만 보여준다. `--write`를 붙이면 `knowledge/router_learning.json`을 생성한다. 실제 라우팅에 적용하려면 `.env`에서 `AI_ROUTER_LEARNING=1`을 켠다.

@@ -14,6 +14,8 @@
     "chacha:eval:dry": "node scripts/chacha-model-eval.js --dry-run",
     "chacha:router:eval": "node scripts/chacha-router-eval.js",
     "chacha:router:report": "node scripts/chacha-router-report.js",
+    "chacha:router:dashboard": "node scripts/chacha-router-dashboard.js",
+    "chacha:router:learn": "node scripts/chacha-router-learn.js",
     "chacha:retrieve": "node scripts/retrieve-context.js",
     "chacha:rag-eval": "node scripts/chacha-rag-eval.js",
     "chacha:promote": "node scripts/promote-hint.js",

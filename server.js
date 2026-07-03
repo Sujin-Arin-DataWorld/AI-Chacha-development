@@ -53,6 +53,7 @@ const AI_RETRIEVAL_CONTEXT = String(process.env.AI_RETRIEVAL_CONTEXT || '1') !==
 const AI_NVIDIA_SKILLS = String(process.env.AI_NVIDIA_SKILLS || '1') !== '0';
 const AI_LOG_ENABLED = String(process.env.AI_LOG || 'on').toLowerCase() !== 'off';
 const AI_ROUTER_LOG_ENABLED = String(process.env.AI_ROUTER_LOG || 'on').toLowerCase() !== 'off';
+const AI_ROUTER_LEARNING = String(process.env.AI_ROUTER_LEARNING || '0') === '1';
 const aiCacheMax = Number(process.env.AI_CACHE_MAX || 80);
 const AI_CACHE_MAX = Number.isFinite(aiCacheMax) ? Math.max(10, Math.min(500, aiCacheMax)) : 80;
 const AI_REQUEST_MAX_BYTES = 64 * 1024;
@@ -67,6 +68,7 @@ const AI_REMOTE_HELP_MODES = csvSet(
 );
 const AI_HELP_CACHE = new Map();
 let OLLAMA_STATUS_CACHE = { ts: 0, available: false, models: [], error: '' };
+let ROUTER_LEARNING_CACHE = { ts: 0, data: {} };
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -88,6 +90,27 @@ function sendJson(res, code, body) {
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf-8'));
+}
+
+function loadRouterLearning() {
+  if (!AI_ROUTER_LEARNING) return {};
+  const now = Date.now();
+  if (now - ROUTER_LEARNING_CACHE.ts < 15000) return ROUTER_LEARNING_CACHE.data;
+  const file = path.join(ROOT, 'knowledge', 'router_learning.json');
+  try {
+    if (!fs.existsSync(file)) {
+      ROUTER_LEARNING_CACHE = { ts: now, data: {} };
+      return ROUTER_LEARNING_CACHE.data;
+    }
+    const data = readJson(file);
+    ROUTER_LEARNING_CACHE = {
+      ts: now,
+      data: data && typeof data === 'object' ? data : {},
+    };
+  } catch (e) {
+    ROUTER_LEARNING_CACHE = { ts: now, data: {} };
+  }
+  return ROUTER_LEARNING_CACHE.data;
 }
 
 function loadEnvFile(file) {
@@ -895,6 +918,7 @@ function routeDecisionForBody(body, purpose, localHintAvailable = false) {
       llama: AI_LLAMA_MODEL,
       nvidia: AI_MODEL,
     },
+    learning: loadRouterLearning(),
   });
 }
 
@@ -1206,6 +1230,7 @@ async function serveAiStatus(res) {
     nvidiaSkills,
     aiLogEnabled: AI_LOG_ENABLED,
     routerLogEnabled: AI_ROUTER_LOG_ENABLED,
+    routerLearningEnabled: AI_ROUTER_LEARNING,
     localHintCount: Object.keys(knowledge.localHints || {}).length,
     router: {
       mode: AI_ROUTER,

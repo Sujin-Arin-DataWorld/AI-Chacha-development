@@ -37,6 +37,22 @@ function assertScoreFields(id, route) {
   }
 }
 
+function assertNumericBound(id, route, expected, field, bound, direction) {
+  if (!Object.prototype.hasOwnProperty.call(expected, bound)) return;
+  const actual = Number(route[field]);
+  const limit = Number(expected[bound]);
+  if (!Number.isFinite(actual) || !Number.isFinite(limit)) {
+    fail(`${id}: expected numeric ${field}/${bound}`, JSON.stringify(route, null, 2));
+    return;
+  }
+  if (direction === 'max' && actual > limit) {
+    fail(`${id}: expected ${field} <= ${limit}, got ${actual}`, JSON.stringify(route, null, 2));
+  }
+  if (direction === 'min' && actual < limit) {
+    fail(`${id}: expected ${field} >= ${limit}, got ${actual}`, JSON.stringify(route, null, 2));
+  }
+}
+
 if (!fs.existsSync(evalFile)) {
   console.error(`eval file not found: ${evalFile}`);
   process.exit(1);
@@ -74,6 +90,10 @@ for (const testCase of cases) {
   assertField(testCase.id, route, expected, 'allowRemote');
   assertField(testCase.id, route, expected, 'retrievalNeeded');
   assertField(testCase.id, route, expected, 'fallback');
+  assertNumericBound(testCase.id, route, expected, 'costScore', 'maxCost', 'max');
+  assertNumericBound(testCase.id, route, expected, 'latencyScore', 'maxLatency', 'max');
+  assertNumericBound(testCase.id, route, expected, 'qualityScore', 'minQuality', 'min');
+  assertNumericBound(testCase.id, route, expected, 'valueScore', 'minValueScore', 'min');
   if (expected.hasScoreFields) assertScoreFields(testCase.id, route);
   if (Array.isArray(expected.matchedIncludes)) {
     for (const keyword of expected.matchedIncludes) {

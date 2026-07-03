@@ -77,6 +77,26 @@ const MODEL_PROFILES = {
   nvidia: { costScore: 8, latencyScore: 5, qualityScore: 10 },
 };
 
+function providerForKind(kind) {
+  if (kind === 'nvidia') return 'nvidia';
+  if (kind === 'local') return 'local';
+  return 'ollama';
+}
+
+function feedbackAdjustment(kind, model, learning) {
+  const adjustments = (learning && (learning.adjustments || learning.providerAdjustments)) || {};
+  const provider = providerForKind(kind);
+  const raw =
+    adjustments[model] ??
+    adjustments[kind] ??
+    adjustments[provider] ??
+    adjustments[String(model || '').toLowerCase()] ??
+    0;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(-6, Math.min(6, value));
+}
+
 function confidenceFromScore(score, explicit = false, margin = 0) {
   if (explicit) return 0.99;
   const raw = 0.58 + Math.min(0.24, score * 0.04) + Math.min(0.13, Math.max(0, margin) * 0.03);
@@ -96,18 +116,20 @@ function routePayload(fields) {
     costScore: fields.costScore,
     latencyScore: fields.latencyScore,
     qualityScore: fields.qualityScore,
+    feedbackAdjustment: fields.feedbackAdjustment || 0,
     valueScore: fields.valueScore,
     candidates: fields.candidates || [],
     fallback: !!fields.fallback,
   };
 }
 
-function candidate(kind, model, intentScore, matchedKeywords, reason) {
+function candidate(kind, model, intentScore, matchedKeywords, reason, learning) {
   const profile = MODEL_PROFILES[kind];
-  const valueScore = profile.qualityScore * 2 + intentScore * 3 - profile.costScore - profile.latencyScore;
+  const adjustment = feedbackAdjustment(kind, model, learning);
+  const valueScore = profile.qualityScore * 2 + intentScore * 3 - profile.costScore - profile.latencyScore + adjustment;
   return {
     kind,
-    provider: kind === 'nvidia' ? 'nvidia' : kind === 'local' ? 'local' : 'ollama',
+    provider: providerForKind(kind),
     model,
     intentScore,
     matchedKeywords,
@@ -115,6 +137,7 @@ function candidate(kind, model, intentScore, matchedKeywords, reason) {
     costScore: profile.costScore,
     latencyScore: profile.latencyScore,
     qualityScore: profile.qualityScore,
+    feedbackAdjustment: adjustment,
     valueScore,
   };
 }
@@ -137,6 +160,7 @@ function routeAiRequest(input = {}) {
   const mode = normalize(input.mode);
   const allowRemote = remoteProviderAllowed(providerName, env);
   const localHintAvailable = !!input.localHintAvailable;
+  const learning = input.learning || {};
   const minConfidence = numberFromEnv(env, 'AI_ROUTER_MIN_CONFIDENCE', 0.6);
   const remoteMinConfidence = numberFromEnv(env, 'AI_ROUTER_REMOTE_MIN_CONFIDENCE', 0.72);
 
@@ -173,9 +197,9 @@ function routeAiRequest(input = {}) {
   }
 
   const candidates = [
-    candidate('qwen', models.qwen, qwenScore, qwenKeywords, 'SQL/Python/code/debug/syntax/function 후보'),
-    candidate('llama', models.llama, llamaScore, llamaKeywords, '독일어/번역/쉬운 설명/비유/요약 후보'),
-    candidate('nvidia', models.nvidia, nvidiaScore, nvidiaKeywords, 'GENESIS/Wiesbaden/Open Data/PDF/pipeline/deep dive/report 후보'),
+    candidate('qwen', models.qwen, qwenScore, qwenKeywords, 'SQL/Python/code/debug/syntax/function 후보', learning),
+    candidate('llama', models.llama, llamaScore, llamaKeywords, '독일어/번역/쉬운 설명/비유/요약 후보', learning),
+    candidate('nvidia', models.nvidia, nvidiaScore, nvidiaKeywords, 'GENESIS/Wiesbaden/Open Data/PDF/pipeline/deep dive/report 후보', learning),
   ]
     .filter((item) => item.kind !== 'nvidia' || allowRemote)
     .sort((a, b) => b.valueScore - a.valueScore || b.intentScore - a.intentScore || a.kind.localeCompare(b.kind));
@@ -201,6 +225,7 @@ function routeAiRequest(input = {}) {
       costScore: selected.costScore,
       latencyScore: selected.latencyScore,
       qualityScore: selected.qualityScore,
+      feedbackAdjustment: selected.feedbackAdjustment,
       valueScore: selected.valueScore,
       candidates: candidates.map((item) => ({
         provider: item.provider,
@@ -209,6 +234,7 @@ function routeAiRequest(input = {}) {
         costScore: item.costScore,
         latencyScore: item.latencyScore,
         qualityScore: item.qualityScore,
+        feedbackAdjustment: item.feedbackAdjustment,
         valueScore: item.valueScore,
         matchedKeywords: item.matchedKeywords,
       })),
@@ -216,9 +242,9 @@ function routeAiRequest(input = {}) {
     });
   };
 
-  const qwenCandidate = candidate('qwen', models.qwen, Math.max(qwenScore, 1), qwenKeywords, '');
-  const llamaCandidate = candidate('llama', models.llama, Math.max(llamaScore, 1), llamaKeywords, '');
-  const nvidiaCandidate = candidate('nvidia', models.nvidia, Math.max(nvidiaScore, 1), nvidiaKeywords, '');
+  const qwenCandidate = candidate('qwen', models.qwen, Math.max(qwenScore, 1), qwenKeywords, '', learning);
+  const llamaCandidate = candidate('llama', models.llama, Math.max(llamaScore, 1), llamaKeywords, '', learning);
+  const nvidiaCandidate = candidate('nvidia', models.nvidia, Math.max(nvidiaScore, 1), nvidiaKeywords, '', learning);
 
   if (explicitQwen) return fromCandidate(qwenCandidate, '사용자가 Qwen/큐엔을 명시했습니다.', true);
   if (explicitLlama) return fromCandidate(llamaCandidate, '사용자가 Llama/라마를 명시했습니다.', true);
@@ -231,7 +257,7 @@ function routeAiRequest(input = {}) {
   }
 
   if (localHintAvailable) {
-    const selected = candidate('local', 'free-local-template', 10, ['local_hints'], 'local_hints');
+    const selected = candidate('local', 'free-local-template', 10, ['local_hints'], 'local_hints', learning);
     return routePayload({
       provider: 'local',
       model: 'free-local-template',
