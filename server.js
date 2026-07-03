@@ -6,6 +6,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadKnowledge, renderLocalHint, retrieveContext } = require('./scripts/lib/chacha-knowledge');
 const {
+  redactSecrets,
+  remoteProviderAllowed,
+  routeAiRequest,
+  sanitizeMessages,
+} = require('./scripts/lib/chacha-router');
+const {
   buildNvidiaSkillPromptContext,
   discoverNvidiaSkills,
   summarizeSkills,
@@ -18,16 +24,18 @@ const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(ROOT, 'public');
 const PROBLEMS = path.join(ROOT, 'problems');
 const EVAL_DIR = path.join(ROOT, 'eval');
+const LOGS_DIR = path.join(ROOT, 'logs');
 const AI_COACH_NAME = process.env.AI_COACH_NAME || 'Chacha';
 const AI_PROVIDER = process.env.AI_PROVIDER || 'nvidia';
 const AI_PROVIDER_LABEL = process.env.AI_PROVIDER_LABEL || (AI_PROVIDER === 'nvidia' ? 'NVIDIA NIM' : 'OpenAI-compatible');
 const AI_BASE_URL = (process.env.AI_BASE_URL || process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
 const AI_MODEL = process.env.AI_MODEL || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
+const AI_ALLOW_REMOTE = remoteProviderAllowed(AI_PROVIDER, process.env);
 const AI_ROUTER = String(process.env.AI_ROUTER || 'auto').toLowerCase();
 const AI_OLLAMA_BASE_URL = String(process.env.AI_OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
 const AI_OLLAMA_MODEL = process.env.AI_OLLAMA_MODEL || process.env.OLLAMA_MODEL || 'qwen2.5-coder:3b';
-const AI_OLLAMA_STRONG_MODEL = process.env.AI_OLLAMA_STRONG_MODEL || 'qwen2.5-coder:7b';
-const AI_LLAMA_MODEL = process.env.AI_LLAMA_MODEL || 'llama3.1:8b';
+const AI_OLLAMA_STRONG_MODEL = process.env.AI_OLLAMA_STRONG_MODEL || 'qwen2.5-coder:3b';
+const AI_LLAMA_MODEL = process.env.AI_LLAMA_MODEL || 'llama3.2:3b';
 const aiOllamaTimeoutMs = Number(process.env.AI_OLLAMA_TIMEOUT_MS || 60000);
 const AI_OLLAMA_TIMEOUT_MS = Number.isFinite(aiOllamaTimeoutMs) ? Math.max(5000, aiOllamaTimeoutMs) : 60000;
 const aiMaxTokens = Number(process.env.AI_MAX_TOKENS || process.env.NVIDIA_MAX_TOKENS || 700);
@@ -44,6 +52,7 @@ const AI_CACHE_ENABLED = String(process.env.AI_CACHE || 'on').toLowerCase() !== 
 const AI_RETRIEVAL_CONTEXT = String(process.env.AI_RETRIEVAL_CONTEXT || '1') !== '0';
 const AI_NVIDIA_SKILLS = String(process.env.AI_NVIDIA_SKILLS || '1') !== '0';
 const AI_LOG_ENABLED = String(process.env.AI_LOG || 'on').toLowerCase() !== 'off';
+const AI_ROUTER_LOG_ENABLED = String(process.env.AI_ROUTER_LOG || 'on').toLowerCase() !== 'off';
 const aiCacheMax = Number(process.env.AI_CACHE_MAX || 80);
 const AI_CACHE_MAX = Number.isFinite(aiCacheMax) ? Math.max(10, Math.min(500, aiCacheMax)) : 80;
 const AI_REQUEST_MAX_BYTES = 64 * 1024;
@@ -165,6 +174,7 @@ function getProviderApiKey(provider) {
 }
 
 function getAiApiKey() {
+  if (!AI_ALLOW_REMOTE) return '';
   return (
     process.env.AI_API_KEY ||
     getProviderApiKey(AI_PROVIDER) ||
@@ -354,7 +364,9 @@ function localDebugHint(text) {
 
 function shouldSkipLocal(body) {
   const q = String(body.question || '').toLowerCase();
-  return /nvidia|chacha\/nvidia|ollama|qwen|llama|router|라우터|모델|유료|api로|실제 ai|deep dive|딥다이브|심화 적용|cudf|rapids|gpu/.test(q);
+  const mode = String(body.mode || '').toLowerCase();
+  if (AI_REMOTE_HELP_MODES.has(mode) || mode === 'generate-set') return true;
+  return /nvidia|엔비디아|nemotron|nim|chacha\/nvidia|ollama|qwen|큐엔|큐웬|llama|라마|router|라우터|모델|유료|api로|실제 ai|deep dive|딥다이브|심화 적용|genesis|wiesbaden|비스바덴|open\s*data|오픈데이터|공공데이터|\bpdf\b|pipeline|파이프라인|문제세트|report|리포트|보고서|cudf|rapids|gpu/.test(q);
 }
 
 function localAiHelp(body) {
@@ -479,7 +491,7 @@ function buildAiPrompt(body) {
     ? body.mode
     : 'hint';
   const attemptCount = Math.max(1, Number(body.attemptCount || 1));
-  const retrievedContext = AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 5 }) : [];
+  const retrievedContext = AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 3 }) : [];
   const nvidiaSkillContext = AI_NVIDIA_SKILLS ? buildNvidiaSkillPromptContext(ROOT, body) : '';
   return [
     `요청 유형: ${mode}`,
@@ -494,7 +506,7 @@ function buildAiPrompt(body) {
       ? [
           '[로컬 검색 컨텍스트]',
           '아래 내용은 repo의 knowledge/에서 검색된 짧은 참고입니다. 그대로 복사하지 말고 학생용 힌트로 재구성하세요.',
-          ...retrievedContext.map((item, i) => `${i + 1}. ${item.source}: ${clip(item.text, 700)}`),
+          ...retrievedContext.slice(0, 3).map((item, i) => `${i + 1}. ${item.source}: ${clip(item.text, 700)}`),
           '',
         ].join('\n')
       : '',
@@ -533,7 +545,7 @@ function appendAiAnswerLog(body, payload) {
       provider: payload.provider,
       model: payload.model,
       mode: body.mode || 'hint',
-      question: compactText(body.question, 700),
+      question: compactText(redactSecrets(body.question, process.env), 700),
       problem: {
         setTitle: compactText(problem.setTitle, 140),
         lang: problem.lang || '',
@@ -541,11 +553,66 @@ function appendAiAnswerLog(body, payload) {
         problemId: problem.problemId || '',
       },
       retrievedContext: AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 5 }) : [],
-      answer: compactText(payload.answer, 3000),
+      answer: compactText(redactSecrets(payload.answer, process.env), 3000),
     };
     fs.appendFileSync(path.join(EVAL_DIR, 'ai_answer_logs.jsonl'), `${JSON.stringify(record)}\n`, 'utf-8');
   } catch (e) {
     // Logging must never break the learning flow.
+  }
+}
+
+function appendRouterLog(body, route, extra = {}) {
+  if (!AI_ROUTER_LOG_ENABLED) return;
+  try {
+    const problem = (body && body.problem) || {};
+    fs.mkdirSync(LOGS_DIR, { recursive: true });
+    const record = {
+      ts: new Date().toISOString(),
+      event: extra.event || 'route',
+      mode: (body && body.mode) || '',
+      question: compactText(redactSecrets((body && (body.question || body.topic)) || '', process.env), 700),
+      problemId: problem.problemId || '',
+      provider: extra.provider || (route && route.provider) || '',
+      model: extra.model || (route && route.model) || '',
+      reason: route && route.reason,
+      confidence: route && route.confidence,
+      matchedKeywords: (route && route.matchedKeywords) || [],
+      scores: (route && route.scores) || {},
+      costScore: route && route.costScore,
+      latencyScore: route && route.latencyScore,
+      qualityScore: route && route.qualityScore,
+      valueScore: route && route.valueScore,
+      allowRemote: route && route.allowRemote,
+      retrievalNeeded: route && route.retrievalNeeded,
+      latencyMs: extra.latencyMs == null ? null : extra.latencyMs,
+      tokens: extra.tokens == null ? null : extra.tokens,
+      fallback: !!(extra.fallback || (route && route.fallback)),
+      attemptedRoutes: extra.attemptedRoutes || [],
+      error: extra.error ? compactText(redactSecrets(extra.error, process.env), 700) : '',
+    };
+    fs.appendFileSync(path.join(LOGS_DIR, 'router.jsonl'), `${JSON.stringify(record)}\n`, 'utf-8');
+  } catch (e) {
+    // Router logging must never block the trainer.
+  }
+}
+
+function appendRouterFeedback(body) {
+  try {
+    fs.mkdirSync(LOGS_DIR, { recursive: true });
+    const record = {
+      ts: new Date().toISOString(),
+      question: compactText(redactSecrets(body.question || '', process.env), 700),
+      provider: compactText(body.provider || '', 80),
+      model: compactText(body.model || '', 140),
+      helpful: body.helpful === true ? true : body.helpful === false ? false : null,
+      rating: Number.isFinite(Number(body.rating)) ? Number(body.rating) : null,
+      reason: compactText(redactSecrets(body.reason || body.note || '', process.env), 900),
+      routerIntent: body.routerIntent && typeof body.routerIntent === 'object' ? body.routerIntent : null,
+    };
+    fs.appendFileSync(path.join(LOGS_DIR, 'router_feedback.jsonl'), `${JSON.stringify(record)}\n`, 'utf-8');
+    return true;
+  } catch (e) {
+    return false;
   }
 }
 
@@ -802,7 +869,80 @@ function firstInstalled(models, preferred) {
   return '';
 }
 
-function pickOllamaModel(status, body, purpose) {
+function routeDecisionForBody(body, purpose, localHintAvailable = false) {
+  const problem = (body && body.problem) || {};
+  return routeAiRequest({
+    text: [
+      body && body.question,
+      problem.setTitle,
+      problem.lang,
+      problem.level,
+      problem.prompt,
+      problem.schemaNote,
+      problem.recentOutput,
+      purpose === 'generate-set' ? body && body.topic : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    problemId: problem.problemId || '',
+    mode: purpose === 'generate-set' ? 'generate-set' : (body && body.mode) || 'hint',
+    studentCode: problem.currentCode || (body && body.studentCode) || '',
+    hasAttachment: !!((body && body.hasAttachment) || (body && body.attachmentName) || /pdf/i.test(String((body && body.mode) || ''))),
+    localHintAvailable,
+    provider: AI_PROVIDER,
+    models: {
+      qwen: AI_OLLAMA_MODEL,
+      llama: AI_LLAMA_MODEL,
+      nvidia: AI_MODEL,
+    },
+  });
+}
+
+function classifyAiIntent(body, purpose, localHintAvailable = false) {
+  const decision = routeDecisionForBody(body, purpose, localHintAvailable);
+  const route =
+    decision.provider === 'nvidia'
+      ? 'remote'
+      : decision.provider === 'ollama'
+        ? 'ollama'
+        : decision.provider;
+  const localModel = /llama/i.test(decision.model)
+    ? 'llama'
+    : /qwen/i.test(decision.model)
+      ? 'qwen'
+      : decision.provider === 'nvidia'
+        ? 'strong'
+        : decision.provider;
+  const intent =
+    decision.provider === 'nvidia'
+      ? 'domain-or-deep'
+      : localModel === 'llama'
+        ? 'language-or-explanation'
+        : decision.provider === 'local'
+          ? 'local-template'
+          : 'code-or-data';
+  return {
+    intent,
+    route,
+    localModel,
+    reason: decision.reason,
+    confidence: decision.confidence,
+    allowRemote: decision.allowRemote,
+    retrievalNeeded: decision.retrievalNeeded,
+    matchedKeywords: decision.matchedKeywords || [],
+    scores: decision.scores || {},
+    costScore: decision.costScore,
+    latencyScore: decision.latencyScore,
+    qualityScore: decision.qualityScore,
+    valueScore: decision.valueScore,
+    candidates: decision.candidates || [],
+    fallback: decision.fallback,
+    provider: decision.provider,
+    model: decision.model,
+  };
+}
+
+function pickOllamaModel(status, body, purpose, intent) {
   const models = status.models || [];
   const text = problemSearchText(body);
   const llama = firstInstalled(models, [
@@ -818,6 +958,9 @@ function pickOllamaModel(status, body, purpose) {
     ...models.filter((name) => /7b|14b|32b/i.test(name)),
   ]);
 
+  if (intent && intent.localModel === 'llama' && llama) return llama;
+  if (intent && intent.localModel === 'qwen' && qwen) return qwen;
+  if (intent && intent.localModel === 'strong' && strong) return strong;
   if (/llama|라마/i.test(text) && llama) return llama;
   if ((purpose === 'generate-set' || /딥|deep|복잡|strong|강하게/i.test(text)) && strong) return strong;
   return qwen || llama || strong || models[0] || AI_OLLAMA_MODEL;
@@ -825,17 +968,19 @@ function pickOllamaModel(status, body, purpose) {
 
 function explicitRemoteRequested(body, purpose) {
   if (purpose === 'generate-set') return true;
-  return /nvidia|nim|원격|유료|api로|실제 ai|deep dive|딥다이브|심화 적용|깊게/i.test(problemSearchText(body));
+  return /nvidia|엔비디아|nemotron|nim|원격|유료|api로|실제 ai|deep dive|딥다이브|심화 적용|깊게/i.test(problemSearchText(body));
 }
 
 function explicitLocalRequested(body) {
-  return /무료|로컬|local|ollama|qwen|llama|라마/i.test(problemSearchText(body));
+  return /무료|로컬|local|ollama|qwen|큐엔|큐웬|llama|라마/i.test(problemSearchText(body));
 }
 
-function remoteFirstFor(body, purpose) {
+function remoteFirstFor(body, purpose, intent) {
   const mode = (body && body.mode) || 'hint';
   if (AI_ROUTER === 'remote') return true;
   if (AI_ROUTER === 'ollama' || AI_ROUTER === 'local') return false;
+  if (intent && intent.route === 'remote') return true;
+  if (intent && (intent.route === 'ollama' || intent.route === 'local')) return false;
   if (explicitLocalRequested(body)) return false;
   if (explicitRemoteRequested(body, purpose)) return true;
   if (AI_REMOTE_HELP_MODES.has(mode)) return true;
@@ -923,16 +1068,45 @@ async function callOllamaAi(messages, maxTokens, temperature, model) {
   return content.trim();
 }
 
+function withRemoteRetrievalContext(messages, body) {
+  const safeMessages = sanitizeMessages(messages, process.env);
+  if (!AI_RETRIEVAL_CONTEXT) return safeMessages;
+  const userIndex = safeMessages.map((message) => message.role).lastIndexOf('user');
+  if (userIndex < 0) return safeMessages;
+  if (String(safeMessages[userIndex].content || '').includes('[로컬 검색 컨텍스트]')) return safeMessages;
+
+  const snippets = retrieveContext(ROOT, body, { limit: 3 }).slice(0, 3);
+  if (!snippets.length) return safeMessages;
+  const block = [
+    '[로컬 검색 컨텍스트]',
+    'NVIDIA 호출 전 repo knowledge/local_hints.json, knowledge/de_terms.json, knowledge/wrong_patterns.json에서 찾은 짧은 참고입니다.',
+    ...snippets.map((item, i) => `${i + 1}. ${item.source}: ${clip(redactSecrets(item.text, process.env), 700)}`),
+  ].join('\n');
+
+  return safeMessages.map((message, i) =>
+    i === userIndex
+      ? {
+          ...message,
+          content: `${message.content}\n\n${block}`,
+        }
+      : message
+  );
+}
+
 async function aiRouteCandidates(body, purpose) {
   const remoteEnabled = !!getAiApiKey();
   const ollama = await getOllamaStatus();
-  const ollamaModel = ollama.available ? pickOllamaModel(ollama, body, purpose) : '';
+  const localHintAvailable = purpose !== 'generate-set' && !!localAiHelp(body);
+  const intent = classifyAiIntent(body, purpose, localHintAvailable);
+  const ollamaModel = ollama.available ? pickOllamaModel(ollama, body, purpose, intent) : '';
+  if (intent.provider === 'local') return [];
   const remoteRoute = remoteEnabled
     ? {
         kind: 'remote',
         provider: AI_PROVIDER,
         providerLabel: AI_PROVIDER_LABEL,
         model: AI_MODEL,
+        intent,
       }
     : null;
   const ollamaRoute =
@@ -942,9 +1116,10 @@ async function aiRouteCandidates(body, purpose) {
           provider: 'ollama',
           providerLabel: 'Ollama local',
           model: ollamaModel,
+          intent,
         }
       : null;
-  const remoteFirst = remoteFirstFor(body, purpose);
+  const remoteFirst = remoteFirstFor(body, purpose, intent);
   const ordered = remoteFirst ? [remoteRoute, ollamaRoute] : [ollamaRoute, remoteRoute];
   return ordered.filter(Boolean);
 }
@@ -962,18 +1137,41 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
   }
 
   for (const route of candidates) {
+    const started = Date.now();
     try {
+      const routedMessages =
+        route.kind === 'remote'
+          ? withRemoteRetrievalContext(messages, body)
+          : sanitizeMessages(messages, process.env);
       const answer =
         route.kind === 'ollama'
-          ? await callOllamaAi(messages, maxTokens, temperature, route.model)
-          : await callAi(messages, maxTokens, temperature);
+          ? await callOllamaAi(routedMessages, maxTokens, temperature, route.model)
+          : await callAi(routedMessages, maxTokens, temperature);
+      appendRouterLog(body, route.intent, {
+        event: 'route_success',
+        provider: route.provider,
+        model: route.model,
+        latencyMs: Date.now() - started,
+        fallback: route !== candidates[0],
+        attemptedRoutes: candidates.map((item) => `${item.kind}:${item.model}`),
+      });
       return {
         ...route,
         route: route.kind,
+        routerIntent: route.intent,
         answer,
         attempted: candidates.map((item) => `${item.kind}:${item.model}`),
       };
     } catch (e) {
+      appendRouterLog(body, route.intent, {
+        event: 'route_failed',
+        provider: route.provider,
+        model: route.model,
+        latencyMs: Date.now() - started,
+        fallback: route !== candidates[0],
+        attemptedRoutes: candidates.map((item) => `${item.kind}:${item.model}`),
+        error: e.message || String(e),
+      });
       errors.push(`${route.kind}:${route.model}: ${e.message || String(e)}`);
     }
   }
@@ -1007,6 +1205,7 @@ async function serveAiStatus(res) {
     nvidiaSkillsEnabled: AI_NVIDIA_SKILLS,
     nvidiaSkills,
     aiLogEnabled: AI_LOG_ENABLED,
+    routerLogEnabled: AI_ROUTER_LOG_ENABLED,
     localHintCount: Object.keys(knowledge.localHints || {}).length,
     router: {
       mode: AI_ROUTER,
@@ -1023,6 +1222,7 @@ async function serveAiStatus(res) {
       },
       remote: {
         enabled: upstreamEnabled,
+        allowRemote: AI_ALLOW_REMOTE,
         provider: AI_PROVIDER,
         providerLabel: AI_PROVIDER_LABEL,
         model: AI_MODEL,
@@ -1062,6 +1262,13 @@ async function serveAiHelp(req, res) {
   const key = aiCacheKey(body);
   const cached = cacheGet(key);
   if (cached) {
+    appendRouterLog(body, cached.routerIntent || {}, {
+      event: 'cache_hit',
+      provider: cached.provider,
+      model: cached.model,
+      latencyMs: 0,
+      attemptedRoutes: cached.attemptedRoutes || [],
+    });
     return sendJson(res, 200, { ...cached, cached: true });
   }
 
@@ -1070,9 +1277,18 @@ async function serveAiHelp(req, res) {
     const payload = {
       provider: 'local',
       model: 'free-local-template',
+      route: 'local',
+      routerIntent: classifyAiIntent(body, 'help', true),
       answer: local,
       local: true,
     };
+    appendRouterLog(body, payload.routerIntent, {
+      event: 'local_answer',
+      provider: payload.provider,
+      model: payload.model,
+      latencyMs: 0,
+      attemptedRoutes: [],
+    });
     cacheSet(key, payload);
     return sendJson(res, 200, payload);
   }
@@ -1095,6 +1311,7 @@ async function serveAiHelp(req, res) {
       providerLabel: routed.providerLabel,
       model: routed.model,
       route: routed.route,
+      routerIntent: routed.routerIntent,
       attemptedRoutes: routed.attempted,
       answer: routed.answer || '응답 본문이 비어 있습니다.',
     };
@@ -1114,6 +1331,61 @@ async function serveAiHelp(req, res) {
     }
     sendJson(res, e.statusCode || 502, { error: e.message || `${AI_PROVIDER_LABEL} API 요청 실패` });
   }
+}
+
+async function serveAiRoutePreview(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+
+  const purpose = body.purpose === 'generate-set' ? 'generate-set' : 'help';
+  const localTemplateAvailable = !!localAiHelp(body);
+  const candidates = await aiRouteCandidates(body, purpose);
+  const first = candidates[0] || null;
+  const routerIntent = first ? first.intent : classifyAiIntent(body, purpose, localTemplateAvailable);
+  appendRouterLog(body, routerIntent, {
+    event: 'preview',
+    provider: localTemplateAvailable ? 'local' : first && first.provider,
+    model: localTemplateAvailable ? 'free-local-template' : first && first.model,
+    latencyMs: 0,
+    attemptedRoutes: candidates.map((item) => `${item.kind}:${item.model}`),
+  });
+  sendJson(res, 200, {
+    localTemplateAvailable,
+    provider: localTemplateAvailable ? 'local' : first && first.provider,
+    model: localTemplateAvailable ? 'free-local-template' : first && first.model,
+    route: localTemplateAvailable ? 'local' : first && first.kind,
+    routerIntent,
+    attemptedRoutes: candidates.map((item) => `${item.kind}:${item.model}`),
+  });
+}
+
+async function serveAiRouterFeedback(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+
+  let body;
+  try {
+    body = await readRequestJson(req, 16 * 1024);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+
+  const ok = appendRouterFeedback(body || {});
+  if (!ok) return sendJson(res, 500, { error: 'router feedback 저장 실패' });
+  sendJson(res, 200, { ok: true });
 }
 
 async function serveGenerateSet(req, res) {
@@ -1156,6 +1428,7 @@ async function serveGenerateSet(req, res) {
       providerLabel: routed.providerLabel,
       model: routed.model,
       route: routed.route,
+      routerIntent: routed.routerIntent,
       attemptedRoutes: routed.attempted,
       set: entry,
     });
@@ -1198,6 +1471,14 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/skills') {
     return serveAiSkills(res);
+  }
+  if (p === '/api/ai/route-preview') {
+    serveAiRoutePreview(req, res);
+    return;
+  }
+  if (p === '/api/ai/router-feedback') {
+    serveAiRouterFeedback(req, res);
+    return;
   }
   if (p === '/api/ai/help') {
     serveAiHelp(req, res);

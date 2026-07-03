@@ -154,10 +154,15 @@ function ollamaCheck() {
   });
 }
 
+function chachaRouterEval() {
+  run('Chacha router eval', process.execPath, ['scripts/chacha-router-eval.js']);
+}
+
 function main() {
   console.log('Free-first local check');
   console.log('This runs free/local checks before spending any AI tokens.\n');
   nodeSyntax();
+  chachaRouterEval();
   ruffCheck();
   sqlfluffCheck();
   pytestCheck();

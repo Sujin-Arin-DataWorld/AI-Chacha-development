@@ -1,0 +1,168 @@
+[
+  {
+    "id": "german_translation_routes_to_llama",
+    "input": {
+      "text": "이 문장을 독일어로 자연스럽게 번역해줘.",
+      "mode": "concept"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "llama3.2:3b",
+      "retrievalNeeded": false
+    }
+  },
+  {
+    "id": "sql_debug_routes_to_qwen",
+    "input": {
+      "text": "이 SQL JOIN 디버그해줘. sqlite syntax error가 나.",
+      "mode": "debug",
+      "studentCode": "SELECT * FROM orders JOIN customers"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "qwen2.5-coder:3b",
+      "retrievalNeeded": false
+    }
+  },
+  {
+    "id": "ambiguous_sql_easy_explanation_routes_to_llama",
+    "input": {
+      "text": "이 SQL을 쉽게 비유로 설명해줘.",
+      "mode": "concept"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "llama3.2:3b",
+      "matchedIncludes": ["easy/explain/analogy/summary"],
+      "hasScoreFields": true
+    }
+  },
+  {
+    "id": "genesis_routes_to_nvidia",
+    "input": {
+      "text": "GENESIS API와 Wiesbaden Open Data로 문제세트 생성 방향을 잡아줘.",
+      "mode": "genesis"
+    },
+    "expected": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "retrievalNeeded": true,
+      "allowRemote": true,
+      "matchedIncludes": ["genesis/wiesbaden/open-data"],
+      "hasScoreFields": true
+    }
+  },
+  {
+    "id": "low_confidence_remote_falls_back_to_llama",
+    "env": {
+      "AI_ROUTER_REMOTE_MIN_CONFIDENCE": "0.9"
+    },
+    "input": {
+      "text": "Open Data에 대해 설명해줘.",
+      "mode": "concept"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "llama3.2:3b",
+      "fallback": true
+    }
+  },
+  {
+    "id": "pdf_attachment_routes_to_nvidia",
+    "input": {
+      "text": "이 PDF 표를 추출해서 데이터 파이프라인으로 정리해줘.",
+      "mode": "pdf",
+      "hasAttachment": true
+    },
+    "expected": {
+      "provider": "nvidia",
+      "retrievalNeeded": true
+    }
+  },
+  {
+    "id": "explicit_qwen_wins_over_german",
+    "input": {
+      "text": "Qwen으로 이 독일어 표현을 설명해줘.",
+      "mode": "concept"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "qwen2.5-coder:3b"
+    }
+  },
+  {
+    "id": "explicit_korean_qwen_wins",
+    "input": {
+      "text": "큐엔으로 면접표현을 정리해줘.",
+      "mode": "interview"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "qwen2.5-coder:3b"
+    }
+  },
+  {
+    "id": "explicit_llama_wins_over_sql",
+    "input": {
+      "text": "Llama로 SQL window function을 쉽게 설명해줘.",
+      "mode": "debug"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "llama3.2:3b"
+    }
+  },
+  {
+    "id": "explicit_nvidia_wins",
+    "input": {
+      "text": "엔비디아 Nemotron으로 pandas 에러를 deep dive 해줘.",
+      "mode": "debug"
+    },
+    "expected": {
+      "provider": "nvidia",
+      "retrievalNeeded": true
+    }
+  },
+  {
+    "id": "nvidia_blocked_when_remote_disabled",
+    "env": {
+      "AI_ALLOW_REMOTE": "false"
+    },
+    "input": {
+      "text": "NVIDIA로 GENESIS PDF 리포트를 분석해줘.",
+      "mode": "genesis",
+      "hasAttachment": true
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "qwen2.5-coder:3b",
+      "allowRemote": false
+    }
+  },
+  {
+    "id": "local_hint_blocks_remote_for_simple_question",
+    "input": {
+      "text": "GROUP BY가 뭐야?",
+      "mode": "concept",
+      "localHintAvailable": true
+    },
+    "expected": {
+      "provider": "local",
+      "model": "free-local-template",
+      "retrievalNeeded": false
+    }
+  },
+  {
+    "id": "env_key_content_is_redacted",
+    "env": {
+      "NVIDIA_API_KEY": "nvapi_test_secret_1234567890"
+    },
+    "input": {
+      "text": "NVIDIA_API_KEY=nvapi_test_secret_1234567890 이 키를 쓰면 돼?",
+      "mode": "debug"
+    },
+    "expected": {
+      "redacts": "nvapi_test_secret_1234567890"
+    }
+  }
+]

@@ -9,37 +9,107 @@ Chacha 서버의 라우팅 순서:
 4. 실패 시 가능한 다른 route로 fallback
 ```
 
+핵심 라우팅 함수:
+
+```js
+routeAiRequest({ text, problemId, mode, studentCode, hasAttachment })
+```
+
+반환값:
+
+```js
+{
+  provider,
+  model,
+  reason,
+  confidence,
+  allowRemote,
+  retrievalNeeded,
+  matchedKeywords,
+  scores,
+  costScore,
+  latencyScore,
+  qualityScore,
+  valueScore
+}
+```
+
 ## 기본 정책
 
 | 요청 | 기본 route |
 |---|---|
-| hint, debug, concept, syntax, function, dialect | Ollama 우선 |
-| cleaning, geo, viz, maplibre | Ollama 우선 |
+| SQL/Python/debug/syntax/function/dialect | Ollama `qwen2.5-coder:3b` 우선 |
+| 쉬운 설명, 비유, 독일어, 번역, 면접 표현, 요약 | Ollama `llama3.2:3b` 우선 |
+| cleaning, geo, viz, maplibre | Ollama 우선, 코드/데이터 성격이면 Qwen |
 | opendata, pipeline, api, pdf, wiesbaden, genesis, interview | NVIDIA/remote 우선 |
 | 새 문제세트 생성 | NVIDIA/remote 우선, 실패하면 Ollama fallback |
-| 질문에 `무료`, `로컬`, `Ollama`, `Qwen`, `Llama`가 있음 | Ollama 우선 |
+| 질문에 `무료`, `로컬`, `Ollama`, `Qwen`, `Llama`가 있음 | Ollama 우선, Qwen/Llama 명시를 모델 선택에 반영 |
 | 질문에 `NVIDIA`, `NIM`, `deep dive`, `딥다이브`, `깊게`가 있음 | remote 우선 |
+
+라우터는 응답에 `routerIntent`를 포함한다. 이 값은 왜 Qwen/Llama/NVIDIA가 선택됐는지 디버깅하기 위한 규칙 기반 분류 결과다.
+
+`valueScore`는 현재 다음 보수적 공식으로 계산한다:
+
+```text
+valueScore = qualityScore * 2 + intentScore * 3 - costScore - latencyScore
+```
+
+기본 profile은 Qwen `cost=1 latency=1 quality=8`, Llama `cost=1 latency=2 quality=8`, NVIDIA `cost=8 latency=5 quality=10`이다. 그래서 NVIDIA는 도메인/문서/생성 intent가 충분히 강할 때만 이기도록 설계되어 있다.
 
 ## 환경 변수
 
 ```bash
+AI_PROVIDER=nvidia
+AI_PROVIDER_LABEL=NVIDIA NIM
+AI_ALLOW_REMOTE=1
+AI_ALLOW_PAID_PROVIDERS=0
 AI_ROUTER=auto
+AI_ROUTER_MIN_CONFIDENCE=0.6
+AI_ROUTER_REMOTE_MIN_CONFIDENCE=0.72
+AI_ROUTER_LOG=on
 AI_OLLAMA_BASE_URL=http://127.0.0.1:11434
 AI_OLLAMA_MODEL=qwen2.5-coder:3b
-AI_OLLAMA_STRONG_MODEL=qwen2.5-coder:7b
-AI_LLAMA_MODEL=llama3.1:8b
+AI_OLLAMA_STRONG_MODEL=qwen2.5-coder:3b
+AI_LLAMA_MODEL=llama3.2:3b
 AI_LOCAL_HELP_MODES=hint,debug,concept,syntax,function,dialect,cleaning,geo,viz,maplibre
 AI_REMOTE_HELP_MODES=opendata,pipeline,api,pdf,wiesbaden,genesis,interview
 ```
 
 `AI_ROUTER=ollama`로 두면 Ollama를 우선한다. `AI_ROUTER=remote`로 두면 NVIDIA 같은 원격 provider를 우선한다.
+`AI_ALLOW_REMOTE=false`로 두면 API 키가 있어도 NVIDIA/remote 호출을 막는다.
+GLM/Kimi 계열 유료 provider는 `AI_ALLOW_PAID_PROVIDERS=1`이 명시되지 않으면 비활성 상태로 둔다.
+`AI_ROUTER_REMOTE_MIN_CONFIDENCE`보다 NVIDIA confidence가 낮으면 로컬 Llama/Qwen으로 내린다.
+
+NVIDIA 호출 전에는 `knowledge/local_hints.json`, `knowledge/de_terms.json`, `knowledge/wrong_patterns.json`에서 top 1-3 snippets만 검색해 프롬프트에 붙인다. `.env`나 API key처럼 보이는 값은 모델 호출 전에 `[REDACTED_SECRET]`로 가린다.
+
+라우터 로그는 `logs/router.jsonl`에 저장된다. 저장 필드에는 provider, model, reason, confidence, matchedKeywords, scores, valueScore, latencyMs, fallback이 포함된다. 학생 피드백은 `/api/ai/router-feedback`로 받아 `logs/router_feedback.jsonl`에 저장할 수 있다.
 
 ## 사실 기준
 
-현재 설치된 Ollama 모델만 실제 route 후보가 된다. `AI_LLAMA_MODEL=llama3.1:8b`는 Llama가 설치되어 있을 때만 선택된다. 설치되어 있지 않으면 Qwen이나 다른 설치 모델로 내려간다.
+현재 설치된 Ollama 모델만 실제 route 후보가 된다. `AI_LLAMA_MODEL=llama3.2:3b`는 Llama가 설치되어 있을 때만 선택된다. 설치되어 있지 않으면 Qwen이나 다른 설치 모델로 내려간다.
 
 상태 확인:
 
 ```bash
 curl http://localhost:3000/api/ai/status
+```
+
+토큰을 쓰지 않고 라우팅만 확인:
+
+```bash
+curl -s http://localhost:3000/api/ai/route-preview \
+  -H 'Content-Type: application/json' \
+  -d '{"mode":"concept","question":"OLAP Cube를 쉽게 비유로 설명해줘"}'
+```
+
+라우터 eval:
+
+```bash
+npm run chacha:router:eval
+```
+
+라우터 사용량 리포트:
+
+```bash
+npm run chacha:router:report
 ```
