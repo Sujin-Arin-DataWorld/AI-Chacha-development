@@ -37,6 +37,18 @@
       "skillPath": "skills/nemo-data-designer-plugin/SKILL.md",
       "computedHash": "24479d51216e65b013bdafd1e3440219cbcdc49ace312530b75880d6ca6e8a46"
     },
+    "nemo-mbridge-perf-memory-tuning": {
+      "source": "NVIDIA/skills",
+      "sourceType": "github",
+      "skillPath": "skills/nemo-mbridge-perf-memory-tuning/SKILL.md",
+      "computedHash": "c967f6dc80a510099e409df39cdf140529537796835f313694ed86c0e446fd8c"
+    },
+    "nemo-mbridge-perf-parallelism-strategies": {
+      "source": "NVIDIA/skills",
+      "sourceType": "github",
+      "skillPath": "skills/nemo-mbridge-perf-parallelism-strategies/SKILL.md",
+      "computedHash": "72257f19e6d20682ddd761d1d7965466c8c34b0415217718c02ac4a08de67ca7"
+    },
     "nemo-retriever": {
       "source": "NVIDIA/skills",
       "sourceType": "github",

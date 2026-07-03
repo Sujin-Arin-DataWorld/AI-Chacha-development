@@ -1,3 +1,4 @@
+
 # Chacha 운영 노트
 
 Chacha는 이 repo 안에서 세 가지 역할을 한다.
