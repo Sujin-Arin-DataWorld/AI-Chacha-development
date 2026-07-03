@@ -19,14 +19,14 @@ models:
       temperature: 0.2
       numCtx: 4096
 
-  - name: Local Phi Mini Reasoning
+  - name: Local Qwen Coder 7B Strong
     provider: ollama
-    model: phi4-mini-reasoning
+    model: qwen2.5-coder:7b
     roles:
       - chat
     defaultCompletionOptions:
       temperature: 0.2
-      numCtx: 4096
+      numCtx: 8192
 
   - name: Chacha NVIDIA Ultra Optional
     provider: nvidia

@@ -145,12 +145,12 @@ function eslintCheck() {
 function ollamaCheck() {
   if (!commandExists('ollama', ['--version'])) {
     console.log('- SKIP Ollama: ollama not installed');
-    console.log('  tip: install Ollama, then run: ollama pull qwen2.5-coder:7b');
+    console.log('  tip: install Ollama, then run: ollama pull qwen2.5-coder:3b');
     return;
   }
   run('Ollama local models', 'ollama', ['list'], {
     optional: true,
-    tip: 'ollama pull qwen2.5-coder:7b',
+    tip: 'ollama pull qwen2.5-coder:3b',
   });
 }
 

@@ -23,6 +23,13 @@ const AI_PROVIDER = process.env.AI_PROVIDER || 'nvidia';
 const AI_PROVIDER_LABEL = process.env.AI_PROVIDER_LABEL || (AI_PROVIDER === 'nvidia' ? 'NVIDIA NIM' : 'OpenAI-compatible');
 const AI_BASE_URL = (process.env.AI_BASE_URL || process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, '');
 const AI_MODEL = process.env.AI_MODEL || process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
+const AI_ROUTER = String(process.env.AI_ROUTER || 'auto').toLowerCase();
+const AI_OLLAMA_BASE_URL = String(process.env.AI_OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+const AI_OLLAMA_MODEL = process.env.AI_OLLAMA_MODEL || process.env.OLLAMA_MODEL || 'qwen2.5-coder:3b';
+const AI_OLLAMA_STRONG_MODEL = process.env.AI_OLLAMA_STRONG_MODEL || 'qwen2.5-coder:7b';
+const AI_LLAMA_MODEL = process.env.AI_LLAMA_MODEL || 'llama3.1:8b';
+const aiOllamaTimeoutMs = Number(process.env.AI_OLLAMA_TIMEOUT_MS || 60000);
+const AI_OLLAMA_TIMEOUT_MS = Number.isFinite(aiOllamaTimeoutMs) ? Math.max(5000, aiOllamaTimeoutMs) : 60000;
 const aiMaxTokens = Number(process.env.AI_MAX_TOKENS || process.env.NVIDIA_MAX_TOKENS || 700);
 const AI_MAX_TOKENS = Number.isFinite(aiMaxTokens) ? Math.max(128, aiMaxTokens) : 700;
 const aiGenerateMaxTokens = Number(process.env.AI_GENERATE_MAX_TOKENS || process.env.NVIDIA_GENERATE_MAX_TOKENS || 6500);
@@ -41,7 +48,16 @@ const aiCacheMax = Number(process.env.AI_CACHE_MAX || 80);
 const AI_CACHE_MAX = Number.isFinite(aiCacheMax) ? Math.max(10, Math.min(500, aiCacheMax)) : 80;
 const AI_REQUEST_MAX_BYTES = 64 * 1024;
 const SET_LANGS = new Set(['sql', 'python', 'postgres', 'r']);
+const AI_LOCAL_HELP_MODES = csvSet(
+  process.env.AI_LOCAL_HELP_MODES ||
+    'hint,debug,concept,syntax,function,dialect,cleaning,geo,viz,maplibre'
+);
+const AI_REMOTE_HELP_MODES = csvSet(
+  process.env.AI_REMOTE_HELP_MODES ||
+    'opendata,pipeline,api,pdf,wiesbaden,genesis,interview'
+);
 const AI_HELP_CACHE = new Map();
+let OLLAMA_STATUS_CACHE = { ts: 0, available: false, models: [], error: '' };
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -208,6 +224,15 @@ function compactText(value, max = 1200) {
     .slice(0, max);
 }
 
+function csvSet(value) {
+  return new Set(
+    String(value || '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+  );
+}
+
 function aiCacheKey(body) {
   const problem = body.problem || {};
   const payload = [
@@ -329,7 +354,7 @@ function localDebugHint(text) {
 
 function shouldSkipLocal(body) {
   const q = String(body.question || '').toLowerCase();
-  return /nvidia|chacha|유료|api로|실제 ai|deep dive|딥다이브|심화 적용/.test(q);
+  return /nvidia|chacha\/nvidia|ollama|qwen|llama|router|라우터|모델|유료|api로|실제 ai|deep dive|딥다이브|심화 적용|cudf|rapids|gpu/.test(q);
 }
 
 function localAiHelp(body) {
@@ -718,6 +743,106 @@ function extractChatContent(data) {
   return '';
 }
 
+function lowerText(value) {
+  return String(value || '')
+    .normalize('NFKC')
+    .toLowerCase();
+}
+
+function problemSearchText(body) {
+  const problem = (body && body.problem) || {};
+  return lowerText(
+    [
+      body && body.mode,
+      body && body.question,
+      problem.lang,
+      problem.prompt,
+      problem.schemaNote,
+      problem.currentCode,
+      problem.recentOutput,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  );
+}
+
+function fetchWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
+async function getOllamaStatus(force = false) {
+  const now = Date.now();
+  if (!force && now - OLLAMA_STATUS_CACHE.ts < 15000) return OLLAMA_STATUS_CACHE;
+  try {
+    const res = await fetchWithTimeout(`${AI_OLLAMA_BASE_URL}/api/tags`, {}, 2500);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const models = Array.isArray(data.models)
+      ? data.models.map((m) => String(m.name || m.model || '')).filter(Boolean)
+      : [];
+    OLLAMA_STATUS_CACHE = { ts: now, available: true, models, error: '' };
+  } catch (e) {
+    OLLAMA_STATUS_CACHE = {
+      ts: now,
+      available: false,
+      models: [],
+      error: e && e.name === 'AbortError' ? 'timeout' : e.message || String(e),
+    };
+  }
+  return OLLAMA_STATUS_CACHE;
+}
+
+function firstInstalled(models, preferred) {
+  const list = Array.isArray(preferred) ? preferred : [preferred];
+  for (const name of list.filter(Boolean)) {
+    if (models.includes(name)) return name;
+  }
+  return '';
+}
+
+function pickOllamaModel(status, body, purpose) {
+  const models = status.models || [];
+  const text = problemSearchText(body);
+  const llama = firstInstalled(models, [
+    AI_LLAMA_MODEL,
+    ...models.filter((name) => /llama/i.test(name)),
+  ]);
+  const qwen = firstInstalled(models, [
+    AI_OLLAMA_MODEL,
+    ...models.filter((name) => /qwen/i.test(name)),
+  ]);
+  const strong = firstInstalled(models, [
+    AI_OLLAMA_STRONG_MODEL,
+    ...models.filter((name) => /7b|14b|32b/i.test(name)),
+  ]);
+
+  if (/llama|라마/i.test(text) && llama) return llama;
+  if ((purpose === 'generate-set' || /딥|deep|복잡|strong|강하게/i.test(text)) && strong) return strong;
+  return qwen || llama || strong || models[0] || AI_OLLAMA_MODEL;
+}
+
+function explicitRemoteRequested(body, purpose) {
+  if (purpose === 'generate-set') return true;
+  return /nvidia|nim|원격|유료|api로|실제 ai|deep dive|딥다이브|심화 적용|깊게/i.test(problemSearchText(body));
+}
+
+function explicitLocalRequested(body) {
+  return /무료|로컬|local|ollama|qwen|llama|라마/i.test(problemSearchText(body));
+}
+
+function remoteFirstFor(body, purpose) {
+  const mode = (body && body.mode) || 'hint';
+  if (AI_ROUTER === 'remote') return true;
+  if (AI_ROUTER === 'ollama' || AI_ROUTER === 'local') return false;
+  if (explicitLocalRequested(body)) return false;
+  if (explicitRemoteRequested(body, purpose)) return true;
+  if (AI_REMOTE_HELP_MODES.has(mode)) return true;
+  if (AI_LOCAL_HELP_MODES.has(mode)) return false;
+  return false;
+}
+
 async function callAi(messages, maxTokens, temperature) {
   const apiKey = getAiApiKey();
   if (!apiKey) {
@@ -761,10 +886,113 @@ async function callAi(messages, maxTokens, temperature) {
   return extractChatContent(data).trim();
 }
 
+async function callOllamaAi(messages, maxTokens, temperature, model) {
+  const res = await fetchWithTimeout(
+    `${AI_OLLAMA_BASE_URL}/api/chat`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: false,
+        options: {
+          temperature,
+          num_predict: maxTokens,
+        },
+      }),
+    },
+    AI_OLLAMA_TIMEOUT_MS
+  );
+  const raw = await res.text();
+  let data = {};
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    data = { raw };
+  }
+  if (!res.ok) {
+    const err = new Error((data.error && String(data.error)) || raw || `Ollama API 오류: ${res.status}`);
+    err.statusCode = res.status >= 500 ? 502 : res.status;
+    throw err;
+  }
+  const content =
+    (data.message && typeof data.message.content === 'string' && data.message.content) ||
+    (typeof data.response === 'string' && data.response) ||
+    '';
+  return content.trim();
+}
+
+async function aiRouteCandidates(body, purpose) {
+  const remoteEnabled = !!getAiApiKey();
+  const ollama = await getOllamaStatus();
+  const ollamaModel = ollama.available ? pickOllamaModel(ollama, body, purpose) : '';
+  const remoteRoute = remoteEnabled
+    ? {
+        kind: 'remote',
+        provider: AI_PROVIDER,
+        providerLabel: AI_PROVIDER_LABEL,
+        model: AI_MODEL,
+      }
+    : null;
+  const ollamaRoute =
+    ollama.available && ollamaModel
+      ? {
+          kind: 'ollama',
+          provider: 'ollama',
+          providerLabel: 'Ollama local',
+          model: ollamaModel,
+        }
+      : null;
+  const remoteFirst = remoteFirstFor(body, purpose);
+  const ordered = remoteFirst ? [remoteRoute, ollamaRoute] : [ollamaRoute, remoteRoute];
+  return ordered.filter(Boolean);
+}
+
+async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
+  const body = context.body || {};
+  const purpose = context.purpose || 'help';
+  const candidates = await aiRouteCandidates(body, purpose);
+  const errors = [];
+
+  if (!candidates.length) {
+    const err = new Error('사용 가능한 AI route가 없습니다. Ollama를 실행하거나 .env에 원격 API 키를 설정하세요.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  for (const route of candidates) {
+    try {
+      const answer =
+        route.kind === 'ollama'
+          ? await callOllamaAi(messages, maxTokens, temperature, route.model)
+          : await callAi(messages, maxTokens, temperature);
+      return {
+        ...route,
+        route: route.kind,
+        answer,
+        attempted: candidates.map((item) => `${item.kind}:${item.model}`),
+      };
+    } catch (e) {
+      errors.push(`${route.kind}:${route.model}: ${e.message || String(e)}`);
+    }
+  }
+
+  const err = new Error(`모든 AI route가 실패했습니다. ${errors.join(' | ')}`);
+  err.statusCode = 502;
+  throw err;
+}
+
 async function serveAiStatus(res) {
   const upstreamEnabled = !!getAiApiKey();
+  const ollama = await getOllamaStatus();
   const knowledge = loadKnowledge(ROOT);
   const nvidiaSkills = AI_NVIDIA_SKILLS ? summarizeSkills(discoverNvidiaSkills(ROOT)) : null;
+  const routerModel = [
+    `router:${AI_ROUTER}`,
+    ollama.available ? `ollama:${pickOllamaModel(ollama, { question: '' }, 'help')}` : 'ollama:off',
+    upstreamEnabled ? `remote:${AI_MODEL}` : 'remote:off',
+  ].join(' · ');
   sendJson(res, 200, {
     provider: AI_PROVIDER,
     providerLabel: AI_PROVIDER_LABEL,
@@ -780,9 +1008,30 @@ async function serveAiStatus(res) {
     nvidiaSkills,
     aiLogEnabled: AI_LOG_ENABLED,
     localHintCount: Object.keys(knowledge.localHints || {}).length,
+    router: {
+      mode: AI_ROUTER,
+      localHelpModes: Array.from(AI_LOCAL_HELP_MODES),
+      remoteHelpModes: Array.from(AI_REMOTE_HELP_MODES),
+      ollama: {
+        available: ollama.available,
+        baseUrl: AI_OLLAMA_BASE_URL,
+        models: ollama.models,
+        defaultModel: AI_OLLAMA_MODEL,
+        strongModel: AI_OLLAMA_STRONG_MODEL,
+        llamaModel: AI_LLAMA_MODEL,
+        error: ollama.error,
+      },
+      remote: {
+        enabled: upstreamEnabled,
+        provider: AI_PROVIDER,
+        providerLabel: AI_PROVIDER_LABEL,
+        model: AI_MODEL,
+        baseUrl: AI_BASE_URL,
+      },
+    },
     upstreamEnabled,
-    enabled: upstreamEnabled || AI_LOCAL_FALLBACK,
-    model: upstreamEnabled ? AI_MODEL : 'local-free-hints',
+    enabled: upstreamEnabled || AI_LOCAL_FALLBACK || ollama.available,
+    model: routerModel,
     baseUrl: AI_BASE_URL,
   });
 }
@@ -837,11 +1086,17 @@ async function serveAiHelp(req, res) {
   ];
 
   try {
-    const answer = await callAi(messages, AI_MAX_TOKENS, 0.25);
+    const routed = await callRoutedAi(messages, AI_MAX_TOKENS, 0.25, {
+      body,
+      purpose: 'help',
+    });
     const payload = {
-      provider: AI_PROVIDER,
-      model: AI_MODEL,
-      answer: answer || '응답 본문이 비어 있습니다.',
+      provider: routed.provider,
+      providerLabel: routed.providerLabel,
+      model: routed.model,
+      route: routed.route,
+      attemptedRoutes: routed.attempted,
+      answer: routed.answer || '응답 본문이 비어 있습니다.',
     };
     appendAiAnswerLog(body, payload);
     cacheSet(key, payload);
@@ -889,13 +1144,19 @@ async function serveGenerateSet(req, res) {
   ];
 
   try {
-    const answer = await callAi(messages, AI_GENERATE_MAX_TOKENS, 0.2);
-    const set = parseJsonFromText(answer);
+    const routed = await callRoutedAi(messages, AI_GENERATE_MAX_TOKENS, 0.2, {
+      body: { ...body, mode: 'generate-set' },
+      purpose: 'generate-set',
+    });
+    const set = parseJsonFromText(routed.answer);
     validateGeneratedSet(set, lang);
     const entry = saveGeneratedSet(set, lang);
     sendJson(res, 200, {
-      provider: AI_PROVIDER,
-      model: AI_MODEL,
+      provider: routed.provider,
+      providerLabel: routed.providerLabel,
+      model: routed.model,
+      route: routed.route,
+      attemptedRoutes: routed.attempted,
       set: entry,
     });
   } catch (e) {

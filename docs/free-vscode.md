@@ -9,6 +9,8 @@
 → 긴 파일 전체는 보내지 않기
 ```
 
+트레이너 서버 안의 Ollama/NVIDIA 자동 분배는 [chacha-ai-router.md](chacha-ai-router.md)를 본다.
+
 ## 1. VS Code에서 쓰는 기본 흐름
 
 1. VS Code 확장 추천을 확인한다.
