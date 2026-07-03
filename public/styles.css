@@ -351,6 +351,24 @@ button.btn.primary { background: var(--accent); border-color: var(--accent); col
 button.btn.ghost { background: transparent; }
 button.btn:disabled { opacity: 0.5; cursor: progress; }
 
+.new-set-progress { margin-top: 8px; }
+.new-set-progress-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+.new-set-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--progress), #74d8a8);
+  transition: width 0.32s ease;
+}
+
 .output { margin-top: 6px; }
 .result-banner {
   border-radius: 8px; padding: 10px 13px; margin-bottom: 10px;

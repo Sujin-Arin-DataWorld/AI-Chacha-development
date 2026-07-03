@@ -60,7 +60,7 @@ const AI_REQUEST_MAX_BYTES = 64 * 1024;
 const SET_LANGS = new Set(['sql', 'python', 'postgres', 'r']);
 const AI_LOCAL_HELP_MODES = csvSet(
   process.env.AI_LOCAL_HELP_MODES ||
-    'hint,debug,concept,syntax,function,dialect,cleaning,geo,viz,maplibre'
+    'debug'
 );
 const AI_REMOTE_HELP_MODES = csvSet(
   process.env.AI_REMOTE_HELP_MODES ||
@@ -69,6 +69,7 @@ const AI_REMOTE_HELP_MODES = csvSet(
 const AI_HELP_CACHE = new Map();
 let OLLAMA_STATUS_CACHE = { ts: 0, available: false, models: [], error: '' };
 let ROUTER_LEARNING_CACHE = { ts: 0, data: {} };
+const GENERATE_SET_SSE_STREAMS = new Map();
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -396,6 +397,8 @@ function localAiHelp(body) {
   if (!AI_LOCAL_FALLBACK || shouldSkipLocal(body)) return null;
   const problem = body.problem || {};
   const mode = body.mode || 'hint';
+  if (mode === 'hint') return null;
+  if (mode !== 'debug' && !AI_LOCAL_HELP_MODES.has(mode)) return null;
   const text = [
     body.question,
     problem.prompt,
@@ -731,6 +734,32 @@ function parseJsonFromText(text) {
   const end = raw.lastIndexOf('}');
   if (start >= 0 && end > start) return JSON.parse(raw.slice(start, end + 1));
   throw new Error(`${AI_PROVIDER_LABEL} 응답에서 JSON 객체를 찾지 못했습니다.`);
+}
+
+function normalizeGeneratedSetLevel(value) {
+  const text = String(value || '').normalize('NFKC').trim();
+  if (!text) return '';
+  if (text === '기초' || text === '심화' || text === '현업') return text;
+  const lower = text.toLowerCase();
+  if (/^(basic|beginner|easy|fundamental|introductory|entry)$/i.test(lower)) return '기초';
+  if (/^(intermediate|mid|medium|challenging|hard|deeper|advanced|improve)$/i.test(lower)) return '심화';
+  if (/^(professional|real world|expert|enterprise|practical|business|industry)$/i.test(lower)) return '현업';
+  if (/기초|초급|기본/.test(text)) return '기초';
+  if (/심화|중급|고급|어려운/.test(text)) return '심화';
+  if (/현업|실무|업무/.test(text)) return '현업';
+  return '';
+}
+
+function normalizeGeneratedSet(set) {
+  if (!set || typeof set !== 'object' || !Array.isArray(set.problems)) return;
+  set.problems.forEach((p) => {
+    if (p && typeof p === 'object' && p.level != null) {
+      const normalized = normalizeGeneratedSetLevel(p.level);
+      if (normalized) {
+        p.level = normalized;
+      }
+    }
+  });
 }
 
 function slugify(value, fallback) {
@@ -1151,6 +1180,7 @@ async function aiRouteCandidates(body, purpose) {
 async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
   const body = context.body || {};
   const purpose = context.purpose || 'help';
+  const onProgress = typeof context.onProgress === 'function' ? context.onProgress : null;
   const candidates = await aiRouteCandidates(body, purpose);
   const errors = [];
 
@@ -1160,8 +1190,22 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
     throw err;
   }
 
-  for (const route of candidates) {
+  for (let index = 0; index < candidates.length; index += 1) {
+    const route = candidates[index];
     const started = Date.now();
+    if (onProgress) {
+      onProgress({
+        stage: 'route_attempt',
+        route: route.kind,
+        provider: route.provider,
+        providerLabel: route.providerLabel,
+        model: route.model,
+        attempt: index + 1,
+        total: candidates.length,
+        percent: Math.min(10 + Math.round((index / candidates.length) * 50), 60),
+        message: `${route.providerLabel} 호출 중...`,
+      });
+    }
     try {
       const routedMessages =
         route.kind === 'remote'
@@ -1179,6 +1223,17 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
         fallback: route !== candidates[0],
         attemptedRoutes: candidates.map((item) => `${item.kind}:${item.model}`),
       });
+      if (onProgress) {
+        onProgress({
+          stage: 'route_success',
+          route: route.kind,
+          provider: route.provider,
+          providerLabel: route.providerLabel,
+          model: route.model,
+          percent: 80,
+          message: `${route.providerLabel} 응답 수신 완료`,
+        });
+      }
       return {
         ...route,
         route: route.kind,
@@ -1196,6 +1251,17 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
         attemptedRoutes: candidates.map((item) => `${item.kind}:${item.model}`),
         error: e.message || String(e),
       });
+      if (onProgress) {
+        onProgress({
+          stage: 'route_failed',
+          route: route.kind,
+          provider: route.provider,
+          providerLabel: route.providerLabel,
+          model: route.model,
+          percent: Math.min(80, 15 + Math.round(((index + 1) / candidates.length) * 40)),
+          message: `${route.providerLabel} 오류: ${e.message || String(e)}`,
+        });
+      }
       errors.push(`${route.kind}:${route.model}: ${e.message || String(e)}`);
     }
   }
@@ -1203,6 +1269,28 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
   const err = new Error(`모든 AI route가 실패했습니다. ${errors.join(' | ')}`);
   err.statusCode = 502;
   throw err;
+}
+
+async function sendGenerateSetEvent(streamId, eventType, payload) {
+  const stream = GENERATE_SET_SSE_STREAMS.get(streamId);
+  if (!stream || !stream.res || stream.req.destroyed) return;
+  try {
+    stream.res.write(`event: ${eventType}\n`);
+    stream.res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  } catch (e) {
+    // ignore write errors from closed clients
+  }
+}
+
+function closeGenerateSetEventStream(streamId) {
+  const stream = GENERATE_SET_SSE_STREAMS.get(streamId);
+  if (!stream) return;
+  try {
+    stream.res.end();
+  } catch (e) {
+    /* ignore */
+  }
+  GENERATE_SET_SSE_STREAMS.delete(streamId);
 }
 
 async function serveAiStatus(res) {
@@ -1440,14 +1528,28 @@ async function serveGenerateSet(req, res) {
     { role: 'user', content: buildProblemSetPrompt({ ...body, lang }) },
   ];
 
+  const streamId = String(body.streamId || '').trim();
+  const reportProgress = streamId
+    ? (payload) => sendGenerateSetEvent(streamId, 'progress', payload)
+    : null;
+
+  if (reportProgress) {
+    reportProgress({ stage: 'started', percent: 5, message: '문제 생성 요청을 접수했습니다.' });
+  }
+
   try {
     const routed = await callRoutedAi(messages, AI_GENERATE_MAX_TOKENS, 0.2, {
       body: { ...body, mode: 'generate-set' },
       purpose: 'generate-set',
+      onProgress: reportProgress,
     });
     const set = parseJsonFromText(routed.answer);
+    normalizeGeneratedSet(set);
     validateGeneratedSet(set, lang);
     const entry = saveGeneratedSet(set, lang);
+    if (reportProgress) {
+      reportProgress({ stage: 'done', percent: 100, message: '문제 생성이 완료되었습니다.' });
+    }
     sendJson(res, 200, {
       provider: routed.provider,
       providerLabel: routed.providerLabel,
@@ -1458,8 +1560,49 @@ async function serveGenerateSet(req, res) {
       set: entry,
     });
   } catch (e) {
+    if (reportProgress) {
+      reportProgress({ stage: 'failure', percent: 100, message: e.message || '문제세트 생성 실패' });
+    }
     sendJson(res, e.statusCode || 422, { error: e.message || '문제세트 생성 실패' });
+  } finally {
+    if (streamId) closeGenerateSetEventStream(streamId);
   }
+}
+
+function serveGenerateSetEvents(req, res) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'GET' });
+    res.end(JSON.stringify({ error: 'GET 전용 엔드포인트입니다.' }));
+    return;
+  }
+
+  const url = new URL(req.url, 'http://localhost');
+  const streamId = String(url.searchParams.get('id') || '').trim();
+  if (!streamId) {
+    res.writeHead(400, { 'Content-Type': TYPES['.json'] });
+    res.end(JSON.stringify({ error: 'stream id가 필요합니다.' }));
+    return;
+  }
+
+  if (GENERATE_SET_SSE_STREAMS.has(streamId)) {
+    closeGenerateSetEventStream(streamId);
+  }
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'Access-Control-Allow-Origin': '*',
+  });
+  res.write('retry: 10000\n\n');
+  res.write(': connected\n\n');
+
+  const stream = { res, req };
+  GENERATE_SET_SSE_STREAMS.set(streamId, stream);
+
+  req.on('close', () => {
+    closeGenerateSetEventStream(streamId);
+  });
 }
 
 function serveStatic(res, pathname) {
@@ -1507,6 +1650,10 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/help') {
     serveAiHelp(req, res);
+    return;
+  }
+  if (p === '/api/ai/generate-set-events') {
+    serveGenerateSetEvents(req, res);
     return;
   }
   if (p === '/api/ai/generate-set') {

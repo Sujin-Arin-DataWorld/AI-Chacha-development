@@ -26,6 +26,9 @@
     aiBusy: false,
     aiAskCounts: {},
     setGenBusy: false,
+    setGenProgress: 0,
+    setGenProgressInterval: null,
+    generateSetSource: null,
   };
 
   // ---- 유틸 ----
@@ -311,6 +314,11 @@
           <button class="btn primary" id="btn-generate-set">Chacha로 생성</button>
           <button class="btn ghost" id="btn-generate-cancel">취소</button>
         </div>
+        <div class="new-set-progress">
+          <div class="new-set-progress-track" id="new-set-progress-track">
+            <div class="new-set-progress-fill" id="new-set-progress-fill"></div>
+          </div>
+        </div>
         <div class="output" id="new-set-output"></div>
       </div>`;
 
@@ -326,6 +334,81 @@
       const btn = $(id);
       if (btn) btn.disabled = on;
     });
+    if (on) {
+      startGenerateProgress();
+    } else {
+      completeGenerateProgress();
+    }
+  }
+
+  function setGenerateProgress(percent) {
+    state.setGenProgress = percent;
+    const fill = $('new-set-progress-fill');
+    const track = $('new-set-progress-track');
+    if (fill) fill.style.width = `${percent}%`;
+    if (track) track.style.opacity = percent > 0 ? '1' : '0';
+  }
+
+  function startGenerateProgress() {
+    stopGenerateProgress();
+    setGenerateProgress(4);
+    state.setGenProgressInterval = setInterval(() => {
+      if (!state.setGenBusy) return;
+      const current = state.setGenProgress;
+      if (current >= 92) return;
+      const step = current < 45 ? 6 : current < 75 ? 3 : 1.5;
+      setGenerateProgress(Math.min(92, current + step));
+    }, 450);
+  }
+
+  function stopGenerateProgress() {
+    if (state.setGenProgressInterval) {
+      clearInterval(state.setGenProgressInterval);
+      state.setGenProgressInterval = null;
+    }
+  }
+
+  function completeGenerateProgress() {
+    stopGenerateProgress();
+    setGenerateProgress(100);
+    setTimeout(() => {
+      if (!state.setGenBusy) setGenerateProgress(0);
+    }, 400);
+  }
+
+  function openGenerateSetStream(streamId) {
+    closeGenerateSetStream();
+    const url = `/api/ai/generate-set-events?id=${encodeURIComponent(streamId)}`;
+    const source = new EventSource(url);
+    state.generateSetSource = source;
+
+    source.addEventListener('progress', (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (payload && typeof payload.percent === 'number') {
+          setGenerateProgress(Math.min(100, Math.max(0, payload.percent)));
+        }
+        if (payload && payload.message) {
+          const out = $('new-set-output');
+          if (out) out.innerHTML = banner('info', escapeHtml(payload.message));
+        }
+      } catch (e) {
+        // ignore invalid JSON event payload
+      }
+    });
+
+    source.addEventListener('error', () => {
+      if (source.readyState === EventSource.CLOSED) {
+        closeGenerateSetStream();
+      }
+    });
+  }
+
+  function closeGenerateSetStream() {
+    if (state.generateSetSource) {
+      state.generateSetSource.close();
+      state.generateSetSource = null;
+    }
   }
 
   async function generateSetWithNvidia() {
@@ -339,13 +422,15 @@
       return;
     }
 
+    const streamId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    openGenerateSetStream(streamId);
     setGenerateBusy(true);
-    out.innerHTML = banner('info', 'Chacha가 문제세트를 생성 중입니다. 보통 30초에서 2분 정도 걸릴 수 있습니다.');
+    out.innerHTML = banner('info', 'Chacha가 문제세트를 생성 중입니다. 아래 진행바로 상태를 확인하세요.');
     try {
       const r = await fetch('/api/ai/generate-set', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lang, count, topic }),
+        body: JSON.stringify({ lang, count, topic, streamId }),
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || '문제세트 생성 실패');
@@ -357,6 +442,7 @@
       out.innerHTML = banner('err', '생성 실패') + `<pre class="errbox">${escapeHtml(e.message || e)}</pre>`;
     } finally {
       setGenerateBusy(false);
+      closeGenerateSetStream();
     }
   }
 
