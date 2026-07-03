@@ -1,6 +1,12 @@
 {
   "group by": {
-    "aliases": ["groupby", "aggregation", "집계", "그룹화", "gruppierung"],
+    "aliases": [
+      "groupby",
+      "aggregation",
+      "집계",
+      "그룹화",
+      "gruppierung"
+    ],
     "concept": "aggregation / 집계",
     "ko": "GROUP BY는 여러 행을 그룹 기준으로 묶고, 각 그룹을 한 행으로 줄이는 SQL 집계 방식이에요.",
     "example": "예를 들어 도시별 평균 기온을 구하면 도시마다 한 줄씩 결과가 나와요.",
@@ -8,7 +14,14 @@
     "de": "DE: GROUP BY fasst Zeilen zu Gruppen zusammen."
   },
   "rank": {
-    "aliases": ["dense_rank", "row_number", "window ranking", "순위", "rangfolge", "fensterfunktion"],
+    "aliases": [
+      "dense_rank",
+      "row_number",
+      "window ranking",
+      "순위",
+      "rangfolge",
+      "fensterfunktion"
+    ],
     "concept": "window ranking / 윈도우 순위",
     "ko": "RANK는 순위를 매기되, 동점 다음 순위를 건너뛰는 윈도우 함수예요. DENSE_RANK는 동점 다음 순위를 건너뛰지 않아요.",
     "example": "점수가 100, 90, 90, 80이면 RANK는 1, 2, 2, 4이고 DENSE_RANK는 1, 2, 2, 3이에요.",
@@ -16,7 +29,14 @@
     "de": "DE: Rangfunktion (순위 함수), Fensterfunktion (윈도우 함수) · Satz: RANK kann nach Gleichständen Zahlen überspringen."
   },
   "join": {
-    "aliases": ["merge", "verknüpfung", "verknuepfung", "결합", "외래키", "foreign key"],
+    "aliases": [
+      "merge",
+      "verknüpfung",
+      "verknuepfung",
+      "결합",
+      "외래키",
+      "foreign key"
+    ],
     "concept": "table join / 테이블 결합",
     "ko": "JOIN은 두 테이블을 공통 키로 연결해서 한 결과표로 보는 방식이에요. 먼저 한쪽 행이 다른 쪽에서 몇 행과 만날 수 있는지 확인해야 해요.",
     "example": "예를 들어 주문표의 customer_id를 고객표의 id와 연결하면 주문 행에 고객 이름을 붙일 수 있어요.",
@@ -24,7 +44,16 @@
     "de": "DE: Tabellenverknüpfung (테이블 결합), Schlüssel (키) · Satz: Ich verknüpfe Tabellen über stabile Schlüssel."
   },
   "api ingest": {
-    "aliases": ["api", "pagination", "retry", "backoff", "rate limit", "last_sync", "수집", "ingest"],
+    "aliases": [
+      "api",
+      "pagination",
+      "retry",
+      "backoff",
+      "rate limit",
+      "last_sync",
+      "수집",
+      "ingest"
+    ],
     "concept": "API ingest / API 수집",
     "ko": "API 수집은 한 번 받아오는 것보다 반복 실행 가능성이 중요해요. 페이지네이션, 재시도, 타임아웃, 중복 제거, 마지막 동기화 시점을 나눠서 봐야 해요.",
     "example": "예를 들어 매일 통계 API를 가져올 때 이미 저장한 날짜는 다시 넣지 않고 실패한 요청만 짧게 기다렸다 재시도해요.",
@@ -32,7 +61,15 @@
     "de": "DE: Schnittstelle (API), Wiederholbarkeit (재현 가능성) · Satz: Ich sammle Daten reproduzierbar über eine Schnittstelle."
   },
   "dcat": {
-    "aliases": ["metadata", "metadaten", "license", "lizenz", "downloadurl", "accessurl", "opendata"],
+    "aliases": [
+      "metadata",
+      "metadaten",
+      "license",
+      "lizenz",
+      "downloadurl",
+      "accessurl",
+      "opendata"
+    ],
     "concept": "DCAT metadata / 오픈데이터 메타데이터",
     "ko": "오픈데이터는 값 자체뿐 아니라 제목, 발행기관, 갱신일, 라이선스, 배포 URL이 있어야 재사용 가능해요.",
     "example": "예를 들어 CSV를 공개할 때도 publisher, modified, license, downloadURL이 있어야 포털에서 찾고 신뢰할 수 있어요.",
@@ -40,11 +77,33 @@
     "de": "DE: Metadaten (메타데이터), Lizenz (라이선스) · Satz: Ich dokumentiere Quelle, Stand und Lizenz."
   },
   "geodata": {
-    "aliases": ["geojson", "postgis", "crs", "srid", "epsg", "좌표", "geodaten", "maplibre"],
+    "aliases": [
+      "geojson",
+      "postgis",
+      "crs",
+      "srid",
+      "epsg",
+      "좌표",
+      "geodaten",
+      "maplibre"
+    ],
     "concept": "geodata / 공간데이터",
     "ko": "공간데이터에서는 좌표계와 단위가 먼저예요. 위경도(EPSG:4326)는 각도이고, 거리와 면적 계산은 보통 미터 기반 좌표계로 변환해야 안전해요.",
     "example": "예를 들어 두 지점 사이 거리를 재려면 위경도 숫자를 그냥 빼지 말고 적절한 CRS나 geography 계산을 써요.",
     "next_question": "네 문제에서 현재 좌표계와 계산하려는 단위는 무엇인가요?",
     "de": "DE: Koordinatenreferenzsystem (좌표계), Raumbezug (공간 참조) · Satz: Ich prüfe das CRS vor der Distanzberechnung."
+  },
+  "having": {
+    "aliases": [
+      "where vs having",
+      "having clause",
+      "집계 후 필터",
+      "aggregation filter"
+    ],
+    "concept": "aggregation filter / 집계 후 필터",
+    "ko": "HAVING은 GROUP BY로 집계한 결과를 다시 필터링할 때 쓰는 절이에요. WHERE는 집계 전 원본 행을 거르고, HAVING은 집계 후 그룹을 거릅니다.",
+    "example": "예를 들어 도시별 평균 기온을 구한 뒤 평균이 특정 기준 이상인 도시만 남길 때 HAVING을 써요.",
+    "next_question": "네 문제에서는 원본 행을 먼저 거를까요, 아니면 집계된 그룹 결과를 거를까요?",
+    "de": "DE: HAVING filtert aggregierte Gruppen."
   }
 }

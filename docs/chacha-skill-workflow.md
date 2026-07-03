@@ -25,6 +25,8 @@ npm run chacha:rag-eval
 npm run chacha:promote -- eval/local_hint_candidates.json
 ```
 
+`eval/local_hint_candidates.json`은 바로 실행해볼 수 있는 starter 후보 파일이다. 실제 운영에서는 이 파일에 점수 9점 이상 후보를 추가한 뒤 같은 명령으로 `knowledge/local_hints.json`에 승격한다.
+
 ## Skill별 역할
 
 | Skill | 지금 역할 | Chacha 연결 |
