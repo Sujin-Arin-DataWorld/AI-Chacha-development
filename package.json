@@ -15,6 +15,8 @@
     "chacha:retrieve": "node scripts/retrieve-context.js",
     "chacha:rag-eval": "node scripts/chacha-rag-eval.js",
     "chacha:promote": "node scripts/promote-hint.js",
+    "skills:doctor": "node scripts/nvidia-skills-runtime.js doctor",
+    "skills:route": "node scripts/nvidia-skills-runtime.js route",
     "free:check": "node scripts/free-first-check.js"
   },
   "engines": {

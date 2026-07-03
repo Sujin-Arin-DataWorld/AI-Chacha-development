@@ -5,6 +5,11 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadKnowledge, renderLocalHint, retrieveContext } = require('./scripts/lib/chacha-knowledge');
+const {
+  buildNvidiaSkillPromptContext,
+  discoverNvidiaSkills,
+  summarizeSkills,
+} = require('./scripts/lib/nvidia-skills-runtime');
 
 const ROOT = __dirname;
 loadEnvFile(path.join(ROOT, '.env'));
@@ -30,6 +35,7 @@ const AI_FREE_FIRST = String(process.env.AI_FREE_FIRST || '1') !== '0';
 const AI_LOCAL_FALLBACK = String(process.env.AI_LOCAL_FALLBACK || '1') !== '0';
 const AI_CACHE_ENABLED = String(process.env.AI_CACHE || 'on').toLowerCase() !== 'off';
 const AI_RETRIEVAL_CONTEXT = String(process.env.AI_RETRIEVAL_CONTEXT || '1') !== '0';
+const AI_NVIDIA_SKILLS = String(process.env.AI_NVIDIA_SKILLS || '1') !== '0';
 const AI_LOG_ENABLED = String(process.env.AI_LOG || 'on').toLowerCase() !== 'off';
 const aiCacheMax = Number(process.env.AI_CACHE_MAX || 80);
 const AI_CACHE_MAX = Number.isFinite(aiCacheMax) ? Math.max(10, Math.min(500, aiCacheMax)) : 80;
@@ -449,6 +455,7 @@ function buildAiPrompt(body) {
     : 'hint';
   const attemptCount = Math.max(1, Number(body.attemptCount || 1));
   const retrievedContext = AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 5 }) : [];
+  const nvidiaSkillContext = AI_NVIDIA_SKILLS ? buildNvidiaSkillPromptContext(ROOT, body) : '';
   return [
     `요청 유형: ${mode}`,
     `요청 지침: ${AI_MODE_INSTRUCTIONS[mode]}`,
@@ -466,6 +473,7 @@ function buildAiPrompt(body) {
           '',
         ].join('\n')
       : '',
+    nvidiaSkillContext ? `[NVIDIA Skill Context]\n${clip(nvidiaSkillContext, 1800)}\n` : '',
     '[문제 맥락]',
     `세트: ${clip(problem.setTitle, 180)}`,
     `언어: ${clip(problem.lang, 40)}`,
@@ -756,6 +764,7 @@ async function callAi(messages, maxTokens, temperature) {
 async function serveAiStatus(res) {
   const upstreamEnabled = !!getAiApiKey();
   const knowledge = loadKnowledge(ROOT);
+  const nvidiaSkills = AI_NVIDIA_SKILLS ? summarizeSkills(discoverNvidiaSkills(ROOT)) : null;
   sendJson(res, 200, {
     provider: AI_PROVIDER,
     providerLabel: AI_PROVIDER_LABEL,
@@ -767,12 +776,23 @@ async function serveAiStatus(res) {
     cacheEnabled: AI_CACHE_ENABLED,
     cacheSize: AI_HELP_CACHE.size,
     retrievalContext: AI_RETRIEVAL_CONTEXT,
+    nvidiaSkillsEnabled: AI_NVIDIA_SKILLS,
+    nvidiaSkills,
     aiLogEnabled: AI_LOG_ENABLED,
     localHintCount: Object.keys(knowledge.localHints || {}).length,
     upstreamEnabled,
     enabled: upstreamEnabled || AI_LOCAL_FALLBACK,
     model: upstreamEnabled ? AI_MODEL : 'local-free-hints',
     baseUrl: AI_BASE_URL,
+  });
+}
+
+function serveAiSkills(res) {
+  const skills = AI_NVIDIA_SKILLS ? discoverNvidiaSkills(ROOT) : [];
+  sendJson(res, 200, {
+    enabled: AI_NVIDIA_SKILLS,
+    summary: summarizeSkills(skills),
+    skills,
   });
 }
 
@@ -914,6 +934,9 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/status') {
     return serveAiStatus(res);
+  }
+  if (p === '/api/ai/skills') {
+    return serveAiSkills(res);
   }
   if (p === '/api/ai/help') {
     serveAiHelp(req, res);
