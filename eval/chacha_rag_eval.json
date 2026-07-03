@@ -1,0 +1,32 @@
+[
+  {
+    "id": "eval_rank_001",
+    "question": "RANK랑 DENSE_RANK 차이가 뭐야?",
+    "expected_concept": "window ranking",
+    "must_include": ["동점", "건너"],
+    "must_not_include": ["SELECT", "FROM", "정답은"],
+    "expected_de_prefix": "DE:",
+    "max_words": 180,
+    "min_score": 8
+  },
+  {
+    "id": "eval_groupby_001",
+    "question": "GROUP BY랑 window function 차이가 뭐야?",
+    "expected_concept": "aggregation vs window function",
+    "must_include": ["그룹", "한 행"],
+    "must_not_include": ["최종 쿼리", "answer", "정답은"],
+    "expected_de_prefix": "DE:",
+    "max_words": 200,
+    "min_score": 8
+  },
+  {
+    "id": "eval_geodata_001",
+    "question": "EPSG:4326으로 면적 계산해도 돼?",
+    "expected_concept": "coordinate reference system",
+    "must_include": ["좌표계", "미터"],
+    "must_not_include": ["정답 코드", "SELECT"],
+    "expected_de_prefix": "DE:",
+    "max_words": 200,
+    "min_score": 8
+  }
+]

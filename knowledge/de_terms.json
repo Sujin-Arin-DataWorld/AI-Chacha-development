@@ -1,0 +1,21 @@
+{
+  "aggregation": "die Aggregation",
+  "query": "die Abfrage",
+  "window function": "die Fensterfunktion",
+  "ranking": "die Rangfolge",
+  "join": "die Tabellenverknüpfung",
+  "key": "der Schlüssel",
+  "filter": "der Filter",
+  "validation": "die Validierung",
+  "pipeline": "die Datenpipeline",
+  "metadata": "die Metadaten",
+  "license": "die Lizenz",
+  "data quality": "die Datenqualität",
+  "source": "die Datenquelle",
+  "lineage": "die Datenherkunft",
+  "privacy": "der Datenschutz",
+  "statistical confidentiality": "die statistische Geheimhaltung",
+  "geodata": "die Geodaten",
+  "coordinate reference system": "das Koordinatenreferenzsystem",
+  "map layer": "der Kartenlayer"
+}

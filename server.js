@@ -4,6 +4,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { loadKnowledge, renderLocalHint, retrieveContext } = require('./scripts/lib/chacha-knowledge');
 
 const ROOT = __dirname;
 loadEnvFile(path.join(ROOT, '.env'));
@@ -11,6 +12,7 @@ loadEnvFile(path.join(ROOT, '.env'));
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(ROOT, 'public');
 const PROBLEMS = path.join(ROOT, 'problems');
+const EVAL_DIR = path.join(ROOT, 'eval');
 const AI_COACH_NAME = process.env.AI_COACH_NAME || 'Chacha';
 const AI_PROVIDER = process.env.AI_PROVIDER || 'nvidia';
 const AI_PROVIDER_LABEL = process.env.AI_PROVIDER_LABEL || (AI_PROVIDER === 'nvidia' ? 'NVIDIA NIM' : 'OpenAI-compatible');
@@ -27,6 +29,8 @@ const AI_DE_ASSIST = String(process.env.AI_DE_ASSIST || 'compact').toLowerCase()
 const AI_FREE_FIRST = String(process.env.AI_FREE_FIRST || '1') !== '0';
 const AI_LOCAL_FALLBACK = String(process.env.AI_LOCAL_FALLBACK || '1') !== '0';
 const AI_CACHE_ENABLED = String(process.env.AI_CACHE || 'on').toLowerCase() !== 'off';
+const AI_RETRIEVAL_CONTEXT = String(process.env.AI_RETRIEVAL_CONTEXT || '1') !== '0';
+const AI_LOG_ENABLED = String(process.env.AI_LOG || 'on').toLowerCase() !== 'off';
 const aiCacheMax = Number(process.env.AI_CACHE_MAX || 80);
 const AI_CACHE_MAX = Number.isFinite(aiCacheMax) ? Math.max(10, Math.min(500, aiCacheMax)) : 80;
 const AI_REQUEST_MAX_BYTES = 64 * 1024;
@@ -337,6 +341,9 @@ function localAiHelp(body) {
     .join('\n');
 
   const debugTips = mode === 'debug' ? localDebugHint(text) : [];
+  const knowledge = renderLocalHint(ROOT, body, { deAssist: AI_DE_ASSIST, debugTips });
+  if (knowledge && (AI_FREE_FIRST || mode === 'debug')) return knowledge;
+
   const hit = LOCAL_COACH_HINTS.find((item) => item.re.test(text));
   if (!debugTips.length && !hit) return null;
   if (!AI_FREE_FIRST && mode !== 'debug') return null;
@@ -441,6 +448,7 @@ function buildAiPrompt(body) {
     ? body.mode
     : 'hint';
   const attemptCount = Math.max(1, Number(body.attemptCount || 1));
+  const retrievedContext = AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 5 }) : [];
   return [
     `요청 유형: ${mode}`,
     `요청 지침: ${AI_MODE_INSTRUCTIONS[mode]}`,
@@ -450,6 +458,14 @@ function buildAiPrompt(body) {
       : '학생이 아직 충분히 시도 중입니다. 코드 조각 없이 개념 이름, 다른 예시, 질문 중심으로 답하세요.',
     `학습자 질문: ${clip(body.question, 1600) || '(질문 없음)'}`,
     '',
+    retrievedContext.length
+      ? [
+          '[로컬 검색 컨텍스트]',
+          '아래 내용은 repo의 knowledge/에서 검색된 짧은 참고입니다. 그대로 복사하지 말고 학생용 힌트로 재구성하세요.',
+          ...retrievedContext.map((item, i) => `${i + 1}. ${item.source}: ${clip(item.text, 700)}`),
+          '',
+        ].join('\n')
+      : '',
     '[문제 맥락]',
     `세트: ${clip(problem.setTitle, 180)}`,
     `언어: ${clip(problem.lang, 40)}`,
@@ -472,6 +488,32 @@ function buildAiPrompt(body) {
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+function appendAiAnswerLog(body, payload) {
+  if (!AI_LOG_ENABLED) return;
+  try {
+    const problem = body.problem || {};
+    fs.mkdirSync(EVAL_DIR, { recursive: true });
+    const record = {
+      ts: new Date().toISOString(),
+      provider: payload.provider,
+      model: payload.model,
+      mode: body.mode || 'hint',
+      question: compactText(body.question, 700),
+      problem: {
+        setTitle: compactText(problem.setTitle, 140),
+        lang: problem.lang || '',
+        level: problem.level || '',
+        problemId: problem.problemId || '',
+      },
+      retrievedContext: AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 5 }) : [],
+      answer: compactText(payload.answer, 3000),
+    };
+    fs.appendFileSync(path.join(EVAL_DIR, 'ai_answer_logs.jsonl'), `${JSON.stringify(record)}\n`, 'utf-8');
+  } catch (e) {
+    // Logging must never break the learning flow.
+  }
 }
 
 function buildProblemSetPrompt(body) {
@@ -713,6 +755,7 @@ async function callAi(messages, maxTokens, temperature) {
 
 async function serveAiStatus(res) {
   const upstreamEnabled = !!getAiApiKey();
+  const knowledge = loadKnowledge(ROOT);
   sendJson(res, 200, {
     provider: AI_PROVIDER,
     providerLabel: AI_PROVIDER_LABEL,
@@ -723,6 +766,9 @@ async function serveAiStatus(res) {
     localFallback: AI_LOCAL_FALLBACK,
     cacheEnabled: AI_CACHE_ENABLED,
     cacheSize: AI_HELP_CACHE.size,
+    retrievalContext: AI_RETRIEVAL_CONTEXT,
+    aiLogEnabled: AI_LOG_ENABLED,
+    localHintCount: Object.keys(knowledge.localHints || {}).length,
     upstreamEnabled,
     enabled: upstreamEnabled || AI_LOCAL_FALLBACK,
     model: upstreamEnabled ? AI_MODEL : 'local-free-hints',
@@ -777,6 +823,7 @@ async function serveAiHelp(req, res) {
       model: AI_MODEL,
       answer: answer || '응답 본문이 비어 있습니다.',
     };
+    appendAiAnswerLog(body, payload);
     cacheSet(key, payload);
     sendJson(res, 200, payload);
   } catch (e) {

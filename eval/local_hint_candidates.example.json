@@ -1,0 +1,12 @@
+[
+  {
+    "keyword": "having",
+    "aliases": ["where vs having", "having clause"],
+    "concept": "aggregation filter / 집계 후 필터",
+    "ko": "HAVING은 GROUP BY로 집계한 결과를 다시 필터링할 때 쓰는 절이에요.",
+    "example": "예를 들어 도시별 평균값을 구한 뒤 평균이 특정 기준 이상인 도시만 남길 때 HAVING을 써요.",
+    "next_question": "네 문제에서는 원본 행을 거를까요, 집계 결과를 거를까요?",
+    "de": "DE: HAVING filtert aggregierte Gruppen.",
+    "score": 9
+  }
+]
