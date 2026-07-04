@@ -25,11 +25,23 @@
       "skillPath": "skills/cuopt-skill-evolution/SKILL.md",
       "computedHash": "71dae45c4e6f56ad7ee3b3ec12d5de13030995a60f7be03912de56c20aca3dd8"
     },
+    "dali-dynamic-mode": {
+      "source": "NVIDIA/skills",
+      "sourceType": "github",
+      "skillPath": "skills/dali-dynamic-mode/SKILL.md",
+      "computedHash": "595359b28dd4b2fccac49275e16cedfef0cf520043d3016c2ddd4c1646cf8ca8"
+    },
     "data-designer": {
       "source": "NVIDIA/skills",
       "sourceType": "github",
       "skillPath": "skills/data-designer/SKILL.md",
       "computedHash": "c87e3b56a6960e7ac62004f36b760d82aef6f7621e4d218a72b2cb7031a876cb"
+    },
+    "nemo-automodel-model-onboarding": {
+      "source": "NVIDIA/skills",
+      "sourceType": "github",
+      "skillPath": "skills/nemo-automodel-model-onboarding/SKILL.md",
+      "computedHash": "d199c5a66c9376b023db6faa4bff8b851847eea3a7ff6be2e01f2e0120485fa4"
     },
     "nemo-data-designer-plugin": {
       "source": "NVIDIA/skills",

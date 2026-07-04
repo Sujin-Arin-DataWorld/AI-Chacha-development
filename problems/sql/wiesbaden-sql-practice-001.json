@@ -1,0 +1,112 @@
+{
+  "id": "wiesbaden-sql-practice-001",
+  "lang": "sql",
+  "title": "Wiesbaden 통계청 SQL 연습",
+  "source": "Wiesbaden Amt für Statistik und Stadtforschung",
+  "schema_note": "Three tables: ortsteile, bevoelkerung, gebaeude. Primary keys and foreign keys defined.",
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "2022년 인구가 5,000명 초과인 구(Ortsteil) 이름을 조회하세요.",
+      "starter": "-- Write your query here",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "bevoelkerung 테이블에서 year = 2022인 행만 필터링하세요.",
+        "ortsteile 테이블과 JOIN하여 구 이름을 가져오세요.",
+        "population > 5000 조건을 적용하세요."
+      ],
+      "explanation": "2022년 인구 데이터만 추출한 뒤 구 이름과 매칭하여 조건을 만족하는 구를 찾습니다. 독일어로는 'Bevölkerung'가 인구, 'Ortsteil'가 구를 의미합니다.",
+      "faq": [
+        {
+          "q": "왜 year=2022만 필터링하나요?",
+          "a": "문제에서 2022년 인구만 요구하기 때문입니다."
+        },
+        {
+          "q": "ORDER BY가 필요한가요?",
+          "a": "필수는 아니지만 정렬하면 결과 확인이 쉽습니다."
+        }
+      ],
+      "de_terms": [
+        "Bevölkerung — 인구",
+        "Ortsteil — 구",
+        "JOIN — 조인"
+      ],
+      "de_phrase": "Können Sie die Ortsteile mit über 5.000 Einwohnern 2022 nennen?",
+      "seed_sql": "CREATE TABLE ortsteile (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE bevoelkerung (ortsteil_id INTEGER, year INTEGER, population INTEGER, PRIMARY KEY (ortsteil_id, year), FOREIGN KEY (ortsteil_id) REFERENCES ortsteile(id));\nCREATE TABLE gebaeude (ortsteil_id INTEGER, year INTEGER, count INTEGER, PRIMARY KEY (ortsteil_id, year), FOREIGN KEY (ortsteil_id) REFERENCES ortsteile(id));\nINSERT INTO ortsteile (id,name) VALUES (1,'Mitte'),(2,'Biebrich'),(3,'Schierstein'),(4,'Frauenstein');\nINSERT INTO bevoelkerung (ortsteil_id,year,population) VALUES (1,2020,21000),(1,2021,21500),(1,2022,22000),(2,2020,15000),(2,2021,14800),(2,2022,14500),(3,2020,8000),(3,2021,8200),(3,2022,8300),(4,2020,3000),(4,2021,3100),(4,2022,3200);\nINSERT INTO gebaeude (ortsteil_id,year,count) VALUES (1,2020,1200),(1,2021,1220),(1,2022,1240),(2,2020,900),(2,2021,910),(2,2022,920),(3,2020,400),(3,2021,410),(3,2022,420),(4,2020,150),(4,2021,155),(4,2022,160);",
+      "solution_sql": "SELECT o.name FROM ortsteile o JOIN bevoelkerung b ON o.id=b.ortsteil_id WHERE b.year=2022 AND b.population>5000 ORDER BY o.name;"
+    },
+    {
+      "id": "q2",
+      "level": "심화",
+      "prompt": "각 구별 2020년 대비 2022년 인구 성장률(%)을 소수점 둘째 자리까지 구하세요. 구 이름과 성장률을 출력하세요.",
+      "starter": "-- Write your query here",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "조건부 집계(CASE WHEN)로 2020년과 2022년 인구를 한 행에 모으세요.",
+        "성장률 공식: (pop2022 - pop2020) / pop2020 * 100",
+        "ROUND(..., 2)로 소수점 둘째 자리 반올림하세요."
+      ],
+      "explanation": "2020년과 2022년 인구를 피벗하여 성장률을 계산합니다. 독일어로는 'Wachstumsrate'가 성장률, 'Bevölkerung'가 인구입니다.",
+      "faq": [
+        {
+          "q": "왜 MAX(CASE ...)를 사용하나요?",
+          "a": "년도별 값을 한 행에 모으기 위해 조건부 집계를 사용합니다."
+        },
+        {
+          "q": "성장률이 음수일 수 있나요?",
+          "a": "네, 인구 감소 시 음수 성장률이 나옵니다."
+        }
+      ],
+      "de_terms": [
+        "Wachstumsrate — 성장률",
+        "Bedingte Aggregation — 조건부 집계",
+        "Runden — 반올림"
+      ],
+      "de_phrase": "Berechnen Sie die Bevölkerungswachstumsrate je Ortsteil 2020–2022.",
+      "seed_sql": "CREATE TABLE ortsteile (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE bevoelkerung (ortsteil_id INTEGER, year INTEGER, population INTEGER, PRIMARY KEY (ortsteil_id, year), FOREIGN KEY (ortsteil_id) REFERENCES ortsteile(id));\nCREATE TABLE gebaeude (ortsteil_id INTEGER, year INTEGER, count INTEGER, PRIMARY KEY (ortsteil_id, year), FOREIGN KEY (ortsteil_id) REFERENCES ortsteile(id));\nINSERT INTO ortsteile (id,name) VALUES (1,'Mitte'),(2,'Biebrich'),(3,'Schierstein'),(4,'Frauenstein');\nINSERT INTO bevoelkerung (ortsteil_id,year,population) VALUES (1,2020,21000),(1,2021,21500),(1,2022,22000),(2,2020,15000),(2,2021,14800),(2,2022,14500),(3,2020,8000),(3,2021,8200),(3,2022,8300),(4,2020,3000),(4,2021,3100),(4,2022,3200);\nINSERT INTO gebaeude (ortsteil_id,year,count) VALUES (1,2020,1200),(1,2021,1220),(1,2022,1240),(2,2020,900),(2,2021,910),(2,2022,920),(3,2020,400),(3,2021,410),(3,2022,420),(4,2020,150),(4,2021,155),(4,2022,160);",
+      "solution_sql": "WITH pop AS (\n  SELECT ortsteil_id,\n         MAX(CASE WHEN year=2020 THEN population END) AS pop2020,\n         MAX(CASE WHEN year=2022 THEN population END) AS pop2022\n  FROM bevoelkerung\n  WHERE year IN (2020,2022)\n  GROUP BY ortsteil_id\n)\nSELECT o.name,\n       ROUND(100.0*(pop2022-pop2020)/pop2020,2) AS growth_rate\nFROM pop\nJOIN ortsteile o ON pop.ortsteil_id=o.id\nORDER BY growth_rate DESC;"
+    },
+    {
+      "id": "q3",
+      "level": "현업",
+      "prompt": "2020년 대비 2022년에 건물 수(건물)는 증가했지만 인구는 감소한 구를 찾으세요. 구 이름, 건물 수 변화량, 인구 변화량을 출력하세요.",
+      "starter": "-- Write your query here",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "건물 수와 인구를 각각 2020년, 2022년으로 피벗하세요.",
+        "변화량 = 2022년 값 - 2020년 값으로 계산하세요.",
+        "건물 변화량 > 0 이고 인구 변화량 < 0 인 행만 필터링하세요."
+      ],
+      "explanation": "두 지표를 동시에 비교하여 상충하는 추세를 보이는 구를 식별합니다. 독일어로는 'Gebäude'가 건물, 'Bevölkerungsrückgang'가 인구 감소입니다.",
+      "faq": [
+        {
+          "q": "두 CTE를 JOIN하는 이유는?",
+          "a": "건물과 인구 데이터를 구별로 맞춰서 비교하기 위함입니다."
+        },
+        {
+          "q": "결과가 없으면 어떻게 하나요?",
+          "a": "빈 결과셋이 정답입니다."
+        }
+      ],
+      "de_terms": [
+        "Gebäude — 건물",
+        "Bevölkerungsrückgang — 인구 감소",
+        "Gegenläufige Entwicklung — 상충 추세"
+      ],
+      "de_phrase": "Welche Ortsteile zeigen mehr Gebäude aber weniger Einwohner 2020–2022?",
+      "seed_sql": "CREATE TABLE ortsteile (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE bevoelkerung (ortsteil_id INTEGER, year INTEGER, population INTEGER, PRIMARY KEY (ortsteil_id, year), FOREIGN KEY (ortsteil_id) REFERENCES ortsteile(id));\nCREATE TABLE gebaeude (ortsteil_id INTEGER, year INTEGER, count INTEGER, PRIMARY KEY (ortsteil_id, year), FOREIGN KEY (ortsteil_id) REFERENCES ortsteile(id));\nINSERT INTO ortsteile (id,name) VALUES (1,'Mitte'),(2,'Biebrich'),(3,'Schierstein'),(4,'Frauenstein');\nINSERT INTO bevoelkerung (ortsteil_id,year,population) VALUES (1,2020,21000),(1,2021,21500),(1,2022,22000),(2,2020,15000),(2,2021,14800),(2,2022,14500),(3,2020,8000),(3,2021,8200),(3,2022,8300),(4,2020,3000),(4,2021,3100),(4,2022,3200);\nINSERT INTO gebaeude (ortsteil_id,year,count) VALUES (1,2020,1200),(1,2021,1220),(1,2022,1240),(2,2020,900),(2,2021,910),(2,2022,920),(3,2020,400),(3,2021,410),(3,2022,420),(4,2020,150),(4,2021,155),(4,2022,160);",
+      "solution_sql": "WITH b AS (\n  SELECT ortsteil_id,\n         MAX(CASE WHEN year=2020 THEN count END) AS c2020,\n         MAX(CASE WHEN year=2022 THEN count END) AS c2022\n  FROM gebaeude\n  WHERE year IN (2020,2022)\n  GROUP BY ortsteil_id\n),\n p AS (\n  SELECT ortsteil_id,\n         MAX(CASE WHEN year=2020 THEN population END) AS p2020,\n         MAX(CASE WHEN year=2022 THEN population END) AS p2022\n  FROM bevoelkerung\n  WHERE year IN (2020,2022)\n  GROUP BY ortsteil_id\n)\nSELECT o.name,\n       (b.c2022 - b.c2020) AS building_change,\n       (p.p2022 - p.p2020) AS population_change\nFROM b\nJOIN p ON b.ortsteil_id = p.ortsteil_id\nJOIN ortsteile o ON o.id = b.ortsteil_id\nWHERE (b.c2022 - b.c2020) > 0\n  AND (p.p2022 - p.p2020) < 0\nORDER BY o.name;"
+    }
+  ],
+  "dialect": "sqlite"
+}

@@ -1,0 +1,77 @@
+{
+  "id": "wiesbaden-pg-advanced-ops",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "Wiesbaden 통계청 — PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증",
+  "source": "Wiesbaden 통계청형 도시데이터를 직접 다루는 고난도 PostgreSQL 연습세트. 재귀 CTE, JSONB, 집합연산, 데이터 품질·성능 점검을 실무형으로 연결한다.",
+  "seed_sql": "CREATE TABLE org_units (id int, name text, parent_id int); CREATE TABLE population_snapshots (unit_id int, year int, population int); CREATE TABLE service_catalog (id int, unit_id int, service_type text, status text, metadata jsonb); CREATE TABLE audit_events (id int, unit_id int, event_type text, event_date date, source text); CREATE TABLE quality_checks (id int, unit_id int, check_name text, passed boolean); INSERT INTO org_units VALUES (1,'Wiesbaden',NULL),(2,'Stadtteil West',1),(3,'Stadtteil Ost',1),(4,'Mitte',2),(5,'Biebrich',2),(6,'Dotzheim',3); INSERT INTO population_snapshots VALUES (4,2022,25000),(4,2023,25800),(4,2024,26450),(5,2022,37000),(5,2023,37800),(5,2024,38500),(6,2022,23800),(6,2023,24100),(6,2024,24450); INSERT INTO service_catalog VALUES (1,4,'schule','active','{\"name\":\"Grundschule\",\"capacity\":300}'),(2,4,'krankenhaus','active','{\"name\":\"Klinik\",\"capacity\":200}'),(3,5,'schule','active','{\"name\":\"Realschule\",\"capacity\":250}'),(4,6,'krankenhaus','inactive','{\"name\":\"Ambulanz\",\"capacity\":80}'); INSERT INTO audit_events VALUES (1,4,'import','2024-01-10','csv'),(2,4,'import','2024-02-01','api'),(3,5,'import','2024-01-15','csv'),(4,6,'review','2024-02-10','manual'); INSERT INTO quality_checks VALUES (1,4,'population_range',true),(2,4,'null_check',false),(3,5,'population_range',true),(4,6,'null_check',true);",
+  "schema_note": "org_units(id, name, parent_id)\\npopulation_snapshots(unit_id, year, population)\\nservice_catalog(id, unit_id, service_type, status, metadata)  — JSONB metadata\\naudit_events(id, unit_id, event_type, event_date, source)\\nquality_checks(id, unit_id, check_name, passed)",
+  "problems": [
+    {
+      "id": "a1",
+      "level": "심화",
+      "prompt": "재귀 CTE로 Wiesbaden 하위 조직 구조를 깊이와 함께 출력하라. 컬럼: name, depth. 루트부터 깊이 오름차순, 같은 깊이는 이름 오름차순.",
+      "starter": "WITH RECURSIVE tree AS (\\n  SELECT id, name, parent_id, 0 AS depth\\n  FROM org_units\\n  WHERE parent_id IS NULL\\n  UNION ALL\\n  SELECT u.id, u.name, u.parent_id, t.depth + 1\\n  FROM org_units u\\n  JOIN tree t ON u.parent_id = t.id\\n)\\nSELECT name, depth FROM tree ORDER BY depth, name;",
+      "solution_sql": "WITH RECURSIVE tree AS (SELECT id, name, parent_id, 0 AS depth FROM org_units WHERE parent_id IS NULL UNION ALL SELECT u.id, u.name, u.parent_id, t.depth + 1 FROM org_units u JOIN tree t ON u.parent_id = t.id) SELECT name, depth FROM tree ORDER BY depth, name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["앵커는 루트 노드", "재귀항은 부모와 자식 관계를 따라 한 단계씩 내려간다"],
+      "explanation": "WITH RECURSIVE 는 계층 구조를 따라가며 깊이를 계산하는 기본 패턴이다. 조직도·행정 구역 구조에서 자주 쓰인다.",
+      "faq": []
+    },
+    {
+      "id": "a2",
+      "level": "심화",
+      "prompt": "service_catalog의 metadata JSONB에서 서비스 이름(name)과 수용능력(capacity)을 추출하라. 컬럼: service_type, service_name, capacity.",
+      "starter": "SELECT service_type, metadata->>'name' AS service_name, (metadata->>'capacity')::int AS capacity\\nFROM service_catalog\\nORDER BY service_type;",
+      "solution_sql": "SELECT service_type, metadata->>'name' AS service_name, (metadata->>'capacity')::int AS capacity FROM service_catalog ORDER BY service_type;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["->> 연산자로 JSONB 값의 텍스트를 꺼낸다", "정수로 바꾸려면 ::int 캐스팅을 한다"],
+      "explanation": "JSONB에서 키 기반으로 값을 추출하는 기본 패턴이다. 반정형 메타데이터를 구조화된 컬럼처럼 다루는 데 핵심이다.",
+      "faq": []
+    },
+    {
+      "id": "a3",
+      "level": "심화",
+      "prompt": "각 유닛(unit_id)별로 활성 서비스(active)와 비활성 서비스(inactive)의 수를 집계하라. 컬럼: unit_id, active_count, inactive_count.",
+      "starter": "SELECT unit_id, SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active_count, SUM(CASE WHEN status='inactive' THEN 1 ELSE 0 END) AS inactive_count FROM service_catalog GROUP BY unit_id ORDER BY unit_id;",
+      "solution_sql": "SELECT unit_id, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count, SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) AS inactive_count FROM service_catalog GROUP BY unit_id ORDER BY unit_id;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["CASE WHEN으로 상태별 카운트를 만든다", "각 행을 그룹별로 합산한다"],
+      "explanation": "집합 연산·조건 분기 없이도 CASE와 집계를 조합해 상태별 지표를 쉽게 만들 수 있다.",
+      "faq": []
+    },
+    {
+      "id": "a4",
+      "level": "현업",
+      "prompt": "import 이벤트가 있는 유닛과 review 이벤트가 있는 유닛의 차집합을 구하라. 컬럼: unit_id. 오름차순.",
+      "starter": "SELECT unit_id FROM (SELECT DISTINCT unit_id FROM audit_events WHERE event_type='import') AS imp EXCEPT SELECT unit_id FROM (SELECT DISTINCT unit_id FROM audit_events WHERE event_type='review') AS rev ORDER BY unit_id;",
+      "solution_sql": "SELECT unit_id FROM (SELECT DISTINCT unit_id FROM audit_events WHERE event_type = 'import') AS imp EXCEPT SELECT unit_id FROM (SELECT DISTINCT unit_id FROM audit_events WHERE event_type = 'review') AS rev ORDER BY unit_id;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["EXCEPT는 차집합을 만든다", "중복을 없애려면 DISTINCT를 쓰거나 서브쿼리로 정리한다"],
+      "explanation": "집합연산 EXCEPT 는 한 집합에만 있는 원소를 찾는 데 유용하다. 데이터 소스 정합성 점검에 자주 쓴다.",
+      "faq": []
+    },
+    {
+      "id": "a5",
+      "level": "현업",
+      "prompt": "quality_checks에서 실패한 검사만 모아, 같은 유닛의 성공한 검사와 비교하라. 컬럼: unit_id, failed_check, passed_check. 유닛 ID 오름차순.",
+      "starter": "SELECT f.unit_id, f.check_name AS failed_check, s.check_name AS passed_check FROM quality_checks f JOIN quality_checks s ON f.unit_id = s.unit_id AND s.passed = true WHERE f.passed = false ORDER BY f.unit_id;",
+      "solution_sql": "SELECT f.unit_id, f.check_name AS failed_check, s.check_name AS passed_check FROM quality_checks f JOIN quality_checks s ON f.unit_id = s.unit_id AND s.passed = true WHERE f.passed = false ORDER BY f.unit_id;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["실패한 검사와 성공한 검사를 다른 별칭으로 조인한다", "같은 유닛에서만 연결한다"],
+      "explanation": "데이터 품질 검증 결과를 비교하는 대표 패턴이다. 실패 원인이 무엇인지 빠르게 파악하는 데 유용하다.",
+      "faq": []
+    },
+    {
+      "id": "a6",
+      "level": "현업",
+      "prompt": "각 유닛의 인구가 2022~2024 평균보다 높은 연도만 표시하라. 컬럼: unit_id, year, population, avg_population. 유닛·연도 오름차순.",
+      "starter": "WITH per_unit AS (SELECT unit_id, year, population, AVG(population) OVER (PARTITION BY unit_id) AS avg_population FROM population_snapshots) SELECT unit_id, year, population, avg_population FROM per_unit WHERE population > avg_population ORDER BY unit_id, year;",
+      "solution_sql": "WITH per_unit AS (SELECT unit_id, year, population, AVG(population) OVER (PARTITION BY unit_id) AS avg_population FROM population_snapshots) SELECT unit_id, year, population, avg_population FROM per_unit WHERE population > avg_population ORDER BY unit_id, year;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["윈도우 평균을 먼저 계산한다", "각 행의 값과 그룹 평균을 비교한다"],
+      "explanation": "윈도우 함수는 그룹 평균과 개별 행을 동시에 비교하는 데 강력하다. 이상치/변동성 분석에 실무적으로 자주 쓰인다.",
+      "faq": []
+    }
+  ]
+}

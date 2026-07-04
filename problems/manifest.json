@@ -99,6 +99,20 @@
       "count": 6
     },
     {
+      "id": "wiesbaden-pg-joins-subqueries",
+      "lang": "postgres",
+      "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우",
+      "file": "postgres/wiesbaden-pg-joins-subqueries.json",
+      "count": 8
+    },
+    {
+      "id": "wiesbaden-pg-advanced-ops",
+      "lang": "postgres",
+      "title": "PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증",
+      "file": "postgres/wiesbaden-pg-advanced-ops.json",
+      "count": 6
+    },
+    {
       "id": "python-data-cleaning",
       "lang": "python",
       "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션",
@@ -246,11 +260,25 @@
       "count": 9
     },
     {
+      "id": "sql-foundations-advanced",
+      "lang": "sql",
+      "title": "SQL 기초·심화 연습세트",
+      "file": "sql/sql-foundations-advanced.json",
+      "count": 8
+    },
+    {
       "id": "python-data-basics",
       "lang": "python",
       "title": "파이썬 데이터 분석 기초",
       "file": "python/python-data-basics.json",
       "count": 7
+    },
+    {
+      "id": "wiesbaden-sql-practice-001",
+      "lang": "sql",
+      "title": "Wiesbaden 통계청 SQL 연습",
+      "file": "sql/wiesbaden-sql-practice-001.json",
+      "count": 3
     }
   ]
 }
