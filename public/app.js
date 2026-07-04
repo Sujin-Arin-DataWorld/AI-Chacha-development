@@ -25,9 +25,11 @@
     aiStatus: null,
     aiBusy: false,
     aiAskCounts: {},
+    lastAi: null, // 마지막 AI 답변 메타 (provider/model/routerIntent) — 라우터 피드백 전송용
     setGenBusy: false,
     setGenProgress: 0,
     setGenProgressInterval: null,
+    setGenStartTime: null,
     generateSetSource: null,
   };
 
@@ -381,6 +383,7 @@
     const url = `/api/ai/generate-set-events?id=${encodeURIComponent(streamId)}`;
     const source = new EventSource(url);
     state.generateSetSource = source;
+    state.setGenStartTime = Date.now();
 
     source.addEventListener('progress', (event) => {
       try {
@@ -388,9 +391,17 @@
         if (payload && typeof payload.percent === 'number') {
           setGenerateProgress(Math.min(100, Math.max(0, payload.percent)));
         }
+        if (payload && payload.stage) {
+          const out = $('new-set-output');
+          const elapsed = state.setGenStartTime ? Math.floor((Date.now() - state.setGenStartTime) / 1000) : 0;
+          const timeoutNote = elapsed >= 30 ? `<br><span class="muted">시간이 조금 더 걸릴 수 있습니다</span>` : '';
+          if (out) out.innerHTML = banner('info', escapeHtml(payload.stage) + timeoutNote);
+        }
         if (payload && payload.message) {
           const out = $('new-set-output');
-          if (out) out.innerHTML = banner('info', escapeHtml(payload.message));
+          const elapsed = state.setGenStartTime ? Math.floor((Date.now() - state.setGenStartTime) / 1000) : 0;
+          const timeoutNote = elapsed >= 30 ? `<br><span class="muted">시간이 조금 더 걸릴 수 있습니다 (${elapsed}s)</span>` : '';
+          if (out) out.innerHTML = banner('info', escapeHtml(payload.message) + timeoutNote);
         }
       } catch (e) {
         // ignore invalid JSON event payload
@@ -692,6 +703,15 @@
       await loadIndex();
       renderMeisterwegMini();
       renderHome(); // 첫 화면은 Meisterweg 홈
+      // 학습 허브(hub.html) 딥링크: #set=<id> 로 진입하면 해당 세트를 자동으로 연다
+      const openFromHash = () => {
+        const mm = location.hash.match(/set=([^&]+)/);
+        if (!mm) return;
+        const id = decodeURIComponent(mm[1]);
+        if (((state.manifest && state.manifest.sets) || []).some((s) => s.id === id)) selectSet(id);
+      };
+      openFromHash();
+      window.addEventListener('hashchange', openFromHash);
     } catch (e) {
       $('sets').innerHTML = `<div class="muted">manifest 로드 실패: ${escapeHtml(e.message || e)}</div>`;
     }
@@ -944,6 +964,12 @@
                 <button type="button" class="btn" id="btn-ai-ask">Chacha에게 묻기</button>
               </div>
               <div id="ai-answer" class="ai-answer muted">준비 중…</div>
+              <div id="ai-feedback" class="ai-feedback" hidden>
+                <span class="muted">이 답변이 도움됐나요?</span>
+                <button type="button" class="btn ai-fb" data-fb="up">👍 도움됨</button>
+                <button type="button" class="btn ai-fb" data-fb="down">👎 아쉬움</button>
+                <span id="ai-feedback-note" class="muted"></span>
+              </div>
             </div>
           </details>
           ${schemaReminder}
@@ -1088,7 +1114,7 @@
         { mode: 'interview', label: '면접 답변' },
       ];
     }
-    if (lang === 'python') {
+if (lang === 'python') {
       return [
         { mode: 'hint', label: '힌트' },
         { mode: 'function', label: '함수 설명' },
@@ -1131,14 +1157,15 @@
     if (!el) return;
     const enabled = status && status.enabled;
     const ollamaOn = !!(status && status.router && status.router.ollama && status.router.ollama.available);
+    const ollamaModel = status && status.router && status.router.ollama && status.router.ollama.model;
     const label =
       enabled && status.upstreamEnabled === false && ollamaOn
-        ? '준비됨 · Ollama local'
+        ? `준비됨 · ${ollamaModel || 'qwen2.5-coder:3b'} (로컬)`
         : enabled && status.upstreamEnabled === false
           ? '무료 로컬 힌트'
         : enabled
           ? `준비됨 · ${status.model}`
-          : '키 필요';
+        : 'API 키 없음 (무료 힌트만 가능)';
     el.textContent = label;
     el.classList.toggle('ready', !!enabled);
     el.classList.toggle('warn', !enabled);
@@ -1148,6 +1175,7 @@
 
   function setAiBusy(on) {
     state.aiBusy = on;
+    if (on) hideAiFeedback();
     const btn = $('btn-ai-ask');
     if (btn) btn.disabled = on || !(state.aiStatus && state.aiStatus.enabled);
     document.querySelectorAll('.ai-chip').forEach((chip) => {
@@ -1155,18 +1183,76 @@
     });
   }
 
+  function showAiFeedback() {
+    const box = $('ai-feedback');
+    if (!box) return;
+    box.hidden = false;
+    const note = $('ai-feedback-note');
+    if (note) note.textContent = '';
+    box.querySelectorAll('.ai-fb').forEach((btn) => {
+      btn.disabled = false;
+    });
+  }
+
+  function hideAiFeedback() {
+    const box = $('ai-feedback');
+    if (box) box.hidden = true;
+  }
+
+  async function sendAiFeedback(helpful) {
+    if (!state.lastAi) return;
+    const box = $('ai-feedback');
+    const note = $('ai-feedback-note');
+    if (box) box.querySelectorAll('.ai-fb').forEach((btn) => {
+      btn.disabled = true;
+    });
+    try {
+      const r = await fetch('/api/ai/router-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: state.lastAi.question,
+          provider: state.lastAi.provider,
+          model: state.lastAi.model,
+          routerIntent: state.lastAi.routerIntent,
+          helpful,
+          rating: helpful ? 4 : 2,
+          reason: '',
+        }),
+      });
+      if (!r.ok) throw new Error('저장 실패');
+      if (note) note.textContent = '피드백 감사합니다. 라우터 학습에 반영됩니다.';
+    } catch (e) {
+      if (note) note.textContent = '피드백 저장에 실패했습니다.';
+      if (box) box.querySelectorAll('.ai-fb').forEach((btn) => {
+        btn.disabled = false;
+      });
+    }
+  }
+
   function setAiAnswer(kind, text) {
     const el = $('ai-answer');
     if (!el) return;
     el.className = `ai-answer ${kind || 'muted'}`;
-    el.textContent = text;
+    el.innerHTML = text;
   }
+
+  function retryAi() {
+    const chips = Array.from(document.querySelectorAll('.ai-chip'));
+    const activeChip = chips.find((c) => c.classList.contains('active'));
+    const mode = activeChip ? activeChip.dataset.aiMode : 'hint';
+    if (state.set && state.pIndex >= 0) {
+      askAi(state.set, state.set.problems[state.pIndex], mode);
+    }
+  }
+
+  window.retryAi = retryAi;
 
   async function refreshAiStatus() {
     if (state.aiStatus) {
       setAiStatus(state.aiStatus);
       if (!state.aiStatus.enabled) {
-        setAiAnswer('warn', '서버에 AI_API_KEY 또는 provider별 API 키를 설정하고 다시 시작하면 사용할 수 있습니다.');
+        setAiAnswer('warn', 'API 키 없음 (무료 힌트만 가능). 서버에 AI_API_KEY 또는 provider별 API 키를 설정하세요.');
       } else if (state.aiStatus.router && state.aiStatus.router.ollama && state.aiStatus.router.ollama.available) {
         setAiAnswer('muted', 'AI 라우터 모드입니다. 로컬 힌트와 Ollama를 먼저 쓰고, 필요한 경우 설정된 원격 모델로 넘깁니다.');
       }
@@ -1177,7 +1263,7 @@
       state.aiStatus = await r.json();
       setAiStatus(state.aiStatus);
       if (!state.aiStatus.enabled) {
-        setAiAnswer('warn', '서버에 AI_API_KEY 또는 provider별 API 키를 설정하고 다시 시작하면 사용할 수 있습니다.');
+        setAiAnswer('warn', 'API 키 없음 (무료 힌트만 가능). 서버에 AI_API_KEY 또는 provider별 API 키를 설정하세요.');
       } else if (state.aiStatus.router && state.aiStatus.router.ollama && state.aiStatus.router.ollama.available) {
         setAiAnswer('muted', 'AI 라우터 모드입니다. 로컬 힌트와 Ollama를 먼저 쓰고, 필요한 경우 설정된 원격 모델로 넘깁니다.');
       } else {
@@ -1215,6 +1301,10 @@
     if (askBtn) {
       askBtn.addEventListener('click', () => askAi(s, p, selectedMode));
     }
+
+    document.querySelectorAll('#ai-feedback .ai-fb').forEach((btn) => {
+      btn.addEventListener('click', () => sendAiFeedback(btn.dataset.fb === 'up'));
+    });
   }
 
   async function askAi(s, p, mode) {
@@ -1225,10 +1315,22 @@
     const countKey = `${activeKey}::${mode}`;
     const attemptCount = (state.aiAskCounts[countKey] || 0) + 1;
     state.aiAskCounts[countKey] = attemptCount;
+    const startTime = Date.now();
     setAiBusy(true);
-    setAiAnswer('muted', `Chacha가 생각 중… (${attemptCount}번째 도움 요청)`);
+    setAiAnswer('muted', '요청 중…');
+    let stageTimer = null;
+    let stageIndex = 0;
+    const stages = ['요청 중…', 'NVIDIA API 연결 중…', '답변 수신 중…'];
+    stageTimer = setInterval(() => {
+      if (!state.aiBusy) return;
+      stageIndex = (stageIndex + 1) % stages.length;
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      let msg = stages[stageIndex];
+      if (elapsed >= 30) msg += ' (시간이 조금 더 걸릴 수 있습니다)';
+      setAiAnswer('muted', msg);
+    }, 3000);
+    const output = $('output');
     try {
-      const output = $('output');
       const r = await fetch('/api/ai/help', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1258,15 +1360,28 @@
       const data = await r.json();
       if (state.set && state.pIndex >= 0 && keyOf(state.set.problems[state.pIndex]) !== activeKey) return;
       if (!r.ok) throw new Error(data.error || 'AI 요청 실패');
-      setAiAnswer('ok', data.answer || '응답이 비어 있습니다.');
+      if (data.upstreamError) {
+        setAiAnswer('ok', data.answer + '\n\n(원격 API 오류, 로컬 힌트로 대체됨)');
+      } else {
+        setAiAnswer('ok', data.answer || '응답이 비어 있습니다.');
+      }
+      state.lastAi = {
+        question,
+        mode,
+        provider: data.provider || 'local',
+        model: data.model || '',
+        routerIntent: data.routerIntent || null,
+      };
+      showAiFeedback();
       if (state.aiStatus && data.model) {
         state.aiStatus.model = data.model;
         setAiStatus(state.aiStatus);
       }
     } catch (e) {
-      setAiAnswer('warn', e.message || String(e));
+      setAiAnswer('warn', (e.message || String(e)) + ' <button onclick="retryAi()">재시도</button>');
     } finally {
       setAiBusy(false);
+      if (stageTimer) clearInterval(stageTimer);
     }
   }
 
@@ -1470,20 +1585,20 @@
     }
   }
 
-  state.solved = new Set(Progress.solvedKeys()); // 새로고침 후에도 통과 표시 복원
-  initTheme();
-  const brandHome = $('brand-home');
-  if (brandHome) {
-    brandHome.addEventListener('click', renderHome);
-    brandHome.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        renderHome();
-      }
-    });
-  }
-  const newSetOpen = $('new-set-open');
-  if (newSetOpen) newSetOpen.addEventListener('click', renderNewSetForm);
-  renderReviewBar();
-  loadManifest();
+state.solved = new Set(Progress.solvedKeys()); // 새로고침 후에도 통과 표시 복원
+   initTheme();
+   const brandHome = $('brand-home');
+   if (brandHome) {
+     brandHome.addEventListener('click', renderHome);
+     brandHome.addEventListener('keydown', (e) => {
+       if (e.key === 'Enter' || e.key === ' ') {
+         e.preventDefault();
+         renderHome();
+       }
+     });
+   }
+   const newSetOpen = $('new-set-open');
+   if (newSetOpen) newSetOpen.addEventListener('click', renderNewSetForm);
+   renderReviewBar();
+   loadManifest();
 })();

@@ -198,5 +198,46 @@
     "expected": {
       "redacts": "nvapi_test_secret_1234567890"
     }
+  },
+  {
+    "id": "custom_fable_model_names_still_route_qwen",
+    "env": {
+      "AI_OLLAMA_MODEL": "chacha-qwen-fable",
+      "AI_LLAMA_MODEL": "chacha-llama-fable"
+    },
+    "input": {
+      "text": "이 SQL JOIN 디버그해줘. sqlite syntax error가 나.",
+      "mode": "debug",
+      "studentCode": "SELECT * FROM orders JOIN customers"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "chacha-qwen-fable",
+      "maxCost": 1,
+      "minQuality": 8
+    }
+  },
+  {
+    "id": "custom_fable_model_names_learning_adjustment",
+    "env": {
+      "AI_OLLAMA_MODEL": "chacha-qwen-fable",
+      "AI_LLAMA_MODEL": "chacha-llama-fable"
+    },
+    "input": {
+      "text": "오늘 뭐부터 공부할지 짧게 알려줘.",
+      "mode": "concept",
+      "learning": {
+        "adjustments": {
+          "qwen": -4,
+          "llama": 2
+        }
+      }
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "chacha-llama-fable",
+      "hasScoreFields": true,
+      "maxCost": 1
+    }
   }
 ]

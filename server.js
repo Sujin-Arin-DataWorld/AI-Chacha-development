@@ -54,8 +54,13 @@ const AI_NVIDIA_SKILLS = String(process.env.AI_NVIDIA_SKILLS || '1') !== '0';
 const AI_LOG_ENABLED = String(process.env.AI_LOG || 'on').toLowerCase() !== 'off';
 const AI_ROUTER_LOG_ENABLED = String(process.env.AI_ROUTER_LOG || 'on').toLowerCase() !== 'off';
 const AI_ROUTER_LEARNING = String(process.env.AI_ROUTER_LEARNING || '0') === '1';
+const AI_PERSONA_FILE = process.env.AI_PERSONA_FILE || '';
 const aiCacheMax = Number(process.env.AI_CACHE_MAX || 80);
 const AI_CACHE_MAX = Number.isFinite(aiCacheMax) ? Math.max(10, Math.min(500, aiCacheMax)) : 80;
+const aiNvidiaTimeoutMs = Number(process.env.AI_NVIDIA_TIMEOUT_MS || 120000);
+const AI_NVIDIA_TIMEOUT_MS = Number.isFinite(aiNvidiaTimeoutMs) ? Math.max(5000, aiNvidiaTimeoutMs) : 120000;
+const aiMaxRetries = Number(process.env.MAX_RETRIES || 2);
+const MAX_RETRIES = Number.isFinite(aiMaxRetries) ? aiMaxRetries : 2;
 const AI_REQUEST_MAX_BYTES = 64 * 1024;
 const SET_LANGS = new Set(['sql', 'python', 'postgres', 'r']);
 const AI_LOCAL_HELP_MODES = csvSet(
@@ -69,6 +74,7 @@ const AI_REMOTE_HELP_MODES = csvSet(
 const AI_HELP_CACHE = new Map();
 let OLLAMA_STATUS_CACHE = { ts: 0, available: false, models: [], error: '' };
 let ROUTER_LEARNING_CACHE = { ts: 0, data: {} };
+let COACH_PERSONA_CACHE = { ts: 0, data: null };
 const GENERATE_SET_SSE_STREAMS = new Map();
 
 const TYPES = {
@@ -112,6 +118,24 @@ function loadRouterLearning() {
     ROUTER_LEARNING_CACHE = { ts: now, data: {} };
   }
   return ROUTER_LEARNING_CACHE.data;
+}
+
+function loadCoachPersona() {
+  if (!AI_PERSONA_FILE) return null;
+  const now = Date.now();
+  if (now - COACH_PERSONA_CACHE.ts < 15000) return COACH_PERSONA_CACHE.data;
+  const file = path.isAbsolute(AI_PERSONA_FILE) ? AI_PERSONA_FILE : path.join(ROOT, AI_PERSONA_FILE);
+  try {
+    if (!fs.existsSync(file)) {
+      COACH_PERSONA_CACHE = { ts: now, data: null };
+      return null;
+    }
+    const data = readJson(file);
+    COACH_PERSONA_CACHE = { ts: now, data: data && typeof data === 'object' ? data : null };
+  } catch (e) {
+    COACH_PERSONA_CACHE = { ts: now, data: null };
+  }
+  return COACH_PERSONA_CACHE.data;
 }
 
 function loadEnvFile(file) {
@@ -510,6 +534,15 @@ const COACH_SYSTEM_PROMPT = [
   '6. attemptCount가 3 이상이면 1~3줄짜리 작은 코드 조각이나 식 조각만 제공할 수 있습니다. 그래도 전체 정답은 제공하지 않습니다.',
   '7. 제공된 문제 맥락과 참조 정보만 근거로 삼고, 없는 테이블/컬럼/API를 지어내지 않습니다.',
 ].join('\n');
+
+// 로컬 Ollama 커스텀 모델(chacha-*-fable)은 Modelfile SYSTEM을 갖지만, 요청에 system 메시지를
+// 보내면 Ollama가 내장 SYSTEM을 덮어쓴다. 따라서 /api/ai/help의 작동 메커니즘은 이 요청 시
+// 주입이며, 내장 SYSTEM은 `ollama run` 직접 사용과 파이프라인 평가를 커버한다.
+function coachSystemPrompt() {
+  const persona = loadCoachPersona();
+  if (!persona || !persona.personaKo) return COACH_SYSTEM_PROMPT;
+  return `${COACH_SYSTEM_PROMPT}\n[Fable 페르소나 규칙 — 시스템 프롬프트 증류본, 파인튜닝 아님]\n${clip(persona.personaKo, 2600)}`;
+}
 
 function buildAiPrompt(body) {
   const problem = body.problem || {};
@@ -1041,15 +1074,8 @@ function remoteFirstFor(body, purpose, intent) {
   return false;
 }
 
-async function callAi(messages, maxTokens, temperature) {
-  const apiKey = getAiApiKey();
-  if (!apiKey) {
-    const err = new Error('AI_API_KEY 또는 provider별 API 키가 설정되지 않았습니다. .env 또는 실행 환경에 API 키를 넣고 서버를 다시 시작하세요.');
-    err.statusCode = 503;
-    throw err;
-  }
-
-  const upstream = await fetch(`${AI_BASE_URL}/chat/completions`, {
+async function callNvidiaApi(messages, maxTokens, temperature, apiKey) {
+  const upstream = await fetchWithTimeout(`${AI_BASE_URL}/chat/completions`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -1062,7 +1088,7 @@ async function callAi(messages, maxTokens, temperature) {
       max_tokens: maxTokens,
       stream: false,
     }),
-  });
+  }, AI_NVIDIA_TIMEOUT_MS);
   const raw = await upstream.text();
   let data = {};
   try {
@@ -1070,18 +1096,79 @@ async function callAi(messages, maxTokens, temperature) {
   } catch (e) {
     data = { raw };
   }
+  return { response: upstream, data };
+}
 
-  if (!upstream.ok) {
-    const msg =
-      (data.error && (data.error.message || data.error)) ||
-      data.message ||
-      raw ||
-      `${AI_PROVIDER_LABEL} API 오류: ${upstream.status}`;
-    const err = new Error(String(msg));
-    err.statusCode = upstream.status >= 500 ? 502 : upstream.status;
+async function callAi(messages, maxTokens, temperature) {
+  const apiKey = getAiApiKey();
+  if (!apiKey) {
+    const err = new Error('AI_API_KEY 또는 provider별 API 키가 설정되지 않았습니다. .env 또는 실행 환경에 API 키를 넣고 서버를 다시 시작하세요.');
+    err.statusCode = 503;
     throw err;
   }
-  return extractChatContent(data).trim();
+
+  let lastError;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+    try {
+      const { response, data } = await callNvidiaApi(messages, maxTokens, temperature, apiKey);
+
+      if (response.ok) {
+        return extractChatContent(data).trim();
+      }
+
+      const status = response.status;
+      const msg =
+        (data.error && (data.error.message || data.error)) ||
+        data.message ||
+        'API 오류';
+
+      if (status === 401) {
+        if (attempt < MAX_RETRIES) continue;
+        const authErr = new Error('인증 오류가 지속되어 폴백으로 전환합니다.');
+        authErr.statusCode = 401;
+        authErr.fallback = true;
+        throw authErr;
+      }
+
+      if (status >= 500) {
+        if (attempt < MAX_RETRIES) {
+          const delay = attempt === 0 ? 2000 : 4000;
+          await new Promise((r) => setTimeout(r, delay));
+          continue;
+        }
+        const err = new Error(String(msg));
+        err.statusCode = 502;
+        throw err;
+      }
+
+      if (status === 429) {
+        if (attempt < MAX_RETRIES) {
+          await new Promise((r) => setTimeout(r, 5000));
+          continue;
+        }
+        const err = new Error(String(msg));
+        err.statusCode = status;
+        throw err;
+      }
+
+      const err = new Error(String(msg));
+      err.statusCode = status;
+      throw err;
+    } catch (e) {
+      lastError = e;
+      if (e.name === 'AbortError') {
+        if (attempt < MAX_RETRIES) {
+          const delay = attempt === 0 ? 2000 : 4000;
+          await new Promise((r) => setTimeout(r, delay));
+          continue;
+        }
+        throw e;
+      }
+      throw e;
+    }
+  }
+
+  throw lastError;
 }
 
 async function callOllamaAi(messages, maxTokens, temperature, model) {
@@ -1319,7 +1406,21 @@ async function serveAiStatus(res) {
     aiLogEnabled: AI_LOG_ENABLED,
     routerLogEnabled: AI_ROUTER_LOG_ENABLED,
     routerLearningEnabled: AI_ROUTER_LEARNING,
+    persona: (() => {
+      const persona = loadCoachPersona();
+      return {
+        enabled: !!AI_PERSONA_FILE,
+        file: AI_PERSONA_FILE,
+        loaded: !!(persona && persona.personaKo),
+        name: persona ? persona.name || '' : '',
+        generatedAt: persona ? persona.generatedAt || '' : '',
+      };
+    })(),
     localHintCount: Object.keys(knowledge.localHints || {}).length,
+    nvidia: {
+      timeoutMs: AI_NVIDIA_TIMEOUT_MS,
+      maxRetries: MAX_RETRIES,
+    },
     router: {
       mode: AI_ROUTER,
       localHelpModes: Array.from(AI_LOCAL_HELP_MODES),
@@ -1356,6 +1457,45 @@ function serveAiSkills(res) {
     summary: summarizeSkills(skills),
     skills,
   });
+}
+
+async function serveAiOffice(req, res) {
+  // 웹 UI 연결점: Office/디자인 문서 생성. 로직은 scripts/lib/office-pipeline.js에 있다.
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const request = String(body.request || '').trim();
+  if (!request) {
+    return sendJson(res, 400, { error: 'request 필드가 필요합니다. 예: {"request":"주간 보고서 만들어줘"}' });
+  }
+  try {
+    const { runOfficePipeline } = require('./scripts/lib/office-pipeline');
+    const result = await runOfficePipeline({
+      root: ROOT,
+      request,
+      type: body.type || null,
+      lang: body.lang || null,
+      model: body.model || undefined,
+    });
+    if (!result.ok) {
+      return sendJson(res, 422, { error: 'office pipeline failed', ...result });
+    }
+    return sendJson(res, 200, {
+      ...result,
+      outputPath: path.relative(ROOT, result.outputPath),
+      specPath: path.relative(ROOT, result.specPath),
+    });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
 }
 
 async function serveAiHelp(req, res) {
@@ -1409,7 +1549,7 @@ async function serveAiHelp(req, res) {
   const messages = [
     {
       role: 'system',
-      content: COACH_SYSTEM_PROMPT,
+      content: coachSystemPrompt(),
     },
     { role: 'user', content: buildAiPrompt(body) },
   ];
@@ -1433,11 +1573,12 @@ async function serveAiHelp(req, res) {
     sendJson(res, 200, payload);
   } catch (e) {
     const fallback = localAiHelp({ ...body, mode: 'debug' }) || localAiHelp({ ...body, mode: 'concept' });
+    const isAuthFallback = e.fallback === true;
     if (fallback) {
       return sendJson(res, 200, {
         provider: 'local',
         model: 'free-local-template',
-        answer: `${fallback}\n\n참고: ${AI_PROVIDER_LABEL} 호출은 실패해서 로컬 힌트로 대신 답했습니다.`,
+        answer: `${fallback}\n\n참고: ${AI_PROVIDER_LABEL} ${isAuthFallback ? '인증 오류로' : '호출 실패로'} 로컬 힌트로 대신 답했습니다.`,
         local: true,
         upstreamError: e.message || String(e),
       });
@@ -1650,6 +1791,10 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/help') {
     serveAiHelp(req, res);
+    return;
+  }
+  if (p === '/api/ai/office') {
+    serveAiOffice(req, res);
     return;
   }
   if (p === '/api/ai/generate-set-events') {

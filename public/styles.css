@@ -526,6 +526,34 @@ details.help-box .help-body { padding: 4px 0 10px; line-height: 1.65; }
 }
 .ai-answer.ok { color: var(--text); }
 .ai-answer.warn { color: var(--amber); border-color: var(--warn-bd); background: var(--warn-bg); }
+
+.ai-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 13px; }
+.ai-feedback .btn { padding: 4px 10px; font-size: 13px; }
+.ai-feedback .btn:disabled { opacity: 0.5; }
+
+.loading-stage { font-size: 0.9em; opacity: 0.8; }
+.loading-timeout { color: var(--amber); font-weight: 500; }
+.retry-btn {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 4px 8px;
+  font-size: 0.85em;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+.retry-btn:hover { border-color: var(--accent); }
+.ai-answer.ok .retry-btn { display: none; }
+.ai-progress-stalled {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .hint-item { padding: 5px 0; border-top: 1px dashed var(--border); }
 .hint-item:first-child { border-top: none; }
 .faq-q { font-weight: 600; margin-top: 8px; }

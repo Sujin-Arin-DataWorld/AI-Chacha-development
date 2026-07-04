@@ -1,0 +1,76 @@
+# Fable 5 학습 파이프라인 — 계획 & 진행사항
+
+`claude-fable-5.md`(Claude Fable 5 시스템 프롬프트 덤프)를 Chacha 코치의 3개 모델
+(NVIDIA Nemotron 원격, qwen2.5-coder:3b·llama3.2:3b 로컬 Ollama)에 "학습"시키는 파이프라인.
+
+> **정직한 전제**: 8GB Mac·GPU 없음 → 가중치 파인튜닝은 불가능하며 하는 척하지 않는다.
+> 여기서 학습 = ① 문서 증류(행동 섹션 → 한국어 페르소나+지식 카드) ② Ollama 커스텀 모델에
+> Modelfile SYSTEM 영구 내장(가중치 복사 없음) ③ Nemotron 요청 시 시스템 프롬프트 주입
+> ④ 행동 fixture 평가(Nemotron judge) → 라우터 피드백 → `chacha:router:learn` 가중치 학습.
+
+## 파이프라인 구조 (8단계)
+
+```
+npm run chacha:learn:fable          # 실제 실행 (--source=경로, 기본 ~/Downloads/claude-fable-5.md)
+npm run chacha:learn:fable:dry      # 드라이런 (네트워크/ollama 호출 없음)
+npm run chacha:learn:dashboard      # 대시보드만 재생성
+```
+
+| 단계 | 이름 | 내용 |
+|---|---|---|
+| 1 | 자료준비 | 문서에서 `<claude_behavior>` 행동 섹션 6개 추출 (도구 정의·메모리 시스템 제외) |
+| 2 | 스킬참고 | NVIDIA skills 15개 중 학습 관련 스킬을 **참고자료 모드**로 수집 (GPU/CLI 실행 아님) |
+| 3 | 증류 | Nemotron이 섹션별 규칙·페르소나 추출 → `knowledge/coach_persona_fable.json` |
+| 4 | 내장 | `ollama create chacha-qwen-fable`·`chacha-llama-fable` (SYSTEM 레이어만 추가) / Nemotron은 서버 주입 |
+| 5 | 평가 | `eval/fable_behavior_fixtures.json` 10개로 3모델 호출, Nemotron judge가 기준별 1~5점 채점 |
+| 6 | 피드백 | 판정 → `logs/router_feedback.jsonl` (rating/helpful) |
+| 7 | 라우터학습 | `chacha-router-learn --write` → `knowledge/router_learning.json` (AI_ROUTER_LEARNING=1일 때 적용) |
+| 8 | 대시보드 | `out/chacha/learning-dashboard.html` (한국어, 모델×단계 타임라인·judge 점수표·실패 로그) |
+
+한국어 로그: 터미널 + `logs/learning_pipeline.jsonl`. 모델별 실패 격리(한 모델이 죽어도 나머지 진행).
+체크포인트: `session/fable-learning/checkpoint.json` (`--resume`).
+플래그: `--models=`, `--skip-stage=`, `--limit=`, `--min-samples=`.
+
+## 함께 구현된 것
+
+- **server.js 페르소나 주입**: `AI_PERSONA_FILE=knowledge/coach_persona_fable.json` 설정 시
+  `/api/ai/help` 시스템 프롬프트에 증류본 자동 첨부 (15초 캐시, `/api/ai/status`에 persona 필드).
+- **👍👎 피드백 UI** (public/app.js): AI 답변마다 도움됨/아쉬움 버튼 → `/api/ai/router-feedback`
+  → 실사용이 라우터 학습 루프를 계속 먹인다.
+- **NVIDIA skills 학습 재료화**: `readSkillContent`/`collectSkillReferences` export 추가,
+  파인튜닝·평가·데이터 생성 관련 한국어 키워드 보강 → 15개 스킬 전부 `skills:route`로 검색 가능.
+  blocked 스킬은 "참고자료 모드" 헤더를 강제해 실행 가능한 척하지 않음.
+- **라우터 회귀 케이스 2개**: 커스텀 모델명(`chacha-*-fable`)이 라우팅·학습 조정에서 살아남는지 고정.
+
+## 실행 후 .env 반영 (파이프라인은 .env를 자동 수정하지 않음)
+
+```
+AI_OLLAMA_MODEL=chacha-qwen-fable
+AI_LLAMA_MODEL=chacha-llama-fable
+AI_ROUTER_LEARNING=1
+AI_PERSONA_FILE=knowledge/coach_persona_fable.json
+```
+
+## 진행사항 (2026-07-04)
+
+- ✅ 구현 완료: 파이프라인·대시보드·페르소나 주입·피드백 UI·스킬 확장·fixture
+- ✅ 오프라인 검증: 라우터 평가 16/16, RAG 평가 3/3, 드라이런 정상
+- ✅ 증류 성공 (1차 실행): 행동 섹션 6개 → 규칙 33개·지식 카드 10개·페르소나 901자
+  (`knowledge/coach_persona_fable.json`). Nemotron 호출 ~12분.
+  - 수동 큐레이션 1건: 코치에 검색 기능이 없으므로 "실시간 검색으로 보완" 문구를
+    정직한 한계 고지("모른다고 밝히고 공식 문서 확인 권유")로 교체.
+- ✅ Nemotron 평가 (1차): 10/10 채점, 평균 4.73점 (자기 채점 플래그 표시)
+- ✅ `chacha-qwen-fable` 생성 확인 (0.8초, SYSTEM 레이어만)
+- ❌ **사고: 로컬 평가 타임아웃** — 매 호출 `keep_alive: 0`으로 모델을 언로드해
+  8GB Mac에서 콜드 로드를 반복 지불 → 120초 타임아웃 연발. 1차 실행 중단.
+- 🔧 **수정**: 모델별 평가 동안 로드 유지(`keep_alive: 10m`) → 루프 종료 후 명시 언로드,
+  `num_ctx` 4096→2048 (KV 캐시 메모리 절감), 로컬 타임아웃 120→300초, 로컬 maxTokens 700→500.
+- ▶ 재실행: `node scripts/chacha-learn-fable.js --skip-stage=distill` (증류본 재사용,
+  내장→평가→피드백→학습→대시보드 재수행)
+
+## 알려진 한계
+
+- Judge가 Nemotron이라 nvidia 행은 자기 채점(대시보드에 ⚠ 배지). 
+- 8GB RAM에서 로컬 3b 모델 생성 속도는 메모리 압박에 민감 — 브라우저 등 대형 앱을 닫고 실행 권장.
+- Ollama에 system 메시지를 보내면 Modelfile SYSTEM이 덮어써지므로, 서버 경로는 요청 시 주입이
+  작동 메커니즘이고 내장 SYSTEM은 `ollama run` 직접 사용·파이프라인 평가를 커버.
