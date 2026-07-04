@@ -67,6 +67,8 @@ AI_PERSONA_FILE=knowledge/coach_persona_fable.json
   `num_ctx` 4096→2048 (KV 캐시 메모리 절감), 로컬 타임아웃 120→300초, 로컬 maxTokens 700→500.
 - ▶ 재실행: `node scripts/chacha-learn-fable.js --skip-stage=distill` (증류본 재사용,
   내장→평가→피드백→학습→대시보드 재수행)
+- ➡ 후속 계획(2026-07-04): 윈도우 이전 절차는 [chacha-windows-runbook.md](chacha-windows-runbook.md),
+  get_my_smarty 임포트·오피스 파이프라인·세션 로드맵은 [chacha-fable-import-plan.md](chacha-fable-import-plan.md).
 
 ## 알려진 한계
 
