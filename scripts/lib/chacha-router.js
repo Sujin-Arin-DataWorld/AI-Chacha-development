@@ -195,6 +195,20 @@ function routeAiRequest(input = {}) {
     llamaScore += 3;
     llamaKeywords.push(`mode:${mode}`);
   }
+  // 오피스 문서 생성: 단순 시트/문서/디자인 스펙은 로컬 qwen이 충분(무료·빠름),
+  // 슬라이드/PDF는 레이아웃·내용 판단이 무거워 nvidia 우선. 리서치는 인용·검증 때문에 nvidia.
+  if (/^office-(xlsx|docx)$|^design$|^office-design$/i.test(mode)) {
+    qwenScore += 3;
+    qwenKeywords.push(`mode:${mode}`);
+  }
+  if (/^office-(pptx|pdf)$/i.test(mode)) {
+    nvidiaScore += 4;
+    nvidiaKeywords.push(`mode:${mode}`);
+  }
+  if (/^research$/i.test(mode)) {
+    nvidiaScore += 4;
+    nvidiaKeywords.push(`mode:${mode}`);
+  }
 
   const candidates = [
     candidate('qwen', models.qwen, qwenScore, qwenKeywords, 'SQL/Python/code/debug/syntax/function 후보', learning),

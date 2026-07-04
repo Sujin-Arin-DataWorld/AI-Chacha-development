@@ -83,6 +83,19 @@ AI_PERSONA_FILE=knowledge/coach_persona_fable.json
   get_my_smarty 임포트·세션 로드맵은 [chacha-fable-import-plan.md](chacha-fable-import-plan.md),
   진짜 파인튜닝(Colab QLoRA)은 [chacha-finetune.md](chacha-finetune.md).
 
+## 라운드 2 (2026-07-04 컨테이너 세션 — 코드 완성, 실행은 윈도우에서)
+
+- **소스 확장 (복합 학습)**: fable-5 추가 9섹션(파일생성·인용/검색·자기점검 등) +
+  Claude Code 1~77행 + claude-design/word/excel/ppt + Perplexity 2종 + **GPT-5.5/Codex 4종**
+  (`reference/openai-prompts/`) + **Claude 작업 프로세스 플레이북 6종**(`.agents/skills/chacha-process/`) = 헤딩 소스 18개.
+- **페르소나 5종**: coach(보강)·coding(Continue systemMessage용)·office·design·research —
+  `SECTION_TARGET`/`HEADING_SOURCES`가 타깃별로 합성. 로컬 SYSTEM 예산(≤2.4k자)은 coach 중심 유지.
+- **신세대 모델**: `--models=nvidia,qwen35,llama8` → `chacha-qwen35-fable`(qwen3.5:9b)·
+  `chacha-llama8-fable`(llama3.1:8b). 베이스는 env로 오버라이드 가능. FT 비교용 `qwen35ft`/`llama8ft`(preexisting).
+- **진짜 파인튜닝 트랙 분리**: 시드 36건(`finetune/seed_dataset.jsonl`) + `chacha:dataset -- --synthesize`
+  → Colab QLoRA(`finetune/chacha_qlora_colab.ipynb`) → GGUF → `ollama create` — [chacha-finetune.md](chacha-finetune.md).
+- 실행 순서(윈도우): 런북 5절 → 판정 평균이 라운드 1(qwen 4.13/llama 3.08)보다 오르는지 대시보드로 확인.
+
 ## 알려진 한계
 
 - Judge가 Nemotron이라 nvidia 행은 자기 채점(대시보드에 ⚠ 배지). 

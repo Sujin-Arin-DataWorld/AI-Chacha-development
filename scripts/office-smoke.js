@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// office-smoke — Ollama 없이 4개 예시 스펙을 전부 빌드하는 스모크 테스트.
+// office-smoke — Ollama 없이 5개 예시 스펙을 전부 빌드하는 스모크 테스트.
 // 실행: npm run office:smoke
 'use strict';
 
@@ -7,14 +7,17 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 
+const { venvPython } = require('./lib/python-bin');
+
 const ROOT = path.resolve(__dirname, '..');
-const PY = path.join(ROOT, '.venv', 'bin', 'python');
+const PY = venvPython(ROOT);
 const OFFICE = path.join(ROOT, 'scripts', 'office');
 
 const CASES = [
   ['docx', 'build_docx.py'],
   ['xlsx', 'build_xlsx.py'],
   ['pptx', 'build_pptx.py'],
+  ['pdf', 'build_pdf.py'],
   ['design', 'build_design_html.py'],
 ];
 

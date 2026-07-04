@@ -129,21 +129,21 @@ Playwright print-to-PDF는 design-html의 P2 티어로 유보.
 
 ---
 
-## 3장. 세션 로드맵
+## 3장. 세션 로드맵 — 진행 현황 (2026-07-04 갱신)
 
-각 세션 = 컨테이너 세션 1회 분량. 브랜치: `claude/ai-model-progress-check-gj8z49`.
-
-| 세션 | 범위 | 완료 정의 (DoD) |
+| 세션 | 범위 | 상태 |
 |---|---|---|
-| **S1** | 오피스 코어: `office-pipeline.js` + `build_xlsx.py`·`build_docx.py` + `chacha-office.js` + `office-smoke.js` + `requirements-office.txt` | `npm run office:smoke`가 **API 키 없이** 그린(xlsx·docx). `/api/ai/office` 계약 충족 — server.js require 에러 소멸 |
-| **S2** | `build_pptx.py`·`build_pdf.py`(reportlab+맑은고딕)·`build_design_html.py` + **스킬 벤더링**(office-* 4종·dataviz·artifact-design → `.agents/skills/`, LICENSE/NOTICE/skills-lock) + 라우터 office mode + 회귀 4케이스 | 5포맷 스모크 그린(**한국어+움라우트 텍스트 포함**). `npm run chacha:router:eval` 그린. `skills:route`가 "엑셀 만들어줘"에 office-xlsx 1위 반환 |
-| **S3** | 증류 라운드 2: `MODELS`의 3b 하드코딩(≈:53) env 파라미터화(`AI_LEARN_QWEN_BASE` 등) + claude-code용 **헤딩 파서**(`#` 구조 — 기존 XML 태그 파서와 별개) + `SECTION_WHITELIST` 확장(#2·#11·#12) + `office_persona_fable.json`·코딩 페르소나 산출 + `.continue/config.yaml.example`에 systemMessage 반영 | `chacha:learn:fable:dry`가 새 섹션을 보고. 산출 JSON 스키마 유효. 페르소나 총량 ≤2.4k자 유지 |
-| **S4** | 평가 라운드 2: `AI_JUDGE_MODEL` 도입(교차 심판 — 예: `nvidia/nemotron-3-super-120b-a12b`)으로 자기채점 제거 + fixture 확장(오피스 5·코딩 5) + qwen/llama 재평가 준비 | 대시보드에서 `selfJudged:true` 소멸, judge 모델 표기. fixture 20개로 확장 |
-| **S5** | 리서치 모드: `/api/ai/research` — deep-research 절차 각색(분해→로컬 코퍼스+화이트리스트 fetch→적대적 검증→인용 합성) | 출처 표기된 한국어 리포트 산출 + 화이트리스트 밖 URL 거부가 로그에 남음 |
-| **S6** (선택) | `chacha-verify`·`chacha-review` Continue 프롬프트화 + Playwright print-to-PDF 티어 | Continue에서 /verify·/review 슬래시 사용 가능 |
+| **S1·S2** | 오피스 파이프라인 + 스킬 4종 + LoRA(`chacha-office`) | ✅ **맥 세션이 구현 완료** (커밋 5261451 — 이 문서의 설계와 별개로 pydantic 스펙검증+수리 왕복 방식으로 구현됨). 컨테이너 세션이 재검증(pytest 8/8)하고 **PDF 빌더**(reportlab+맑은고딕)·윈도우 이식성(`.venv/Scripts` 폴백)·라우터 office 모드+회귀 5케이스를 보강 |
+| **S3** (라운드 2 증류) | MODELS env 파라미터화 + qwen35/llama8 신세대 엔트리 + 헤딩 파서 + 섹션 확장 + 페르소나 5종 + Continue config | ✅ **코드 완성** (2026-07-04 컨테이너 세션). 소스가 계획보다 확장됨: GPT-5.5/Codex 캡처 4종(`reference/openai-prompts/`) + Claude 작업 프로세스 플레이북(`.agents/skills/chacha-process/`) 포함 총 18개 헤딩 소스 — **복합 학습**. 실행은 윈도우(런북 5절) |
+| **파인튜닝 트랙** (신규) | 시드 36건 + 데이터셋 빌더 + Colab QLoRA 노트북 + Modelfile 3종 | ✅ 코드 완성 — [chacha-finetune.md](chacha-finetune.md). 실행은 Colab |
+| **S5** (리서치 모드) | `/api/ai/research` + `chacha:research` CLI + chacha-research 스킬 | ✅ 구현 완료 (분해→로컬 코퍼스+화이트리스트 fetch→인용 합성, 키 없으면 정직 실패) |
+| **S4** (교차 평가) | `AI_JUDGE_MODEL` 교차 심판으로 자기채점 제거 + fixture 확장(오피스 5·코딩 5) | ⬜ 다음 세션 |
+| **S6** (선택) | Continue /verify·/review 프롬프트 + Playwright print-to-PDF 티어 | ⬜ 보류 |
 
-실행 순서 근거: S1·S2가 사용자 목표(문서생성)의 최단 경로, S3·S4가 fable5화 마무리, S5가 리서치.
-각 세션 후 사용자는 런북의 해당 절만 윈도우에서 실행하면 된다.
+**추가 검토 기록**: `get_my_smarty/Qwen/qwen-3.6-plus.md`(232줄)는 내용 대부분이 도구
+JSONSchema라 "도구 스키마 임포트 금지" 규칙에 따라 제외. `reference/openai-prompts/gpt-5.5-pro-api.md`도
+API 설정뿐이라 제외 (해당 폴더 README에 기록). 로컬 Qwen 신세대는 Qwen3.6 오픈웨이트(27B/35B-A3B)가
+18GB 노트북에 안 들어가 **qwen3.5:9b**로 확정.
 
 ---
 

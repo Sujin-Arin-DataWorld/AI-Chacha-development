@@ -191,7 +191,25 @@ class DesignSpec(_Base):
     blocks: List[DesignBlock] = Field(min_length=1)
 
 
-MODELS = {"docx": DocxSpec, "xlsx": XlsxSpec, "pptx": PptxSpec, "design": DesignSpec}
+
+# ---------- pdf ----------
+
+
+class PdfSpec(_Base):
+    """PDF 스펙 — 구조는 DocxSection 재사용 (제목/절/문단/불릿/표), 인쇄용 문서.
+
+    빌더(build_pdf.py)가 reportlab로 렌더하며 한국어(맑은 고딕 등)+움라우트 폰트를 임베드한다.
+    """
+
+    type: Literal["pdf"] = "pdf"
+    title: str = Field(min_length=1)
+    subtitle: Optional[str] = None
+    lang: str = "ko"
+    sections: List[DocxSection] = Field(min_length=1)
+    footer: Optional[str] = None
+
+
+MODELS = {"docx": DocxSpec, "xlsx": XlsxSpec, "pptx": PptxSpec, "design": DesignSpec, "pdf": PdfSpec}
 
 
 def flatten_errors(exc: ValidationError, limit: int = 5) -> List[str]:

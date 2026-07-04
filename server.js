@@ -1498,6 +1498,38 @@ async function serveAiOffice(req, res) {
   }
 }
 
+async function serveAiResearch(req, res) {
+  // 리서치 모드: 분해→수집(로컬 코퍼스+화이트리스트 fetch)→인용 합성.
+  // 로직은 scripts/lib/research-pipeline.js — 원격 키 없으면 정직하게 실패한다.
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const question = String(body.question || '').trim();
+  if (!question) {
+    return sendJson(res, 400, { error: 'question 필드가 필요합니다. 예: {"question":"독일 지자체 오픈데이터 라이선스 현황"}' });
+  }
+  try {
+    const { runResearchPipeline } = require('./scripts/lib/research-pipeline');
+    const result = await runResearchPipeline({
+      root: ROOT,
+      question,
+      urls: Array.isArray(body.urls) ? body.urls : [],
+      dry: Boolean(body.dry),
+    });
+    return sendJson(res, result.ok ? 200 : 503, result);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
 async function serveAiHelp(req, res) {
   if (req.method !== 'POST') {
     res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
@@ -1791,6 +1823,10 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/help') {
     serveAiHelp(req, res);
+    return;
+  }
+  if (p === '/api/ai/research') {
+    serveAiResearch(req, res);
     return;
   }
   if (p === '/api/ai/office') {

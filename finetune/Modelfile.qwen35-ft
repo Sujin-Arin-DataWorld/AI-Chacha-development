@@ -1,0 +1,19 @@
+# chacha-qwen35-fable-ft — Colab QLoRA 산출물(GGUF) 등록용.
+# 사용: ollama create chacha-qwen35-fable-ft -f finetune/Modelfile.qwen35-ft
+# 전제: chacha-qwen35-fable-ft.gguf 가 이 폴더에 있어야 한다 (docs/chacha-finetune.md ⑨).
+# 참고: 최신 Ollama는 GGUF에 내장된 chat template을 읽지만, Qwen(ChatML)을 명시해 안전하게 간다.
+FROM ./chacha-qwen35-fable-ft.gguf
+
+TEMPLATE """{{ if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ .Response }}<|im_end|>
+"""
+PARAMETER stop <|im_start|>
+PARAMETER stop <|im_end|>
+PARAMETER temperature 0.25
+
+# 학습 데이터의 system과 동일한 문장 — 바꾸면 학습 분포에서 벗어난다.
+SYSTEM """너는 개인 학습 코치이자 어시스턴트 Chacha다. 한국어로 답하고, 정직하며, 결론부터 말한다."""

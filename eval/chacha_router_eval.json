@@ -40,7 +40,9 @@
     "expected": {
       "provider": "ollama",
       "model": "llama3.2:3b",
-      "matchedIncludes": ["easy/explain/analogy/summary"],
+      "matchedIncludes": [
+        "easy/explain/analogy/summary"
+      ],
       "hasScoreFields": true,
       "maxCost": 1,
       "minValueScore": 20
@@ -57,7 +59,9 @@
       "model": "nvidia/nemotron-3-ultra-550b-a55b",
       "retrievalNeeded": true,
       "allowRemote": true,
-      "matchedIncludes": ["genesis/wiesbaden/open-data"],
+      "matchedIncludes": [
+        "genesis/wiesbaden/open-data"
+      ],
       "hasScoreFields": true,
       "maxCost": 8,
       "maxLatency": 5,
@@ -236,6 +240,71 @@
     "expected": {
       "provider": "ollama",
       "model": "chacha-llama-fable",
+      "hasScoreFields": true,
+      "maxCost": 1
+    }
+  },
+  {
+    "id": "office_xlsx_mode_routes_to_qwen",
+    "input": {
+      "text": "1분기 매출 엑셀 시트 만들어줘.",
+      "mode": "office-xlsx"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "qwen2.5-coder:3b",
+      "hasScoreFields": true,
+      "maxCost": 1
+    }
+  },
+  {
+    "id": "office_pptx_mode_routes_to_nvidia",
+    "input": {
+      "text": "해커톤 발표 슬라이드 8장짜리 만들어줘.",
+      "mode": "office-pptx"
+    },
+    "expected": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "hasScoreFields": true
+    }
+  },
+  {
+    "id": "office_pdf_mode_routes_to_nvidia",
+    "input": {
+      "text": "독일 회사 제출용 이력서 PDF 만들어줘.",
+      "mode": "office-pdf"
+    },
+    "expected": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "hasScoreFields": true
+    }
+  },
+  {
+    "id": "research_mode_routes_to_nvidia",
+    "input": {
+      "text": "독일 지자체 오픈데이터 라이선스 현황을 출처와 함께 정리해줘.",
+      "mode": "research"
+    },
+    "expected": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "hasScoreFields": true
+    }
+  },
+  {
+    "id": "office_docx_custom_model_survives",
+    "env": {
+      "AI_OLLAMA_MODEL": "chacha-qwen35-fable-ft"
+    },
+    "input": {
+      "text": "주간 업무 보고서 워드로 만들어줘.",
+      "mode": "office-docx"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "chacha-qwen35-fable-ft",
       "hasScoreFields": true,
       "maxCost": 1
     }

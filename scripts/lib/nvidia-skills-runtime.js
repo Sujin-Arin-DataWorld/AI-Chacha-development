@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { venvPython } = require('./python-bin');
 
 const SKILL_RULES = {
   'accelerated-computing-cudf': {
@@ -141,12 +142,36 @@ const SKILL_RULES = {
     ],
     fallback: 'Run .venv/bin/python -m pip install -r requirements-office.txt first.',
   },
+  'office-pdf': {
+    useFor: 'Generate print-ready .pdf documents (Korean+umlaut fonts embedded) from a JSON spec via scripts/office/build_pdf.py.',
+    mode: 'local-script',
+    keywords: ['pdf', '이력서', 'lebenslauf', '인쇄', 'druckversion', '공문', '안내문', 'pdf 문서', 'pdf datei'],
+    required: [
+      { type: 'python-import', name: 'reportlab', label: 'reportlab in .venv' },
+      { type: 'writable-dir', path: 'out/office', label: 'out/office writable' },
+    ],
+    fallback: 'Run .venv/bin/python -m pip install -r requirements-office.txt first.',
+  },
   'design-html': {
     useFor: 'Generate self-contained design pages (HTML+SVG, zero deps) from a JSON spec via scripts/office/build_design_html.py.',
     mode: 'local-script',
     keywords: ['디자인', 'design', 'landing', '랜딩', 'poster', '포스터', '인포그래픽', 'infographic', 'html 페이지', 'webseite'],
     required: [{ type: 'writable-dir', path: 'out/office', label: 'out/office writable' }],
     fallback: 'No extra dependency needed; ensure the repo is writable.',
+  },
+  'chacha-process': {
+    useFor: 'Reference Claude-observed working processes: plan writing, debugging loop, coding order, verification checklist, mistake handling, research order.',
+    mode: 'reference',
+    keywords: ['플랜', '계획 세우', 'plan', '작업 방식', '프로세스', 'workflow', '디버깅 방법', '검증 방법', '어떻게 시작', 'vorgehen'],
+    required: [],
+    fallback: '참고자료 모드 — 실행이 아니라 작업 순서 교본이다.',
+  },
+  'chacha-research': {
+    useFor: 'Decompose a question, collect local corpus + whitelisted web sources, and synthesize a cited Korean report via /api/ai/research.',
+    mode: 'local-script',
+    keywords: ['리서치', 'research', '조사', '현황 정리', '출처', 'quelle', 'recherche', '근거', '인용', 'citation'],
+    required: [{ type: 'writable-dir', path: 'out/research', label: 'out/research writable' }],
+    fallback: '합성은 원격 키(.env AI_API_KEY)가 필요하다. --dry로 로컬 수집만 확인 가능.',
   },
   'skill-card-generator': {
     useFor: 'Generate/update governance skill cards for existing skill directories.',
@@ -161,17 +186,17 @@ const SKILL_RULES = {
 };
 
 function commandPath(name) {
-  const result = spawnSync('/bin/sh', ['-lc', `command -v ${name}`], {
-    encoding: 'utf-8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-  return result.status === 0 ? result.stdout.trim() : '';
+  // 윈도우 이식성: /bin/sh 가 없으므로 where 로 대체한다.
+  const result = process.platform === 'win32'
+    ? spawnSync('where', [name], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] })
+    : spawnSync('/bin/sh', ['-lc', `command -v ${name}`], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return result.status === 0 ? String(result.stdout || '').split(/\r?\n/)[0].trim() : '';
 }
 
 function pythonImport(name, root) {
   // 프로젝트 .venv 우선: PATH의 python3(Homebrew 3.14)가 아니라 실제 환경(3.12)을 본다.
-  const venvPy = root ? path.join(root, '.venv', 'bin', 'python') : '';
-  const py = venvPy && fs.existsSync(venvPy) ? venvPy : commandPath('python3');
+  const venvPy = root ? venvPython(root) : '';
+  const py = venvPy && fs.existsSync(venvPy) ? venvPy : commandPath(process.platform === 'win32' ? 'python' : 'python3');
   if (!py) return false;
   const result = spawnSync(py, ['-c', `import ${name}`], {
     encoding: 'utf-8',

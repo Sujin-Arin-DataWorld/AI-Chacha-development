@@ -26,7 +26,10 @@
     "office:smoke": "node scripts/office-smoke.js",
     "skills:doctor": "node scripts/nvidia-skills-runtime.js doctor",
     "skills:route": "node scripts/nvidia-skills-runtime.js route",
-    "free:check": "node scripts/free-first-check.js"
+    "free:check": "node scripts/free-first-check.js",
+    "chacha:dataset": "node scripts/chacha-build-dataset.js",
+    "chacha:dataset:dry": "node scripts/chacha-build-dataset.js --dry-run",
+    "chacha:research": "node scripts/chacha-research.js"
   },
   "engines": {
     "node": ">=18"

@@ -25,17 +25,19 @@ Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores
 - `nvidia-smi`가 **동작하고 VRAM이 표시되면** → NVIDIA GPU 있음 (아래 표의 GPU 행)
 - 에러가 나면 → CPU 전용 (Intel/AMD 내장그래픽은 Ollama 가속에 사실상 무의미)
 
-### 사양별 모델 추천표
+### 사양별 모델 추천표 (2026-07 갱신 — 신세대 Qwen3.5 기준)
 
-| 사양 | 주력 코딩 | 언어/독일어 | 옵션(품질 우선) | 비고 |
+| 사양 | 주력(범용·추론) | 언어/독일어 | 자동완성 전용 | 비고 |
 |---|---|---|---|---|
-| **CPU 전용, RAM 16~18GB** (예상 시나리오) | `qwen2.5-coder:7b` (Q4, ≈4.7GB) | `llama3.1:8b` (Q4, ≈4.9GB) | `qwen2.5-coder:14b` (≈9GB, 2~4토큰/초로 느림) | 7B가 3B보다 확실히 좋고 CPU에서 5~10토큰/초 — 코치 용도로 충분 |
-| NVIDIA GPU VRAM 6GB+ | 위와 동일 모델이 **수 배 빠름** (전체 오프로드) | 동일 | 14B 부분 오프로드 | `ollama ps`로 GPU 사용 확인 |
-| NVIDIA GPU VRAM 8GB+ | `qwen2.5-coder:14b`까지 실용적 | 동일 | — | |
+| **CPU 전용, RAM 16~18GB** (예상 시나리오) | `qwen3.5:9b` (6.6GB, 2026-02 신세대, 256K ctx) | `llama3.1:8b` (Q4, ≈4.9GB) | `qwen2.5-coder:3b` (FIM 지원) | 9B는 CPU에서 4~8토큰/초 — 코치 용도 충분 |
+| NVIDIA GPU VRAM 6GB+ | 동일 모델이 **수 배 빠름** (오프로드) | 동일 | 동일 | `ollama ps`로 GPU 사용 확인 |
 
-> 3B 베이스 2개(`qwen2.5-coder:3b`, `llama3.2:3b`)도 **반드시 함께** 받는다 — 학습 파이프라인의
-> `MODELS`가 현재 3B 베이스로 하드코딩되어 있어(`scripts/chacha-learn-fable.js` ≈:53) 1차 재실행은 3B로 돈다.
-> 7B 승급 재빌드는 S3 세션(임포트 플랜 3장) 이후의 2단계다.
+> **Qwen3.6은?** 최신 세대(4월)지만 오픈웨이트가 27B(17GB)·35B-A3B뿐이라 18GB 노트북에는
+> 안 들어간다 — 스왑으로 억지로 돌리면 맥에서 겪은 멈춤이 재현된다. 3.5:9b가 현실적 최신이다.
+>
+> 3B 베이스 2개(`qwen2.5-coder:3b`, `llama3.2:3b`)도 함께 받는다 — 기존 3B 학습 모델의 베이스이자
+> 자동완성·오피스 스펙 생성용으로 계속 쓰인다. 라운드 2 파이프라인은 `--models=nvidia,qwen35,llama8`로
+> 신세대 베이스를 직접 지정한다 (env 오버라이드: `AI_LEARN_QWEN35_BASE` 등).
 
 ---
 
@@ -66,11 +68,11 @@ git checkout fable-learning-pipeline    # 현재 파이프라인이 있는 브�
 ## 3. 모델 받기 (인터넷·디스크 ≈15GB, 시간 걸림)
 
 ```powershell
-ollama pull qwen2.5-coder:3b      # 파이프라인 베이스 (필수)
-ollama pull llama3.2:3b           # 파이프라인 베이스 (필수)
-ollama pull qwen2.5-coder:7b      # 일상 주력 (사양표 참조)
-ollama pull llama3.1:8b           # 언어/독일어 주력
-ollama list                       # 확인
+ollama pull qwen3.5:9b            # 신세대 주력 (라운드 2 qwen35 베이스)
+ollama pull llama3.1:8b           # 언어/독일어 주력 (라운드 2 llama8 베이스)
+ollama pull qwen2.5-coder:3b      # 자동완성·오피스 스펙·기존 3B 베이스
+ollama pull llama3.2:3b           # 기존 3B 베이스
+ollama list                       # 확인 (총 ≈16GB 디스크)
 ```
 
 ## 4. NVIDIA API 401 해결 (맥에서 이미 발생하던 문제)
@@ -82,40 +84,45 @@ ollama list                       # 확인
 3. 검증: `node server.js` 실행 → 브라우저 트레이너에서 Chacha 질문 1개 →
    `logs/router.jsonl` 마지막 줄에 401이 **없으면** 통과 (PowerShell: `Get-Content logs\router.jsonl -Tail 3`)
 
-## 5. 파이프라인 재실행 (맥에서 중단된 지점부터)
+## 5. 라운드 2 파이프라인 실행 — 신세대 모델에 행동+작업방식 전부 입히기
 
-증류(③)는 이미 커밋된 결과물(`knowledge/coach_persona_fable.json`)을 재사용하고,
-내장(④)→평가(⑤)→피드백(⑥)→라우터학습(⑦)→대시보드(⑧)를 다시 돈다:
+맥에서 3B 라운드 1은 이미 **완주**됐다 (평가 nvidia 4.47 / qwen 4.13 / llama 3.08).
+윈도우에서는 **라운드 2**를 돈다: 증류 소스가 대폭 확장됐고(fable-5 추가 9섹션 + Claude Code +
+claude-design/word/excel/ppt + Perplexity + **GPT-5.5/Codex 캡처** — 복합 학습), 페르소나가
+5종(coach/coding/office/design/research)으로 나뉘며, 신세대 베이스(qwen3.5:9b·llama3.1:8b)에 내장된다:
 
 ```powershell
-node scripts/chacha-learn-fable.js --skip-stage=distill --source="$HOME\Developer\get_my_smarty\Anthropic\claude-fable-5.md"
+node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8
 ```
 
-- `--source`는 **필수** — 기본 경로가 맥 경로(`/Users/sujinpark/Downloads/...`)로 하드코딩되어 있다.
-  get_my_smarty를 2단계에서 클론했으므로 그 안의 캡처 파일을 그대로 쓴다.
-- 소요 예상: 3B×2 모델 × fixture 10개, CPU에서 수십 분. 중간에 끊기면 `--resume` 플래그로 재개.
-- 한국어 진행 로그: 터미널 + `logs/learning_pipeline.jsonl`
+- `--source` 지정 불필요 — get_my_smarty를 저장소 옆에 클론했으면 자동으로 찾는다
+  (다른 위치면 `.env`에 `CHACHA_GMS_DIR=경로`).
+- 증류(③)는 Nemotron 호출 ~20분(섹션이 늘었다), 로컬 평가는 9B 기준 CPU에서 수십 분.
+  끊기면 `--resume`. 진행 로그: 터미널 + `logs/learning_pipeline.jsonl`.
+- 기존 3B 모델을 다시 만들 필요는 없다 — 신세대가 주력이 되고 3B는 폴백.
 
-### 완료 검증 체크리스트 (⑥~⑧이 처음으로 실행되는 것)
+### 완료 검증 체크리스트
 
 | 확인 | 기대 |
 |---|---|
-| `ollama list` | `chacha-qwen-fable`, **`chacha-llama-fable`** (맥에선 후자가 안 만들어졌음) |
-| `logs/learning_pipeline.jsonl` 끝부분 | qwen/llama 평가가 timeout 없이 점수 기록 |
-| `logs/router_feedback.jsonl` | 새로 생성됨 (⑥) |
-| `knowledge/router_learning.json` | 새로 생성됨 (⑦) |
-| `out/chacha/learning-dashboard.html` | 브라우저로 열면 모델×단계 타임라인·judge 점수표 (⑧) |
+| `ollama list` | `chacha-qwen35-fable`, `chacha-llama8-fable` 추가됨 |
+| `knowledge/` | `coding_persona_fable.json`·`office_persona_fable.json`·`design_persona_fable.json`·`research_persona_fable.json` 신규 생성 |
+| `logs/learning_pipeline.jsonl` 끝부분 | qwen35/llama8 평가가 timeout 없이 점수 기록 |
+| `knowledge/router_learning.json` | 갱신됨 (⑦) |
+| `out/chacha/learning-dashboard.html` | 모델×단계 타임라인·judge 점수표 (⑧) |
 
 ## 6. .env 전환 — 학습된 모델을 실사용에 투입
 
 `.env`에서 (주석 예시가 이미 준비되어 있음):
 
 ```ini
-AI_OLLAMA_MODEL=chacha-qwen-fable
-AI_LLAMA_MODEL=chacha-llama-fable
+AI_OLLAMA_MODEL=chacha-qwen35-fable
+AI_LLAMA_MODEL=chacha-llama8-fable
 AI_PERSONA_FILE=knowledge/coach_persona_fable.json
 AI_ROUTER_LEARNING=1
 ```
+
+> 파인튜닝(아래 8.5절)까지 마치면 `chacha-qwen35-fable-ft`/`chacha-llama8-fable-ft`로 다시 교체.
 
 서버 재시작 후 확인:
 
@@ -144,14 +151,21 @@ Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
 3. 주 1회: `npm run chacha:router:learn -- --write` → 라우팅 가중치 갱신 (`AI_ROUTER_LEARNING=1`일 때 적용)
 4. 대시보드 재생성: `npm run chacha:learn:dashboard`
 
-## 9. 앞으로 추가될 기능 (컨테이너 세션 S1~S6 이후)
+## 8.5 진짜 파인튜닝 (Colab QLoRA — 선택이지만 권장)
 
-| 세션 후 | 윈도우에서 할 일 |
+행동을 가중치에 새겨서 프롬프트 토큰 없이도 지키게 만든다. 전체 절차는
+**[chacha-finetune.md](chacha-finetune.md)** — 요약: `npm run chacha:dataset -- --synthesize`
+→ `finetune/chacha_qlora_colab.ipynb`를 Colab(T4)에서 실행 → GGUF 다운로드 →
+`ollama create` → 비교 평가 → `.env` 전환. 맥의 MLX 절차는 윈도우에서 안 돌아간다 — Colab이 대체 경로다.
+
+## 9. 이미 준비된 기능 (git pull 후 바로 사용)
+
+| 기능 | 윈도우에서 할 일 |
 |---|---|
-| S1~S2 (문서생성) | `git pull` → `python -m venv .venv; .venv\Scripts\pip install -r requirements-office.txt` → `npm run office:smoke` → 트레이너/CLI에서 "엑셀 만들어줘" 사용 가능 |
-| S3 (증류 라운드 2) | 파이프라인 재실행(5절과 동일 명령, 이번엔 7B 베이스 env 설정 포함) → Continue 설정 재복사 |
-| S4 (교차 평가) | `.env`에 `AI_JUDGE_MODEL` 추가 후 평가 단계만 재실행 — 자기채점 ⚠ 배지가 사라지는지 확인 |
-| S5 (리서치 모드) | `/api/ai/research`로 출처 표기 리포트 생성 |
+| **문서 생성 5종** (docx/xlsx/pptx/**pdf**/design) | `python -m venv .venv; .venv\Scripts\pip install -r requirements-office.txt` → `npm run office:smoke` (5종 그린 확인) → 트레이너/CLI에서 "엑셀 만들어줘", "이력서 PDF 만들어줘" |
+| **리서치 모드** | `npm run chacha:research -- "질문"` 또는 `POST /api/ai/research` — 출처 표기([L1][W1]) 한국어 리포트, 화이트리스트 fetch(destatis·wiesbaden·govdata 등) |
+| **오피스 모델 재교육** | 기존 `chacha-office`(맥 GGUF)를 복사해 쓰거나, chacha-finetune.md의 오피스 트랙으로 Colab 재학습(`chacha-office-2`) → `eval_model.js`로 전/후 비교 |
+| 교차 심판(예정) | `.env`에 `AI_JUDGE_MODEL` 추가 후 평가 재실행 — 자기채점 ⚠ 제거 (다음 세션) |
 
 **폰트 메모:** PDF·PPT 생성은 맑은 고딕(`C:\Windows\Fonts\malgun.ttf`)을 임베드하도록 구현된다 —
 한국어와 독일어 움라우트(ä·ö·ü·ß)가 동시에 깨지지 않는 조합. 별도 설치 불필요.

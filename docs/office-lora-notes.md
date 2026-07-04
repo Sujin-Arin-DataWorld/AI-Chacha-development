@@ -72,3 +72,14 @@ node scripts/office/eval_model.js
 2. 좋은 쌍을 `make_training_data.py` 출력에 합치거나 별도 JSONL로 추가.
 3. 위 2)~6) 반복. `--resume-adapter-file`로 기존 어댑터에서 이어 학습 가능.
 4. 품질 게이트: `node scripts/office/eval_model.js` 1차 유효율이 이전 어댑터 이상일 때만 교체.
+
+## 윈도우에서의 재학습 (2026-07-04 추가)
+
+위 절차는 **MLX = 애플 실리콘 전용**이라 윈도우에서 돌아가지 않는다. 윈도우 사용 시 선택지:
+
+1. **맥 GGUF 재사용 (권장, 베이스 동일할 때)**: 맥의 `out/office/chacha-office-q8_0.gguf`를
+   복사해 윈도우 Ollama에 그대로 `ollama create chacha-office` — 재학습 불필요.
+2. **Colab QLoRA 재학습 (베이스를 바꾸거나 데이터를 늘릴 때)**: 같은 학습 데이터
+   (`make_training_data.py` 산출물)를 `finetune/chacha_qlora_colab.ipynb`로 학습 →
+   `ollama create chacha-office-2 -f finetune/Modelfile.office2` → `eval_model.js`로 전/후 비교.
+   전체 절차: [chacha-finetune.md](chacha-finetune.md).
