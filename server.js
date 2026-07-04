@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadKnowledge, renderLocalHint, retrieveContext } = require('./scripts/lib/chacha-knowledge');
+const { callChat: callChatWithConfig, getFallbackAiConfig } = require('./scripts/lib/chacha-common');
 const {
   redactSecrets,
   remoteProviderAllowed,
@@ -1329,6 +1330,50 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
         attempted: candidates.map((item) => `${item.kind}:${item.model}`),
       };
     } catch (e) {
+      // 원격 1차(NIM) 실패 시 원격 2차(예: Groq) — AI_FALLBACK_PROVIDER 설정 시에만.
+      // NIM 무료 티어 한도(429)·장애(5xx)·인증(401)에서 전체 마비를 막는 우회로다.
+      if (route.kind === 'remote') {
+        const fallbackConfig = getFallbackAiConfig(ROOT);
+        if (fallbackConfig) {
+          try {
+            const fallbackMessages = withRemoteRetrievalContext(messages, body);
+            const answer = await callChatWithConfig(fallbackConfig, fallbackMessages, { maxTokens, temperature });
+            appendRouterLog(body, route.intent, {
+              event: 'route_success',
+              provider: fallbackConfig.provider,
+              model: fallbackConfig.model,
+              latencyMs: Date.now() - started,
+              fallback: true,
+              remoteFallback: true,
+              attemptedRoutes: [...candidates.map((item) => `${item.kind}:${item.model}`), `fallback:${fallbackConfig.model}`],
+            });
+            if (onProgress) {
+              onProgress({
+                stage: 'route_success',
+                route: 'remote',
+                provider: fallbackConfig.provider,
+                providerLabel: fallbackConfig.providerLabel,
+                model: fallbackConfig.model,
+                percent: 80,
+                message: `${fallbackConfig.providerLabel} 응답 수신 완료 (원격 2차)`,
+              });
+            }
+            return {
+              ...route,
+              provider: fallbackConfig.provider,
+              providerLabel: fallbackConfig.providerLabel,
+              model: fallbackConfig.model,
+              route: 'remote',
+              routerIntent: route.intent,
+              remoteFallback: true,
+              answer: String(answer || '').trim(),
+              attempted: [...candidates.map((item) => `${item.kind}:${item.model}`), `fallback:${fallbackConfig.model}`],
+            };
+          } catch (fallbackError) {
+            errors.push(`fallback:${fallbackConfig.model}: ${fallbackError.message || String(fallbackError)}`);
+          }
+        }
+      }
       appendRouterLog(body, route.intent, {
         event: 'route_failed',
         provider: route.provider,
@@ -1525,6 +1570,39 @@ async function serveAiResearch(req, res) {
       dry: Boolean(body.dry),
     });
     return sendJson(res, result.ok ? 200 : 503, result);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+async function serveAiCritic(req, res) {
+  // Actor-Critic 루프: 실제 검사(문법·린터) → Nemotron critic → 수정 → 재검사.
+  // 로직은 scripts/lib/critic-loop.js — 키 없으면 실제 검사 결과만 정직 반환.
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const code = String(body.code || '').trim();
+  if (!code) {
+    return sendJson(res, 400, { error: 'code 필드가 필요합니다. 예: {"code":"SELECT ...","lang":"sql"}' });
+  }
+  try {
+    const { runCriticLoop } = require('./scripts/lib/critic-loop');
+    const result = await runCriticLoop({
+      root: ROOT,
+      code,
+      lang: body.lang || null,
+      request: String(body.request || ''),
+      maxRounds: Math.max(1, Math.min(3, Number(body.rounds) || 2)),
+    });
+    return sendJson(res, 200, result);
   } catch (e) {
     return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
   }
@@ -1827,6 +1905,10 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/research') {
     serveAiResearch(req, res);
+    return;
+  }
+  if (p === '/api/ai/critic') {
+    serveAiCritic(req, res);
     return;
   }
   if (p === '/api/ai/office') {

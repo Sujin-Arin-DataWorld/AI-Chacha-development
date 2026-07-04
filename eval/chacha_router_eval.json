@@ -308,5 +308,29 @@
       "hasScoreFields": true,
       "maxCost": 1
     }
+  },
+  {
+    "id": "critic_mode_routes_to_nvidia",
+    "input": {
+      "text": "이 파이썬 코드에서 에러 원인 분석하고 리팩토링해줘.",
+      "mode": "critic"
+    },
+    "expected": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "hasScoreFields": true
+    }
+  },
+  {
+    "id": "architect_mode_routes_to_nvidia",
+    "input": {
+      "text": "GeoJSON 수집부터 PostGIS 적재, MapLibre 시각화까지 파이프라인 설계해줘.",
+      "mode": "architect"
+    },
+    "expected": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "hasScoreFields": true
+    }
   }
 ]

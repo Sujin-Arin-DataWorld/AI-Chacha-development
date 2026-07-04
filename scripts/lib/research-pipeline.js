@@ -20,6 +20,9 @@ const FETCH_WHITELIST = [
   'docs.python.org',
   'pandas.pydata.org',
   'www.postgresql.org',
+  'postgis.net',
+  'maplibre.org',
+  'www.sqlite.org',
 ];
 
 const LOCAL_CORPUS_DIRS = ['knowledge', 'reference', 'docs'];
@@ -65,6 +68,22 @@ function scoreText(text, terms) {
 }
 
 function collectLocal(root, question, extraTerms = []) {
+  // 1차: 청크 인덱스(BM25-lite) — corpus/repo-doc/exemplar 전부. 인덱스가 없으면 파일 단위 폴백.
+  try {
+    const { searchIndex } = require('./chacha-corpus-index');
+    const hits = searchIndex(root, `${question} ${extraTerms.join(' ')}`, { limit: MAX_LOCAL_SOURCES });
+    if (hits.length) {
+      return hits.map((hit, i) => ({
+        id: `L${i + 1}`,
+        kind: 'local',
+        ref: hit.source,
+        score: hit.score,
+        excerpt: clip(hit.text, 2500),
+      }));
+    }
+  } catch {
+    /* 인덱스 미생성 — 아래 파일 단위 폴백 */
+  }
   const terms = [...new Set([...String(question).toLowerCase().split(/[\s,.?!·]+/), ...extraTerms.map((t) => String(t).toLowerCase())])]
     .filter((t) => t.length >= 2);
   const scored = [];

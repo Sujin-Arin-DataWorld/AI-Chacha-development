@@ -12,3 +12,4 @@ session/
 logs/server.out
 .claude/settings.local.json
 finetune/*.gguf
+knowledge/corpus_index.json

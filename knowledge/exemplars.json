@@ -1,0 +1,1884 @@
+{
+ "version": 1,
+ "generatedAt": "2026-07-04T23:38:37.953Z",
+ "note": "트레이너 검증 문제에서 추출한 성공 패턴 few-shot. 학습자의 현재 문제와 같은 id는 주입에서 제외된다.",
+ "count": 268,
+ "items": [
+  {
+   "id": "wiesbaden-lagebild-kpi:l1",
+   "title": "PostgreSQL 고급 ⑤ Lagebild KPI · 구역 vs 시평균 (분석) · l1 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 도시 헤더 KPI: 구역 수(anzahl)와 총 인구(gesamt)를 한 행으로 구하라. 컬럼: anzahl, gesamt.\n[검증된 풀이 (postgres)]\nSELECT COUNT(*) AS anzahl, SUM(einwohner) AS gesamt FROM ortsbezirke;\n[핵심 원리] 대시보드 상단 헤더 KPI의 기본형 — 전체 규모를 한눈에. COUNT 와 SUM 을 한 SELECT 에 넣어 '구역 N개, 인구 합 M명'을 만든다."
+  },
+  {
+   "id": "wiesbaden-lagebild-kpi:l2",
+   "title": "PostgreSQL 고급 ⑤ Lagebild KPI · 구역 vs 시평균 (분석) · l2 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 투표율 Top-3 구역: wahlbeteiligung 이 높은 상위 3개 구역을 name, wahlbeteiligung 으로 반환하라. wahlbeteiligung 내림차순.\n[검증된 풀이 (postgres)]\nSELECT name, wahlbeteiligung FROM ortsbezirke ORDER BY wahlbeteiligung DESC LIMIT 3;\n[핵심 원리] 정렬 + LIMIT 로 Top-N. 대시보드의 '가장 높은/낮은 구역' 하이라이트에 쓰는 기본 패턴. 여기선 Heßloch·Sonnenberg·Dotzheim 이 상위."
+  },
+  {
+   "id": "wiesbaden-lagebild-kpi:l3",
+   "title": "PostgreSQL 고급 ⑤ Lagebild KPI · 구역 vs 시평균 (분석) · l3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 구역 vs 시평균(핵심 KPI): 각 구역의 wahlbeteiligung 과, 그것이 전체 평균 대비 몇 %p 차이인지(vs_schnitt, 소수1자리)를 윈도우로 구하라. 컬럼: name, wahlbeteiligung, vs_schnitt. 정렬 자유.\n[검증된 풀이 (postgres)]\nSELECT name, wahlbeteiligung, ROUND(wahlbeteiligung - AVG(wahlbeteiligung) OVER (), 1) AS vs_schnitt FROM ortsbezirke;\n[핵심 원리] Lagebild 의 시그니처 — 모든 KPI를 'vs Stadt-Durchschnitt'로 보여준다. OVER () 윈도우가 전체 평균을 각 행에 붙여, 한 쿼리로 '이 구역은 평균보다 +/− 얼마'를 만든다. GROUP BY로는 원본 행을 유지하며 이걸 못 한다."
+  },
+  {
+   "id": "wiesbaden-lagebild-kpi:l4",
+   "title": "PostgreSQL 고급 ⑤ Lagebild KPI · 구역 vs 시평균 (분석) · l4 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 임대료 순위: 각 구역을 kaltmiete 내림차순으로 순위(rang)를 매겨라. 컬럼: name, kaltmiete, rang. rang 오름차순.\n[검증된 풀이 (postgres)]\nSELECT name, kaltmiete, RANK() OVER (ORDER BY kaltmiete DESC) AS rang FROM ortsbezirke ORDER BY rang;\n[핵심 원리] RANK 윈도우로 지표별 랭킹. 코로플레스 지도의 색상 순서나 '가장 비싼/싼 구역' 리스트에 쓴다. RANK 는 동점을 같은 순위로 처리(다음 순위는 건너뜀)하는 게 ROW_NUMBER 와의 차이."
+  },
+  {
+   "id": "wiesbaden-lagebild-kpi:l5",
+   "title": "PostgreSQL 고급 ⑤ Lagebild KPI · 구역 vs 시평균 (분석) · l5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 연령 격차 스토리(가장 젊은/늙은 구역): durchschnittsalter 가 최소인 구역과 최대인 구역만 뽑아 name, durchschnittsalter 로 반환하라(나이 오름차순). Lagebild 스토리 'Ortsbezirke 간 13년 나이차'의 양 끝.\n[검증된 풀이 (postgres)]\nSELECT name, durchschnittsalter FROM ortsbezirke WHERE durchschnittsalter = (SELECT MIN(durchschnittsalter) FROM ortsbezirke) OR durchschnittsalter = (SELECT MAX(durchschnittsalter) FROM ortsbezirke) ORDER BY durchschnittsalter;\n[핵심 원리] 대시보드 '데이터 스토리'의 전형 — 극단 대비. 서브쿼리로 최소·최대를 구해 양 끝 구역을 뽑는다. 결과(Westend 33.5 ↔ Heßloch 46.5)의 차이가 곧 스토리(13년). '평균'만 보면 놓치는 불평등을 극단이 드러낸다."
+  },
+  {
+   "id": "wiesbaden-lagebild-kpi:l6",
+   "title": "PostgreSQL 고급 ⑤ Lagebild KPI · 구역 vs 시평균 (분석) · l6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 정책 타깃(저투표 + 고임대): 투표율이 시평균 미만이면서 임대료가 시평균 초과인 구역의 name 을 반환하라(이름 오름차순). 윈도우 또는 서브쿼리로 시평균과 비교.\n[검증된 풀이 (postgres)]\nSELECT name FROM (SELECT name, wahlbeteiligung, kaltmiete, AVG(wahlbeteiligung) OVER () AS aw, AVG(kaltmiete) OVER () AS ak FROM ortsbezirke) t WHERE wahlbeteiligung < aw AND kaltmiete > ak ORDER BY name;\n[핵심 원리] 여러 KPI를 결합한 분석 질의 — '투표 참여는 낮은데 주거비는 높은' 구역을 찾아 정책 우선순위를 제안한다. 윈도우 평균은 WHERE 에서 바로 못 쓰므로 파생 테이블로 감싼 뒤 비교하는 게 핵심 패턴. 결과: Mitte·Westend/Bleichstraße."
+  },
+  {
+   "id": "wiesbaden-pg-advanced-ops:a1",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증 · a1 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 재귀 CTE로 Wiesbaden 하위 조직 구조를 깊이와 함께 출력하라. 컬럼: name, depth. 루트부터 깊이 오름차순, 같은 깊이는 이름 오름차순.\n[검증된 풀이 (postgres)]\nWITH RECURSIVE tree AS (SELECT id, name, parent_id, 0 AS depth FROM org_units WHERE parent_id IS NULL UNION ALL SELECT u.id, u.name, u.parent_id, t.depth + 1 FROM org_units u JOIN tree t ON u.parent_id = t.id) SELECT name, depth FROM tree ORDER BY depth, name;\n[핵심 원리] WITH RECURSIVE 는 계층 구조를 따라가며 깊이를 계산하는 기본 패턴이다. 조직도·행정 구역 구조에서 자주 쓰인다."
+  },
+  {
+   "id": "wiesbaden-pg-advanced-ops:a2",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증 · a2 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] service_catalog의 metadata JSONB에서 서비스 이름(name)과 수용능력(capacity)을 추출하라. 컬럼: service_type, service_name, capacity.\n[검증된 풀이 (postgres)]\nSELECT service_type, metadata->>'name' AS service_name, (metadata->>'capacity')::int AS capacity FROM service_catalog ORDER BY service_type;\n[핵심 원리] JSONB에서 키 기반으로 값을 추출하는 기본 패턴이다. 반정형 메타데이터를 구조화된 컬럼처럼 다루는 데 핵심이다."
+  },
+  {
+   "id": "wiesbaden-pg-advanced-ops:a3",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증 · a3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 유닛(unit_id)별로 활성 서비스(active)와 비활성 서비스(inactive)의 수를 집계하라. 컬럼: unit_id, active_count, inactive_count.\n[검증된 풀이 (postgres)]\nSELECT unit_id, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count, SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) AS inactive_count FROM service_catalog GROUP BY unit_id ORDER BY unit_id;\n[핵심 원리] 집합 연산·조건 분기 없이도 CASE와 집계를 조합해 상태별 지표를 쉽게 만들 수 있다."
+  },
+  {
+   "id": "wiesbaden-pg-advanced-ops:a4",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증 · a4 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] import 이벤트가 있는 유닛과 review 이벤트가 있는 유닛의 차집합을 구하라. 컬럼: unit_id. 오름차순.\n[검증된 풀이 (postgres)]\nSELECT unit_id FROM (SELECT DISTINCT unit_id FROM audit_events WHERE event_type = 'import') AS imp EXCEPT SELECT unit_id FROM (SELECT DISTINCT unit_id FROM audit_events WHERE event_type = 'review') AS rev ORDER BY unit_id;\n[핵심 원리] 집합연산 EXCEPT 는 한 집합에만 있는 원소를 찾는 데 유용하다. 데이터 소스 정합성 점검에 자주 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-advanced-ops:a5",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증 · a5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] quality_checks에서 실패한 검사만 모아, 같은 유닛의 성공한 검사와 비교하라. 컬럼: unit_id, failed_check, passed_check. 유닛 ID 오름차순.\n[검증된 풀이 (postgres)]\nSELECT f.unit_id, f.check_name AS failed_check, s.check_name AS passed_check FROM quality_checks f JOIN quality_checks s ON f.unit_id = s.unit_id AND s.passed = true WHERE f.passed = false ORDER BY f.unit_id;\n[핵심 원리] 데이터 품질 검증 결과를 비교하는 대표 패턴이다. 실패 원인이 무엇인지 빠르게 파악하는 데 유용하다."
+  },
+  {
+   "id": "wiesbaden-pg-advanced-ops:a6",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증 · a6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 유닛의 인구가 2022~2024 평균보다 높은 연도만 표시하라. 컬럼: unit_id, year, population, avg_population. 유닛·연도 오름차순.\n[검증된 풀이 (postgres)]\nWITH per_unit AS (SELECT unit_id, year, population, AVG(population) OVER (PARTITION BY unit_id) AS avg_population FROM population_snapshots) SELECT unit_id, year, population, avg_population FROM per_unit WHERE population > avg_population ORDER BY unit_id, year;\n[핵심 원리] 윈도우 함수는 그룹 평균과 개별 행을 동시에 비교하는 데 강력하다. 이상치/변동성 분석에 실무적으로 자주 쓰인다."
+  },
+  {
+   "id": "wiesbaden-pg-analytics:a1",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ① 분석·대시보드 (Tier 1) · a1 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] DISTINCT ON: 각 구역(ob_id)의 가장 최근 연도 인구 1행만 반환하라. 컬럼: ob_id, jahr, einwohner. ob_id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT DISTINCT ON (ob_id) ob_id, jahr, einwohner FROM fact_bevoelkerung ORDER BY ob_id, jahr DESC;\n[핵심 원리] DISTINCT ON 은 PostgreSQL 고유 문법으로, '그룹별 1행'을 ROW_NUMBER()=1 보다 짧게 쓴다. ORDER BY 의 앞부분이 그룹키, 뒷부분이 '어느 행을 고를지'를 정한다. 구역별 최신 스냅샷 추출에 자주 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-analytics:a2",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ① 분석·대시보드 (Tier 1) · a2 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] LATERAL: 각 구역마다 가장 비싼 매물 Top-2를 구역 이름과 함께 반환하라. 컬럼: name, preis. name 오름차순, 같은 구역 안에서는 preis 내림차순.\n[검증된 풀이 (postgres)]\nSELECT o.name, x.preis FROM dim_ortsbezirk o CROSS JOIN LATERAL (SELECT preis FROM angebote a WHERE a.ob_id = o.ob_id ORDER BY preis DESC LIMIT 2) x ORDER BY o.name, x.preis DESC;\n[핵심 원리] LATERAL JOIN 은 '각 바깥 행마다 서브쿼리를 실행'한다(상관 서브쿼리를 FROM 절에서). 그룹별 Top-N 의 정석이며, 서브쿼리 안에서 LIMIT·정렬·집계를 자유롭게 쓸 수 있어 윈도우 함수보다 유연한 경우가 많다."
+  },
+  {
+   "id": "wiesbaden-pg-analytics:a3",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ① 분석·대시보드 (Tier 1) · a3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] WITH RECURSIVE: 2018년부터 2024년까지 연도 시퀀스를 생성하라. 컬럼: jahr. 오름차순. (테이블 없이 재귀로 생성)\n[검증된 풀이 (postgres)]\nWITH RECURSIVE jahre AS (SELECT 2018 AS jahr UNION ALL SELECT jahr + 1 FROM jahre WHERE jahr < 2024) SELECT jahr FROM jahre ORDER BY jahr;\n[핵심 원리] WITH RECURSIVE 는 '앵커 + 자기참조' 구조로 시퀀스·계층·그래프를 만든다. 시계열 분석에서 '데이터가 없는 연도도 0으로 채우기'(gap filling)의 뼈대가 된다. Postgres엔 generate_series(2018,2024)도 있지만, 재귀 CTE 를 이해하는 게 면접 시그널."
+  },
+  {
+   "id": "wiesbaden-pg-analytics:a4",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ① 분석·대시보드 (Tier 1) · a4 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] WITH RECURSIVE 계층 탐색: hierarchie 에서 루트(Wiesbaden)부터 모든 하위 노드를 깊이(ebene, 루트=0)와 함께 반환하라. 컬럼: name, ebene. ebene 오름차순, 같은 깊이는 name 오름차순.\n[검증된 풀이 (postgres)]\nWITH RECURSIVE baum AS (SELECT id, name, parent_id, 0 AS ebene FROM hierarchie WHERE parent_id IS NULL UNION ALL SELECT h.id, h.name, h.parent_id, b.ebene + 1 FROM hierarchie h JOIN baum b ON h.parent_id = b.id) SELECT name, ebene FROM baum ORDER BY ebene, name;\n[핵심 원리] 계층(Ortsbezirk→Stadtteil→Stadt), 조직도, 자재명세서(BOM) 탐색의 표준. 앵커에서 시작해 자식을 한 단계씩 내려가며 깊이를 누적한다. '재귀 CTE 써봤다'는 한 단계 위 시그널이다."
+  },
+  {
+   "id": "wiesbaden-pg-analytics:a5",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ① 분석·대시보드 (Tier 1) · a5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] MATERIALIZED VIEW 본체(사전집계): 대시보드용으로 '구역별 2024 인구 + 평균 매물가'를 한 표로 만드는 집계 쿼리를 작성하라. 컬럼: name, einwohner, avg_preis(평균 매물가, 정수 반올림). name 오름차순.\n[검증된 풀이 (postgres)]\nSELECT o.name, f.einwohner, ROUND(AVG(a.preis), 0) AS avg_preis FROM dim_ortsbezirk o JOIN fact_bevoelkerung f ON f.ob_id = o.ob_id AND f.jahr = 2024 JOIN angebote a ON a.ob_id = o.ob_id GROUP BY o.name, f.einwohner ORDER BY o.name;\n[핵심 원리] 무거운 집계를 미리 구워두는 MATERIALIZED VIEW 의 본체다. 대시보드가 매번 원본을 집계하지 않고 사전계산 결과를 읽게 해 응답을 빠르게 한다. Lagebild 류의 빌드타임 집계를 DB로 옮기는 게 정확히 이것."
+  },
+  {
+   "id": "wiesbaden-pg-analytics:a6",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ① 분석·대시보드 (Tier 1) · a6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 윈도우 EXCLUDE(이상치 탐지): Mitte(ob_id=1)의 각 연도 인구가 '바로 앞·뒤 연도 평균(자기 제외)'에서 얼마나 벗어났는지 구하라. 컬럼: jahr, einwohner, abw(=einwohner − 이웃평균, 소수1). jahr 오름차순.\n[검증된 풀이 (postgres)]\nSELECT jahr, einwohner, ROUND(einwohner - AVG(einwohner) OVER (ORDER BY jahr ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE CURRENT ROW), 1) AS abw FROM fact_bevoelkerung WHERE ob_id = 1 ORDER BY jahr;\n[핵심 원리] 프레임 EXCLUDE CURRENT ROW 로 '자기를 뺀 이웃 평균'을 만들면, 한 점이 주변 추세에서 튀는지(이상치)를 잡을 수 있다. 시계열 품질검증·스무딩에서 쓰는 고급 윈도우 기법이다."
+  },
+  {
+   "id": "wiesbaden-pg-joins-subqueries:j1",
+   "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우 · j1 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 2024년 인구와 학교 수를 함께 보여주라. 컬럼: ortsbezirk, einwohner, schulen. 구역 이름 오름차순.\n[검증된 풀이 (postgres)]\nSELECT o.name AS ortsbezirk, b.einwohner, e.anzahl AS schulen FROM ortsbezirke o JOIN bevoelkerung b ON b.ort_id = o.id AND b.jahr = 2024 LEFT JOIN einrichtungen e ON e.ort_id = o.id AND e.typ = 'schule' ORDER BY o.name;\n[핵심 원리] 기본적인 INNER JOIN + LEFT JOIN 조합이다. 구역 메타데이터와 지표를 함께 보여주는 대표적인 패턴이다."
+  },
+  {
+   "id": "wiesbaden-pg-joins-subqueries:j2",
+   "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우 · j2 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 2024년 인구가 전체 평균보다 큰 구역만 반환하라. 컬럼: ortsbezirk.\n[검증된 풀이 (postgres)]\nSELECT o.name AS ortsbezirk FROM ortsbezirke o JOIN bevoelkerung b ON b.ort_id = o.id WHERE b.jahr = 2024 AND b.einwohner > (SELECT AVG(einwohner) FROM bevoelkerung WHERE jahr = 2024);\n[핵심 원리] WHERE 절의 스칼라 서브쿼리는 '기준값'을 미리 만들어 비교하는 패턴이다. 실무에서는 '평균보다 높은 구역' 같은 비교형 분석에 자주 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-joins-subqueries:j3",
+   "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우 · j3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 연도별로 인구가 높은 구역 순위를 매겨라. 컬럼: jahr, ortsbezirk, einwohner, rank. jahr 오름차순, rank 오름차순.\n[검증된 풀이 (postgres)]\nSELECT b.jahr, o.name AS ortsbezirk, b.einwohner, RANK() OVER (PARTITION BY b.jahr ORDER BY b.einwohner DESC) AS rank FROM bevoelkerung b JOIN ortsbezirke o ON o.id = b.ort_id ORDER BY b.jahr, rank;\n[핵심 원리] 윈도우 함수로 '연도별 순위'를 만든다. PARTITION BY로 연도 단위 그룹을 만들고, 각 그룹 안에서 RANK를 계산한다."
+  },
+  {
+   "id": "wiesbaden-pg-joins-subqueries:j4",
+   "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우 · j4 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 구역에서 전년 대비 인구 증감량을 구하라. 컬럼: ortsbezirk, jahr, einwohner, change. 구역 이름 오름차순, 연도 오름차순.\n[검증된 풀이 (postgres)]\nSELECT o.name AS ortsbezirk, b.jahr, b.einwohner, b.einwohner - LAG(b.einwohner) OVER (PARTITION BY b.ort_id ORDER BY b.jahr) AS change FROM bevoelkerung b JOIN ortsbezirke o ON o.id = b.ort_id ORDER BY o.name, b.jahr;\n[핵심 원리] LAG는 시계열의 전년 대비 차이를 계산하는 기본 패턴이다. 연도별 추세와 변동성을 보고할 때 자주 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-joins-subqueries:j5",
+   "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우 · j5 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 구역의 누적 준공 호수를 구하라. 컬럼: ortsbezirk, jahr, fertiggestellt, running_total. 구역 이름 오름차순, 연도 오름차순.\n[검증된 풀이 (postgres)]\nSELECT o.name AS ortsbezirk, w.jahr, w.fertiggestellt, SUM(w.fertiggestellt) OVER (PARTITION BY w.ort_id ORDER BY w.jahr) AS running_total FROM wohnungen w JOIN ortsbezirke o ON o.id = w.ort_id ORDER BY o.name, w.jahr;\n[핵심 원리] 누적합은 윈도우의 가장 흔한 응용이다. 연도별로 쌓이는 집행량·주택 준공량 같은 지표를 표현할 때 활용한다."
+  },
+  {
+   "id": "wiesbaden-pg-joins-subqueries:j6",
+   "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우 · j6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 구역의 2년 이동평균 준공 호수를 구하라. 컬럼: ortsbezirk, jahr, fertiggestellt, moving_avg. 구역 이름 오름차순, 연도 오름차순.\n[검증된 풀이 (postgres)]\nSELECT o.name AS ortsbezirk, w.jahr, w.fertiggestellt, ROUND(AVG(w.fertiggestellt) OVER (PARTITION BY w.ort_id ORDER BY w.jahr ROWS BETWEEN 1 PRECEDING AND CURRENT ROW), 1) AS moving_avg FROM wohnungen w JOIN ortsbezirke o ON o.id = w.ort_id ORDER BY o.name, w.jahr;\n[핵심 원리] 이동평균은 시계열의 급격한 변동을 평탄화해 추세를 보려는 분석에 쓰인다. 프레임 절이 핵심이다."
+  },
+  {
+   "id": "wiesbaden-pg-joins-subqueries:j7",
+   "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우 · j7 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 학교가 없는 구역을 찾으라. 컬럼: ortsbezirk. 구역 이름 오름차순.\n[검증된 풀이 (postgres)]\nSELECT o.name AS ortsbezirk FROM ortsbezirke o WHERE NOT EXISTS (SELECT 1 FROM einrichtungen e WHERE e.ort_id = o.id AND e.typ = 'schule') ORDER BY o.name;\n[핵심 원리] EXISTS/NOT EXISTS는 '존재 여부'를 확인하는 서브쿼리다. 데이터 품질이나 누락된 레코드 검증에 자주 쓰인다."
+  },
+  {
+   "id": "wiesbaden-pg-joins-subqueries:j8",
+   "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우 · j8 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 구역의 2024년 인구가 그 구역의 2022~2024 평균보다 높은 연도만 표시하라. 컬럼: ortsbezirk, jahr, einwohner, avg_2022_2024. 구역·연도 오름차순.\n[검증된 풀이 (postgres)]\nWITH per_ort AS (SELECT ort_id, jahr, einwohner, AVG(einwohner) OVER (PARTITION BY ort_id) AS avg_2022_2024 FROM bevoelkerung) SELECT o.name AS ortsbezirk, p.jahr, p.einwohner, p.avg_2022_2024 FROM per_ort p JOIN ortsbezirke o ON o.id = p.ort_id WHERE p.jahr = 2024 AND p.einwohner > p.avg_2022_2024 ORDER BY o.name, p.jahr;\n[핵심 원리] CTE + 윈도우 평균은 '각 행 기준으로 그룹 평균과 비교'하는 고급 패턴이다. 실무에서 변동성·상대적 성과를 볼 때 자주 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-jsonb:j1",
+   "title": "PostgreSQL 고급 ⑧ JSONB · 반정형 데이터 · j1 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 스칼라 추출: 각 데이터셋의 titel 을 텍스트로 뽑아라. 컬럼: id, titel. id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT id, meta->>'titel' AS titel FROM datensaetze ORDER BY id;\n[핵심 원리] jsonb 스칼라 추출의 기본: `->` 는 jsonb 를, `->>` 는 text 를 준다. 조인·비교·표시엔 text(->>)가 편하다. 반정형 데이터도 이렇게 컬럼처럼 꺼내 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-jsonb:j2",
+   "title": "PostgreSQL 고급 ⑧ JSONB · 반정형 데이터 · j2 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] jsonb 필드로 필터: jahr 가 2024인 데이터셋의 titel 을 구하라. 컬럼: titel. titel 오름차순.\n[검증된 풀이 (postgres)]\nSELECT meta->>'titel' AS titel FROM datensaetze WHERE (meta->>'jahr')::int = 2024 ORDER BY titel;\n[핵심 원리] jsonb 값으로 필터할 땐 ->> 로 text 를 꺼내 ::타입 캐스팅 후 비교한다. 인덱스가 필요하면 표현식 인덱스나 GIN 인덱스를 건다(대량일 때)."
+  },
+  {
+   "id": "wiesbaden-pg-jsonb:j3",
+   "title": "PostgreSQL 고급 ⑧ JSONB · 반정형 데이터 · j3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 배열 전개: 각 데이터셋의 formate 배열을 행으로 펼쳐라. 컬럼: id, format. id, format 오름차순.\n[검증된 풀이 (postgres)]\nSELECT id, jsonb_array_elements_text(meta->'formate') AS format FROM datensaetze ORDER BY id, format;\n[핵심 원리] jsonb 배열을 관계형 행으로 펼치는 set-returning 함수. '한 데이터셋 = 여러 형식(CSV·JSON)'을 정규화된 행으로 만들어 집계·조인한다. long 포맷으로 펼치는 것."
+  },
+  {
+   "id": "wiesbaden-pg-jsonb:j4",
+   "title": "PostgreSQL 고급 ⑧ JSONB · 반정형 데이터 · j4 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 포함(containment): tags 에 'stat' 이 있는 데이터셋의 titel 을 구하라. 컬럼: titel. titel 오름차순. (@> 연산자)\n[검증된 풀이 (postgres)]\nSELECT meta->>'titel' AS titel FROM datensaetze WHERE meta->'tags' @> '[\"stat\"]' ORDER BY titel;\n[핵심 원리] @>(containment)는 jsonb 의 강력한 검색 — 배열에 원소가 있나, 객체에 키·값이 있나. `meta @> '{\"jahr\":2024}'` 처럼 객체에도 쓴다. 대량이면 GIN 인덱스(`USING gin(meta)`)가 @> 를 인덱스 스캔으로 만든다."
+  },
+  {
+   "id": "wiesbaden-pg-jsonb:j5",
+   "title": "PostgreSQL 고급 ⑧ JSONB · 반정형 데이터 · j5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 배열 길이: 각 데이터셋이 제공하는 형식 개수(formate 배열 길이)를 구하라. 컬럼: id, n_formate. id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT id, jsonb_array_length(meta->'formate') AS n_formate FROM datensaetze ORDER BY id;\n[핵심 원리] jsonb 배열의 길이로 '몇 개 형식으로 배포되나' 같은 메타 지표를 만든다. 전개(j3) 없이 개수만 필요할 때 유용. DCAT 품질점수(형식 다양성)에도 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-jsonb:j6",
+   "title": "PostgreSQL 고급 ⑧ JSONB · 반정형 데이터 · j6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 복합 조건: jahr 2024 이고 formate 에 'CSV' 가 있는 데이터셋의 titel 을 구하라. 컬럼: titel. titel 오름차순. (포함 @> + 원소존재 ?)\n[검증된 풀이 (postgres)]\nSELECT meta->>'titel' AS titel FROM datensaetze WHERE meta @> '{\"jahr\":2024}' AND meta->'formate' ? 'CSV' ORDER BY titel;\n[핵심 원리] 실무 jsonb 필터는 여러 조건 결합 — 객체 값 포함(@>)과 배열 원소 존재(?)를 함께. 'CSV 로 받을 수 있는 2024 데이터셋'을 카탈로그에서 찾는 식. 두 연산자 모두 GIN 인덱스로 가속 가능."
+  },
+  {
+   "id": "wiesbaden-pg-recursive:r1",
+   "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE) · r1 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 계층 레벨: org 를 루트(chef_id IS NULL)부터 재귀 전개해 각 노드의 레벨(ebene, 루트=1)을 구하라. 컬럼: id, name, ebene. id 오름차순.\n[검증된 풀이 (postgres)]\nWITH RECURSIVE t AS (SELECT id, name, chef_id, 1 AS ebene FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.name, o.chef_id, t.ebene + 1 FROM org o JOIN t ON o.chef_id = t.id) SELECT id, name, ebene FROM t ORDER BY id;\n[핵심 원리] WITH RECURSIVE 는 앵커(시작행) + 재귀항(직전 결과에 조인)으로 임의 깊이 트리를 전개한다. 조직도·분류(COICOP)·BOM 같은 계층에 필수. 레벨은 재귀 깊이 = 깊이만큼 부모+1."
+  },
+  {
+   "id": "wiesbaden-pg-recursive:r2",
+   "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE) · r2 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 경로 문자열: 각 노드까지 루트부터의 경로를 '>' 로 이어 만들어라(구분자는 ' > ', 앞뒤 공백 포함). 컬럼: name, pfad(형식: '루트 > … > 노드'). pfad 오름차순.\n[검증된 풀이 (postgres)]\nWITH RECURSIVE t AS (SELECT id, name, chef_id, name::text AS pfad FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.name, o.chef_id, t.pfad || ' > ' || o.name FROM org o JOIN t ON o.chef_id = t.id) SELECT name, pfad FROM t ORDER BY pfad;\n[핵심 원리] 재귀에서 문자열을 누적하면 breadcrumb 경로가 나온다. UI 의 '위치 표시'나 계층 리포트에 그대로 쓴다. 앵커에서 ::text 로 타입을 고정해야 재귀항과 타입이 맞는다."
+  },
+  {
+   "id": "wiesbaden-pg-recursive:r3",
+   "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE) · r3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 서브트리: 'Statistik'(id=2) 아래의 모든 하위 노드(자신 포함)의 name 을 구하라. 컬럼: name. name 오름차순.\n[검증된 풀이 (postgres)]\nWITH RECURSIVE t AS (SELECT id, name FROM org WHERE id = 2 UNION ALL SELECT o.id, o.name FROM org o JOIN t ON o.chef_id = t.id) SELECT name FROM t ORDER BY name;\n[핵심 원리] 특정 노드의 하위 전체(서브트리)를 뽑는 전형 — '이 부서 산하 전원', '이 카테고리 하위 품목'. 앵커를 루트가 아니라 원하는 노드로 두는 게 포인트."
+  },
+  {
+   "id": "wiesbaden-pg-recursive:r4",
+   "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE) · r4 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 레벨별 노드 수: 계층을 전개해 각 레벨(ebene)에 노드가 몇 개인지 구하라. 컬럼: ebene, anzahl. ebene 오름차순.\n[검증된 풀이 (postgres)]\nWITH RECURSIVE t AS (SELECT id, chef_id, 1 AS ebene FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.chef_id, t.ebene + 1 FROM org o JOIN t ON o.chef_id = t.id) SELECT ebene, COUNT(*) AS anzahl FROM t GROUP BY ebene ORDER BY ebene;\n[핵심 원리] 재귀 결과에 일반 집계를 얹는다 — 재귀 CTE 도 그냥 결과집합이라 GROUP BY 가 붙는다. '조직 깊이별 규모', '분류 계층별 항목 수' 같은 구조 통계."
+  },
+  {
+   "id": "wiesbaden-pg-recursive:r5",
+   "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE) · r5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 그래프 도달성: wege(유향 간선)에서 'A' 로부터 도달 가능한 모든 노드를 구하라(전이폐쇄). 컬럼: nach. nach 오름차순. (사이클 안전하게 UNION 사용)\n[검증된 풀이 (postgres)]\nWITH RECURSIVE r AS (SELECT nach FROM wege WHERE von = 'A' UNION SELECT w.nach FROM wege w JOIN r ON w.von = r.nach) SELECT nach FROM r ORDER BY nach;\n[핵심 원리] 그래프의 전이폐쇄(reachability) — 'A 에서 갈 수 있는 모든 곳'. UNION 은 이미 본 노드를 제거해 사이클이 있어도 멈춘다(UNION ALL 이면 무한). 네트워크·의존성·경로 분석의 기본."
+  },
+  {
+   "id": "wiesbaden-pg-recursive:r6",
+   "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE) · r6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 최소 홉수: 'A' 에서 각 도달 노드까지의 최소 간선 수(홉)를 구하라. 컬럼: nach, min_hops. nach 오름차순. (홉 상한 10으로 사이클 가드)\n[검증된 풀이 (postgres)]\nWITH RECURSIVE r AS (SELECT nach, 1 AS hops FROM wege WHERE von = 'A' UNION ALL SELECT w.nach, r.hops + 1 FROM wege w JOIN r ON w.von = r.nach WHERE r.hops < 10) SELECT nach, MIN(hops) AS min_hops FROM r GROUP BY nach ORDER BY nach;\n[핵심 원리] 가중치 없는 그래프의 최단 경로(홉 수) = BFS 를 재귀로. 여러 경로 중 MIN 을 취한다(C 는 A→B→C, A→D→C 둘 다 2홉). UNION ALL + 홉 상한으로 모든 경로를 세되 폭주는 막는다. 지연·배송·의존 깊이 분석에."
+  },
+  {
+   "id": "wiesbaden-pg-setops-audit:d1",
+   "title": "PostgreSQL 고급 ④ 집합연산 · 출처 정합성 (Tier 2) · d1 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] A 에는 있지만 B 에는 없는 구역(ob_id) — 즉 B 에서 누락된 키를 구하라. ob_id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT ob_id FROM quelle_a EXCEPT SELECT ob_id FROM quelle_b ORDER BY ob_id;\n[핵심 원리] EXCEPT(차집합)는 두 출처 대사에서 '한쪽에만 있는 키'를 찾는 핵심 도구다. B에서 누락된 구역을 즉시 드러내 zurückfragen(되묻기)의 근거가 된다. 중복은 자동 제거된다."
+  },
+  {
+   "id": "wiesbaden-pg-setops-audit:d2",
+   "title": "PostgreSQL 고급 ④ 집합연산 · 출처 정합성 (Tier 2) · d2 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 두 출처에 모두 존재하는 구역(ob_id) — 공통 키를 구하라. ob_id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT ob_id FROM quelle_a INTERSECT SELECT ob_id FROM quelle_b ORDER BY ob_id;\n[핵심 원리] INTERSECT(교집합)는 '양쪽 모두에 있는 키'를 준다. 정합성 검증에서 '비교 가능한 모집단'을 정의하는 단계다 — 값 비교(d5)는 이 공통 키 위에서만 의미가 있다."
+  },
+  {
+   "id": "wiesbaden-pg-setops-audit:d3",
+   "title": "PostgreSQL 고급 ④ 집합연산 · 출처 정합성 (Tier 2) · d3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 두 출처를 합친 전체 구역 목록(ob_id) — 중복 없는 합집합을 구하라. ob_id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT ob_id FROM quelle_a UNION SELECT ob_id FROM quelle_b ORDER BY ob_id;\n[핵심 원리] UNION(합집합)은 '어느 한쪽에라도 있는 모든 키'를 준다. 대사에서 '전체 모집단'을 정의하는 출발점이다. 중복 제거가 기본이라 공통 구역도 한 줄만 나온다."
+  },
+  {
+   "id": "wiesbaden-pg-setops-audit:d4",
+   "title": "PostgreSQL 고급 ④ 집합연산 · 출처 정합성 (Tier 2) · d4 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 정확히 한 출처에만 있는 구역(ob_id) — 대칭차(A에만 있거나 B에만 있는 키)를 구하라. ob_id 오름차순.\n[검증된 풀이 (postgres)]\n(SELECT ob_id FROM quelle_a EXCEPT SELECT ob_id FROM quelle_b) UNION (SELECT ob_id FROM quelle_b EXCEPT SELECT ob_id FROM quelle_a) ORDER BY ob_id;\n[핵심 원리] 집합연산을 조합한 실전형. (A EXCEPT B) UNION (B EXCEPT A) 는 '양쪽이 어긋나는 모든 키'(대칭차)를 한 번에 준다 — 누락·신규를 통째로 점검하는 데 쓴다. Postgres 는 INTERSECT 가 UNION/EXCEPT 보다 우선순위가 높으므로 괄호로 평가 순서를 못 박는 습관이 안전하다."
+  },
+  {
+   "id": "wiesbaden-pg-setops-audit:d5",
+   "title": "PostgreSQL 고급 ④ 집합연산 · 출처 정합성 (Tier 2) · d5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 값 불일치 탐지: 두 출처에 모두 있으나 einwohner 가 서로 다른 구역(ob_id)을 구하라. (전체 행 차집합과 공통 키를 결합) ob_id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT ob_id FROM (SELECT ob_id, einwohner FROM quelle_a EXCEPT SELECT ob_id, einwohner FROM quelle_b) d WHERE ob_id IN (SELECT ob_id FROM quelle_a INTERSECT SELECT ob_id FROM quelle_b) ORDER BY ob_id;\n[핵심 원리] 출처 대사의 진짜 목적 — '키는 양쪽에 있는데 값이 어긋나는' 구역 찾기. 전체 행 EXCEPT 는 키 누락과 값 불일치를 둘 다 잡으므로, 공통 키로 한 번 더 거르면 순수 '값 불일치'만 남는다. 이게 korrigieren/zurückfragen 을 가르는 핵심 신호다(예: ob_id 3 은 3000 vs 3050 차이)."
+  },
+  {
+   "id": "wiesbaden-pg-setops-audit:d6",
+   "title": "PostgreSQL 고급 ④ 집합연산 · 출처 정합성 (Tier 2) · d6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 완전 일치 레코드: 두 출처에서 ob_id 와 einwohner 가 모두 같은(완전 일치) 구역의 ob_id 를 구하라. ob_id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT ob_id FROM (SELECT ob_id, einwohner FROM quelle_a INTERSECT SELECT ob_id, einwohner FROM quelle_b) m ORDER BY ob_id;\n[핵심 원리] INTERSECT 를 행 전체에 적용하면 '완전히 동일한 레코드'만 남는다. d2(키 일치)·d5(값 불일치)·d6(완전 일치)를 합치면 두 출처의 정합성 지도가 완성된다 — 신뢰 가능한 부분과 손봐야 할 부분을 분리하는 게 데이터품질 보고의 핵심이다."
+  },
+  {
+   "id": "wiesbaden-pg-star-schema:s1",
+   "title": "PostgreSQL 고급 ⑥ 차원모델·OLAP (GENESIS Sternschema) · s1 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] fakt+dim 조인(slice): 2023년 각 세부항목(A5)의 label 과 지수값 wert 를 반환하라. 컬럼: label, wert. label 오름차순.\n[검증된 풀이 (postgres)]\nSELECT c.label, f.wert FROM fakt_cpi f JOIN dim_coicop c ON f.code = c.code JOIN dim_zeit z ON f.zeit_id = z.zeit_id WHERE z.jahr = 2023 ORDER BY c.label;\n[핵심 원리] 차원모델의 기본 동작 — 팩트(측정값)를 차원(코드→이름, 시간)과 조인해 사람이 읽는 결과로. GENESIS 는 코드(CC13-071)로 오지만 리포트엔 label(Kauf von Fahrzeugen)이 필요하다. WHERE 로 한 차원을 고정하는 게 OLAP 의 'slice'."
+  },
+  {
+   "id": "wiesbaden-pg-star-schema:s2",
+   "title": "PostgreSQL 고급 ⑥ 차원모델·OLAP (GENESIS Sternschema) · s2 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 계층 자기조인: 각 세부항목(A5)과 그 상위 대분류(A2)의 label 을 짝지어 반환하라. 컬럼: kategorie(세부), oberkategorie(상위). kategorie 오름차순.\n[검증된 풀이 (postgres)]\nSELECT c.label AS kategorie, p.label AS oberkategorie FROM dim_coicop c JOIN dim_coicop p ON c.parent = p.code ORDER BY c.label;\n[핵심 원리] COICOP 같은 계층은 한 테이블 안에서 parent 로 자기참조한다. 자기조인(self-join)으로 '세부↔대분류'를 한 행에 붙여 drill-down/roll-up 리포트의 뼈대를 만든다. 통계 분류(COICOP·WZ·NUTS)의 표준 패턴."
+  },
+  {
+   "id": "wiesbaden-pg-star-schema:s3",
+   "title": "PostgreSQL 고급 ⑥ 차원모델·OLAP (GENESIS Sternschema) · s3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] Roll-up(집계 상향): 2024년 지수를 대분류(A2)별 평균으로 굴려 올려라(소수1자리). 컬럼: label(대분류), index_schnitt. label 오름차순.\n[검증된 풀이 (postgres)]\nSELECT p.label, ROUND(AVG(f.wert), 1) AS index_schnitt FROM fakt_cpi f JOIN dim_coicop c ON f.code = c.code JOIN dim_coicop p ON c.parent = p.code JOIN dim_zeit z ON f.zeit_id = z.zeit_id WHERE z.jahr = 2024 GROUP BY p.label ORDER BY p.label;\n[핵심 원리] Roll-up = 낮은 수준(A5)을 상위 수준(A2)으로 집계해 올리는 OLAP 연산. 계층 조인으로 부모를 붙인 뒤 GROUP BY 부모. (지수 평균은 교육용 단순화 — 실제 상위지수는 가중치가 붙지만, 집계 상향의 구조는 동일.)"
+  },
+  {
+   "id": "wiesbaden-pg-star-schema:s4",
+   "title": "PostgreSQL 고급 ⑥ 차원모델·OLAP (GENESIS Sternschema) · s4 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 전년比 급등 탐지(LAG): 2023→2024 지수 상승률이 5%를 초과한 세부항목(A5)의 label 을 반환하라. 컬럼: label. label 오름차순.\n[검증된 풀이 (postgres)]\nWITH t AS (SELECT c.label, z.jahr, f.wert, LAG(f.wert) OVER (PARTITION BY f.code ORDER BY z.jahr) AS vorjahr FROM fakt_cpi f JOIN dim_coicop c ON f.code = c.code JOIN dim_zeit z ON f.zeit_id = z.zeit_id) SELECT label FROM t WHERE jahr = 2024 AND vorjahr IS NOT NULL AND (wert - vorjahr) / vorjahr * 100 > 5 ORDER BY label;\n[핵심 원리] 차원모델 + 윈도우의 결합 — 시간 차원을 따라 LAG 로 전년 대비를 계산하고, CTE 로 감싸 상승률 필터. 물가 급등 품목 탐지 같은 통계청 리포팅의 핵심(VPI). (071 +6.7%, 011 +7.1% 초과 / 072 +1.9% 미달.)"
+  },
+  {
+   "id": "wiesbaden-pg-star-schema:s5",
+   "title": "PostgreSQL 고급 ⑥ 차원모델·OLAP (GENESIS Sternschema) · s5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 품질플래그 감사(__q): 팩트의 품질플래그 q 별 셀 개수를 집계하라. 컬럼: q, anzahl. q 오름차순('' → '-' → 'e').\n[검증된 풀이 (postgres)]\nSELECT q, COUNT(*) AS anzahl FROM fakt_cpi GROUP BY q ORDER BY q;\n[핵심 원리] GENESIS 의 __q 는 값의 신뢰도를 담는다: 'e'(estimated/추정), '.'(vertraulich/비공개, Geheimhaltung), '-'(=0). 발행 전 '추정·비공개 셀이 몇 개인가'를 집계해 kennzeichnen(표시)·Geheimhaltung 판단의 근거로 삼는다. 데이터를 쓰기 전 품질 지형을 먼저 본다."
+  },
+  {
+   "id": "wiesbaden-pg-star-schema:s6",
+   "title": "PostgreSQL 고급 ⑥ 차원모델·OLAP (GENESIS Sternschema) · s6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] Drill-down(하향 상세): 대분류 'Verkehr'(code CC13-07)의 2024년 하위 세부항목(A5)별 지수를 반환하라. 컬럼: label, wert. label 오름차순.\n[검증된 풀이 (postgres)]\nSELECT c.label, f.wert FROM fakt_cpi f JOIN dim_coicop c ON f.code = c.code JOIN dim_zeit z ON f.zeit_id = z.zeit_id WHERE c.parent = 'CC13-07' AND z.jahr = 2024 ORDER BY c.label;\n[핵심 원리] Drill-down = 상위(Verkehr)에서 하위(Kauf/Betrieb von Fahrzeugen)로 파고드는 OLAP 연산. parent 필터로 특정 대분류의 세부를 펼친다. 대시보드의 '클릭해서 자세히 보기'가 이 쿼리다."
+  },
+  {
+   "id": "wiesbaden-pg-stats:s1",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ② 통계·품질검증 (Tier 2) · s1 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] Ordered-set 집계: miete_eur_qm 의 이산 중앙값(PERCENTILE_DISC, 실제 존재값)과 연속 중앙값(PERCENTILE_CONT, 보간, 소수2자리), 그리고 baualter 최빈값(MODE)을 구하라. 컬럼: median_disk, median_kont, haeufigste_baualter.\n[검증된 풀이 (postgres)]\nSELECT PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY miete_eur_qm) AS median_disk, ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY miete_eur_qm)::numeric, 2) AS median_kont, MODE() WITHIN GROUP (ORDER BY baualter) AS haeufigste_baualter FROM angebote;\n[핵심 원리] WITHIN GROUP 은 '정렬이 필요한 집계'(ordered-set aggregate)의 문법이다. PERCENTILE_DISC 는 실제 존재하는 값을, PERCENTILE_CONT 는 두 값 사이를 보간한 값을 준다(짝수개일 때 차이가 드러남). MODE 는 최빈값. 통계 리포팅의 대표 지표들."
+  },
+  {
+   "id": "wiesbaden-pg-stats:s2",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ② 통계·품질검증 (Tier 2) · s2 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 백분위·누적분포: 각 구역의 kaufkraft 에 대해 PERCENT_RANK(백분위, 0~1)와 CUME_DIST(누적분포)를 소수3자리로 구하라. 컬럼: name, perzentil, kumulativ. kaufkraft 오름차순.\n[검증된 풀이 (postgres)]\nSELECT name, ROUND(PERCENT_RANK() OVER (ORDER BY kaufkraft)::numeric, 3) AS perzentil, ROUND(CUME_DIST() OVER (ORDER BY kaufkraft)::numeric, 3) AS kumulativ FROM kaufkraft ORDER BY kaufkraft;\n[핵심 원리] PERCENT_RANK 와 CUME_DIST 는 값의 분포 내 위치를 알려준다. '이 구역 구매력은 상위 12%' 같은 문장을 만들 때 쓰며, 통계청 리포팅에 딱 맞는 윈도우 함수다. ROUND 전 ::numeric 캐스팅이 Postgres 함정."
+  },
+  {
+   "id": "wiesbaden-pg-stats:s3",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ② 통계·품질검증 (Tier 2) · s3 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ROLLUP + GROUPING: produktbereich 별 betrag 합계와 전체 소계(GESAMT 라벨)를 한 결과로 반환하라. 컬럼: bereich, summe. 일반 항목 먼저(이름순), GESAMT 는 맨 아래.\n[검증된 풀이 (postgres)]\nSELECT CASE WHEN GROUPING(produktbereich) = 1 THEN 'GESAMT' ELSE produktbereich END AS bereich, SUM(betrag) AS summe FROM haushalt GROUP BY ROLLUP(produktbereich) ORDER BY GROUPING(produktbereich), bereich;\n[핵심 원리] ROLLUP 은 소계·총계 행을 자동 생성한다. 소계행은 그룹 컬럼이 NULL 이 되는데, 그냥 NULL 과 구분하려고 GROUPING() 으로 '이건 소계다'를 판별해 라벨을 붙인다. 예산·재무 리포트의 표준."
+  },
+  {
+   "id": "wiesbaden-pg-stats:s4",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ② 통계·품질검증 (Tier 2) · s4 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] WIDTH_BUCKET 히스토그램: miete_eur_qm 을 6~18 €/qm 범위를 6칸으로 나눈 버킷별 매물 수로 집계하라. 컬럼: bucket, anzahl. bucket 오름차순.\n[검증된 풀이 (postgres)]\nSELECT WIDTH_BUCKET(miete_eur_qm, 6, 18, 6) AS bucket, COUNT(*) AS anzahl FROM angebote GROUP BY bucket ORDER BY bucket;\n[핵심 원리] WIDTH_BUCKET 은 연속값을 등간격 버킷으로 나눠 히스토그램 도수를 만든다. 직접 CASE 로 구간을 쓰는 것보다 간결하고, 시각화(분포 차트) 입력으로 바로 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-stats:s5",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ② 통계·품질검증 (Tier 2) · s5 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 집합 연산으로 정합성 검증: quelle_a 에는 있지만 quelle_b 에는 없는 ob_id(= B에서 누락된 키)를 ob_id 오름차순으로 반환하라.\n[검증된 풀이 (postgres)]\nSELECT ob_id FROM quelle_a EXCEPT SELECT ob_id FROM quelle_b ORDER BY ob_id;\n[핵심 원리] 두 데이터 소스의 정합성을 맞출 때 집합 연산이 금쪽이다. EXCEPT(차집합)로 한쪽에만 있는 키(누락/추가)를, INTERSECT(교집합)로 양쪽 공통을 찾는다. 통계청에서 두 데이터셋 대조에 매일 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-stats:s6",
+   "title": "Wiesbaden 통계청 — PostgreSQL 고급 ② 통계·품질검증 (Tier 2) · s6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] string_agg 집계: 구역(ob_id)별 학교 이름을 알파벳순으로 쉼표로 이어 한 문자열로 만들어라. 컬럼: ob_id, schulen. ob_id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT ob_id, string_agg(schulname, ', ' ORDER BY schulname) AS schulen FROM schulen GROUP BY ob_id ORDER BY ob_id;\n[핵심 원리] 여러 행을 한 셀로 접는 집계. string_agg 는 SQL의 GROUP_CONCAT 격으로, 리포트에 '구역별 학교 목록' 같은 걸 한 줄로 넣을 때 쓴다. 집계 함수 안에서 ORDER BY 로 순서를 고정할 수 있다."
+  },
+  {
+   "id": "wiesbaden-pg-window-advanced:wa1",
+   "title": "PostgreSQL 고급 ⑨ 윈도우 심화 · FILTER·프레임·NTILE · wa1 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 집계 FILTER: 각 행에 그 구역의 typ='A' 매출 합계를 윈도우로 붙여라. 컬럼: bezirk, monat, umsatz, a_summe. bezirk, monat 오름차순.\n[검증된 풀이 (postgres)]\nSELECT bezirk, monat, umsatz, SUM(umsatz) FILTER (WHERE typ = 'A') OVER (PARTITION BY bezirk) AS a_summe FROM verkauf ORDER BY bezirk, monat;\n[핵심 원리] FILTER 절은 '조건부 집계'를 CASE WHEN 없이 깔끔하게 한다. 윈도우와 합치면 '각 행 옆에 부분집합 합계'가 붙는다. 'A유형 매출 vs 전체' 같은 비교를 한 쿼리로."
+  },
+  {
+   "id": "wiesbaden-pg-window-advanced:wa2",
+   "title": "PostgreSQL 고급 ⑨ 윈도우 심화 · FILTER·프레임·NTILE · wa2 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 구성비(ratio-to-report): 각 매출이 그 구역 전체(전 기간) 합계에서 차지하는 비율(%, 소수1자리)을 구하라. 컬럼: bezirk, monat, anteil. bezirk, monat 오름차순.\n[검증된 풀이 (postgres)]\nSELECT bezirk, monat, ROUND(umsatz::numeric / SUM(umsatz) OVER (PARTITION BY bezirk) * 100, 1) AS anteil FROM verkauf ORDER BY bezirk, monat;\n[핵심 원리] ratio-to-report — 각 값이 그룹 전체의 몇 %인가. 윈도우 SUM 을 분모로. 구성비·기여도 표의 핵심이고, PARTITION 을 바꾸면 '월 대비·구역 대비'를 자유롭게 조정한다."
+  },
+  {
+   "id": "wiesbaden-pg-window-advanced:wa3",
+   "title": "PostgreSQL 고급 ⑨ 윈도우 심화 · FILTER·프레임·NTILE · wa3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 명명 WINDOW: 같은 윈도우(구역별·월순)를 여러 함수에 재사용해 전월값(vormonat)과 누적합(kumuliert)을 구하라. 컬럼: bezirk, monat, umsatz, vormonat, kumuliert. bezirk, monat 오름차순. (WINDOW 절 사용)\n[검증된 풀이 (postgres)]\nSELECT bezirk, monat, umsatz, LAG(umsatz) OVER w AS vormonat, SUM(umsatz) OVER w AS kumuliert FROM verkauf WINDOW w AS (PARTITION BY bezirk ORDER BY monat) ORDER BY bezirk, monat;\n[핵심 원리] WINDOW 절은 같은 윈도우 정의를 이름으로 재사용해 중복을 없앤다. 한 윈도우(구역·월순)에 LAG(전월)·SUM(누적)을 같이 얹어 시계열 리포트를 간결하게. 유지보수도 쉬워진다."
+  },
+  {
+   "id": "wiesbaden-pg-window-advanced:wa4",
+   "title": "PostgreSQL 고급 ⑨ 윈도우 심화 · FILTER·프레임·NTILE · wa4 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] LAST_VALUE 프레임 함정: 각 행에 그 구역의 '마지막 달' 매출을 붙여라. 컬럼: bezirk, monat, umsatz, letzter. bezirk, monat 오름차순. (프레임을 명시해야 올바른 마지막값)\n[검증된 풀이 (postgres)]\nSELECT bezirk, monat, umsatz, LAST_VALUE(umsatz) OVER (PARTITION BY bezirk ORDER BY monat ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS letzter FROM verkauf ORDER BY bezirk, monat;\n[핵심 원리] 윈도우 함수의 대표 함정 — ORDER BY 를 쓰면 기본 프레임이 '처음~현재행'이라 LAG/SUM 엔 맞지만 LAST_VALUE 는 '현재행'을 마지막으로 봐 원하는 값이 안 나온다. 프레임을 전체(UNBOUNDED~UNBOUNDED)로 명시해야 파티션의 진짜 마지막값이 나온다."
+  },
+  {
+   "id": "wiesbaden-pg-window-advanced:wa5",
+   "title": "PostgreSQL 고급 ⑨ 윈도우 심화 · FILTER·프레임·NTILE · wa5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] NTILE 분위: 전체 매출을 기준으로 행을 2분위(gruppe 1·2)로 나눠라. 컬럼: bezirk, monat, umsatz, gruppe. umsatz, bezirk 오름차순.\n[검증된 풀이 (postgres)]\nSELECT bezirk, monat, umsatz, NTILE(2) OVER (ORDER BY umsatz) AS gruppe FROM verkauf ORDER BY umsatz, bezirk;\n[핵심 원리] NTILE 은 정렬 후 행을 n개 버킷으로 나눈다(분위수 그룹). NTILE(4)=사분위, NTILE(10)=십분위. '상위 50% 매출', '소득 사분위' 같은 그룹핑에. WIDTH_BUCKET(값 기준)과 달리 NTILE 은 개수 기준."
+  },
+  {
+   "id": "wiesbaden-pg-window-advanced:wa6",
+   "title": "PostgreSQL 고급 ⑨ 윈도우 심화 · FILTER·프레임·NTILE · wa6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] PERCENT_RANK: 각 매출의 백분위 순위(0~1, 소수2자리)를 구하라. 컬럼: bezirk, monat, umsatz, pr. umsatz 오름차순.\n[검증된 풀이 (postgres)]\nSELECT bezirk, monat, umsatz, ROUND(PERCENT_RANK() OVER (ORDER BY umsatz)::numeric, 2) AS pr FROM verkauf ORDER BY umsatz;\n[핵심 원리] PERCENT_RANK 는 값의 상대적 위치(하위 몇 %)를 0~1 로. '이 매출은 하위 60%' 같은 진술을 만든다. CUME_DIST(누적분포)와 짝. 분포·벤치마킹 리포트에. ::numeric 캐스팅 후 ROUND 가 Postgres 관례."
+  },
+  {
+   "id": "wiesbaden-pg-window-functions:w1",
+   "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5) · w1 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 연도(jahr) 안에서 준공 호수(fertiggestellt) 내림차순 순위를 ROW_NUMBER 로 매겨라. 컬럼: jahr, bezirk, fertiggestellt, rang. jahr 오름차순, 그 안에서 rang 오름차순.\n[검증된 풀이 (postgres)]\nSELECT jahr, bezirk, fertiggestellt, ROW_NUMBER() OVER (PARTITION BY jahr ORDER BY fertiggestellt DESC) AS rang FROM wohnungsbau ORDER BY jahr, rang;\n[핵심 원리] 윈도우 함수는 GROUP BY 처럼 행을 접지 않고, '각 행 옆에 그룹 계산 결과'를 붙인다. PARTITION BY 는 그룹, ORDER BY 는 그룹 안 정렬이다. ROW_NUMBER 는 연도별 순위 매기기의 기본형으로, 통계청에서 '연도별 1위 구역' 같은 표를 만들 때 출발점이 된다."
+  },
+  {
+   "id": "wiesbaden-pg-window-functions:w2",
+   "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5) · w2 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 행 옆에 전체 준공 호수의 총합을 윈도우로 붙여라(GROUP BY 로 접지 말 것). 컬럼: bezirk, jahr, fertiggestellt, gesamt. 정렬은 자유.\n[검증된 풀이 (postgres)]\nSELECT bezirk, jahr, fertiggestellt, SUM(fertiggestellt) OVER () AS gesamt FROM wohnungsbau;\n[핵심 원리] SUM(...) OVER () 는 '집계 결과를 모든 행에 브로드캐스트' 한다. 비율 계산('이 행이 전체의 몇 %')의 분모로 자주 쓰며, GROUP BY 로는 한 줄로 접혀버려 못 하는 일을 윈도우가 해 준다."
+  },
+  {
+   "id": "wiesbaden-pg-window-functions:w3",
+   "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5) · w3 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 각 구역(bezirk)의 4년 평균 준공 호수를 윈도우로 각 행에 붙여라(소수 없이 반올림). 컬럼: bezirk, jahr, fertiggestellt, schnitt. 정렬 자유.\n[검증된 풀이 (postgres)]\nSELECT bezirk, jahr, fertiggestellt, ROUND(AVG(fertiggestellt) OVER (PARTITION BY bezirk), 0) AS schnitt FROM wohnungsbau;\n[핵심 원리] PARTITION BY 로 구역을 나누면 같은 구역 행들은 같은 평균값을 갖는다. '각 연도 값 vs 구역 평균' 을 한 표에서 비교할 수 있어, 편차·이상치 점검의 토대가 된다."
+  },
+  {
+   "id": "wiesbaden-pg-window-functions:w4",
+   "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5) · w4 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 전년 대비 증감(YoY): 각 구역에서 직전 연도 대비 준공 호수의 변화량을 LAG 로 구하라. 컬럼: bezirk, jahr, fertiggestellt, veraenderung. 각 구역의 첫 해는 비교 대상이 없어 NULL. bezirk, jahr 오름차순.\n[검증된 풀이 (postgres)]\nSELECT bezirk, jahr, fertiggestellt, fertiggestellt - LAG(fertiggestellt) OVER (PARTITION BY bezirk ORDER BY jahr) AS veraenderung FROM wohnungsbau ORDER BY bezirk, jahr;\n[핵심 원리] LAG 는 시계열의 '직전 값'을 같은 행으로 끌어와 전년 대비(YoY) 계산을 가능하게 한다. ORDER BY jahr 가 '직전'의 기준이고 PARTITION BY bezirk 로 구역이 섞이지 않게 막는다. 인구·주택·예산의 연도별 증감 리포팅에서 가장 많이 쓰는 패턴."
+  },
+  {
+   "id": "wiesbaden-pg-window-functions:w5",
+   "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5) · w5 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 누적 준공(running total): 각 구역에서 연도순으로 준공 호수를 누적 합산하라. 컬럼: bezirk, jahr, fertiggestellt, kumuliert. bezirk, jahr 오름차순.\n[검증된 풀이 (postgres)]\nSELECT bezirk, jahr, fertiggestellt, SUM(fertiggestellt) OVER (PARTITION BY bezirk ORDER BY jahr) AS kumuliert FROM wohnungsbau ORDER BY bezirk, jahr;\n[핵심 원리] 집계 함수에 ORDER BY 가 들어간 윈도우는 '처음부터 현재 행까지'를 합쳐 누적합(running total)이 된다. ORDER BY 가 없으면 그룹 전체 합, 있으면 누적이라는 차이가 핵심. 누적 준공·누적 예산집행 등에 쓴다."
+  },
+  {
+   "id": "wiesbaden-pg-window-functions:w6",
+   "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5) · w6 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 연도별 점유율: 각 연도 안에서 그 구역의 준공이 그 해 전체의 몇 %인지 구하라(소수 1자리). 컬럼: jahr, bezirk, anteil_pct. jahr, bezirk 오름차순.\n[검증된 풀이 (postgres)]\nSELECT jahr, bezirk, ROUND(fertiggestellt::numeric / SUM(fertiggestellt) OVER (PARTITION BY jahr) * 100, 1) AS anteil_pct FROM wohnungsbau ORDER BY jahr, bezirk;\n[핵심 원리] 윈도우 SUM 을 분모로 쓰는 '비율(share)' 계산. 정수끼리 나누면 0 이 나오므로 ::numeric 캐스팅이 필수다. 이 한 패턴이 '구성비·점유율·기여도' 표의 핵심이며, w2 의 OVER () 가 OVER (PARTITION BY jahr) 로 좁혀진 형태다."
+  },
+  {
+   "id": "wiesbaden-pg-window-functions:w7",
+   "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5) · w7 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 2년 이동평균(gleitender Durchschnitt): 각 구역에서 '직전 해 + 올해' 2개 값의 평균을 프레임으로 구하라(소수 1자리). 첫 해는 자기 값 하나뿐이라 그 값이 평균이 된다. 컬럼: bezirk, jahr, fertiggestellt, gleit_2j. bezirk, jahr 오름차순.\n[검증된 풀이 (postgres)]\nSELECT bezirk, jahr, fertiggestellt, ROUND(AVG(fertiggestellt) OVER (PARTITION BY bezirk ORDER BY jahr ROWS BETWEEN 1 PRECEDING AND CURRENT ROW), 1) AS gleit_2j FROM wohnungsbau ORDER BY bezirk, jahr;\n[핵심 원리] 프레임 절(ROWS BETWEEN …)은 윈도우 안에서도 '현재 행 주변 몇 개만' 계산하도록 좁힌다. 이동평균은 들쭉날쭉한 시계열을 매끈하게 만들어 추세를 드러내며, 통계 리포팅·시각화 전처리에 자주 쓴다. 누적합(w5)과 같은 SUM/AVG OVER 지만 프레임만 다르다."
+  },
+  {
+   "id": "wiesbaden-pg-window-functions:w8",
+   "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5) · w8 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 연도별 1위 구역만: 각 연도에서 준공이 가장 많은 구역 한 곳만 뽑아라(CTE+ROW_NUMBER 로 순위 매긴 뒤 1위만 필터). 컬럼: jahr, bezirk, fertiggestellt. jahr 오름차순.\n[검증된 풀이 (postgres)]\nWITH r AS (SELECT jahr, bezirk, fertiggestellt, ROW_NUMBER() OVER (PARTITION BY jahr ORDER BY fertiggestellt DESC) AS rn FROM wohnungsbau) SELECT jahr, bezirk, fertiggestellt FROM r WHERE rn = 1 ORDER BY jahr;\n[핵심 원리] Postgres 엔 QUALIFY 가 없어 '윈도우 결과로 필터'하려면 CTE/서브쿼리로 감싸 바깥에서 WHERE 한다. 이 'rank-then-filter' 패턴은 그룹별 Top-N(최신 1건, 최대값 행 등)을 뽑는 실무 단골이다."
+  },
+  {
+   "id": "wiesbaden-pg-window-functions:w9",
+   "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5) · w9 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] 감소한 해 찾기(품질·추세 점검): 각 구역에서 직전 해보다 준공이 줄어든 행만 뽑아라. 컬럼: bezirk, jahr, fertiggestellt, vorjahr(직전 해 값). bezirk, jahr 오름차순.\n[검증된 풀이 (postgres)]\nWITH c AS (SELECT bezirk, jahr, fertiggestellt, LAG(fertiggestellt) OVER (PARTITION BY bezirk ORDER BY jahr) AS vorjahr FROM wohnungsbau) SELECT bezirk, jahr, fertiggestellt, vorjahr FROM c WHERE vorjahr IS NOT NULL AND fertiggestellt < vorjahr ORDER BY bezirk, jahr;\n[핵심 원리] LAG(직전 값)와 CTE-필터 패턴을 합친 실전형. '전년 대비 감소' 같은 조건은 윈도우 결과를 바깥에서 거르는 구조라야 한다. 시계열 이상 구간 탐지(급락·급등)에 그대로 쓰이며, 데이터 품질의 Plausibilität(타당성) 점검과 직결된다."
+  },
+  {
+   "id": "wiesbaden-szenario-opendata:o1",
+   "title": "시나리오 · Open Data & statistische Geheimhaltung (PostgreSQL) · o1 (기초)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ① 출처 조인: melde(merkmal='Geburten')에 구역 이름을 붙여라. 컬럼: name, jahr, anzahl. name, jahr 오름차순.\n[검증된 풀이 (postgres)]\nSELECT b.name, m.jahr, m.anzahl FROM melde m JOIN bezirke b ON m.bezirk_id = b.id WHERE m.merkmal = 'Geburten' ORDER BY b.name, m.jahr;\n[핵심 원리] 공개 파이프라인의 첫 단계 — 코드(bezirk_id)를 사람이 읽을 이름으로 풀어 원천 데이터를 정리한다."
+  },
+  {
+   "id": "wiesbaden-szenario-opendata:o2",
+   "title": "시나리오 · Open Data & statistische Geheimhaltung (PostgreSQL) · o2 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ② 1차 비밀보호(Primärsperrung): anzahl이 3 미만인 셀은 공개를 차단(NULL)하고, 그 외는 그대로 두어라. 컬럼: name, jahr, anzahl_frei. name, jahr 오름차순.\n[검증된 풀이 (postgres)]\nSELECT b.name, m.jahr, CASE WHEN m.anzahl < 3 THEN NULL ELSE m.anzahl END AS anzahl_frei FROM melde m JOIN bezirke b ON m.bezirk_id = b.id WHERE m.merkmal = 'Geburten' ORDER BY b.name, m.jahr;\n[핵심 원리] statistische Geheimhaltung(통계 비밀보호, §16 BStatG): 사례수가 너무 적으면(보통 < 3) 개인이 역으로 식별될 수 있어 셀을 차단(Zellsperrung)한다. Open Data 공개 전 필수 단계."
+  },
+  {
+   "id": "wiesbaden-szenario-opendata:o3",
+   "title": "시나리오 · Open Data & statistische Geheimhaltung (PostgreSQL) · o3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ③ 2차 차단 필요(Sekundärsperrung): 연도별로 차단된 셀(anzahl<3)이 정확히 1개면, 합계로 역산이 가능해 2차 차단이 필요하다. 그런 연도를 찾아라. 컬럼: jahr, gesperrt. jahr 오름차순.\n[검증된 풀이 (postgres)]\nSELECT jahr, COUNT(*) FILTER (WHERE anzahl < 3) AS gesperrt FROM melde WHERE merkmal = 'Geburten' GROUP BY jahr HAVING COUNT(*) FILTER (WHERE anzahl < 3) = 1 ORDER BY jahr;\n[핵심 원리] 1차 차단만으로는 부족하다. 한 행에서 셀이 하나만 가려졌고 합계가 공개되면, 가려진 값 = 합계 − 나머지로 역산된다. 그래서 두 번째 셀도 가리는 Sekundärsperrung이 필요하다. FILTER로 조건부 집계를 우아하게 표현."
+  },
+  {
+   "id": "wiesbaden-szenario-opendata:o4",
+   "title": "시나리오 · Open Data & statistische Geheimhaltung (PostgreSQL) · o4 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ④ 정합성 검증(Plausibilität): 연도별 구역 합계와 통제합계(kontrolle.gesamt)를 비교해 차이를 구하라. 컬럼: jahr, gesamt, summe_bezirke, differenz(=gesamt−summe). jahr 오름차순.\n[검증된 풀이 (postgres)]\nSELECT k.jahr, k.gesamt, SUM(m.anzahl) AS summe_bezirke, k.gesamt - SUM(m.anzahl) AS differenz FROM kontrolle k JOIN melde m ON m.jahr = k.jahr AND m.merkmal = 'Geburten' GROUP BY k.jahr, k.gesamt ORDER BY k.jahr;\n[핵심 원리] 공개 전 Plausibilitätsprüfung(타당성 점검): 부분합(구역)이 통제총계(도시 전체)와 맞는지 대조한다. 2024년 차이는 Dotzheim 누락 때문 — 다음 단계에서 그 누락을 찾는다."
+  },
+  {
+   "id": "wiesbaden-szenario-opendata:o5",
+   "title": "시나리오 · Open Data & statistische Geheimhaltung (PostgreSQL) · o5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ⑤ 누락 점검: 모든 Bezirk × Jahr(2023, 2024) 조합 중 melde(Geburten)에 데이터가 없는 조합을 찾아라. 컬럼: name, jahr. name, jahr 오름차순.\n[검증된 풀이 (postgres)]\nSELECT b.name, j.jahr FROM bezirke b CROSS JOIN (SELECT generate_series(2023, 2024) AS jahr) j LEFT JOIN melde m ON m.bezirk_id = b.id AND m.jahr = j.jahr AND m.merkmal = 'Geburten' WHERE m.bezirk_id IS NULL ORDER BY b.name, j.jahr;\n[핵심 원리] 완전성(Vollständigkeit) 점검 — '있어야 할' 모든 조합을 generate_series로 만들어 실제 데이터와 LEFT JOIN, 빈 곳(anti-join)이 누락이다. Dotzheim 2024가 잡혀 ④의 차이를 설명한다."
+  },
+  {
+   "id": "wiesbaden-szenario-opendata:o6",
+   "title": "시나리오 · Open Data & statistische Geheimhaltung (PostgreSQL) · o6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ⑥ 출판표(머신리더블): 구역을 행, 연도를 열로 피벗하되 차단(anzahl<3)은 NULL로 둔 공개표를 만들어라. 컬럼: name, j2023, j2024. name 오름차순.\n[검증된 풀이 (postgres)]\nSELECT b.name, MAX(CASE WHEN m.jahr = 2023 THEN (CASE WHEN m.anzahl < 3 THEN NULL ELSE m.anzahl END) END) AS j2023, MAX(CASE WHEN m.jahr = 2024 THEN (CASE WHEN m.anzahl < 3 THEN NULL ELSE m.anzahl END) END) AS j2024 FROM bezirke b LEFT JOIN melde m ON m.bezirk_id = b.id AND m.merkmal = 'Geburten' GROUP BY b.name ORDER BY b.name;\n[핵심 원리] 공개용 wide 표 — 피벗(②의 차단 포함)으로 사람이 읽기 좋은 동시에 CSV/Open-Data로 바로 쓸 수 있는 형태를 만든다. 차단·누락이 모두 NULL로 일관 표기되어 안전하게 공개 가능."
+  },
+  {
+   "id": "wiesbaden-szenario-waerme:w1",
+   "title": "시나리오 · Kommunale Wärmeplanung 2026 (PostgreSQL) · w1 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ① 열수요밀도(Wärmebedarfsdichte): 각 Baublock의 밀도 = waermebedarf_mwh / flaeche_ha (MWh/ha·a, 소수1)를 높은 순으로. 컬럼: id, dichte. 동률은 id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT id, ROUND(waermebedarf_mwh / flaeche_ha, 1) AS dichte FROM baubloecke ORDER BY dichte DESC, id;\n[핵심 원리] Wärmebedarfsdichte(열수요밀도)는 KWP의 출발점이다. 면적당 열수요가 높을수록 Wärmenetz(지역난방망)가 경제적이다. 밀도가 낮으면 망 손실이 커져 분산형(히트펌프)이 유리하다."
+  },
+  {
+   "id": "wiesbaden-szenario-waerme:w2",
+   "title": "시나리오 · Kommunale Wärmeplanung 2026 (PostgreSQL) · w2 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ② 적합성 분류: 밀도가 1000 MWh/ha·a 이상이면 'Wärmenetz-Eignungsgebiet', 미만이면 'dezentral (Wärmepumpe)'로 분류하라. 컬럼: id, eignung. id 오름차순.\n[검증된 풀이 (postgres)]\nSELECT id, CASE WHEN waermebedarf_mwh / flaeche_ha >= 1000 THEN 'Wärmenetz-Eignungsgebiet' ELSE 'dezentral (Wärmepumpe)' END AS eignung FROM baubloecke ORDER BY id;\n[핵심 원리] Eignungs-Prüfung(적합성 판정): 각 구역을 Wärmenetz 후보와 분산공급으로 가른다. KWP의 핵심 산출물 — 어디에 지역난방을 깔고 어디에 히트펌프를 둘지의 지도."
+  },
+  {
+   "id": "wiesbaden-szenario-waerme:w3",
+   "title": "시나리오 · Kommunale Wärmeplanung 2026 (PostgreSQL) · w3 (심화)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ③ 화석연료 비중: 각 Bezirk의 화석연료 난방 비중을 열수요 가중평균(Σ anteil_fossil·waermebedarf / Σ waermebedarf, 소수3)으로 구하라. 컬럼: name, anteil_fossil. 높은 순.\n[검증된 풀이 (postgres)]\nSELECT b.name, ROUND(SUM(bb.anteil_fossil * bb.waermebedarf_mwh) / SUM(bb.waermebedarf_mwh), 3) AS anteil_fossil FROM baubloecke bb JOIN bezirke b ON bb.bezirk_id = b.id GROUP BY b.id, b.name ORDER BY anteil_fossil DESC;\n[핵심 원리] 전환 부담은 '건물 수'보다 '열수요 규모'로 봐야 한다. 그래서 화석연료 비중을 열수요로 가중평균한다. 도시 전체 81% 같은 수치도 이렇게 집계된다."
+  },
+  {
+   "id": "wiesbaden-szenario-waerme:w4",
+   "title": "시나리오 · Kommunale Wärmeplanung 2026 (PostgreSQL) · w4 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ④ 전환 경로(CTE): 각 Bezirk의 가중 화석연료 비중(%)에서 출발해 연 8%p씩 줄일 때 목표 20%까지 걸리는 연수를 구하라. 컬럼: name, fossil_pct(소수1), jahre_bis_ziel. 연수 많은 순, 동률은 name.\n[검증된 풀이 (postgres)]\nWITH f AS (SELECT b.name, SUM(bb.anteil_fossil * bb.waermebedarf_mwh) / SUM(bb.waermebedarf_mwh) * 100 AS fossil_pct FROM baubloecke bb JOIN bezirke b ON bb.bezirk_id = b.id GROUP BY b.id, b.name) SELECT name, ROUND(fossil_pct, 1) AS fossil_pct, CEIL((fossil_pct - 20) / 8.0)::int AS jahre_bis_ziel FROM f ORDER BY jahre_bis_ziel DESC, name;\n[핵심 원리] 연 8% 전환 가정(도시 전체 기준)에서 각 구역이 목표에 닿는 시점을 추정한다. '언제까지 무엇을' 계획하는 KWP 로드맵의 뼈대. CTE로 집계와 경로 계산을 단계 분리."
+  },
+  {
+   "id": "wiesbaden-szenario-waerme:w5",
+   "title": "시나리오 · Kommunale Wärmeplanung 2026 (PostgreSQL) · w5 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ⑤ 우선순위: 밀도 ≥ 1000 AND 화석연료 비중 ≥ 0.80 인 Baublock(=Wärmenetz 최우선 후보)을 밀도 높은 순으로. 컬럼: id, name, dichte(소수1), anteil_fossil. 동률은 id.\n[검증된 풀이 (postgres)]\nSELECT bb.id, b.name, ROUND(bb.waermebedarf_mwh / bb.flaeche_ha, 1) AS dichte, bb.anteil_fossil FROM baubloecke bb JOIN bezirke b ON bb.bezirk_id = b.id WHERE bb.waermebedarf_mwh / bb.flaeche_ha >= 1000 AND bb.anteil_fossil >= 0.80 ORDER BY dichte DESC, bb.id;\n[핵심 원리] 우선순위 = '지역난망이 경제적이면서(고밀도) 전환 효과도 큰(고화석)' 블록. 한정된 예산으로 어디부터 망을 깔지의 근거. AND 복합 필터 + 정렬."
+  },
+  {
+   "id": "wiesbaden-szenario-waerme:w6",
+   "title": "시나리오 · Kommunale Wärmeplanung 2026 (PostgreSQL) · w6 (현업)",
+   "engine": "postgres",
+   "hasSolution": true,
+   "text": "[과제] ⑥ 진척 추적(window): umstellung에서 연도별 전환건수, 누적 전환수, 전년 대비 증감을 구하라. 컬럼: jahr, umgestellt, kumuliert, veraenderung. jahr 오름차순(첫해 증감은 NULL).\n[검증된 풀이 (postgres)]\nSELECT jahr, umgestellt, SUM(umgestellt) OVER (ORDER BY jahr) AS kumuliert, umgestellt - LAG(umgestellt) OVER (ORDER BY jahr) AS veraenderung FROM umstellung ORDER BY jahr;\n[핵심 원리] 전환 진척을 누적·전년대비로 추적하는 KWP 모니터링. 윈도우 함수 SUM/LAG으로 시계열 KPI를 만든다. 연 8% 목표 대비 실제 속도를 보는 대시보드 데이터."
+  },
+  {
+   "id": "python-api-ingest:a1",
+   "title": "Python — API 인제스트 견고성 (엔지니어) · a1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 지수 백오프 지연: 기본지연 base 초와 최대 재시도수 max_retries 로, 각 재시도 전 대기시간을 [base·2^0, base·2^1, …] 리스트로 반환하는 solve(base, max_retries) 를 작성하라.\n[접근 힌트] 이 문제는 '지수 증가 수열 생성' 패턴이다 — 매 단계마다 이전 값을 일정 배수로 불려 다음 항을 만든다\n[핵심 원리] 지수 백오프 — 실패할 때마다 대기시간을 2배로 늘려 서버(Behörden-Server)를 몰아붙이지 않는다. 즉시 재시도는 과부하·차단을 부른다. 실제론 여기에 지터(jitter, 약간의 무작위)를 더해 동시 재시도 몰림을 막는다."
+  },
+  {
+   "id": "python-api-ingest:a2",
+   "title": "Python — API 인제스트 견고성 (엔지니어) · a2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 재시도 성공 판정: 시도 결과 리스트 results(True=성공/False=실패)와 최대 시도수 max_attempts 로, 처음 성공한 시도 번호(1-based)를 반환하라. max_attempts 안에 성공이 없으면 None.\n[접근 힌트] results[:max_attempts] 로 시도 수 제한\n[핵심 원리] 재시도 루프의 종료 조건 — 성공하면 즉시 멈추고, max_attempts 를 넘기면 포기(그리고 로그·알림). '몇 번째에 성공했나'는 관측(observability) 지표로도 중요하다. max_attempts 로 무한 재시도를 막는 게 핵심."
+  },
+  {
+   "id": "python-api-ingest:a3",
+   "title": "Python — API 인제스트 견고성 (엔지니어) · a3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 중복 제거(최신 우선): 레코드 리스트 records(각 {'id':…, 'v':…})에서 같은 id 는 마지막 것만 남기고, id 오름차순 리스트로 반환하는 solve(records) 를 작성하라.\n[접근 힌트] dict 로 id→레코드 누적: 뒤에 오는 게 앞을 덮어씀(최신 우선)\n[핵심 원리] 인제스트에서 같은 키가 여러 번 올 때(재수집·페이지 겹침) '최신이 이긴다'가 기본 정책이다. dict 누적은 자연히 마지막 값을 남긴다. 어느 쪽을 남길지(first vs last)는 데이터 성격에 따라 정하고 명시해야 한다."
+  },
+  {
+   "id": "python-api-ingest:a4",
+   "title": "Python — API 인제스트 견고성 (엔지니어) · a4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 증분 수집(last_sync): 레코드 리스트 records(각 {'id':…, 'stand':'YYYY-MM-DD'})와 마지막 동기화일 last_sync 로, stand 가 last_sync 보다 최신인 레코드만 id 오름차순으로 반환하는 solve(records, last_sync) 를 작성하라.\n[접근 힌트] ISO 날짜(YYYY-MM-DD)는 문자열 비교가 곧 시간 비교\n[핵심 원리] 증분 수집 — 전체를 매번 받지 말고 '지난 동기화 이후 바뀐 것'만 가져와 부하·시간을 줄인다. last_sync 타임스탬프를 저장해 두고 다음 실행 때 기준으로 쓴다. ISO 8601 날짜라 문자열 비교로 충분(YYYY-MM-DD 는 사전순=시간순)."
+  },
+  {
+   "id": "python-api-ingest:a5",
+   "title": "Python — API 인제스트 견고성 (엔지니어) · a5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 방어적 응답 파싱: API 응답 dict resp 에서 레코드 리스트를 안전하게 꺼내는 solve(resp) 를 작성하라. 정상 구조는 resp['result']['results'] 이지만, 키 누락·None(예: {} 나 {'result': None} 같은 이상 응답)이면 빈 리스트를 반환한다(터지지 않게).\n[접근 힌트] 중첩 .get 에 기본값: resp.get('result', {})\n[핵심 원리] 외부 API 응답은 신뢰하지 않는다 — 스키마가 바뀌거나 에러 페이로드가 올 수 있다. 방어적 파싱(중첩 get + 예외 + or [])으로 한 응답의 이상이 파이프라인 전체를 죽이지 않게 한다. '한 데이터셋 실패가 배치 전체를 멈추지 않는다'가 견고성."
+  },
+  {
+   "id": "python-api-ingest:a6",
+   "title": "Python — API 인제스트 견고성 (엔지니어) · a6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 페이지네이션 병합 + 중복 제거: 페이지 리스트 pages(각 페이지는 레코드 리스트, 레코드는 {'id':…})가 주어질 때, 모든 페이지를 합치고 id 중복은 최신(뒤 페이지) 우선으로 제거해 id 오름차순 리스트로 반환하는 solve(pages) 를 작성하라.\n[접근 힌트] 이중 루프: for page in pages → for r in page → seen[r['id']] = r\n[핵심 원리] 실제 API 는 페이지로 쪼개 준다(limit/page). 모든 페이지를 모아 평탄화하고, 페이지 경계에서 겹치는 레코드를 dedup 한다(a3 로직 재사용). 이 '수집→평탄화→중복제거'가 인제스트의 마지막 관문이고, 여기서 키 유일성이 보장돼야 다운스트림 조인이 안전하다."
+  },
+  {
+   "id": "python-data-basics:q1",
+   "title": "파이썬 데이터 분석 기초 · q1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 정수 리스트 nums에서 짝수만 골라 같은 순서의 리스트로 반환하는 solve(nums)를 작성하라.\n[접근 힌트] 나머지 연산 n % 2 == 0 이면 짝수\n[핵심 원리] 필터링의 기본. for 루프로 append 해도 되지만 [n for n in nums if n % 2 == 0] 한 줄이 파이썬다운 표현이다."
+  },
+  {
+   "id": "python-data-basics:q2",
+   "title": "파이썬 데이터 분석 기초 · q2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 문자열 s에서 각 문자가 몇 번 등장하는지 {문자: 횟수} 딕셔너리로 반환하는 solve(s)를 작성하라.\n[접근 힌트] d.get(ch, 0) + 1 패턴으로 누적\n[핵심 원리] 딕셔너리 누적의 정석. d[ch] = d.get(ch, 0) + 1. 표준 라이브러리 collections.Counter를 쓰면 dict(Counter(s))로 한 줄에 끝난다. 딕셔너리 비교는 순서와 무관하므로 키 순서는 신경 쓰지 않아도 된다."
+  },
+  {
+   "id": "python-data-basics:q3",
+   "title": "파이썬 데이터 분석 기초 · q3 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 정수 리스트의 평균을 반환하는 solve(nums)를 작성하라. 단, 빈 리스트면 0을 반환한다.\n[접근 힌트] 평균 = sum(nums) / len(nums)\n[핵심 원리] 엣지케이스(빈 입력)를 먼저 막는 습관이 현업에서 버그를 줄인다. sum(nums)/len(nums) if nums else 0."
+  },
+  {
+   "id": "python-data-basics:q4",
+   "title": "파이썬 데이터 분석 기초 · q4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 컬럼 category, revenue를 가진 DataFrame df에서 카테고리별 매출 합계를 {category: 합계} 딕셔너리로 반환하는 solve(df)를 작성하라.\n[접근 힌트] df.groupby('category')['revenue'].sum()\n[핵심 원리] pandas groupby-집계의 기본. 결과 Series를 .to_dict()로 바꾸면 채점이 인덱스/dtype에 안 흔들린다. Series 그대로 반환하면 인덱스 이름·dtype 차이로 비교가 까다로워질 수 있다."
+  },
+  {
+   "id": "python-data-basics:q5",
+   "title": "파이썬 데이터 분석 기초 · q5 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 컬럼 price를 가진 DataFrame df에서 price가 전체 평균 이상인 행의 개수를 정수로 반환하는 solve(df)를 작성하라.\n[접근 힌트] df['price'].mean() 으로 평균\n[핵심 원리] 불리언 마스크 + sum()은 '조건을 만족하는 행 수'를 세는 핵심 관용구. True는 1로 합산된다. 반환 전 int()로 감싸 numpy 정수를 파이썬 정수로 정리한다."
+  },
+  {
+   "id": "python-data-basics:q6",
+   "title": "파이썬 데이터 분석 기초 · q6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 주문 orders(컬럼 product_id, qty)와 상품 products(컬럼 product_id, category, price)를 product_id로 병합해, 카테고리별 총 매출(qty*price)을 매출 내림차순 [(category, revenue), ...] 리스트로 반환하는 solve(orders, products)를 작성하라.\n[접근 힌트] orders.merge(products, on='product_id')\n[핵심 원리] SQL의 JOIN + GROUP BY를 pandas로 옮긴 형태. merge → 파생 컬럼 → groupby 집계 → 정렬 → 순수 파이썬 구조로 변환. 현업 분석 파이프라인의 축소판이다."
+  },
+  {
+   "id": "python-data-basics:q7",
+   "title": "파이썬 데이터 분석 기초 · q7 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 리스트 values에는 정수, 숫자 문자열, None이 섞여 있다. 정수로 변환 가능한 값만 더한 합계를 반환하는 solve(values)를 작성하라(변환 불가능한 값은 무시).\n[접근 힌트] 각 원소를 int(v)로 시도하되 try/except로 감싼다\n[핵심 원리] 현실 데이터엔 결측·이형이 섞여 있다. 변환을 try/except로 감싸 '실패는 건너뛰기'로 처리하는 방어적 파싱이 데이터 정제의 핵심 패턴이다."
+  },
+  {
+   "id": "python-data-cleaning:c1",
+   "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션 · c1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 독일식 소수 문자열 리스트 werte 를 float 리스트로 변환하되, 빈 문자열('')과 None 은 결측으로 보고 결과에서 빼라(드롭). 콤마는 소수점이다(예: '12,5' 처럼 콤마가 소수 구분자). 반환은 float 리스트. (테스트용 변수: werte)\n[접근 힌트] 결측 판정: s is None or s == ''\n[핵심 원리] 정제의 두 결정 — (1)로캘 정규화(콤마 소수), (2)결측 처리 방식. 여기선 '드롭'을 택했다. 드롭은 가장 단순하지만 표본이 줄어드니, 결측이 많으면 임퓨테이션(c3/c6)을 고려해야 한다. 어느 쪽이든 '조용히' 하지 말고 기록하라."
+  },
+  {
+   "id": "python-data-cleaning:c2",
+   "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션 · c2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 구역명 문자열 리스트 namen 을 정제하라: 앞뒤 공백을 제거하고 각 단어 첫 글자만 대문자(Title Case)로 통일해 리스트로 반환. (테스트용 변수: namen)\n[접근 힌트] 공백 제거: s.strip()\n[핵심 원리] 범주형(텍스트) 정제의 기본 — 공백·대소문자 불일치는 GROUP BY/JOIN 을 조용히 망가뜨린다('Mitte'와 'mitte '가 다른 키로 집계됨). 표준화(Normalisierung)는 집계 전에 반드시 거쳐야 하는 단계다."
+  },
+  {
+   "id": "python-data-cleaning:c3",
+   "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션 · c3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 중앙값 임퓨테이션: DataFrame df(컬럼 anzahl, 일부 NaN)에서 결측을 그 컬럼의 중앙값(median)으로 채우고, 채운 결과를 정수 리스트로 반환하라. (테스트용 변수: df)\n[접근 힌트] 중앙값: df['anzahl'].median() (NaN 은 자동 제외)\n[핵심 원리] 중앙값 임퓨테이션은 평균보다 이상치(Ausreißer)에 강해 인구·소득처럼 한쪽으로 치우친 데이터에 적합하다. 핵심은 '결측을 그럴듯한 값으로 메우되 추정임을 안다'는 것 — 보고 시 추정값은 kennzeichnen(표시)한다."
+  },
+  {
+   "id": "python-data-cleaning:c4",
+   "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션 · c4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 키 결측은 드롭, 값 결측은 보존: DataFrame df(컬럼 ob_id, wert)에서 ob_id(키)가 결측(NaN)인 행만 제거하고, 살아남은 행의 ob_id 를 오름차순 정수 리스트로 반환하라(wert 결측은 건드리지 않는다). (테스트용 변수: df)\n[접근 힌트] 키 결측 행만 거른다: df[df['ob_id'].notna()]\n[핵심 원리] 결측 처리의 핵심 판단 — '무엇을 드롭하고 무엇을 채울까'. 식별자(키)가 없으면 그 행은 어디에도 귀속시킬 수 없어 보통 드롭하지만, 측정값(wert) 결측은 임퓨테이션이나 '추정' 표시로 살린다. 일괄 dropna() 로 멀쩡한 행까지 버리는 게 흔한 실수다."
+  },
+  {
+   "id": "python-data-cleaning:c5",
+   "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션 · c5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 더러운 숫자열 방어적 파싱: 문자열 리스트 werte 에는 독일식 천단위 점·소수 콤마('1.234,5' 형태: 점=천단위, 콤마=소수), 빈 문자열, 'k.A.', None 이 섞여 있다. 유효값만 float 로 파싱해 {'valid_sum': 합계(소수2자리), 'invalid_count': 파싱불가 개수} 를 반환하라.\n[접근 힌트] 이 문제는 '로캘 정규화 + 방어적 파싱'패턴이다 — 문자열의 자리 구분 기호를 표준 형식으로 바꾼 뒤 숫자로 변환하고, 변환 실패는 개별적으로 집계한다.\n[핵심 원리] 현업 정제의 표준형 — 로캘 파싱 + 방어적 try/except + 실패 집계. 파이프라인이 더러운 값 하나에 죽지 않게 하고(Automatisierung), '몇 개가 불량이었나'를 함께 보고해 투명성을 지킨다. 점/콤마 순서를 거꾸로 하면 1234.5 가 1.2345 가 되니 로캘을 항상 확인."
+  },
+  {
+   "id": "python-data-cleaning:c6",
+   "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션 · c6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 그룹별 평균 임퓨테이션: DataFrame df(컬럼 bezirk, anzahl)에서 결측 anzahl 을 '같은 bezirk 의 평균'으로 채우고, 입력 순서를 유지한 정수 리스트로 반환하라. (테스트용 변수: df)\n[접근 힌트] 그룹별 변환은 groupby(...).transform(...) — 행 수가 유지된다\n[핵심 원리] 전체 평균 대신 '같은 그룹의 평균'으로 채우면 지역 특성을 보존한 더 합리적인 추정이 된다. groupby().transform() 은 집계와 달리 원본 행 수를 유지해 결측만 그룹 맥락으로 메운다 — 통계청 인구·주택 데이터의 단골 임퓨테이션 패턴."
+  },
+  {
+   "id": "python-data-quality-detection:q1",
+   "title": "Python 데이터품질 탐지 — 범위·이상치·정합성 · q1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 범위 검증(Anteil): 백분율 값 리스트 werte 에서 유효 범위 [0, 100] 을 벗어난(음수이거나 100 초과) 값의 개수를 정수로 반환하라. 경계값 0 과 100 은 유효(포함).\n[접근 힌트] 이 문제는 '범위 검증(Range Check)' 패턴 — 값이 정의된 최소·최대 구간 안에 있는지 하나씩 판정하는 것.\n[핵심 원리] 가장 기본적이고 가장 자주 잡아내는 품질검사 — '값이 가능한 범위 안인가'. 비율은 0~100, 나이는 0~120 처럼 도메인마다 경계가 있다. 면접의 '0,42%' 같은 오류도 결국 범위·자릿수 감각에서 출발한다. 범위 밖 값은 즉시 zurückfragen 대상."
+  },
+  {
+   "id": "python-data-quality-detection:q2",
+   "title": "Python 데이터품질 탐지 — 범위·이상치·정합성 · q2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 타입·형식 검증: 연도 문자열 리스트 jahre 에서 '유효한 연도'가 아닌 값만 입력 순서대로 리스트로 반환하라. 유효 = 4자리 숫자이고 1900~2100 범위. 입력은 문자열 리스트다.\n[접근 힌트] 숫자 여부: s.isdigit()\n[핵심 원리] 형식·범위를 한 번에 보는 검증. 'abcd'(타입 오류)와 '99'·'2101'(범위 오류)을 같은 그물로 걸러낸다. 들어온 데이터의 타입을 신뢰하지 않고 입구에서 검사하는 습관이 파이프라인을 지킨다. 불량은 버리지 말고 따로 모아 보고(kennzeichnen)."
+  },
+  {
+   "id": "python-data-quality-detection:q3",
+   "title": "Python 데이터품질 탐지 — 범위·이상치·정합성 · q3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] IQR 이상치 탐지: 숫자 리스트 werte 에서 IQR 규칙([Q1−1.5·IQR, Q3+1.5·IQR] 밖)에 걸리는 이상치 값을 오름차순 리스트로 반환하라. 반환은 float 값들의 리스트.\n[접근 힌트] Q1=s.quantile(0.25), Q3=s.quantile(0.75), IQR=Q3−Q1\n[핵심 원리] IQR(사분위범위) 규칙은 분포 가정 없이 이상치를 잡는 표준 방법으로, 박스플롯의 '수염 밖' 점과 같다. 한쪽으로 치우친(skewed) 인구·소득 데이터에서 z-score보다 robust 하다. 탐지된 값은 '틀렸다'가 아니라 '확인이 필요하다'는 신호 — Plausibilität 점검의 출발."
+  },
+  {
+   "id": "python-data-quality-detection:q4",
+   "title": "Python 데이터품질 탐지 — 범위·이상치·정합성 · q4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] z-score 이상치 탐지: 숫자 리스트 werte 에서 표준점수 |z| > 2 인 값을 오름차순 리스트로 반환하라(표본 표준편차 ddof=1). 표준편차가 0이면 빈 리스트. 반환은 float 값들의 리스트.\n[접근 힌트] mean=s.mean(), std=s.std() (pandas 기본 ddof=1)\n[핵심 원리] z-score 는 '평균에서 표준편차 몇 배 떨어졌나'로 이상치를 본다. |z|>2 는 대략 상·하위 2.3%씩. 평균·표준편차 기반이라 이상치 자체에 끌려가는 약점이 있어(masking), IQR 과 함께 보는 게 안전하다. pandas std 는 기본이 표본(ddof=1)인 점에 주의."
+  },
+  {
+   "id": "python-data-quality-detection:q5",
+   "title": "Python 데이터품질 탐지 — 범위·이상치·정합성 · q5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 시계열 급변 탐지(Plausibilität): (jahr, wert) 쌍의 시계열 reihe 와 임계 schwelle(비율)가 주어질 때, 전년 대비 |변화율| 이 schwelle 를 초과하는 해(jahr)를 리스트로 반환하라. 입력 reihe 는 (연도, 값) 튜플의 리스트, schwelle 는 비율(예: 0.3)이다. 반환은 해당 jahr 들의 리스트.\n[접근 힌트] i=1 부터 직전 쌍과 비교: prev=reihe[i-1][1], cur=reihe[i][1]\n[핵심 원리] 면접의 '2021년 Elektro 급락(3200→1900→3000)'을 코드로 옮긴 탐지기. 합·비율이 맞아도 시계열상 비현실적 급변은 별도 신호다. 보유대수처럼 급락할 수 없는 값이 튀면 계산오류가 아니라 출처 확인(zurückfragen) 대상 — 정합성(Konsistenz)과 타당성(Plausibilität)은 다른 검사다."
+  },
+  {
+   "id": "python-data-quality-detection:q6",
+   "title": "Python 데이터품질 탐지 — 범위·이상치·정합성 · q6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 행합 정합성(Konsistenz): 각 원소가 {'benzin','diesel','hybrid','elektro','gesamt'} 딕셔너리인 리스트 zeilen 에서, 네 항목(benzin·diesel·hybrid·elektro)의 합이 gesamt 와 다른 행의 인덱스(0-based)를 오름차순 리스트로 반환하라. 반환은 인덱스 정수들의 리스트.\n[접근 힌트] enumerate(zeilen) 로 인덱스와 함께 순회\n[핵심 원리] 면접 과제의 뼈대 — '각 행 합 = Gesamt' 검산. 부분합이 총계와 안 맞으면 Zahlendreher(자릿수 오류, 예: Benzin 8900 vs 89000)나 누락 항목(LPG 등)을 의심한다. 이 한 줄 검산이 표 내부 정합성의 핵심이고, 무엇을 korrigieren/zurückfragen 할지의 출발점이다."
+  },
+  {
+   "id": "python-dcat-metadata:d1",
+   "title": "Python — DCAT-AP 메타데이터·Open Data 발행 (엔지니어) · d1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 메타데이터 생성: 제목 title, 발행처 publisher, 라이선스 license, 갱신일 modified 로 DCAT 메타 dict {'title','publisher','license','modified'} 를 반환하는 solve(title, publisher, license, modified) 를 작성하라.\n[접근 힌트] 고정 키로 dict 구성\n[핵심 원리] DCAT-AP.de 는 데이터셋의 '카탈로그 카드' 표준(제목·발행처·라이선스·갱신일·공간·테마). 기계가독 메타(JSON-LD)라야 GovData·data.europa.eu 가 자동 수집(Harvesting)해 유럽 전역에서 검색된다. 데이터 옆에 항상 메타를 붙이는 게 발행의 기본."
+  },
+  {
+   "id": "python-dcat-metadata:d2",
+   "title": "Python — DCAT-AP 메타데이터·Open Data 발행 (엔지니어) · d2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 필수필드 검증: 메타 dict meta 와 필수 키 리스트 required 로, 빠졌거나 비어있는(None/'') 필수 키를 오름차순 리스트로 반환하는 solve(meta, required) 를 작성하라. (테스트용 변수: meta, required)\n[접근 힌트] 빠짐: k not in meta\n[핵심 원리] 발행 게이트의 메타 버전 — DCAT-AP 필수필드(제목·라이선스·발행처 등)가 다 있는지 검사. 하나라도 없으면 GovData 수집에서 거부되거나 품질점수가 깎인다. 데이터 검증(validation-gate)과 같은 원리를 메타에 적용."
+  },
+  {
+   "id": "python-dcat-metadata:d3",
+   "title": "Python — DCAT-AP 메타데이터·Open Data 발행 (엔지니어) · d3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 라이선스 검증: 라이선스 문자열 license 가 허용된 오픈 라이선스인지 True/False 로 반환하는 solve(license) 를 작성하라. 허용: 'CC BY 4.0','CC0 1.0','ODbL','dl-de/by-2-0'. (테스트용 변수: license)\n[접근 힌트] 허용 집합: {'CC BY 4.0','CC0 1.0','ODbL','dl-de/by-2-0'}\n[핵심 원리] Open Data 는 '열린 라이선스'라야 한다 — CC BY(출처표시), CC0(권리포기), ODbL(OSM), dl-de/by(독일 공식). 화이트리스트로 검증해 비오픈 라이선스 데이터가 실수로 공개되는 걸 막는다. 라이선스가 없거나 비오픈이면 발행 불가(법적 리스크)."
+  },
+  {
+   "id": "python-dcat-metadata:d4",
+   "title": "Python — DCAT-AP 메타데이터·Open Data 발행 (엔지니어) · d4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 배포(distribution) 목록: (형식, URL) 쌍 리스트 pairs 로, 각 쌍을 {'format': 형식, 'accessURL': URL} dict 로 바꾼 DCAT distribution dict 리스트를 입력 순서대로 반환하는 solve(pairs) 를 작성하라. (테스트용 변수: pairs)\n[접근 힌트] 각 쌍 (f, u) 를 dict 로\n[핵심 원리] 한 데이터셋은 여러 형식(CSV·JSON·GeoJSON)으로 배포될 수 있고, 각각이 distribution 이다. accessURL 은 데이터 접근점(포털 페이지 포함 가능) — '복제(spiegeln)'가 아니라 '연결(verlinken)'. 이용자가 원하는 형식을 고를 수 있게 한다."
+  },
+  {
+   "id": "python-dcat-metadata:d5",
+   "title": "Python — DCAT-AP 메타데이터·Open Data 발행 (엔지니어) · d5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 최신성 검사(Aktualität): 갱신일 modified, 오늘 today(둘 다 'YYYY-MM-DD'), 최대 허용일수 max_age_days 로, 데이터가 낡았는지(경과일 > max_age_days) True/False 로 반환하는 solve(modified, today, max_age_days) 를 작성하라. (테스트용 변수: modified, today, max_age_days)\n[접근 힌트] from datetime import date; date.fromisoformat(...)\n[핵심 원리] 'dynamisch' 이라 표시된 데이터가 몇 년째 안 바뀌면 신뢰가 깨진다. 갱신 주기를 넘긴 데이터셋을 자동 탐지해(Stale-Data-Monitor) 데이터 제공자에게 알린다. Lagebild 의 'Stand' 배지가 이 검사의 시각화 — 조용한 노후화 방지."
+  },
+  {
+   "id": "python-dcat-metadata:d6",
+   "title": "Python — DCAT-AP 메타데이터·Open Data 발행 (엔지니어) · d6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 메타 완전성 점수(MQA식): 메타 dict meta 와 권장 필드 리스트 recommended 로, 채워진(None/'' 아님) 권장 필드의 비율을 %(소수1자리)로 반환하는 solve(meta, recommended) 를 작성하라.\n[접근 힌트] 채워짐: k in meta and meta[k] not in (None, '')\n[핵심 원리] EU 의 MQA(Metadata Quality Assessment)처럼 메타 완성도를 점수화한다. 권장 필드가 얼마나 채워졌나 = 발견가능성·재사용성의 척도. 점수를 대시보드로 보여주면(제안 D) 어느 데이터셋 메타를 보강할지 우선순위가 나온다. 품질을 '측정 가능'하게."
+  },
+  {
+   "id": "python-de-standards:s1",
+   "title": "Python — 독일 오픈데이터 표준·숫자 파싱 (엔지니어) · s1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 독일식 숫자 파싱: 문자열을 float 로 바꾸는 solve(s) 를 작성하라. 규칙: 천단위 점 제거 + 소수 콤마→점. 결측 표시('-','x','.','','n.v.')는 None 을 반환한다.\n[접근 힌트] 결측 집합 먼저 처리: s.strip() in {'-','x','.','','n.v.'} → None\n[핵심 원리] 독일 로캘의 핵심 함정 — 점은 천단위, 콤마는 소수. '1.234'는 1234(천234 아님), '9,6'은 9.6. 그리고 '-'·'x'·'n.v.'는 0이 아니라 결측(None)이다. 이 parse_de_number 하나가 독일 공공데이터 인제스트의 관문이다."
+  },
+  {
+   "id": "python-de-standards:s2",
+   "title": "Python — 독일 오픈데이터 표준·숫자 파싱 (엔지니어) · s2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 컬럼명 표준 검사(snake_case): 컬럼명 리스트에서 표준을 위반하는 이름만 입력 순서대로 반환하는 solve(cols) 를 작성하라. 표준 = 소문자 + 숫자 + 밑줄만, 공백·대문자·움라우트(ä,ö,ü,ß) 금지. 반환은 위반 컬럼명 리스트(입력 순서 유지).\n[접근 힌트] 정규식: re.fullmatch(r'[a-z0-9_]+', name) 이면 표준\n[핵심 원리] 표준 컬럼명은 소문자 snake_case + ASCII 만(움라우트 ä→ae). 이유: 도구·언어 간 호환(공백·움라우트는 파서·URL·조인을 깬다). 입구에서 컬럼명을 검사하면 다운스트림 사고를 예방한다."
+  },
+  {
+   "id": "python-de-standards:s3",
+   "title": "Python — 독일 오픈데이터 표준·숫자 파싱 (엔지니어) · s3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 표준 출력 포맷(독일식, 천단위 금지): float/None 을 표준 CSV 셀 문자열로 바꾸는 solve(x) 를 작성하라. 규칙: 소수점은 콤마, 천단위 구분자 없음, 정수로 떨어지면 소수부 생략, None 은 공란('').\n[접근 힌트] None → '' 먼저\n[핵심 원리] 입력은 관대하게(천단위 점 허용), 출력은 엄격하게(표준). 표준 CSV 는 천단위 구분자 없이 소수 콤마만. 결측은 'NA'/'null' 이 아니라 진짜 공란이어야 한다(파싱 도구가 결측으로 인식). '읽기 관대·쓰기 엄격'이 표준 준수의 원칙."
+  },
+  {
+   "id": "python-de-standards:s4",
+   "title": "Python — 독일 오픈데이터 표준·숫자 파싱 (엔지니어) · s4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] null ≠ zero: 값 리스트(숫자·None 혼합)를 표준 CSV 셀 리스트로 바꾸는 solve(werte) 를 작성하라. None → 공란(''), 0 → '0'(유효한 0은 유지), 정수/소수는 s3 규칙(소수점 콤마, 정수는 소수부 생략).\n[접근 힌트] None 판정은 is None (0과 헷갈리면 안 됨: 0 is None 은 False)\n[핵심 원리] 가장 흔한 데이터 사고 — 결측(None)과 진짜 0을 뭉뚱그리는 것. 실업률 0%(유효)와 '측정 안 됨'(결측)은 완전히 다르다. `if v is None` 은 0을 걸러내지 않지만 `if not v` 는 0도 걸러내 버린다(버그). is None 을 써야 한다."
+  },
+  {
+   "id": "python-de-standards:s5",
+   "title": "Python — 독일 오픈데이터 표준·숫자 파싱 (엔지니어) · s5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 표준 행 정제: 원시 행 dict(문자열 값)를 표준 타입으로 정제하는 solve(row) 를 작성하라. row = {'ortsbezirk_id': '01', 'kaufkraft': '35.775', 'quote': '9,6', 'wert': '-'}. 반환: ortsbezirk_id 는 선행 0 유지 문자열, 숫자 컬럼(kaufkraft·quote·wert)은 parse_de_number 로 float/None. 반환 형식은 입력과 같은 키를 가진 dict.\n[접근 힌트] ortsbezirk_id 는 절대 int() 하지 말 것 — '01'→1 이 되면 선행 0 손실\n[핵심 원리] 실무 인제스트의 축소판 — 컬럼마다 타입 규약이 다르다. ID는 텍스트(선행 0은 의미가 있다: '01'≠1), 측정값은 독일식 파싱. int() 로 ID를 읽으면 '01'이 1로 뭉개져 조인이 깨진다 — 표준이 'ID는 텍스트'라고 못박은 이유다."
+  },
+  {
+   "id": "python-de-standards:s6",
+   "title": "Python — 독일 오픈데이터 표준·숫자 파싱 (엔지니어) · s6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 선행 0 복원: 정수/문자열이 섞인 id 리스트를 2자리 zero-padding 문자열로 통일하는 solve(ids) 를 작성하라(엑셀이 '01'을 1로 읽어버린 경우 복원). 입력 형식 예: [1, '2', 14, '08'] 처럼 int·str 이 섞여 있다.\n[접근 힌트] 각 원소를 int 로 본 뒤 2자리 zero-pad: f'{int(x):02d}'\n[핵심 원리] 엑셀·순진한 CSV 읽기가 '01'을 정수 1로 만들어 선행 0을 날리는 건 독일 공공데이터의 고질병이다. int 로 정규화한 뒤 f'{n:02d}' 로 2자리 zero-pad 하면 '01' 형태를 안정적으로 복원한다. 근본 예방책은 처음부터 dtype=str 로 읽는 것."
+  },
+  {
+   "id": "python-geheimhaltung:g1",
+   "title": "Python — 통계 비밀보호 · Geheimhaltung (거버넌스) · g1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 1차 억제(Primärsperrung, Rule of 3): 빈도 리스트 counts 에서 개인 식별 위험이 있는 셀(값이 1 또는 2 = 0 초과 3 미만)의 인덱스를 리스트로 반환하는 solve(counts) 를 작성하라. 0(빈 셀)과 3 이상은 공개 가능. 반환은 위험 셀의 인덱스 리스트.\n[접근 힌트] 조건: 0 < c < 3 (즉 1 또는 2)\n[핵심 원리] Rule of 3 — 빈도가 1~2인 셀은 특정 개인을 사실상 지목할 수 있어(예: '이 구역에 이 특성 1명') 억제한다. §16 BStatG(Statistikgeheimnis)의 기본. 0 은 위험이 없어 공개한다. 이게 abgeschottete Statistikstelle 가 개인데이터를 공개 통계로 바꾸는 첫 관문."
+  },
+  {
+   "id": "python-geheimhaltung:g2",
+   "title": "Python — 통계 비밀보호 · Geheimhaltung (거버넌스) · g2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 억제 대상 개수: 빈도 리스트 counts 에서 1차 억제(0<c<3)가 필요한 셀의 개수를 반환하는 solve(counts) 를 작성하라. 반환은 억제 대상 셀의 총 개수(정수).\n[접근 힌트] 이건 조건을 만족하는 원소 '개수 세기' 패턴이다 — 리스트를 걸러서(filter) 남는 게 아니라 몇 개인지만 알면 된다.\n[핵심 원리] 표를 발행하기 전 '몇 개 셀을 가려야 하나'를 먼저 센다. 억제 셀이 많으면 표의 유용성이 크게 떨어져, 더 굵은 구간(연령대·구역 통합)으로 집계 단위를 올리는 결정을 내리기도 한다."
+  },
+  {
+   "id": "python-geheimhaltung:g3",
+   "title": "Python — 통계 비밀보호 · Geheimhaltung (거버넌스) · g3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 2차 억제 필요 판정(Sekundärsperrung): 한 행의 빈도 리스트 counts 에서 1차 억제 셀이 정확히 1개면 행 합계로 그 값을 역산할 수 있어 위험하다. 이 경우 True(2차 억제 필요), 아니면 False 를 반환하는 solve(counts) 를 작성하라.\n[접근 힌트] 1차 억제 셀 수 = sum(1 for c in counts if 0 < c < 3)\n[핵심 원리] 억제의 핵심 함정 — 셀 하나만 가리면 '합계 − 나머지'로 되살아난다(역산). 그래서 억제 셀이 딱 1개면 반드시 다른 셀도 함께 가려야(2차/보조 억제) 진짜로 감춰진다. 2개 이상 억제면 유일하게 못 풀어 안전하다."
+  },
+  {
+   "id": "python-geheimhaltung:g4",
+   "title": "Python — 통계 비밀보호 · Geheimhaltung (거버넌스) · g4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 보조 억제 셀 선택: 빈도 리스트 counts 와 1차 억제된 셀 인덱스 primary_idx 가 주어질 때, 함께 가릴 두 번째 셀로 '억제 안 된 셀 중 값이 가장 작은 것'의 인덱스를 반환하는 solve(counts, primary_idx) 를 작성하라(정보손실 최소화). 반환은 그 셀의 인덱스.\n[접근 힌트] 이건 '특정 위치를 제외하고 나머지 중 최솟값의 위치'를 찾는 패턴이다.\n[핵심 원리] 2차 억제 대상은 보통 '가장 작은 다른 셀'을 고른다 — 어차피 정보가 적은 셀이라 가려도 손실이 최소다. (실무 억제 알고리즘은 행·열 동시, 비용 최소화로 더 정교하지만, '작은 걸 함께 가린다'가 직관적 출발점.)"
+  },
+  {
+   "id": "python-geheimhaltung:g5",
+   "title": "Python — 통계 비밀보호 · Geheimhaltung (거버넌스) · g5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 표 전체 1차 억제 집계: 2차원 표 table(행들의 리스트, 각 행은 빈도 리스트)에서 1차 억제(0<c<3)가 필요한 셀의 총 개수를 반환하는 solve(table) 를 작성하라. 반환은 표 전체에서 억제 대상 셀의 총 개수(정수).\n[접근 힌트] g2 는 1차원 리스트를 셌다. 이번엔 그 카운트 패턴을 '리스트의 리스트'(2차원)에 적용하는 문제다.\n[핵심 원리] 실제 교차표(Kreuztabelle)는 2차원이다. 전체 표를 훑어 억제 대상을 센 뒤, 행·열별로 2차 억제까지 반복 적용한다. 이 스캔이 발행 전 Geheimhaltung 파이프라인의 첫 단계다."
+  },
+  {
+   "id": "python-geheimhaltung:g6",
+   "title": "Python — 통계 비밀보호 · Geheimhaltung (거버넌스) · g6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 우세 규칙(Dominanz, (n,k)-Regel): 크기형 데이터(예: 사업체 매출)에서 상위 n개 기여자가 전체의 k% 이상을 차지하면 한 주체가 지배해 재식별 위험이 커 억제 대상. 기여값 리스트 values, n, k 로 {'anteil': 상위n 점유율(%,소수1자리), 'suppress': k% 이상 여부} 를 반환하는 solve(values, n, k) 를 작성하라.\n[접근 힌트] 상위 n = sorted(values, reverse=True)[:n] 의 합\n[핵심 원리] 빈도가 아니라 '크기'(매출·면적)를 낼 때의 비밀보호 — 한두 사업체가 값의 대부분을 차지하면, 총계만 봐도 그 회사 값을 추정할 수 있다((n,k)-Regel, p%-Regel). Rule of 3 는 빈도용, dominance 는 크기용 — 데이터 종류에 따라 규칙이 다르다."
+  },
+  {
+   "id": "python-geodaten-integration:g1",
+   "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제) · g1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] GeoJSON 파싱 (hack4GDI Ch.7 KI-Chatbot/Katalog): FeatureCollection(변수 FC) 에서 각 Feature 의 properties.name 을 순서대로 리스트로 반환하는 solve(fc) 를 작성하라. 빈 FeatureCollection 이면 빈 리스트.\n[접근 힌트] GeoJSON 구조: fc['features'] 는 Feature 리스트\n[핵심 원리] 모든 Geodaten 작업의 관문 = GeoJSON 구조 이해. FeatureCollection→features→각 Feature 의 properties(속성)+geometry(도형). 카탈로그·WFS 응답이 이 모양으로 온다. 챗봇이든 대시보드든 먼저 이걸 파싱해 이름·속성을 꺼낸다."
+  },
+  {
+   "id": "python-geodaten-integration:g2",
+   "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제) · g2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] Bounding Box (공간 필터·WFS bbox 질의 기초): 폴리곤 ring([[lon,lat],...]) 의 경계상자를 [min_lon, min_lat, max_lon, max_lat] 로 반환하는 solve(ring) 를 작성하라. (테스트용 변수: MITTE, NORDOST)\n[접근 힌트] 경도 리스트 = [p[0] for p in ring], 위도 = [p[1] for p in ring]\n[핵심 원리] Bounding Box(경계상자)는 공간 질의의 1차 필터 — WFS/OGC API 에 bbox=minx,miny,maxx,maxy 로 '이 사각형 안 데이터만' 요청한다. 정밀한 교차판정 전에 bbox 로 후보를 좁히는 게 공간 인덱스(R-tree/GiST)의 원리. 값싼 사전필터."
+  },
+  {
+   "id": "python-geodaten-integration:g3",
+   "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제) · g3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 속성 필터 — versiegelte Flächen (hack4GDI Ch.2 Flächenentsiegelung): FeatureCollection(변수 FC) 에서 properties.ist_versiegelt 가 True 인 Feature 의 name 만 순서대로 반환하는 solve(fc) 를 작성하라.\n[접근 힌트] properties.get('ist_versiegelt') 가 True 인 것만\n[핵심 원리] Flächenentsiegelung(포장면 해제) 챌린지의 1단계 — 속성으로 후보를 거른다. 실무는 versiegelt=True(비침투 포장) 면적을 골라 Entsiegelungspotenzial(해제 잠재력)을 평가한다. GIS 는 '도형'뿐 아니라 '속성'의 질의가 절반이다."
+  },
+  {
+   "id": "python-geodaten-integration:g4",
+   "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제) · g4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] Point-in-Polygon 레이캐스팅 (hack4GDI Ch.4 Zuständigkeitsfinder 핵심): 점 pt([lon,lat])가 폴리곤 ring 안에 있으면 True, 밖이면 False 를 반환하는 solve(ring, pt) 를 레이캐스팅으로 직접 작성하라(라이브러리 금지). (테스트용 변수: MITTE)\n[접근 힌트] 이 문제는 '레이캐스팅(ray casting)' 패턴 — 점에서 반직선을 쏴 도형 경계와 몇 번 교차하는지로 내부·외부를 가른다. 문지방을 몇 번 넘었는지 세는 것과 비슷하다 — 문을 홀수 번 넘으면 방 안, 짝수 번 넘으면 방 밖에 있는 것과 같은 이치.\n[핵심 원리] Zuständigkeitsfinder(관할 찾기)의 심장 = '이 주소(점)가 어느 구역(폴리곤) 안인가'. 레이캐스팅(ray casting)은 점에서 반직선을 쏴 폴리곤 경계와의 교차 횟수를 센다 — 홀수면 내부, 짝수면 외부. PostGIS 의 ST_Contains 가 하는 일을 알고리즘으로 이해하는 것. 실무는 ST_Contains 를 쓰지만 원리를 알면 경계·구멍(hole) 함정을 안다."
+  },
+  {
+   "id": "python-geodaten-integration:g5",
+   "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제) · g5 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] Shoelace 면적 (hack4GDI Ch.2 Entsiegelungspotenzial 순위): 폴리곤 ring 의 면적을 신발끈(Gauss) 공식으로 구해 abs 후 소수6자리 반올림해 반환하는 solve(ring) 를 작성하라. (좌표가 경위도라 단위는 도², 상대비교·순위용. 테스트용 변수: MITTE, NORDOST)\n[접근 힌트] 이 문제는 'Shoelace(신발끈) 공식' 패턴 — 원점과 각 변이 만드는 작은 삼각형들의 부호 있는 넓이를 모두 합산하면 전체 폴리곤의 넓이가 나온다는 발상이다.\n[핵심 원리] Shoelace(Gauss) 공식은 폴리곤 꼭짓점만으로 면적을 준다 — Entsiegelung 잠재력 순위(더 큰 포장면 우선)에 쓴다. 주의: 경위도(도)로 계산하면 단위가 도²라 절대 m² 가 아니다 — 진짜 면적은 등면적 투영(EPSG:25832 UTM32 등)으로 변환 후 계산해야 한다. 여기선 상대비교·알고리즘 학습용."
+  },
+  {
+   "id": "python-geodaten-integration:g6",
+   "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제) · g6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] Zuständige Behörde 찾기 (hack4GDI Ch.4 완성): 점 pt 를 포함하는 첫 Feature 의 name 을 반환하고, 어디에도 없으면 None 을 반환하는 solve(fc, pt) 를 작성하라(레이캐스팅 재사용). (테스트용 변수: FC)\n[접근 힌트] feature 의 폴리곤 ring = f['geometry']['coordinates'][0]\n[핵심 원리] Zuständigkeitsfinder 완성형 — 주소(점)를 관할 구역(폴리곤 집합)과 대조해 담당 기관을 찾는다. Point-in-Polygon 을 FeatureCollection 전체에 돌리는 spatial join(공간조인)의 축소판. 실무는 PostGIS `SELECT name FROM bezirke WHERE ST_Contains(geom, punkt)` 한 줄이지만, 원리는 이것. 겹치는 구역·구멍은 규칙으로 처리."
+  },
+  {
+   "id": "python-geodaten-integration:g7",
+   "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제) · g7 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 최근접 POI · Erreichbarkeit (hack4GDI Ch.6): 점 pt 에서 Haversine 거리로 가장 가까운 POI 의 name 을 반환하는 solve(pt, pois) 를 작성하라. pois 는 [{'name':..., 'coord':[lon,lat]}, ...] 형식. 지구반경 6371km. (테스트용 변수: POIS)\n[접근 힌트] 이 문제는 '구면상 두 점의 대권거리(Haversine)로 최근접 후보 찾기' 패턴 — 거리 함수 하나를 만들고 여러 후보에 반복 적용해 최솟값을 고른다\n[핵심 원리] Erreichbarkeit(도달성) 챌린지의 기본 벽돌 = 최근접 탐색. Haversine 은 구면 위 두 점의 대권거리(직선 근사). '가장 가까운 정류장·시설'을 찾는다. 실무 도달성은 여기서 나아가 도로·ÖPNV 네트워크의 이동시간(isochrone)까지 — 하지만 최근접·직선거리가 1차 근사이자 정합성 체크의 기준선."
+  },
+  {
+   "id": "python-grossdaten:gr1",
+   "title": "Python — 대용량 처리 · 청크·dtype·스트리밍 (엔지니어) · gr1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] dtype 다운캐스트: 정수 컬럼의 최솟값 mn·최댓값 mx 가 들어갈 수 있는 가장 작은 정수 타입 이름을 반환하는 solve(mn, mx) 를 작성하라. int8(−128~127) → int16(−32768~32767) → int32(±약21억) → 아니면 int64.\n[접근 힌트] 각 타입의 (하한, 상한) 범위를 작은 것부터 검사\n[핵심 원리] pandas 기본은 int64(8바이트)라 50만 행이면 낭비가 크다. 실제 값 범위에 맞는 최소 타입으로 다운캐스트하면 메모리가 몇 배 준다(예: ortsbezirk 코드·연령은 int8·int16). df.astype('int16') 또는 pd.to_numeric(downcast='integer'). 대용량의 첫 최적화."
+  },
+  {
+   "id": "python-grossdaten:gr2",
+   "title": "Python — 대용량 처리 · 청크·dtype·스트리밍 (엔지니어) · gr2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 메모리 추정: 행 수 n_rows 와 컬럼별 바이트 크기 딕셔너리 col_bytes(예: {'id':2,'wert':8})로 대략적 총 바이트를 반환하는 solve(n_rows, col_bytes) 를 작성하라. 총 = n_rows × 컬럼 바이트 합.\n[접근 힌트] 행당 바이트 = sum(col_bytes.values())\n[핵심 원리] 데이터를 올리기 전에 '메모리에 들어갈까'를 가늠한다. 행 수 × 행당 바이트. 50만 행 × 8바이트 컬럼 10개 = 40MB — 청크가 필요한지 판단하는 근거. pandas 는 df.memory_usage(deep=True)로 실측. 추정이 예방이다."
+  },
+  {
+   "id": "python-grossdaten:gr3",
+   "title": "Python — 대용량 처리 · 청크·dtype·스트리밍 (엔지니어) · gr3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 청크 집계: 레코드 리스트 records(각 {'key','wert'})를 chunk_size 씩 나눠 처리하면서 key별 wert 합을 누적해 {key: 합} 딕셔너리로 반환하는 solve(records, chunk_size) 를 작성하라(청크 경계를 넘는 key 도 올바르게 합산).\n[접근 힌트] range(0, len, chunk_size) 로 청크 슬라이스\n[핵심 원리] 대용량 집계의 핵심 — 전체를 한 번에 안 올리고 청크로 나눠 읽으며 **누적 dict 하나**에 합산한다. 누적 상태를 청크 밖에 두는 게 포인트(청크마다 리셋하면 틀림). pandas 는 for chunk in pd.read_csv(chunksize=…): 로 같은 패턴. key 가 청크 경계를 넘어도 dict 누적이라 정확하다."
+  },
+  {
+   "id": "python-grossdaten:gr4",
+   "title": "Python — 대용량 처리 · 청크·dtype·스트리밍 (엔지니어) · gr4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 청크 인식 평균(함정): 값들이 청크(리스트의 리스트) chunks 로 나뉘어 올 때 전체 평균을 소수2자리로 반환하는 solve(chunks) 를 작성하라. 주의: 청크 크기가 다르면 '청크 평균의 평균'은 틀린다 — 합과 개수를 따로 누적하라.\n[접근 힌트] total 과 count 를 각각 누적\n[핵심 원리] 스트리밍 집계의 대표 함정 — 청크 크기가 다르면 각 청크의 평균을 다시 평균내면 틀린다([1,2,3]평균2, [4]평균4, 둘 평균3 ≠ 진짜 2.5). 평균은 결합법칙이 안 되는 대신, **합·개수로 분해**하면 스트리밍 가능하다. 가중평균의 원리."
+  },
+  {
+   "id": "python-grossdaten:gr5",
+   "title": "Python — 대용량 처리 · 청크·dtype·스트리밍 (엔지니어) · gr5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] bounded Top-N (힙): 값 스트림 리스트 stream 에서 가장 큰 n개를 내림차순 리스트로 반환하는 solve(stream, n) 를 작성하라(전체 정렬 없이 힙으로). heapq 사용 가능.\n[접근 힌트] 이 문제는 '전체 정렬 없이 상위 n개만 유지'하는 bounded top-N 패턴 — heapq 모듈이 이런 크기 제한 힙 연산을 제공한다\n[핵심 원리] '상위 N'만 필요하면 전체를 정렬·보관할 필요가 없다 — 크기 n 힙만 유지하면 메모리는 O(n), 시간은 O(m log n). 5천만 행에서 Top-10 을 뽑을 때 결정적이다. heapq.nlargest 가 이걸 해준다. 대용량에서 '필요한 것만 들고 있기'의 전형."
+  },
+  {
+   "id": "python-grossdaten:gr6",
+   "title": "Python — 대용량 처리 · 청크·dtype·스트리밍 (엔지니어) · gr6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 2-pass 스트리밍: 값이 청크 chunks 로 올 때, 전체 평균을 초과하는 값의 개수를 반환하는 solve(chunks) 를 작성하라. 평균은 전체를 봐야 알 수 있으니 1패스(합·개수)로 평균을 구한 뒤 2패스로 센다.\n[접근 힌트] pass1: 청크 순회하며 total·count → mean\n[핵심 원리] 일부 계산은 한 번의 스트리밍으로 안 된다 — '평균 초과 개수'는 평균을 알아야(전체 1패스) 셀 수 있다(2패스). 대용량에선 '두 번 읽기'가 메모리에 다 올리는 것보다 싸다. 어떤 지표가 1패스/2패스인지 아는 게 대용량 설계의 핵심."
+  },
+  {
+   "id": "python-lineage:l1",
+   "title": "Python — 재현성·출처추적 · Lineage (거버넌스) · l1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 정규(canonical) 정렬로 재현성 확보: 레코드 리스트 records(각 {'id':…, …})를 id 오름차순으로 정렬해 반환하는 solve(records) 를 작성하라. 같은 데이터면 입력 순서와 무관하게 항상 같은 출력이 나오게.\n[접근 힌트] sorted(records, key=lambda r: r['id'])\n[핵심 원리] 재현성의 토대 — 출력 순서를 고정하면 재실행·재수집해도 같은 결과가 나와 비교(diff)·검증이 가능해진다. 순서가 들쭉날쭉하면 '바뀐 게 없는데 diff 가 뜨는' 가짜 변경이 생긴다. 파이프라인 끝에 canonical 정렬을 두는 이유."
+  },
+  {
+   "id": "python-lineage:l2",
+   "title": "Python — 재현성·출처추적 · Lineage (거버넌스) · l2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 결정로그(Entscheidungsprotokoll) 항목: 필드명 feld, 처리 aktion, 출처 quelle, 기준일 stand 로 구조화된 결정 기록 dict {'feld','aktion','quelle','stand'} 를 반환하는 solve(feld, aktion, quelle, stand) 를 작성하라.\n[접근 힌트] 이 문제는 '여러 개별 값을 고정된 스키마의 레코드 하나로 묶기' 패턴 — 함수 인자로 들어온 값들을 미리 정해진 키 이름 아래 재배치하는 것.\n[핵심 원리] 모든 파생·보정·추정을 구조화된 기록으로 남긴다: '무슨 필드를, 어떻게(korrigieren/ableiten/…), 어떤 출처로, 언제 기준으로'. 나중에 '이 숫자 왜 이래?' 질문에 재현·설명할 수 있어야 신뢰가 생긴다(Nachvollziehbarkeit). 이 기록이 감사추적의 원자단위."
+  },
+  {
+   "id": "python-lineage:l3",
+   "title": "Python — 재현성·출처추적 · Lineage (거버넌스) · l3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 데이터 계보(Lineage) 체인: 처리 단계 이름 리스트 schritte(순서대로)를 ' → ' 로 이어 한 문자열로 반환하는 solve(schritte) 를 작성하라.\n[접근 힌트] ' → '.join(schritte)\n[핵심 원리] Lineage(계보)는 '이 데이터가 어디서 와서 무엇을 거쳤나'를 보여준다: 원천(GENESIS) → 정제 → 집계 → 공개. 문제가 생기면 어느 단계에서 깨졌는지 역추적할 수 있고, 재현할 때 이 체인을 그대로 재실행한다. 데이터 거버넌스의 지도."
+  },
+  {
+   "id": "python-lineage:l4",
+   "title": "Python — 재현성·출처추적 · Lineage (거버넌스) · l4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 버전 비교(추가·삭제): 이전 id 리스트 alt 와 새 id 리스트 neu 로 {'added': 새로 생긴 id(정렬), 'removed': 사라진 id(정렬)} 를 반환하는 solve(alt, neu) 를 작성하라.\n[접근 힌트] added = set(neu) - set(alt)\n[핵심 원리] 데이터셋이 갱신될 때 '무엇이 추가·삭제됐나'를 기록하면, 변화를 추적·설명할 수 있다(버전 관리). 구역 신설·폐지, 데이터셋 개편이 여기 잡힌다. 값 변경(l5)과 함께 보면 완전한 버전 diff 가 된다."
+  },
+  {
+   "id": "python-lineage:l5",
+   "title": "Python — 재현성·출처추적 · Lineage (거버넌스) · l5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 버전 비교(값 변경): 이전·새 스냅샷 dict alt, neu(id→값)에서 양쪽에 다 있으면서 값이 바뀐 id 를 오름차순 리스트로 반환하는 solve(alt, neu) 를 작성하라.\n[접근 힌트] 공통 키: k in alt and k in neu\n[핵심 원리] 정정(Korrektur)이 왔을 때 '어느 구역 값이 바뀌었나'를 잡는다. 원천에서 수정이 내려오면(verlinkt nicht gespiegelt), 무엇이 왜 바뀌었는지 기록해 다운스트림·보고에 반영한다. l4(추가/삭제) + l5(값 변경) = 완전한 감사용 버전 diff."
+  },
+  {
+   "id": "python-lineage:l6",
+   "title": "Python — 재현성·출처추적 · Lineage (거버넌스) · l6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 파생값 표시(kennzeichnen): 레코드 리스트 records(각 {'id','wert','geschaetzt':bool})에서 각 값에 신뢰 표시를 붙여 [{'id','wert','kennzeichen'}] 를 반환하는 solve(records) 를 작성하라. geschaetzt=True → 'geschätzt', False → 'gesichert'. 입력 순서 유지.\n[접근 힌트] 이 문제는 '불리언 플래그를 사람이 읽는 라벨로 매핑'하는 패턴 — 참/거짓 두 상태를 각각 다른 문자열로 바꿔 새 필드에 얹는 것.\n[핵심 원리] 투명성의 마지막 단계 — 확정값(gesichert)과 추정값(geschätzt)을 섞지 않고 각 값에 신뢰 표시를 붙인다. 면접 원칙 그대로: '거짓 확신이 아니라 데이터 품질에 대한 개방성으로 신뢰를 얻는다.' 추정값은 반드시 kennzeichnen 해서 이용자가 구분할 수 있게."
+  },
+  {
+   "id": "python-statistik-advanced:sa1",
+   "title": "Python — 고급 통계 · 표준오차·신뢰구간·가중 (분석) · sa1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 표준오차(Standardfehler): 표본 werte 의 평균의 표준오차 SE = s/√n (s=표본표준편차, ddof=1)를 소수3자리로 반환하는 solve(werte) 를 작성하라.\n[접근 힌트] 표본표준편차: a.std(ddof=1)\n[핵심 원리] 표준오차는 '표본 평균이 참 평균에서 얼마나 흔들리나'를 잰다. 표본이 클수록(√n) 작아진다. 평균을 낼 때 '± 얼마'의 근거가 되며, 신뢰구간(sa3)의 재료다. 표준편차(개별 산포)와 표준오차(평균의 산포)를 혼동하지 말 것."
+  },
+  {
+   "id": "python-statistik-advanced:sa2",
+   "title": "Python — 고급 통계 · 표준오차·신뢰구간·가중 (분석) · sa2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] z 표준화: werte 를 (x−평균)/표준편차(ddof=1)로 표준화한 리스트를 소수2자리로 반환하는 solve(werte) 를 작성하라. 입력 순서 그대로 각 값의 z 를 담은 리스트를 반환한다.\n[접근 힌트] 평균·표준편차(ddof=1) 계산\n[핵심 원리] z 표준화는 서로 다른 척도의 변수를 '평균0·표준편차1'로 맞춰 비교 가능하게 한다(예: 구매력과 연령을 같은 잣대로). 이상치 탐지(|z|>2)·표준화 지수(Sozialindex) 만들 때 쓴다. z 는 '평균에서 표준편차 몇 배'를 뜻한다."
+  },
+  {
+   "id": "python-statistik-advanced:sa3",
+   "title": "Python — 고급 통계 · 표준오차·신뢰구간·가중 (분석) · sa3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 95% 신뢰구간(정규 근사): 표본 werte 의 평균에 대한 95% 신뢰구간 (하한, 상한)을 소수2자리 튜플로 반환하는 solve(werte) 를 작성하라. CI = 평균 ± 1.96·SE.\n[접근 힌트] 평균 m, 표준오차 se = std(ddof=1)/√n\n[핵심 원리] 신뢰구간은 '점 추정이 아니라 범위'로 말하는 belastbar 의 핵심 — '평균은 대략 2.5~7.5 사이'. 1.96 은 정규분포 95% 폭. 추계·설문 결과를 낼 때 구간을 붙이면 '거짓 확신'을 피한다. (엄밀히 소표본은 t-분포지만, 여기선 정규 근사.)"
+  },
+  {
+   "id": "python-statistik-advanced:sa4",
+   "title": "Python — 고급 통계 · 표준오차·신뢰구간·가중 (분석) · sa4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 가중평균: 값 werte 와 가중치 gewichte 로 가중평균을 소수2자리로 반환하는 solve(werte, gewichte) 를 작성하라.\n[접근 힌트] np.average(werte, weights=gewichte)\n[핵심 원리] 가중평균은 관측마다 중요도가 다를 때 쓴다 — 구역별 값을 인구로 가중해 도시 평균을 내거나, 물가지수를 소비 비중으로 가중. 단순평균(구역들을 동등 취급)과 가중평균(크기 반영)은 크게 다를 수 있어 어느 쪽인지 명시해야 한다."
+  },
+  {
+   "id": "python-statistik-advanced:sa5",
+   "title": "Python — 고급 통계 · 표준오차·신뢰구간·가중 (분석) · sa5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 백분위 순위(Perzentilrang): 값 wert 가 데이터 daten 에서 하위 몇 %인지(=wert 이하 비율×100)를 소수1자리로 반환하는 solve(wert, daten) 를 작성하라.\n[접근 힌트] wert 이하인 데이터 개수: (a <= wert).sum()\n[핵심 원리] 백분위 순위는 '이 구역은 하위 60%'처럼 상대적 위치를 말한다. 절대값보다 직관적이라 리포트·대시보드에서 '평균 대비'와 함께 쓴다(SQL PERCENT_RANK/CUME_DIST 와 같은 개념). 순위는 분포를 전제하지 않아 robust 하다."
+  },
+  {
+   "id": "python-statistik-advanced:sa6",
+   "title": "Python — 고급 통계 · 표준오차·신뢰구간·가중 (분석) · sa6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 변동계수(Variationskoeffizient): 표본 werte 의 변동계수 CV = 표준편차(ddof=1)/평균×100(%)을 소수1자리로 반환하는 solve(werte) 를 작성하라.\n[접근 힌트] CV = 표준편차 / 평균 × 100\n[핵심 원리] 변동계수는 산포를 평균 대비 비율로 재 '척도가 다른 것들의 산포를 비교'할 수 있게 한다(예: 인구 산포 vs 소득 산포). 표준편차는 단위에 묶여 비교가 어렵지만 CV 는 무차원(%)이다. 다만 평균이 0에 가까우면 불안정하니 주의."
+  },
+  {
+   "id": "python-statistik:st1",
+   "title": "Python — 통계 리터러시 · 추계·회귀 (분석) · st1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 연평균성장률(CAGR): 시작값 start 가 years 년 뒤 end 가 됐을 때 연평균성장률(%)을 소수2자리로 반환하는 solve(start, end, years) 를 작성하라. CAGR = ((end/start)^(1/years) − 1) × 100.\n[접근 힌트] 비율 = end/start\n[핵심 원리] CAGR 은 '몇 년에 걸친 변화'를 '한 해 평균'으로 환산한다. 단순 총변화율과 달리 기간을 보정해 서로 다른 기간의 성장을 비교 가능하게 한다. 인구·물가·주택가격의 장기 추세를 한 숫자로 요약할 때 표준."
+  },
+  {
+   "id": "python-statistik:st2",
+   "title": "Python — 통계 리터러시 · 추계·회귀 (분석) · st2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 전년比 변화율(YoY): 연도별 값 리스트 werte 에서 각 해의 전년 대비 변화율(%)을 소수1자리 리스트로 반환하는 solve(werte) 를 작성하라(첫 해는 비교 대상이 없어 제외).\n[접근 힌트] range(1, len(werte)) 로 두 번째부터\n[핵심 원리] 전년比(Vorjahresvergleich)는 추세의 기본 관측. SQL 의 LAG 윈도우와 같은 계산을 파이썬으로. 변화율은 '방향과 속도'를 보여주지만, 작은 기준값에선 %가 과장되니(기저효과) 절대값과 함께 봐야 한다."
+  },
+  {
+   "id": "python-statistik:st3",
+   "title": "Python — 통계 리터러시 · 추계·회귀 (분석) · st3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 선형회귀(최소제곱): x 리스트 xs 와 y 리스트 ys 에 직선을 최소제곱으로 적합해 (기울기, 절편)을 각각 소수2자리 튜플로 반환하는 solve(xs, ys) 를 작성하라. (np.polyfit 사용 가능)\n[접근 힌트] m, b = np.polyfit(xs, ys, 1)  (1차 = 직선)\n[핵심 원리] 최소제곱 선형회귀 — 점들에 가장 잘 맞는 직선(추세선)을 찾는다. 기울기 = 단위 x 당 y 변화, 절편 = x=0 일 때 y. 추세 파악·예측(st4)의 토대다. polyfit(…, 1) 이 1차(직선) 적합."
+  },
+  {
+   "id": "python-statistik:st4",
+   "title": "Python — 통계 리터러시 · 추계·회귀 (분석) · st4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 선형 추계(예측): (연도, 값) 관측점 리스트 points 에 선형회귀를 적합해 목표연도 ziel_jahr 의 값을 소수1자리로 예측하는 solve(points, ziel_jahr) 를 작성하라.\n[접근 힌트] xs = 연도, ys = 값 으로 분리\n[핵심 원리] 추계(Vorausberechnung)의 가장 단순한 형태 — 선형 추세를 미래로 연장. 실제 인구추계는 코호트·출생·사망·이동을 쓰지만, 선형 추계는 빠른 1차 근사다. 결과는 '점 예측'이 아니라 '가정 하의 시나리오'로 전달해야 belastbar 하다."
+  },
+  {
+   "id": "python-statistik:st5",
+   "title": "Python — 통계 리터러시 · 추계·회귀 (분석) · st5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 기하학적 인구추계(성장률법): 현재 인구 pop, 연 성장률 rate_pct(%), jahre 년 후의 인구를 정수로 반올림해 반환하는 solve(pop, rate_pct, jahre) 를 작성하라.\n[접근 힌트] 성장 인자 = 1 + rate_pct/100\n[핵심 원리] 기하학적(지수) 추계 — 매년 같은 비율로 증가한다고 가정(복리와 동일 수식). 선형(st4)이 '매년 같은 양'이라면, 기하학적은 '매년 같은 비율'. 단기·안정 성장엔 무난하지만, 장기엔 비현실적 폭증을 낳아 상한·시나리오가 필요하다."
+  },
+  {
+   "id": "python-statistik:st6",
+   "title": "Python — 통계 리터러시 · 추계·회귀 (분석) · st6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 상관계수(Pearson): 두 변수 xs, ys 의 피어슨 상관계수 r 을 소수3자리로 반환하는 solve(xs, ys) 를 작성하라. r ∈ [−1, 1]. (np.corrcoef 사용 가능)\n[접근 힌트] r = np.corrcoef(xs, ys)[0, 1]  (상관행렬의 비대각 원소)\n[핵심 원리] 피어슨 상관은 두 변수의 '선형' 동행 정도(−1~+1). '구매력 높은 구역이 젊은가?' 같은 질문에 쓴다. 결정적 주의 두 가지: (1) **상관≠인과** — r 이 높아도 원인은 아니다. (2) **작은 표본은 우연히 높은 r** 이 나온다 — 26개 구역이면 신중히, 겸손하게(belastbar) 해석하라."
+  },
+  {
+   "id": "python-validation-gate:v1",
+   "title": "Python — 검증 게이트 · 10 Prüfroutinen (엔지니어) · v1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 필수필드(Pflichtfelder): 레코드 리스트 rows 와 필수 컬럼명 리스트 required 로, 필수 컬럼 중 하나라도 결측(None 또는 빈 문자열)인 행의 인덱스(0-based)를 리스트로 반환하는 solve(rows, required) 를 작성하라.\n[접근 힌트] enumerate 로 인덱스와 함께\n[핵심 원리] 가장 기본적이고 자주 걸리는 게이트 — '있어야 할 값이 있나'. 필수 컬럼(예: ortsbezirk_id)이 비면 그 행은 어디에도 귀속시킬 수 없다. 발행 전에 필수필드 완전성을 확인해 못 쓰는 행을 격리한다."
+  },
+  {
+   "id": "python-validation-gate:v2",
+   "title": "Python — 검증 게이트 · 10 Prüfroutinen (엔지니어) · v2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] FK 무결성(Fremdschlüsselintegrität): 팩트의 키 리스트 fact_ids 와 참조테이블의 유효 키 리스트 valid_ids 로, valid_ids 에 없는(고아) fact 키를 중복 없이 오름차순 리스트로 반환하는 solve(fact_ids, valid_ids) 를 작성하라.\n[접근 힌트] valid 를 set 으로\n[핵심 원리] 참조 무결성 — 팩트의 모든 ortsbezirk_id 가 참조테이블에 존재해야 한다. 고아 키는 오타·표기변형·삭제된 구역을 뜻한다. SQL 이면 fact f LEFT JOIN ref r ON f.id=r.id WHERE r.id IS NULL. 참조테이블(SSoT)이 있어야 이 검사가 가능하다."
+  },
+  {
+   "id": "python-validation-gate:v3",
+   "title": "Python — 검증 게이트 · 10 Prüfroutinen (엔지니어) · v3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 합계 검증(Summenprüfung): 레코드 리스트 rows(각 {'id':…, 'wert':수}, 합계행 id='00' 포함)에서 비합계 행들의 wert 합이 합계행 wert 와 일치하는지 검사해 {'summe': 부분합, 'gesamt': 합계행값, 'ok': 일치여부} 를 반환하는 solve(rows) 를 작성하라.\n[접근 힌트] 합계행(id=='00')은 gesamt 로 따로 보관\n[핵심 원리] 구역 합계가 도시 전체(00 Wiesbaden)와 맞는지 대사(reconciliation). 면접의 Pkw-Bestand 검산과 같은 원리다. 안 맞으면 누락 구역·자릿수 오류·granularity 불일치를 의심한다. (정수라 == 로 충분, float 이면 abs 오차허용.)"
+  },
+  {
+   "id": "python-validation-gate:v4",
+   "title": "Python — 검증 게이트 · 10 Prüfroutinen (엔지니어) · v4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 비율 합 검증(Anteilsrechnung): 전체를 나눈 비율(%) 리스트 shares 가 100%로 합쳐지는지 검사해 {'summe': 합(소수1자리), 'ok': |합−100|<0.1} 를 반환하는 solve(shares) 를 작성하라.\n[접근 힌트] s = round(sum(shares), 1)\n[핵심 원리] 구성비(Anteil)는 100%로 닫혀야 한다. 안 맞으면 항목 누락(합<100)이나 중복 계산(합>100)이다. 부동소수 반올림 때문에 정확히 100이 아닐 수 있어 허용오차(<0.1)로 판정한다 — 정확한 == 비교는 float 에서 위험."
+  },
+  {
+   "id": "python-validation-gate:v5",
+   "title": "Python — 검증 게이트 · 10 Prüfroutinen (엔지니어) · v5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 시계열 완전성(Zeitreihenkonsistenz): 존재하는 연도 리스트 present 와 기대 범위 start~end(양끝 포함)로, 기대 범위 중 present 에 빠진 연도를 오름차순 리스트로 반환하는 solve(present, start, end) 를 작성하라.\n[접근 힌트] 기대 집합: set(range(start, end+1))\n[핵심 원리] 시계열은 '구멍'이 없어야 추세·전년比가 왜곡되지 않는다. 기대 기간 대비 빠진 연도를 찾아 kennzeichnen(표시)하거나 zurückfragen. 결측 연도를 모르고 LAG·이동평균을 돌리면 조용히 틀린 추세가 나온다."
+  },
+  {
+   "id": "python-validation-gate:v6",
+   "title": "Python — 검증 게이트 · 10 Prüfroutinen (엔지니어) · v6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 게이트 리포트(오케스트레이션): 규칙별 통과여부 dict checks(예: {'R-NA': True, 'R-FK': False})로, {'passed': 통과규칙(정렬), 'failed': 실패규칙(정렬), 'gate': 실패 하나라도 있으면 'fail' 없으면 'pass'} 를 반환하는 solve(checks) 를 작성하라.\n[접근 힌트] 통과: [k for k,v in checks.items() if v], 실패: not v\n[핵심 원리] 개별 Prüfroutine(v1~v5)을 모아 하나의 발행 게이트로 종합한다 — WAP 의 Audit 단계. 하나라도 FEHLER(실패)면 'fail' → 발행 차단(Quarantäne), 전부 통과면 'pass'. 이 오케스트레이션이 'veröffentlicht wird nur, was die Prüfung besteht' 를 코드로 구현한 것."
+  },
+  {
+   "id": "wiesbaden-ortsbezirke-referenz:o1",
+   "title": "Wiesbaden 통계청 — Ortsbezirke 참조·정규화 (엔지니어) · o1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 이름 정규화: 구역명 문자열을 비교 가능한 정규형으로 바꾸는 solve(name) 를 작성하라. 규칙: 앞뒤 공백 제거 → 소문자 → 움라우트 전개(ä→ae, ö→oe, ü→ue, ß→ss) → 구분자 통일(', '·' / '·'/' 를 모두 '/'). 예: 'Westend, Bleichstraße' 와 'Westend / Bleichstraße' 는 같은 정규형으로 접혀야 한다.\n[접근 힌트] 순서가 중요: strip → lower → 움라우트 치환 → 구분자 통일\n[핵심 원리] 면접 제안 ①의 핵심 — 같은 구역이 데이터셋마다 다르게 표기된다('Westend, Bleichstraße' vs 'Westend/Bleichstraße'). 이름으로 조인하면 깨지므로, 먼저 정규형으로 접어 변형을 흡수한다. 정규화는 Alias-Crosswalk(o2)의 토대다."
+  },
+  {
+   "id": "wiesbaden-ortsbezirke-referenz:o2",
+   "title": "Wiesbaden 통계청 — Ortsbezirke 참조·정규화 (엔지니어) · o2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] Alias→ID 조회: 정규화된 별칭→id 딕셔너리 alias(예: {'westend/bleichstrasse': '08'})와 원시 이름 리스트 namen 이 주어질 때, 각 이름을 o1 규칙으로 정규화해 id 로 바꾼 리스트를 반환하는 solve(namen, alias) 를 작성하라. 매칭 안 되면 None. (정규화 함수는 이 문제 안에서 다시 정의해도 된다.)\n[접근 힌트] o1 의 정규화를 내부 헬퍼로 재사용\n[핵심 원리] Alias-Crosswalk 는 '표기 변형 → 안정적 ID' 매핑 테이블이다. 여러 변형이 같은 정규형으로 접히므로 모두 같은 id 로 해석된다. 매칭 실패(None)는 '새 변형 발견' 신호 → Alias 테이블에 추가할 후보."
+  },
+  {
+   "id": "wiesbaden-ortsbezirke-referenz:o3",
+   "title": "Wiesbaden 통계청 — Ortsbezirke 참조·정규화 (엔지니어) · o3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ID 로 조인(이름 말고): 사실 데이터 facts(각 {'ortsbezirk_id': id, 'wert': 수})와 참조 딕셔너리 referenz(id→공식명)가 주어질 때, id 로 조인해 [(공식명, wert), ...] 를 id 오름차순으로 반환하는 solve(facts, referenz) 를 작성하라. facts 의 이름이 깨져 있어도 id 로 정확히 붙는다.\n[접근 힌트] 각 fact 의 ortsbezirk_id 로 referenz[id] 조회\n[핵심 원리] 면접 제안 ①의 결론 — 'ID를 키로, 이름은 참조테이블에서'. 깨진 이름이 있어도 ID 조인은 안전하고, 표시용 이름은 단일 출처(referenz)에서 가져와 일관성을 보장한다. 이것이 SSoT(Single Source of Truth) 참조테이블의 목적."
+  },
+  {
+   "id": "wiesbaden-ortsbezirke-referenz:o4",
+   "title": "Wiesbaden 통계청 — Ortsbezirke 참조·정규화 (엔지니어) · o4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 이름/ID 불일치 탐지(R-OB-NAME): 각 {'ortsbezirk_id': id, 'ortsbezirk_name': 이름} 리스트 rows 와 참조 referenz(id→공식명)가 주어질 때, 행의 이름이 공식명과 다른(깨진) id 를 오름차순 리스트로 반환하는 solve(rows, referenz) 를 작성하라. 비교는 이름 문자열을 있는 그대로(referenz[id] 와 정확히 일치하는지) 본다.\n[접근 힌트] 각 행의 이름과 referenz[id] 를 직접 비교\n[핵심 원리] 제안 ①에서 실제로 발견한 오류(R-OB-NAME, 선거 데이터셋 6개). 참조테이블을 기준으로 각 데이터셋의 이름을 대조하면 '깨진 이름'이 즉시 드러난다. 여기서 처리 원칙: 이름은 kennzeichnen(표시)하되 조인은 ID로 → 데이터는 여전히 안전하게 쓸 수 있다."
+  },
+  {
+   "id": "wiesbaden-ortsbezirke-referenz:o5",
+   "title": "Wiesbaden 통계청 — Ortsbezirke 참조·정규화 (엔지니어) · o5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 합계행 중복 탐지(R-OB-GES / Dublettenprüfung): ortsbezirk_id 컬럼(문자열 리스트) ids 에서 두 번 이상 나타나는 id 를 오름차순 리스트로 반환하는 solve(ids) 를 작성하라. 예를 들어 공식 참조에 합계행 '00' 이 두 번 들어간 경우처럼, 중복으로 등장한 id 만 모은다(한 번만 나온 id 는 제외).\n[접근 힌트] collections.Counter(ids) 로 빈도 계산\n[핵심 원리] 제안 ①의 또 다른 발견 — 공식 참조 데이터셋에서 합계행 '00 Wiesbaden' 이 두 번 등장하는 진짜 중복(Dublette). 키의 유일성은 데이터 무결성의 기본이라, 발행 전에 Dublettenprüfung 으로 반드시 잡아야 한다. SQL 이면 GROUP BY id HAVING COUNT(*) > 1."
+  },
+  {
+   "id": "wiesbaden-ortsbezirke-referenz:o6",
+   "title": "Wiesbaden 통계청 — Ortsbezirke 참조·정규화 (엔지니어) · o6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 완전성 검사(26개 구역): 참조의 전체 구역 id 집합 alle(합계 '00' 제외한 26개)와 데이터셋에 실제 존재하는 id 리스트 vorhanden 이 주어질 때, 데이터셋에서 빠진 구역 id 를 오름차순 리스트로 반환하는 solve(alle, vorhanden) 를 작성하라.\n[접근 힌트] 집합 차: set(alle) - set(vorhanden)\n[핵심 원리] 발행 게이트의 필수 검사 — '26개 구역이 모두 있는가'. 하나라도 빠지면 지도·집계가 왜곡되므로 fail-fast 로 발행을 막는다. SQL 이면 referenz r LEFT JOIN facts f ON r.id=f.id WHERE f.id IS NULL 로 누락 구역을 찾는다."
+  },
+  {
+   "id": "wiesbaden-statistik-python:q1",
+   "title": "Wiesbaden 통계청 Datenanalyst — Python · q1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 인구 수 리스트 werte 에는 정수와 None(결측)이 섞여 있다. None 을 제외한 합계를 반환하는 solve(werte) 를 작성하라.\n[접근 힌트] if v is not None 로 결측을 거른다\n[핵심 원리] 현실 통계 데이터엔 결측(None)이 흔하다. 합산 전에 None 을 걸러내는 방어적 처리가 데이터 품질의 기본. None 비교는 == 대신 is 를 쓴다."
+  },
+  {
+   "id": "wiesbaden-statistik-python:q2",
+   "title": "Wiesbaden 통계청 Datenanalyst — Python · q2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 레코드 리스트 records 의 각 원소는 {'bezirk': 지구명, 'anzahl': 정수} 형태다. bezirk별 anzahl 합계를 {지구명: 합계} 딕셔너리로 반환하는 solve(records) 를 작성하라.\n[접근 힌트] out.get(key, 0) + value 패턴으로 누적\n[핵심 원리] SQL의 GROUP BY를 순수 파이썬으로 구현한 형태. dict 누적은 데이터 집계의 가장 기본적인 손맛이다. pandas 없이도 이 로직이 머리에 있어야 한다."
+  },
+  {
+   "id": "wiesbaden-statistik-python:q3",
+   "title": "Wiesbaden 통계청 Datenanalyst — Python · q3 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 독일식 소수 표기 문자열 리스트 werte(예: '12,5')를 float 로 변환해 리스트로 반환하는 solve(werte) 를 작성하라. 독일은 소수점에 콤마(,)를 쓴다.\n[접근 힌트] 콤마를 점으로: s.replace(',', '.')\n[핵심 원리] 독일 데이터는 소수점이 콤마라 그대로 float()하면 ValueError가 난다. 로캘 차이를 정규화하는 건 독일 공공데이터 처리에서 매일 마주치는 작업이다."
+  },
+  {
+   "id": "wiesbaden-statistik-python:q4",
+   "title": "Wiesbaden 통계청 Datenanalyst — Python · q4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] DataFrame df(컬럼 bezirk, jahr, anzahl)에서 jahr 가 2024인 행만 골라 bezirk별 anzahl 합계를 {bezirk: 합계} 딕셔너리로 반환하는 solve(df) 를 작성하라.\n[접근 힌트] 불리언 마스크로 필터: df[df['jahr'] == 2024]\n[핵심 원리] 필터 → groupby → 집계 → dict 변환. SQL의 WHERE+GROUP BY와 1:1로 대응한다. 결과가 비면 빈 dict가 되도록 to_dict()가 자연히 처리한다."
+  },
+  {
+   "id": "wiesbaden-statistik-python:q5",
+   "title": "Wiesbaden 통계청 Datenanalyst — Python · q5 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 데이터 품질 점검: DataFrame df(컬럼 anzahl)에서 anzahl 이 결측(NaN)이거나 음수인 행의 개수를 정수로 반환하는 solve(df) 를 작성하라.\n[접근 힌트] 결측은 df['anzahl'].isna()\n[핵심 원리] JD의 'Datenqualitätssicherung'을 pandas로 옮긴 형태. isna()와 비교 마스크의 sum()으로 불량 행을 센다. NaN 은 어떤 비교에도 False라 음수 조건과 겹치지 않는 점이 포인트."
+  },
+  {
+   "id": "wiesbaden-statistik-python:q6",
+   "title": "Wiesbaden 통계청 Datenanalyst — Python · q6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 인구 bev(컬럼 bezirk_id, jahr, anzahl)와 지구 bezirke(컬럼 bezirk_id, name)를 병합해, 2024년 name별 총 anzahl 을 인구 많은 순 [(name, summe), ...] 리스트로 반환하는 solve(bev, bezirke) 를 작성하라.\n[접근 힌트] 이 문제는 fact 테이블과 dimension 테이블을 조인해 집계·정렬하는 패턴 — SQL의 WHERE + JOIN + GROUP BY + ORDER BY DESC 를 pandas로 그대로 옮기는 것과 같다.\n[핵심 원리] fact(bev)와 dimension(bezirke)을 키로 병합해 집계하는 SQL JOIN+GROUP BY의 pandas판. 필터→merge→groupby→정렬→순수 파이썬 변환은 통계청 데이터 파이프라인의 축소판이다. 2023년 행은 필터에서 빠져 결과에 없다."
+  },
+  {
+   "id": "wiesbaden-statistik-python:q7",
+   "title": "Wiesbaden 통계청 Datenanalyst — Python · q7 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 현업 데이터 정제: DataFrame df(컬럼 bezirk, anzahl_str)에서 anzahl_str 은 독일식 천단위 점 표기 문자열(예 '1.234')이거나 빈 문자열/None 이다. 정수로 변환(점 제거)하되 변환 불가한 값은 0 으로 처리해, bezirk별 합계를 {bezirk: 합계} 딕셔너리로 반환하는 solve(df) 를 작성하라.\n[접근 힌트] 이 문제는 '방어적 파싱(defensive parsing)' 패턴 — 형식이 들쭉날쭉한 원본 문자열을 숫자로 바꾸되, 깨진 값 때문에 파이프라인 전체가 죽지 않게 막는 것이 핵심이다.\n[핵심 원리] 독일식 천단위 구분(점)과 결측이 섞인 더러운 문자열을 안전하게 정수로 바꾸는 방어적 파싱. '실패는 0으로'를 try/except로 처리해 파이프라인이 중간에 죽지 않게 하는 게 자동화(Automatisierung)의 핵심이다. (참고: 콤마 천단위면 ','를, 점 천단위면 '.'를 제거 — 로캘을 항상 확인하라.)"
+  },
+  {
+   "id": "wiesbaden-szenario-bevoelkerung:p1",
+   "title": "시나리오 · Bevölkerungsvorausberechnung 2040 (Python) · p1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ① 부양비: 연령 dict bev = {'u20', '20_64', '65plus'}(인구수)에서 Altenquotient(65+/20-64×100)와 Jugendquotient(<20/20-64×100)를 소수1로 구해 {'altenquotient':, 'jugendquotient':} dict로 반환하는 solve(bev)를 작성하라.\n[접근 힌트] 부양비 = 비생산연령 / 생산연령(20-64) × 100\n[핵심 원리] Alten-/Jugendquotient(노년·유년 부양비)는 인구구조와 부담을 한눈에 보여주는 핵심 지표다. Altenquotient 상승은 Babyboomer가 생산연령에서 빠져나가며 가속된다 — Wiesbaden 추계의 중심 메시지."
+  },
+  {
+   "id": "wiesbaden-szenario-bevoelkerung:p2",
+   "title": "시나리오 · Bevölkerungsvorausberechnung 2040 (Python) · p2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ② 인구수지: 구역 리스트 bezirke(각 {'name','geburten','sterbefaelle','zuzuege','fortzuege'})에서 구역별 Gesamtsaldo = (Geburten−Sterbefälle) + (Zuzüge−Fortzüge)를 {name: saldo} dict로 반환하는 solve(bezirke)를 작성하라.\n[접근 힌트] natürlicher Saldo = Geburten − Sterbefälle\n[핵심 원리] 인구 변화는 두 컴포넌트로 분해된다: 자연증감(출생−사망)과 이동수지(전입−전출). Wiesbaden의 성장은 주로 이동수지(Zuwanderung)가 견인한다. 음수 수지는 인구 감소 구역."
+  },
+  {
+   "id": "wiesbaden-szenario-bevoelkerung:p3",
+   "title": "시나리오 · Bevölkerungsvorausberechnung 2040 (Python) · p3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ③ 1년 전진(Fortschreibung): 현재 인구 bev, 한 해의 geburten, sterbefaelle, wanderungssaldo로 다음 해 인구 = bev − sterbefaelle + geburten + wanderungssaldo (정수)를 반환하는 solve(bev, geburten, sterbefaelle, wanderungssaldo)를 작성하라.\n[접근 힌트] 다음해 = 현재 − 사망 + 출생 + 이동수지\n[핵심 원리] Bevölkerungsfortschreibung(인구 갱신)의 한 스텝: 사망을 빼고 출생·순이동을 더한다. 이걸 매년 반복하면 추계가 된다(다음 단계)."
+  },
+  {
+   "id": "wiesbaden-szenario-bevoelkerung:p4",
+   "title": "시나리오 · Bevölkerungsvorausberechnung 2040 (Python) · p4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ④ 사망 컴포넌트(altersspezifische Sterbefälle): 연령군 인구 dict gruppen = {'u20','20_64','65plus'}와 연령별 사망률 dict raten(같은 키)로, 각 군의 예상 사망자수 = round(인구×사망률)를 {군: 사망자수} dict로 반환하는 solve(gruppen, raten)를 작성하라.\n[접근 힌트] 연령군마다 인구 × 사망률\n[핵심 원리] Sterblichkeit(사망률)은 연령에 강하게 의존한다 — 65+의 사망률이 압도적으로 높다. 코호트-컴포넌트는 이 altersspezifische Sterberaten를 군마다 적용해 사망자를 추정한다. 고령화 사회에서 총 사망자가 늘어나는 이유."
+  },
+  {
+   "id": "wiesbaden-szenario-bevoelkerung:p5",
+   "title": "시나리오 · Bevölkerungsvorausberechnung 2040 (Python) · p5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ⑤ 다년 추계: 시작인구 start, 연 성장률 rate, 연수 jahre로, 매년 인구를 (1+rate)배 한 뒤 정수 반올림한 값을 1년차부터 jahre년차까지 list로 반환하는 solve(start, rate, jahre)를 작성하라.\n[접근 힌트] 누적 곱: 매 해 직전 값에 (1+rate)\n[핵심 원리] 단순화된 다년 추계 — 매년 같은 성장률을 적용해 궤적을 만든다. 실제 추계는 컴포넌트별 가정으로 매년 ③④를 돌리지만, 시나리오·민감도 분석은 종종 이런 율 기반 궤적으로 시작한다."
+  },
+  {
+   "id": "wiesbaden-szenario-bevoelkerung:p6",
+   "title": "시나리오 · Bevölkerungsvorausberechnung 2040 (Python) · p6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ⑥ 임계 분석: 구역별 Altenquotient 궤적 dict trajektorien = {bezirk: [aq1, aq2, ...]}와 임계 schwelle로, 마지막 해 값이 schwelle를 초과하는 구역명을 이름 오름차순 list로 반환하는 solve(trajektorien, schwelle)를 작성하라.\n[접근 힌트] 각 구역 궤적의 마지막 값 traj[-1]\n[핵심 원리] 추계 결과를 정책 신호로 바꾸는 단계 — '2040년에 노년부양비 40을 넘는 구역'은 노인 인프라(돌봄·의료·접근성) 수요가 급증한다. 추계의 실전 가치는 이런 임계 도달 구역을 미리 짚어내는 것."
+  },
+  {
+   "id": "wiesbaden-szenario-hitze:h1",
+   "title": "시나리오 · Smart City: Hitzeinseln & Sensorik (Python) · h1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ① 센서 QC: 측정값 리스트 messwerte에서 결측(None)이거나 물리적으로 불가능한 값(< -30 또는 > 50)의 개수를 반환하는 solve(messwerte)를 작성하라.\n[접근 힌트] None 먼저 검사(단락 평가): v is None or v < -30 or v > 50\n[핵심 원리] 센서 데이터 QC의 첫 줄 — 결측과 물리적 이상치(센서 고장·전송오류)를 걸러낸다. Digital Twin/urbane Datenplattform에 더러운 센서값이 들어가면 모든 후속 분석이 오염된다."
+  },
+  {
+   "id": "wiesbaden-szenario-hitze:h2",
+   "title": "시나리오 · Smart City: Hitzeinseln & Sensorik (Python) · h2 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ② 일평균: 시간별 측정 리스트 messungen(각 {'sensor','stunde','temp'})에서 센서별 일평균 기온을 {sensor: round(평균,1)} dict로 반환하는 solve(messungen)를 작성하라.\n[접근 힌트] 센서별로 temp를 모아 평균\n[핵심 원리] 고빈도 센서값을 의미 있는 단위(일평균)로 집계(Resampling/Aggregation)한다. 시간별 노이즈를 줄이고 구역·일 단위 비교가 가능해진다."
+  },
+  {
+   "id": "wiesbaden-szenario-hitze:h3",
+   "title": "시나리오 · Smart City: Hitzeinseln & Sensorik (Python) · h3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ③ 폭염일(Hitzetage): 일별 최고기온 리스트 tage(각 {'bezirk','tmax'})에서 구역별 폭염일(tmax ≥ 30°C) 일수를 {bezirk: 일수} dict로 반환하는 solve(tage)를 작성하라.\n[접근 힌트] 폭염일 기준 tmax >= 30 (경계 포함)\n[핵심 원리] Hitzetage(폭염일, Tmax≥30°C)는 기후적응 핵심 지표다. 구역별 폭염일 수가 열 부담의 직접 척도이며, 열섬·취약성 분석의 입력이 된다."
+  },
+  {
+   "id": "wiesbaden-szenario-hitze:h4",
+   "title": "시나리오 · Smart City: Hitzeinseln & Sensorik (Python) · h4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ④ 열섬 점수: 구역 리스트 bezirke(각 {'name','temp_abw','versiegelung','gruen'} — temp_abw=평균 대비 기온편차, versiegelung·gruen은 0~1 비율)에서 Hitzeinsel-Score = round(temp_abw × versiegelung × (1−gruen), 2)를 {name: score} dict로 반환하는 solve(bezirke)를 작성하라.\n[접근 힌트] score = temp_abw × versiegelung × (1 − gruen)\n[핵심 원리] 열섬은 기온편차뿐 아니라 표면 특성(Versiegelung 포장, Grün 녹지)이 함께 만든다. 포장이 많고 녹지가 적을수록 열이 갇힌다. 세 요인을 곱해 합성 점수로 만든 단순 모델 — 어디가 가장 뜨거운지 우선순위화."
+  },
+  {
+   "id": "wiesbaden-szenario-hitze:h5",
+   "title": "시나리오 · Smart City: Hitzeinseln & Sensorik (Python) · h5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ⑤ 취약성 우선순위: 구역 리스트 bezirke(각 {'name','hitze_score','anteil_65plus'})에서 우선순위 = hitze_score × anteil_65plus를 계산해 (name, round(우선순위,2)) 튜플을 우선순위 높은 순 list로 반환하는 solve(bezirke)를 작성하라.\n[접근 힌트] 우선순위 = 열섬 점수 × 고령자 비율\n[핵심 원리] Hitzeaktionsplan(폭염대응계획)의 핵심 — 단순히 '뜨거운 곳'이 아니라 '뜨겁고 취약한 곳'을 우선한다. 고령자는 폭염 사망 위험이 높아, 열섬×65+ 비율로 개입(쿨링센터·방문돌봄) 우선순위를 정한다."
+  },
+  {
+   "id": "wiesbaden-szenario-hitze:h6",
+   "title": "시나리오 · Smart City: Hitzeinseln & Sensorik (Python) · h6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ⑥ 센서 드리프트: 센서 측정 dict werte = {sensor: 값}와 임계 schwelle에서, 각 센서를 '나머지 센서들의 중앙값'과 비교해 절대편차가 schwelle를 초과하는 센서명을 이름 오름차순 list로 반환하는 solve(werte, schwelle)를 작성하라.\n[접근 힌트] 이 문제는 '자기 제외 이웃 비교(leave-one-out)' 패턴 — 각 항목을 자신을 뺀 나머지 집단의 기준값과 대조해 이상치를 찾는다.\n[핵심 원리] 공간적으로 가까운 센서들은 비슷해야 한다. 한 센서만 이웃 중앙값에서 크게 벗어나면 드리프트(교정 이탈)·고장 신호다. '자기 제외 이웃 비교'는 SQL의 윈도우 EXCLUDE CURRENT ROW와 같은 발상 — 자기 자신이 비교 기준을 오염시키지 않게 한다."
+  },
+  {
+   "id": "wiesbaden-szenario-validierung:p1",
+   "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish) · p1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ① 형식 검사: CSV 첫 줄 header 와 선언 인코딩 encoding 이 주어질 때, 표준 위반 규칙 코드를 리스트로 반환하는 solve(header, encoding) 를 작성하라. 규칙: 구분자가 ';' 가 아니면 'R-SEP', header 가 BOM('\\ufeff')로 시작하면 'R-ENC'. 위반 없으면 빈 리스트. (순서: R-SEP 먼저, R-ENC 나중)\n[접근 힌트] 구분자: ';' not in header → 'R-SEP' 추가\n[핵심 원리] 파이프라인의 입구 검사 — 표준은 세미콜론 구분자 + UTF-8(BOM 없음)이다. BOM은 엑셀 호환용으로 붙지만 표준 출력엔 금지(파서가 첫 컬럼명을 깨뜨림). 형식 위반을 가장 먼저 걸러 다운스트림을 보호한다."
+  },
+  {
+   "id": "wiesbaden-szenario-validierung:p2",
+   "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish) · p2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ② 숫자 표준(R-NUM): 셀 문자열 리스트 cells 에서 천단위 점 표기(예 '1.234', '12.000')를 쓴 셀의 개수를 반환하는 solve(cells) 를 작성하라. 천단위 패턴 = '숫자 1~3자리.숫자 3자리'(소수 콤마 '9,6' 는 위반 아님).\n[접근 힌트] 이 문제는 '정규식으로 형식 위반 셀 세기' 패턴이다 — 각 셀이 특정 구조에 맞는지 정규식으로 판정하고 매치되는 개수를 합산한다.\n[핵심 원리] 표준은 출력에서 천단위 구분자를 금지한다(1000 not 1.000). 이유: '1.234'가 1234인지 1.234인지 모호해지고, 파서가 잘못 읽는다. 입력에서 천단위 점을 탐지해 표준화 대상으로 표시한다(R-NUM)."
+  },
+  {
+   "id": "wiesbaden-szenario-validierung:p3",
+   "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish) · p3 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ③ 이름/ID 감사(R-OB-NAME): 데이터셋 행 rows(각 {'ortsbezirk_id','ortsbezirk_name'})와 참조 referenz(id→공식명)로 이름이 깨진 행에 대해 finding 딕셔너리 리스트를 반환하는 solve(rows, referenz) 를 작성하라. 각 finding = {'id': id, 'regel': 'R-OB-NAME', 'schwere': 'FEHLER'}. id 오름차순.\n[접근 힌트] 행 이름과 referenz[id] 비교 → 다르면 finding 생성\n[핵심 원리] 제안 ①에서 실제로 잡은 오류를 구조화된 finding 으로 만든다. 검증 결과를 '{규칙, 심각도, 위치}' 형태의 기계가독 레코드로 남겨야 집계·재현·자동화가 가능하다(Prüfbericht)."
+  },
+  {
+   "id": "wiesbaden-szenario-validierung:p4",
+   "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish) · p4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ④ 합계행 검사(R-OB-GES): ortsbezirk_id 리스트 ids 에서 합계행 '00' 의 상태를 dict 로 반환하는 solve(ids) 를 작성하라. 반환: {'total_count': '00' 등장 횟수, 'duplicate': 2회 이상이면 True}.\n[접근 힌트] cnt = ids.count('00')\n[핵심 원리] 제안 ①에서 발견한 합계행 문제 — 공식 참조에 '00 Wiesbaden'이 두 번 든 진짜 중복. 합계행은 있어도(도시 전체) 유일해야 하고, 데이터셋마다 유무가 제각각이면 granularity 규칙으로 명시 관리한다."
+  },
+  {
+   "id": "wiesbaden-szenario-validierung:p5",
+   "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish) · p5 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ⑤ Prüfbericht 집계: finding 리스트 findings(각 {'regel','schwere'})와 검사한 데이터셋 수 geprueft 로 요약 리포트를 반환하는 solve(findings, geprueft) 를 작성하라. 반환: {'geprueft': geprueft, 'nach_regel': {규칙: 개수}, 'nach_schwere': {심각도: 개수}, 'mit_fehler': FEHLER 개수}.\n[접근 힌트] collections.Counter 로 규칙·심각도 각각 집계 → dict() 로 변환\n[핵심 원리] 감사가능성(Nachvollziehbarkeit)의 핵심 산출물 — 기계가독 Prüfbericht. '무엇을, 어떤 규칙으로, 몇 건' 검사했는지 JSON 으로 남기면 재현·자동 알림·데이터 스튜어드 통지가 가능해진다. 실제 파이프라인은 239개 중 7 FEHLER 를 이렇게 집계했다."
+  },
+  {
+   "id": "wiesbaden-szenario-validierung:p6",
+   "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish) · p6 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] ⑥ 발행 게이트: ⑤의 요약 bericht(키 'mit_fehler' 포함)를 받아 발행 결정을 반환하는 solve(bericht) 를 작성하라. FEHLER 가 1건이라도 있으면 'rejected', 없으면 'published'. (Leitprinzip: 검사를 통과한 것만 발행)\n[접근 힌트] bericht['mit_fehler'] > 0 판정\n[핵심 원리] WAP 의 핵심 — Audit 게이트. FEHLER 가 있으면 exit code 1 로 발행(publish)을 막는다. 이것이 '조용히 나쁜 데이터가 새는' 것을 구조적으로 차단한다. WARNUNG·HINWEIS 는 기록하되 발행은 허용 — 심각도 구분이 게이트의 지능이다."
+  },
+  {
+   "id": "wiesbaden-viz:v1",
+   "title": "Wiesbaden 통계청 — 시각화 / 대시보드 데이터 준비 · v1 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 막대그래프용 Top-N: DataFrame df(컬럼 bezirk, einwohner)에서 인구 상위 3개 Bezirk를 [(bezirk, einwohner), ...] 내림차순 리스트로 반환하는 solve(df) 를 작성하라(3개 미만이면 있는 만큼).\n[접근 힌트] df.sort_values('einwohner', ascending=False).head(3)\n[핵심 원리] 막대그래프는 보통 값 내림차순으로 정렬해야 읽힌다(알파벳순 막대는 비교가 어렵다). Top-N 추출은 '가장 큰 N개만 보여주고 나머지는 Sonstige로 묶기'의 기본."
+  },
+  {
+   "id": "wiesbaden-viz:v2",
+   "title": "Wiesbaden 통계청 — 시각화 / 대시보드 데이터 준비 · v2 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 비율 차트용: DataFrame df(컬럼 altersgruppe, anzahl)에서 각 altersgruppe가 전체에서 차지하는 비율(%)을 {altersgruppe: 비율(소수1)} 딕셔너리로 반환하는 solve(df) 를 작성하라.\n[접근 힌트] 전체 합 total = df['anzahl'].sum()\n[핵심 원리] 100%-누적막대나 파이차트는 '비율'이 입력이다. 절대값을 비율로 정규화하는 게 첫 단계. 비율은 합이 100이 되도록 같은 기준으로 계산한다."
+  },
+  {
+   "id": "wiesbaden-viz:v3",
+   "title": "Wiesbaden 통계청 — 시각화 / 대시보드 데이터 준비 · v3 (기초)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 히스토그램용 비닝: 숫자 리스트 werte 를 구간 [0~999], [1000~1999], [2000 이상]으로 나눠 각 구간의 개수를 {'0-999':n, '1000-1999':n, '2000+':n} 딕셔너리로 반환하는 solve(werte) 를 작성하라.\n[접근 힌트] 세 카운터를 0으로 초기화하고 값마다 구간 판정\n[핵심 원리] 히스토그램/도수분포는 연속값을 구간(bin)으로 묶는 데서 시작한다. 경계 처리('이상/미만')를 명확히 하는 게 버그를 막는 핵심. 빈 입력에도 모든 구간 키가 0으로 나와야 차트 축이 안정적이다."
+  },
+  {
+   "id": "wiesbaden-viz:v4",
+   "title": "Wiesbaden 통계청 — 시각화 / 대시보드 데이터 준비 · v4 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 그룹막대용 long→wide: DataFrame df(컬럼 bezirk, jahr, anzahl)를 {bezirk: {jahr: anzahl}} 중첩 딕셔너리로 변환하는 solve(df) 를 작성하라(존재하는 조합만).\n[접근 힌트] 행을 돌며 out.setdefault(bezirk, {})[jahr] = anzahl\n[핵심 원리] 연도별 그룹막대/꺾은선은 'bezirk × jahr' 행렬(wide) 형태를 입력으로 받는다. long 데이터를 wide로 재구성하는 reshape의 기본. pivot_table은 빠르지만 결측 조합을 NaN으로 채우니 의도에 맞게 선택한다."
+  },
+  {
+   "id": "wiesbaden-viz:v5",
+   "title": "Wiesbaden 통계청 — 시각화 / 대시보드 데이터 준비 · v5 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] tidy 변환 wide→long: wide DataFrame df(컬럼 bezirk, jahr_2023, jahr_2024)를 [(bezirk, jahr, anzahl), ...] long 리스트로 변환하는 solve(df) 를 작성하라. jahr 는 정수(2023/2024). 정렬: bezirk, jahr 순.\n[접근 힌트] df.melt(id_vars='bezirk') 로 펼친 뒤 'jahr_2023' 에서 연도 숫자만 추출\n[핵심 원리] tidy data(long 포맷)는 seaborn/ggplot/plotly의 표준 입력이다. 색/그룹(hue)을 한 컬럼에 매핑하려면 wide를 long으로 녹여야(melt) 한다. JD의 시각화 라이브러리 작업에서 가장 자주 쓰는 reshape."
+  },
+  {
+   "id": "wiesbaden-viz:v6",
+   "title": "Wiesbaden 통계청 — 시각화 / 대시보드 데이터 준비 · v6 (심화)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 코로플레스용 정규화: DataFrame df(컬럼 bezirk_id, anzahl)와 면적 딕셔너리 flaeche(bezirk_id→km²)로, 인구밀도(anzahl/면적, 소수1)를 {bezirk_id: dichte} 딕셔너리로 반환하는 solve(df, flaeche) 를 작성하라.\n[접근 힌트] 각 행의 bezirk_id 로 flaeche 에서 면적을 찾는다\n[핵심 원리] 코로플레스(지도 색칠)는 절대 개수를 칠하면 큰 구역이 과대표현된다. 면적/인구로 나눈 비율·밀도를 칠해야 공정하다. 정규화는 지도 시각화 정확성의 핵심."
+  },
+  {
+   "id": "wiesbaden-viz:v7",
+   "title": "Wiesbaden 통계청 — 시각화 / 대시보드 데이터 준비 · v7 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 추세선용 이동평균: 월별 값 리스트 werte 의 3개월 단순이동평균 리스트를 반환하는 solve(werte) 를 작성하라. 윈도우가 부족한 앞 2개 자리는 None 으로 둔다.\n[접근 힌트] i번째(>=2) 값 = (werte[i-2] + werte[i-1] + werte[i]) / 3\n[핵심 원리] 노이즈가 많은 시계열에 추세선을 그릴 때 이동평균으로 평활(smoothing)한다. 윈도우 시작부의 결측 처리(None)는 차트 라이브러리가 선을 끊어 그리게 해 준다. 윈도우 크기는 평활 강도와 반응속도의 트레이드오프."
+  },
+  {
+   "id": "wiesbaden-viz:v8",
+   "title": "Wiesbaden 통계청 — 시각화 / 대시보드 데이터 준비 · v8 (현업)",
+   "engine": "python",
+   "hasSolution": false,
+   "text": "[과제] 대시보드 KPI 집계: DataFrame df(컬럼 bezirk, jahr, anzahl)에서 대시보드 헤더용 지표를 반환하는 solve(df) 를 작성하라. 반환 dict: {'gesamt': 2024년 총합(int), 'top_bezirk': 2024년 최다 Bezirk명, 'veraenderung_pct': 2023→2024 총합 증감률(%, 소수1)}.\n[접근 힌트] 2024·2023 행을 각각 필터\n[핵심 원리] 대시보드 상단 KPI 카드(총인구·최다 구역·전년대비 증감)는 여러 집계를 한 번에 묶어 낸다. idxmax로 '최댓값의 라벨'을 뽑고, 증감률은 기준연도 대비 변화로 계산하는 게 핵심. 한 함수가 여러 지표를 반환하는 현업 패턴."
+  },
+  {
+   "id": "wiesbaden-r-statistik:r1",
+   "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R) · r1 (기초)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 전년比 변화율: 연도별 값 벡터 werte 에서 각 해의 전년 대비 변화율(%)을 소수1자리 벡터로 반환하는 solve <- function(werte) 를 작성하라. 길이 n 입력이면 결과 길이는 n-1.\n[접근 힌트] diff(werte) 는 연속 차이(길이 n-1)\n[핵심 원리] R 의 벡터 연산으로 전년比를 한 줄에. diff 가 차분, head(x,-1) 이 전년값 벡터라 요소별 나눗셈으로 변화율이 나온다. SQL 의 LAG·Python 의 리스트 순회와 같은 계산을 R 벡터화로."
+  },
+  {
+   "id": "wiesbaden-r-statistik:r2",
+   "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R) · r2 (기초)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 중앙값: 숫자 벡터 werte 의 중앙값(median)을 반환하는 solve <- function(werte) 를 작성하라. 원소 개수가 짝수면 가운데 두 값의 평균이다.\n[접근 힌트] median(werte) 한 줄\n[핵심 원리] median 은 이상치에 강한 대표값(평균보다 robust). 인구·소득처럼 한쪽으로 치우친 데이터의 '전형적 값'을 낼 때 쓴다. base R 에 기본 내장. 짝수 개수면 중앙 두 값의 평균."
+  },
+  {
+   "id": "wiesbaden-r-statistik:r3",
+   "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R) · r3 (심화)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 상관계수: 두 수치 벡터 x, y 의 피어슨 상관계수를 소수3자리로 반환하는 solve <- function(x, y) 를 작성하라.\n[접근 힌트] cor(x, y) 가 피어슨 상관\n[핵심 원리] cor() 로 두 변수의 선형 동행 정도(−1~1). 주의는 Python 판과 같다: 상관≠인과, 소표본 주의. R 은 통계가 언어에 내장돼 cor·lm 이 한 함수. base R 의 강점."
+  },
+  {
+   "id": "wiesbaden-r-statistik:r4",
+   "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R) · r4 (심화)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 선형회귀 계수: x, y 에 선형회귀를 적합해 (절편, 기울기) 순서의 소수2자리 수치 벡터로 반환하는 solve <- function(x, y) 를 작성하라(이름 없이).\n[접근 힌트] lm(y ~ x) 로 모델 적합\n[핵심 원리] lm() 은 R 통계의 심장 — 공식(y ~ x)으로 최소제곱 회귀를 적합한다. coef 로 (절편, 기울기)를 꺼낸다. Python 의 np.polyfit 과 같은 결과지만, R 은 회귀·검정·예측이 언어에 통합돼 있어 통계 작업에 강하다."
+  },
+  {
+   "id": "wiesbaden-r-statistik:r5",
+   "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R) · r5 (현업)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 그룹별 평균: 값 벡터 werte 와 그룹 벡터 gruppe 로 그룹별 평균을 (그룹명 알파벳순) 수치 벡터로 반환하는 solve <- function(werte, gruppe) 를 작성하라(이름 없이).\n[접근 힌트] tapply(값, 그룹, 함수) = 그룹별 적용(=GROUP BY)\n[핵심 원리] tapply 는 base R 의 GROUP BY — 값을 그룹으로 쪼개 함수(mean)를 적용한다. 결과는 그룹명이 이름인 벡터(factor level 순). SQL 의 GROUP BY AVG, pandas 의 groupby().mean() 과 같은 일을 base R 로."
+  },
+  {
+   "id": "wiesbaden-r-statistik:r6",
+   "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R) · r6 (현업)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 선형 추계(예측): 연도 벡터 jahre 와 값 벡터 werte 에 회귀를 적합해 목표연도 ziel 의 값을 소수1자리로 예측하는 solve <- function(jahre, werte, ziel) 를 작성하라.\n[접근 힌트] lm(werte ~ jahre) 로 추세 적합\n[핵심 원리] lm + predict = 추계(Vorausberechnung)의 R 표준. 과거 추세를 미래로 연장한다. predict 에 newdata 로 목표연도를 넣는다. python-statistik 의 추계와 같지만, R 은 predict 에 신뢰구간(interval='confidence')도 한 번에 줘서 '점 예측이 아닌 범위'로 전달하기 좋다."
+  },
+  {
+   "id": "wiesbaden-r:r1",
+   "title": "Wiesbaden 통계청 — R (base R) · r1 (기초)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 벡터 x 에 결측(NA)이 섞여 있다. NA 를 제외한 평균을 반환하는 solve <- function(x) 를 작성하라.\n[접근 힌트] mean()에 na.rm=TRUE 옵션\n[핵심 원리] R의 집계 함수(mean, sum, sd 등)는 기본적으로 NA가 하나라도 있으면 NA를 낸다. na.rm=TRUE 는 R 데이터 처리에서 가장 자주 쓰는 옵션이자 면접 단골이다."
+  },
+  {
+   "id": "wiesbaden-r:r2",
+   "title": "Wiesbaden 통계청 — R (base R) · r2 (기초)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 숫자 벡터 werte 에서 0 보다 큰 값의 개수를 반환하는 solve <- function(werte) 를 작성하라.\n[접근 힌트] werte > 0 은 논리(TRUE/FALSE) 벡터\n[핵심 원리] R의 벡터화(vectorization) 핵심: 비교 연산이 벡터 전체에 적용돼 논리 벡터가 되고, sum()으로 조건 만족 개수를 센다. 루프 없이 sum(werte > 0) 한 줄이 R다운 방식이다."
+  },
+  {
+   "id": "wiesbaden-r:r3",
+   "title": "Wiesbaden 통계청 — R (base R) · r3 (기초)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 독일식 소수 표기 문자형 벡터 preise(예: '12,5')를 숫자(numeric) 벡터로 변환해 반환하는 solve <- function(preise) 를 작성하라. 독일은 소수점에 콤마(,)를 쓴다.\n[접근 힌트] 콤마를 점으로: gsub(',', '.', preise)\n[핵심 원리] 독일 공공데이터는 소수점이 콤마라 as.numeric을 바로 쓰면 NA가 된다. gsub로 콤마→점 치환 후 변환하는 게 로캘 정규화의 기본. gsub는 벡터화되어 한 번에 처리된다."
+  },
+  {
+   "id": "wiesbaden-r:r4",
+   "title": "Wiesbaden 통계청 — R (base R) · r4 (심화)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] data.frame df(컬럼 bezirk, jahr, anzahl)에서 jahr 가 2024인 행만 골라 bezirk별 anzahl 합계를 data.frame(컬럼 bezirk, anzahl)으로 반환하는 solve <- function(df) 를 작성하라.\n[접근 힌트] 행 조건 필터 후 그룹별 합계를 구하는 문제 — R의 GROUP BY인 aggregate() 를 쓰기 전에 먼저 원하는 행만 골라내는 순서가 중요하다.\n[핵심 원리] aggregate(value ~ group, data, FUN) 은 R의 GROUP BY다. 공식(formula) 표기로 '무엇을 무엇별로'를 선언한다. 먼저 행을 필터한 뒤 집계하는 순서가 SQL의 WHERE→GROUP BY와 같다."
+  },
+  {
+   "id": "wiesbaden-r:r5",
+   "title": "Wiesbaden 통계청 — R (base R) · r5 (심화)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 인구 bev(컬럼 bezirk_id, anzahl)와 지구 bezirke(컬럼 bezirk_id, name)를 bezirk_id 로 병합해, 각 행에 name 을 붙인 data.frame(컬럼 name, anzahl)을 반환하는 solve <- function(bev, bezirke) 를 작성하라.\n[접근 힌트] merge(bev, bezirke, by = 'bezirk_id') 가 R의 JOIN\n[핵심 원리] merge(x, y, by=) 는 R의 JOIN이다. 기본은 inner join(양쪽에 다 있는 키만). all.x=TRUE/all.y=TRUE/all=TRUE 로 left/right/full outer 가 된다. fact(bev)에 dimension(bezirke)의 이름을 붙이는 전형적 작업."
+  },
+  {
+   "id": "wiesbaden-r:r6",
+   "title": "Wiesbaden 통계청 — R (base R) · r6 (심화)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 데이터 품질 점검: data.frame df(컬럼 anzahl)에서 anzahl 이 결측(NA)이거나 음수인 행의 개수를 반환하는 solve <- function(df) 를 작성하라.\n[접근 힌트] 결측: is.na(df$anzahl) 의 합\n[핵심 원리] JD의 'Datenqualitätssicherung'을 R로. is.na()로 결측을, 비교 마스크로 음수를 센다. 핵심 함정: df$anzahl < 0 은 NA에서 NA를 내므로 sum에 na.rm=TRUE를 줘야 한다(안 그러면 결과가 NA)."
+  },
+  {
+   "id": "wiesbaden-r:r7",
+   "title": "Wiesbaden 통계청 — R (base R) · r7 (현업)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 시계열 증감: data.frame df(컬럼 bezirk, jahr, anzahl)에서 bezirk별 2023→2024 증감(differenz = 2024합 - 2023합)을 data.frame(컬럼 bezirk, differenz)으로 반환하는 solve <- function(df) 를 작성하라.\n[접근 힌트] 기간별 증감을 구하는 문제 — 그룹별 두 시점의 집계를 각각 만든 뒤 같은 키로 옆으로 붙여(JOIN) 빼는 패턴이다. R의 self-join 유사 워크플로.\n[핵심 원리] 연도별 집계를 따로 만들어 merge로 나란히 놓고 차이를 내는 base R 시계열 패턴. SQL의 조건부 집계(피벗)나 self-join과 같은 목표를 R 식으로 푼 것. 실무 인구 증감·전년대비 분석의 골격이다."
+  },
+  {
+   "id": "wiesbaden-r:r8",
+   "title": "Wiesbaden 통계청 — R (base R) · r8 (현업)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] 현업 데이터 정제+집계: data.frame df(컬럼 bezirk, anzahl_str)에서 anzahl_str 은 독일식 천단위 점 표기 문자열(예 '1.234' = 1234)이거나 빈 문자열/NA 다. 정수로 변환(점 제거)하되 변환 불가는 0 으로 처리해, bezirk별 합계를 data.frame(컬럼 bezirk, summe)으로 반환하는 solve <- function(df) 를 작성하라.\n[접근 힌트] 문자열 정제 후 집계 패턴 — 로캘 표기(천단위 구분 기호 등)가 섞인 문자열을 숫자로 바꾸고, 변환 실패/결측은 안전한 기본값으로 채운 뒤에야 aggregate 로 그룹 집계한다.\n[핵심 원리] 독일식 천단위 구분(점)과 결측이 섞인 문자열을 안전하게 정수화한 뒤 집계하는 현업형 ETL. 함정은 gsub의 fixed=TRUE — 빼먹으면 '.'이 정규식 메타문자(임의 1문자)로 해석돼 모든 글자가 지워진다. 자동화 파이프라인의 단골 버그."
+  },
+  {
+   "id": "wiesbaden-szenario-sozialindex:s1",
+   "title": "시나리오 · Sozialraummonitoring & Sozialindex (R) · s1 (기초)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] ① 지표 정제: data.frame df(컬럼 gebiet, empfaenger, bev)에서 SGB-II-Quote(= empfaenger / bev × 100, 소수1)를 계산해 data.frame(컬럼 gebiet, quote)으로 반환하는 solve <- function(df)를 작성하라.\n[접근 힌트] 벡터 연산: df$empfaenger / df$bev * 100\n[핵심 원리] 원시 건수를 비교 가능한 율(Quote)로 바꾸는 정규화. SGB-II-Quote(기초생활수급률)는 사회적 필요의 핵심 지표다. 절대 수가 아니라 인구 대비 율로 봐야 구역 크기와 무관하게 비교된다."
+  },
+  {
+   "id": "wiesbaden-szenario-sozialindex:s2",
+   "title": "시나리오 · Sozialraummonitoring & Sozialindex (R) · s2 (심화)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] ② z-표준화: 숫자 벡터 werte를 z-표준화(scale)해 소수3으로 반올림한 숫자 벡터로 반환하는 solve <- function(werte)를 작성하라.\n[접근 힌트] scale(werte)가 (x−mean)/sd를 해준다\n[핵심 원리] 지표마다 단위·범위가 달라(실업률 % vs 1인당 € 등) 그대로 합치면 큰 단위가 지배한다. z-표준화로 모든 지표를 평균0·표준편차1 척도로 맞춰야 공정하게 합성할 수 있다(다음 단계)."
+  },
+  {
+   "id": "wiesbaden-szenario-sozialindex:s3",
+   "title": "시나리오 · Sozialraummonitoring & Sozialindex (R) · s3 (심화)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] ③ 합성지수: 두 z-벡터 z_arbeit, z_armut와 가중치 w_arbeit, w_armut로 가중평균 Sozialindex = (z_arbeit·w_arbeit + z_armut·w_armut) / (w_arbeit + w_armut)를 소수3 벡터로 반환하는 solve <- function(z_arbeit, z_armut, w_arbeit, w_armut)를 작성하라.\n[접근 힌트] 가중평균 = Σ(z·w) / Σw\n[핵심 원리] 여러 표준화 지표를 정책 가중치로 묶어 하나의 Sozialindex를 만든다. 가중치는 어떤 차원(실업·빈곤·교육 등)을 더 중시할지의 정치적·전문적 판단을 담는다. 합성지수는 구역 순위·개입 우선순위의 근거가 된다."
+  },
+  {
+   "id": "wiesbaden-szenario-sozialindex:s4",
+   "title": "시나리오 · Sozialraummonitoring & Sozialindex (R) · s4 (심화)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] ④ 순위: data.frame df(컬럼 gebiet, index)에서 index가 높을수록 1위가 되도록 순위를 매겨 data.frame(컬럼 gebiet, index, rang)으로 반환하는 solve <- function(df)를 작성하라(동률은 같은 낮은 순위=min).\n[접근 힌트] 높은 값이 1위 → rank(-df$index)\n[핵심 원리] 합성지수를 순위로 바꿔 '가장 필요가 큰 구역'을 식별한다. rank(-x)로 내림차순 순위를, ties.method로 동률 규칙을 명시한다. Sozialraumanalyse의 핵심 산출 — 어디에 자원을 우선 배분할지."
+  },
+  {
+   "id": "wiesbaden-szenario-sozialindex:s5",
+   "title": "시나리오 · Sozialraummonitoring & Sozialindex (R) · s5 (현업)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] ⑤ Handlungsbedarf 플래그: data.frame df(컬럼 gebiet, index)와 임계 schwelle에서 index가 schwelle를 초과하는 구역만 골라 data.frame(컬럼 gebiet, index)으로 반환하는 solve <- function(df, schwelle)를 작성하라.\n[접근 힌트] 논리 인덱싱: df[df$index > schwelle, ]\n[핵심 원리] 임계 초과 구역을 'besonderer Handlungsbedarf(특별 개입 필요)'로 플래그한다. Sozialraumanalyse가 사회사업·예산 배분의 근거가 되는 지점 — 숫자가 정책 행동으로 전환된다."
+  },
+  {
+   "id": "wiesbaden-szenario-sozialindex:s6",
+   "title": "시나리오 · Sozialraummonitoring & Sozialindex (R) · s6 (현업)",
+   "engine": "r",
+   "hasSolution": false,
+   "text": "[과제] ⑥ 양극화: 숫자 벡터 index(구역별 Sozialindex)의 Spannweite(= max − min)를 소수3으로 반환하는 solve <- function(index)를 작성하라.\n[접근 힌트] Spannweite = max(index) − min(index)\n[핵심 원리] 구역 간 지수의 폭(Spannweite)이나 분산은 사회적 양극화(Segregation)의 척도다. 폭이 커질수록 '잘사는 구역과 어려운 구역의 격차'가 벌어진다 — Wiesbaden Sozialraumanalyse가 추적하는 핵심 동학(„sozial gespaltene Stadt\")."
+  },
+  {
+   "id": "ecommerce-analyst:q1",
+   "title": "이커머스 데이터 분석가 (JD 기반) · q1 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 2024년에 발생한 주문은 모두 몇 건인가? 컬럼 1개(건수)로 반환하라.\n[검증된 풀이 (sqlite)]\nSELECT COUNT(*) AS cnt FROM orders WHERE order_date >= '2024-01-01' AND order_date < '2025-01-01';\n[핵심 원리] 날짜가 'YYYY-MM-DD' 형식이면 사전식(문자열) 비교가 곧 시간순 비교와 같다. '2024-01-01' <= order_date < '2025-01-01' 범위로 2024년을 잡는다. strftime('%Y', order_date)='2024'로도 가능하지만 범위 조건이 인덱스를 더 잘 탄다."
+  },
+  {
+   "id": "ecommerce-analyst:q2",
+   "title": "이커머스 데이터 분석가 (JD 기반) · q2 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Seoul에 사는 고객의 이름을 이름 오름차순으로 나열하라.\n[검증된 풀이 (sqlite)]\nSELECT name FROM customers WHERE city = 'Seoul' ORDER BY name;\n[핵심 원리] 단일 테이블에서 WHERE로 필터, ORDER BY로 정렬하는 기본기. 문자열은 작은따옴표로 감싼다."
+  },
+  {
+   "id": "ecommerce-analyst:q3",
+   "title": "이커머스 데이터 분석가 (JD 기반) · q3 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 가장 비싼 상품 3개의 이름(name)과 가격(price)을 가격 내림차순으로 반환하라.\n[검증된 풀이 (sqlite)]\nSELECT name, price FROM products ORDER BY price DESC LIMIT 3;\n[핵심 원리] 정렬 후 LIMIT으로 상위 N개를 자른다. 'Top N' 패턴의 가장 단순한 형태."
+  },
+  {
+   "id": "ecommerce-analyst:q4",
+   "title": "이커머스 데이터 분석가 (JD 기반) · q4 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 카테고리별 총 매출(qty * price 합)을 매출 내림차순으로 반환하라. 컬럼: category, revenue.\n[검증된 풀이 (sqlite)]\nSELECT p.category, SUM(o.qty * p.price) AS revenue FROM orders o JOIN products p ON o.product_id = p.id GROUP BY p.category ORDER BY revenue DESC;\n[핵심 원리] 두 테이블을 JOIN해 행 단위 매출(qty*price)을 만들고, 카테고리로 묶어 SUM. 집계 결과를 별칭(revenue)으로 정렬한다."
+  },
+  {
+   "id": "ecommerce-analyst:q5",
+   "title": "이커머스 데이터 분석가 (JD 기반) · q5 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 총 지출이 가장 큰 고객 상위 3명을 반환하라. 컬럼: name, spend (지출 = qty * price 합).\n[검증된 풀이 (sqlite)]\nSELECT c.name, SUM(o.qty * p.price) AS spend FROM orders o JOIN customers c ON o.customer_id = c.id JOIN products p ON o.product_id = p.id GROUP BY c.id ORDER BY spend DESC LIMIT 3;\n[핵심 원리] 세 테이블을 엮어 고객별 지출을 집계. GROUP BY는 이름 대신 고유 키(c.id)로 묶는 게 안전하다(동명이인 방지)."
+  },
+  {
+   "id": "ecommerce-analyst:q6",
+   "title": "이커머스 데이터 분석가 (JD 기반) · q6 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 주문 이력이 한 번도 없는 고객의 이름을 이름 오름차순으로 반환하라.\n[검증된 풀이 (sqlite)]\nSELECT name FROM customers WHERE id NOT IN (SELECT DISTINCT customer_id FROM orders) ORDER BY name;\n[핵심 원리] '존재하지 않음'은 NOT IN 서브쿼리 또는 LEFT JOIN + IS NULL(anti-join)로 푼다. NOT IN은 서브쿼리에 NULL이 섞이면 함정이 있으니 LEFT JOIN 패턴도 익혀두면 좋다."
+  },
+  {
+   "id": "ecommerce-analyst:q7",
+   "title": "이커머스 데이터 분석가 (JD 기반) · q7 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 월별 매출과 그 달까지의 누적 매출을 구하라. 컬럼: month('YYYY-MM'), revenue, running_total. month 오름차순.\n[검증된 풀이 (sqlite)]\nSELECT month, revenue, SUM(revenue) OVER (ORDER BY month) AS running_total FROM (SELECT strftime('%Y-%m', o.order_date) AS month, SUM(o.qty * p.price) AS revenue FROM orders o JOIN products p ON o.product_id = p.id GROUP BY month) ORDER BY month;\n[핵심 원리] 누적합은 윈도우 함수 SUM(...) OVER (ORDER BY ...). 집계(월별 매출)를 먼저 만든 뒤, 그 결과 위에 윈도우를 얹는 2단계 구조가 핵심. 현업의 코호트·런레이트 분석의 기본 골격이다."
+  },
+  {
+   "id": "ecommerce-analyst:q8",
+   "title": "이커머스 데이터 분석가 (JD 기반) · q8 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 고객별 총 지출과 지출 순위를 구하라. 컬럼: name, spend, rank (지출 많은 순 1위부터, 동점은 같은 순위 = RANK). rank, name 순으로 정렬.\n[검증된 풀이 (sqlite)]\nSELECT c.name, SUM(o.qty * p.price) AS spend, RANK() OVER (ORDER BY SUM(o.qty * p.price) DESC) AS rank FROM orders o JOIN customers c ON o.customer_id = c.id JOIN products p ON o.product_id = p.id GROUP BY c.id ORDER BY rank, c.name;\n[핵심 원리] GROUP BY로 집계한 결과에 순위 윈도우를 바로 적용할 수 있다(OVER의 ORDER BY에 SUM(...) 사용 가능). RANK/DENSE_RANK/ROW_NUMBER의 동점 처리 차이를 이해하는 게 현업 포인트."
+  },
+  {
+   "id": "ecommerce-analyst:q9",
+   "title": "이커머스 데이터 분석가 (JD 기반) · q9 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 재구매 고객(주문을 2건 이상 한 고객)의 수를 구하라. CTE를 활용하고 컬럼 1개로 반환하라.\n[검증된 풀이 (sqlite)]\nWITH order_counts AS (SELECT customer_id, COUNT(*) AS n FROM orders GROUP BY customer_id) SELECT COUNT(*) AS repeat_customers FROM order_counts WHERE n >= 2;\n[핵심 원리] WITH(CTE)로 중간 결과에 이름을 붙여 가독성을 높인다. 재구매율 = 재구매 고객 / 전체 고객으로 확장하면 곧 리텐션 지표가 된다."
+  },
+  {
+   "id": "sql-foundations-advanced:q1",
+   "title": "SQL 기초·심화 연습세트 · q1 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Sales 부서 직원의 이름을 이름 오름차순으로 나열하라. 컬럼: name.\n[검증된 풀이 (sqlite)]\nSELECT e.name FROM employees e JOIN departments d ON e.department_id = d.id WHERE d.name = 'Sales' ORDER BY e.name;\n[핵심 원리] 기본적인 JOIN과 WHERE 필터 조합이다. 가장 흔한 SQL 시작점이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q2",
+   "title": "SQL 기초·심화 연습세트 · q2 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 2022년 이후에 입사한 직원 수를 구하라. 컬럼 1개로 반환하라.\n[검증된 풀이 (sqlite)]\nSELECT COUNT(*) AS cnt FROM employees WHERE hire_date >= '2022-01-01';\n[핵심 원리] 날짜 문자열을 비교하는 초보적 필터 문제다. 범위 조건을 익히는 데 좋다."
+  },
+  {
+   "id": "sql-foundations-advanced:q3",
+   "title": "SQL 기초·심화 연습세트 · q3 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 부서별 평균 급여를 구하라. 평균 급여가 6000 이상인 부서만 포함하고, 평균 급여 내림차순으로 정렬하라. 컬럼: department, avg_salary.\n[검증된 풀이 (sqlite)]\nSELECT d.name AS department, AVG(e.salary) AS avg_salary FROM employees e JOIN departments d ON e.department_id = d.id GROUP BY d.id HAVING AVG(e.salary) >= 6000 ORDER BY avg_salary DESC;\n[핵심 원리] GROUP BY와 HAVING의 전형적인 조합이다. 집계 결과를 필터하는 차이를 이해하는 문제다."
+  },
+  {
+   "id": "sql-foundations-advanced:q4",
+   "title": "SQL 기초·심화 연습세트 · q4 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 직원별 총 주문 금액을 구하라. 총 금액이 500 이상인 직원만 포함하고, 금액 내림차순으로 정렬하라. 컬럼: name, total_amount.\n[검증된 풀이 (sqlite)]\nSELECT e.name, SUM(o.amount) AS total_amount FROM employees e JOIN orders o ON e.id = o.employee_id GROUP BY e.id HAVING SUM(o.amount) >= 500 ORDER BY total_amount DESC;\n[핵심 원리] JOIN + GROUP BY + HAVING 패턴을 연습한다. 집계 결과를 기준으로 필터링하는 방식이 핵심이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q5",
+   "title": "SQL 기초·심화 연습세트 · q5 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 부서별 평균 급여를 구하고, 그 평균 급여 순위를 붙여라. 컬럼: department, avg_salary, rank.\n[검증된 풀이 (sqlite)]\nSELECT d.name AS department, AVG(e.salary) AS avg_salary, RANK() OVER (ORDER BY AVG(e.salary) DESC) AS rank FROM employees e JOIN departments d ON e.department_id = d.id GROUP BY d.id;\n[핵심 원리] GROUP BY로 만든 집계 결과 위에 순위 윈도우를 붙이는 패턴이다. 집계 후 순위를 매기는 실무 기법이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q6",
+   "title": "SQL 기초·심화 연습세트 · q6 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 월별 주문 건수와 그 달까지의 누적 주문 건수를 구하라. 컬럼: month, order_count, running_total.\n[검증된 풀이 (sqlite)]\nSELECT month, order_count, SUM(order_count) OVER (ORDER BY month) AS running_total FROM (SELECT substr(order_date, 1, 7) AS month, COUNT(*) AS order_count FROM orders GROUP BY substr(order_date, 1, 7)) ORDER BY month;\n[핵심 원리] 누적합은 집계 결과를 한 번 더 감싸서 계산하는 대표적인 패턴이다. 월별 시계열 분석의 기본이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q7",
+   "title": "SQL 기초·심화 연습세트 · q7 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 급여가 부서 평균보다 높은 직원 목록을 반환하라. 컬럼: name, department, salary, dept_avg_salary.\n[검증된 풀이 (sqlite)]\nWITH dept_avg AS (SELECT department_id, AVG(salary) AS avg_salary FROM employees GROUP BY department_id) SELECT e.name, d.name AS department, e.salary, da.avg_salary FROM employees e JOIN departments d ON e.department_id = d.id JOIN dept_avg da ON da.department_id = e.department_id WHERE e.salary > da.avg_salary ORDER BY e.salary DESC;\n[핵심 원리] CTE를 쓰면 중간 결과를 이름 붙여 읽기 쉽게 만들 수 있다. '부서 평균보다 높은 직원' 분석의 기본 패턴이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q8",
+   "title": "SQL 기초·심화 연습세트 · q8 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 월별 총 주문 금액과 전월 대비 차이를 구하라. 컬럼: month, total_amount, diff_amount.\n[검증된 풀이 (sqlite)]\nWITH monthly AS (SELECT substr(order_date, 1, 7) AS month, SUM(amount) AS total_amount FROM orders GROUP BY substr(order_date, 1, 7)) SELECT month, total_amount, total_amount - LAG(total_amount) OVER (ORDER BY month) AS diff_amount FROM monthly ORDER BY month;\n[핵심 원리] 시계열 분석에서 자주 쓰는 LAG 윈도우 함수다. 전월 대비 변화량을 한 번에 계산한다."
+  },
+  {
+   "id": "sql-foundations-advanced:q1",
+   "title": "SQL 기초·심화 연습세트 · q1 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Sales 부서 직원의 이름을 이름 오름차순으로 나열하라. 컬럼: name.\n[검증된 풀이 (sqlite)]\nSELECT e.name FROM employees e JOIN departments d ON e.department_id = d.id WHERE d.name = 'Sales' ORDER BY e.name;\n[핵심 원리] 기본적인 JOIN과 WHERE 필터 조합이다. 가장 흔한 SQL 시작점이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q2",
+   "title": "SQL 기초·심화 연습세트 · q2 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 2022년 이후에 입사한 직원 수를 구하라. 컬럼 1개로 반환하라.\n[검증된 풀이 (sqlite)]\nSELECT COUNT(*) AS cnt FROM employees WHERE hire_date >= '2022-01-01';\n[핵심 원리] 날짜 문자열을 비교하는 초보적 필터 문제다. 범위 조건을 익히는 데 좋다."
+  },
+  {
+   "id": "sql-foundations-advanced:q3",
+   "title": "SQL 기초·심화 연습세트 · q3 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 부서별 평균 급여를 구하라. 평균 급여가 6000 이상인 부서만 포함하고, 평균 급여 내림차순으로 정렬하라. 컬럼: department, avg_salary.\n[검증된 풀이 (sqlite)]\nSELECT d.name AS department, AVG(e.salary) AS avg_salary FROM employees e JOIN departments d ON e.department_id = d.id GROUP BY d.id HAVING AVG(e.salary) >= 6000 ORDER BY avg_salary DESC;\n[핵심 원리] GROUP BY와 HAVING의 전형적인 조합이다. 집계 결과를 필터하는 차이를 이해하는 문제다."
+  },
+  {
+   "id": "sql-foundations-advanced:q4",
+   "title": "SQL 기초·심화 연습세트 · q4 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 직원별 총 주문 금액을 구하라. 총 금액이 500 이상인 직원만 포함하고, 금액 내림차순으로 정렬하라. 컬럼: name, total_amount.\n[검증된 풀이 (sqlite)]\nSELECT e.name, SUM(o.amount) AS total_amount FROM employees e JOIN orders o ON e.id = o.employee_id GROUP BY e.id HAVING SUM(o.amount) >= 500 ORDER BY total_amount DESC;\n[핵심 원리] JOIN + GROUP BY + HAVING 패턴을 연습한다. 집계 결과를 기준으로 필터링하는 방식이 핵심이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q5",
+   "title": "SQL 기초·심화 연습세트 · q5 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 부서별 평균 급여를 구하고, 그 평균 급여 순위를 붙여라. 컬럼: department, avg_salary, rank.\n[검증된 풀이 (sqlite)]\nSELECT d.name AS department, AVG(e.salary) AS avg_salary, RANK() OVER (ORDER BY AVG(e.salary) DESC) AS rank FROM employees e JOIN departments d ON e.department_id = d.id GROUP BY d.id;\n[핵심 원리] GROUP BY로 만든 집계 결과 위에 순위 윈도우를 붙이는 패턴이다. 집계 후 순위를 매기는 실무 기법이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q6",
+   "title": "SQL 기초·심화 연습세트 · q6 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 월별 주문 건수와 그 달까지의 누적 주문 건수를 구하라. 컬럼: month, order_count, running_total.\n[검증된 풀이 (sqlite)]\nSELECT month, order_count, SUM(order_count) OVER (ORDER BY month) AS running_total FROM (SELECT substr(order_date, 1, 7) AS month, COUNT(*) AS order_count FROM orders GROUP BY substr(order_date, 1, 7)) ORDER BY month;\n[핵심 원리] 누적합은 집계 결과를 한 번 더 감싸서 계산하는 대표적인 패턴이다. 월별 시계열 분석의 기본이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q7",
+   "title": "SQL 기초·심화 연습세트 · q7 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 급여가 부서 평균보다 높은 직원 목록을 반환하라. 컬럼: name, department, salary, dept_avg_salary.\n[검증된 풀이 (sqlite)]\nWITH dept_avg AS (SELECT department_id, AVG(salary) AS avg_salary FROM employees GROUP BY department_id) SELECT e.name, d.name AS department, e.salary, da.avg_salary FROM employees e JOIN departments d ON e.department_id = d.id JOIN dept_avg da ON da.department_id = e.department_id WHERE e.salary > da.avg_salary ORDER BY e.salary DESC;\n[핵심 원리] CTE를 쓰면 중간 결과를 이름 붙여 읽기 쉽게 만들 수 있다. '부서 평균보다 높은 직원' 분석의 기본 패턴이다."
+  },
+  {
+   "id": "sql-foundations-advanced:q8",
+   "title": "SQL 기초·심화 연습세트 · q8 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 월별 총 주문 금액과 전월 대비 차이를 구하라. 컬럼: month, total_amount, diff_amount.\n[검증된 풀이 (sqlite)]\nWITH monthly AS (SELECT substr(order_date, 1, 7) AS month, SUM(amount) AS total_amount FROM orders GROUP BY substr(order_date, 1, 7)) SELECT month, total_amount, total_amount - LAG(total_amount) OVER (ORDER BY month) AS diff_amount FROM monthly ORDER BY month;\n[핵심 원리] 시계열 분석에서 자주 쓰는 LAG 윈도우 함수다. 전월 대비 변화량을 한 번에 계산한다."
+  },
+  {
+   "id": "wiesbaden-geo:g1",
+   "title": "Wiesbaden 통계청 — Geodatenbank / 공간 SQL · g1 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Bounding-Box(사각 범위) 검색: lat 가 50.05~50.09 이고 lon 이 8.20~8.25 인 standorte 의 이름을 이름순으로 반환하라.\n[검증된 풀이 (sqlite)]\nSELECT name FROM standorte WHERE lat BETWEEN 50.05 AND 50.09 AND lon BETWEEN 8.20 AND 8.25 ORDER BY name;\n[핵심 원리] Bounding-Box 필터는 공간 질의의 1차 거름망이다. PostGIS도 GiST 인덱스로 먼저 bbox 교차를 본 뒤 정밀 함수를 적용한다. lat/lon 범위 BETWEEN 만으로도 '대략 이 영역'을 인덱스 친화적으로 좁힐 수 있다."
+  },
+  {
+   "id": "wiesbaden-geo:g2",
+   "title": "Wiesbaden 통계청 — Geodatenbank / 공간 SQL · g2 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 공간 조인(키 기반): 각 standort 의 이름과 그것이 속한 Bezirk 이름을 함께 반환하라. 컬럼: name, bezirk. standort 이름순.\n[검증된 풀이 (sqlite)]\nSELECT s.name, b.name AS bezirk FROM standorte s JOIN bezirke b ON s.bezirk_id = b.id ORDER BY s.name;\n[핵심 원리] 실무에선 점이 어느 구역에 속하는지를 '미리 계산해' bezirk_id 로 저장해 두는 경우가 많다. 그러면 공간 연산 없이 일반 JOIN으로 끝난다. 원본 좌표만 있다면 PostGIS의 점-다각형 포함(point-in-polygon) 연산이 필요하다."
+  },
+  {
+   "id": "wiesbaden-geo:g3",
+   "title": "Wiesbaden 통계청 — Geodatenbank / 공간 SQL · g3 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Bezirk별 standorte 개수를 많은 순으로 반환하라(동수면 이름순). 컬럼: name, anzahl.\n[검증된 풀이 (sqlite)]\nSELECT b.name, COUNT(*) AS anzahl FROM standorte s JOIN bezirke b ON s.bezirk_id = b.id GROUP BY b.id ORDER BY anzahl DESC, b.name;\n[핵심 원리] 구역(공간 단위)별 집계는 통계청 지도 시각화(코로플레스)의 기본 입력이다. 공간 단위로 묶어 개수·합계를 내는 패턴은 매일 쓴다."
+  },
+  {
+   "id": "wiesbaden-geo:g4",
+   "title": "Wiesbaden 통계청 — Geodatenbank / 공간 SQL · g4 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Hauptbahnhof(lat 50.0700, lon 8.2434)에서 각 standort 까지의 거리(km, 소수 2자리)를 가까운 순으로 반환하라. 컬럼: name, km. (거리는 Haversine 공식 사용)\n[검증된 풀이 (sqlite)]\nSELECT name, ROUND(6371 * acos( min(1.0, cos(radians(50.0700)) * cos(radians(lat)) * cos(radians(lon) - radians(8.2434)) + sin(radians(50.0700)) * sin(radians(lat)) ) ), 2) AS km FROM standorte ORDER BY km;\n[핵심 원리] 위경도 두 점 사이 대권거리(great-circle)를 구하는 표준 공식이 Haversine이다. PostGIS는 ST_Distance를 geography 타입에 쓰면 이걸 내부적으로 해 준다. min(1.0,...) 가드가 실무 함정 — 동일 좌표에서 반올림 오차로 acos 도메인(±1)을 벗어나는 걸 막는다."
+  },
+  {
+   "id": "wiesbaden-geo:g5",
+   "title": "Wiesbaden 통계청 — Geodatenbank / 공간 SQL · g5 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Hauptbahnhof 반경 2km 이내의 standorte 이름과 거리(km, 소수 2자리)를 거리순으로 반환하라. 컬럼: name, km. (WHERE 에서 별칭을 못 쓰므로 서브쿼리를 활용)\n[검증된 풀이 (sqlite)]\nSELECT name, km FROM (SELECT name, ROUND(6371 * acos( min(1.0, cos(radians(50.0700)) * cos(radians(lat)) * cos(radians(lon) - radians(8.2434)) + sin(radians(50.0700)) * sin(radians(lat)) ) ), 2) AS km FROM standorte) WHERE km <= 2 ORDER BY km;\n[핵심 원리] 반경 검색은 '거리 계산 → 임계값 필터'의 2단계다. 별칭을 WHERE에서 못 쓰는 SQL 제약 때문에 서브쿼리로 감싸는 패턴을 익히는 게 핵심. PostGIS는 ST_DWithin 으로 한 줄에, 그리고 인덱스를 타며 처리한다."
+  },
+  {
+   "id": "wiesbaden-geo:g6",
+   "title": "Wiesbaden 통계청 — Geodatenbank / 공간 SQL · g6 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Bezirk별 인구밀도(einwohner / flaeche_km2, 소수 1자리)를 높은 순으로 반환하라. 컬럼: name, dichte.\n[검증된 풀이 (sqlite)]\nSELECT name, ROUND(einwohner * 1.0 / flaeche_km2, 1) AS dichte FROM bezirke ORDER BY dichte DESC;\n[핵심 원리] 면적으로 정규화한 밀도는 코로플레스 지도에서 '절대 개수' 대신 써야 하는 값이다(큰 구역이 무조건 진하게 보이는 착시 방지). 면적은 여기선 컬럼으로 주어지지만, 실제 폴리곤이 있으면 ST_Area(geom::geography)로 계산한다."
+  },
+  {
+   "id": "wiesbaden-geo:g7",
+   "title": "Wiesbaden 통계청 — Geodatenbank / 공간 SQL · g7 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 최근접 이웃: 각 standort 에 대해 가장 가까운 '다른' standort 까지의 거리(km, 소수 2자리)를 구하라. 컬럼: name, naechste_km. 이름순. (self-join 활용)\n[검증된 풀이 (sqlite)]\nSELECT a.name, ROUND(MIN(6371 * acos( min(1.0, cos(radians(a.lat)) * cos(radians(b.lat)) * cos(radians(b.lon) - radians(a.lon)) + sin(radians(a.lat)) * sin(radians(b.lat)) ) )), 2) AS naechste_km FROM standorte a JOIN standorte b ON a.id <> b.id GROUP BY a.id ORDER BY a.name;\n[핵심 원리] 최근접 이웃(nearest neighbor)은 시설 배치·접근성 분석의 핵심. self-join으로 모든 쌍의 거리를 만든 뒤 GROUP BY + MIN으로 각 점의 최단거리를 뽑는다. 데이터가 크면 이 전수 비교(O(n²))는 비싸서, 실무에선 공간 인덱스 기반 KNN을 쓴다."
+  },
+  {
+   "id": "wiesbaden-geo:g8",
+   "title": "Wiesbaden 통계청 — Geodatenbank / 공간 SQL · g8 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Bezirk별 그 안 standorte 좌표의 중심점(평균 lat, 평균 lon, 각 소수 4자리)을 구하라. 컬럼: name, mittel_lat, mittel_lon. 이름순.\n[검증된 풀이 (sqlite)]\nSELECT b.name, ROUND(AVG(s.lat), 4) AS mittel_lat, ROUND(AVG(s.lon), 4) AS mittel_lon FROM bezirke b JOIN standorte s ON s.bezirk_id = b.id GROUP BY b.id ORDER BY b.name;\n[핵심 원리] 점들의 산술평균 좌표 = 중심(centroid). 지도에 구역 라벨이나 대표 마커를 찍을 때 쓴다. 다각형의 진짜 무게중심은 PostGIS ST_Centroid 로 구하며, 인구 가중 중심을 쓰기도 한다."
+  },
+  {
+   "id": "wiesbaden-geo:g9",
+   "title": "Wiesbaden 통계청 — Geodatenbank / 공간 SQL · g9 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] CTE로 각 Bezirk의 중심점(standorte 평균 좌표)을 구한 뒤, 그 중심에서 Hauptbahnhof(50.0700, 8.2434)까지 거리(km, 소수 2자리)와 그 Bezirk의 standorte 수를 함께 반환하라. 컬럼: name, km_zum_hbf, n. 거리 가까운 순.\n[검증된 풀이 (sqlite)]\nWITH z AS (SELECT b.name, AVG(s.lat) AS la, AVG(s.lon) AS lo, COUNT(*) AS n FROM bezirke b JOIN standorte s ON s.bezirk_id = b.id GROUP BY b.id) SELECT name, ROUND(6371 * acos( min(1.0, cos(radians(50.0700)) * cos(radians(la)) * cos(radians(lo) - radians(8.2434)) + sin(radians(50.0700)) * sin(radians(la)) ) ), 2) AS km_zum_hbf, n FROM z ORDER BY km_zum_hbf;\n[핵심 원리] 공간 집계(중심 산출)와 거리 계산을 CTE로 2단계 분리한 현업형 질의. '각 구역 중심이 도심에서 얼마나 떨어졌나 + 시설은 몇 개인가' 같은 접근성·형평성 분석의 축소판이다."
+  },
+  {
+   "id": "wiesbaden-sql-practice-001:q1",
+   "title": "Wiesbaden 통계청 SQL 연습 · q1 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 2022년 인구가 5,000명 초과인 구(Ortsteil) 이름을 조회하세요.\n[검증된 풀이 (sqlite)]\nSELECT o.name FROM ortsteile o JOIN bevoelkerung b ON o.id=b.ortsteil_id WHERE b.year=2022 AND b.population>5000 ORDER BY o.name;\n[핵심 원리] 2022년 인구 데이터만 추출한 뒤 구 이름과 매칭하여 조건을 만족하는 구를 찾습니다. 독일어로는 'Bevölkerung'가 인구, 'Ortsteil'가 구를 의미합니다."
+  },
+  {
+   "id": "wiesbaden-sql-practice-001:q2",
+   "title": "Wiesbaden 통계청 SQL 연습 · q2 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 각 구별 2020년 대비 2022년 인구 성장률(%)을 소수점 둘째 자리까지 구하세요. 구 이름과 성장률을 출력하세요.\n[검증된 풀이 (sqlite)]\nWITH pop AS (\n  SELECT ortsteil_id,\n         MAX(CASE WHEN year=2020 THEN population END) AS pop2020,\n         MAX(CASE WHEN year=2022 THEN population END) AS pop2022\n  FROM bevoelkerung\n  WHERE year IN (2020,2022)\n  GROUP BY ortsteil_id\n)\nSELECT o.name,\n       ROUND(100.0*(pop2022-pop2020)/pop2020,2) AS growth_rate\nFROM pop\nJOIN ortsteile o ON pop.ortsteil_id=o.id\nORDER BY growth_rate DESC;\n[핵심 원리] 2020년과 2022년 인구를 피벗하여 성장률을 계산합니다. 독일어로는 'Wachstumsrate'가 성장률, 'Bevölkerung'가 인구입니다."
+  },
+  {
+   "id": "wiesbaden-sql-practice-001:q3",
+   "title": "Wiesbaden 통계청 SQL 연습 · q3 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 2020년 대비 2022년에 건물 수(건물)는 증가했지만 인구는 감소한 구를 찾으세요. 구 이름, 건물 수 변화량, 인구 변화량을 출력하세요.\n[검증된 풀이 (sqlite)]\nWITH b AS (\n  SELECT ortsteil_id,\n         MAX(CASE WHEN year=2020 THEN count END) AS c2020,\n         MAX(CASE WHEN year=2022 THEN count END) AS c2022\n  FROM gebaeude\n  WHERE year IN (2020,2022)\n  GROUP BY ortsteil_id\n),\n p AS (\n  SELECT ortsteil_id,\n         MAX(CASE WHEN year=2020 THEN population END) AS p2020,\n         MAX(CASE WHEN year=2022 THEN population END) AS p2022\n  FROM bevoelkerung\n  WHERE year IN (2020,2022)\n  GROUP BY ortsteil_id\n)\nSELECT o.name,\n       (b.c2022 - b.c2020) AS bui…\n[핵심 원리] 두 지표를 동시에 비교하여 상충하는 추세를 보이는 구를 식별합니다. 독일어로는 'Gebäude'가 건물, 'Bevölkerungsrückgang'가 인구 감소입니다."
+  },
+  {
+   "id": "wiesbaden-statistik-sql:q1",
+   "title": "Wiesbaden 통계청 Datenanalyst — SQL · q1 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 2024년 데이터 중 유효한(anzahl 이 NULL 이 아니고 0 이상) 행은 모두 몇 건인가? 컬럼 1개로 반환하라.\n[검증된 풀이 (sqlite)]\nSELECT COUNT(*) AS cnt FROM bevoelkerung WHERE jahr = 2024 AND anzahl IS NOT NULL AND anzahl >= 0;\n[핵심 원리] 통계청 업무의 출발점은 '유효 데이터만 세기'다. NULL은 = 로 비교되지 않으므로 반드시 IS NULL / IS NOT NULL 을 쓴다. 음수 인구는 명백한 오류라 제외한다."
+  },
+  {
+   "id": "wiesbaden-statistik-sql:q2",
+   "title": "Wiesbaden 통계청 Datenanalyst — SQL · q2 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 데이터에 존재하는 altersgruppe 값의 종류를 중복 없이 알파벳 오름차순으로 나열하라. 컬럼: altersgruppe.\n[검증된 풀이 (sqlite)]\nSELECT DISTINCT altersgruppe FROM bevoelkerung ORDER BY altersgruppe;\n[핵심 원리] 데이터에 어떤 범주값이 실제로 들어 있는지 파악하는 건 품질 점검의 기본. DISTINCT로 'unbekannt' 같은 비표준 값이 섞여 있음을 발견할 수 있다."
+  },
+  {
+   "id": "wiesbaden-statistik-sql:q3",
+   "title": "Wiesbaden 통계청 Datenanalyst — SQL · q3 (기초)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 전체 Bezirk(지구)의 이름을 이름 오름차순으로 나열하라. 컬럼: name.\n[검증된 풀이 (sqlite)]\nSELECT name FROM bezirke ORDER BY name;\n[핵심 원리] 차원(Dimension) 테이블 조회. 인구 데이터(fact)와 지구(dimension)가 분리된 전형적 구조다."
+  },
+  {
+   "id": "wiesbaden-statistik-sql:q4",
+   "title": "Wiesbaden 통계청 Datenanalyst — SQL · q4 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 2024년 Bezirk별 총 인구(유효 행의 anzahl 합)를 인구 많은 순으로 반환하라. 컬럼: name, einwohner.\n[검증된 풀이 (sqlite)]\nSELECT b.name, SUM(v.anzahl) AS einwohner FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.jahr = 2024 AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id ORDER BY einwohner DESC;\n[핵심 원리] fact(bevoelkerung)와 dimension(bezirke)을 조인해 지구 단위로 집계하는 표준 패턴. GROUP BY는 이름이 아니라 키(b.id)로 묶어 안전하게."
+  },
+  {
+   "id": "wiesbaden-statistik-sql:q5",
+   "title": "Wiesbaden 통계청 Datenanalyst — SQL · q5 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 2024년 altersgruppe별 전체 인구 합을 구하라. 단 표준 연령대('0-17','18-64','65+')만 대상으로 한다. 컬럼: altersgruppe, summe. altersgruppe 오름차순.\n[검증된 풀이 (sqlite)]\nSELECT altersgruppe, SUM(anzahl) AS summe FROM bevoelkerung WHERE jahr = 2024 AND altersgruppe IN ('0-17','18-64','65+') GROUP BY altersgruppe ORDER BY altersgruppe;\n[핵심 원리] 범주(연령대) 단위 집계. IN 으로 표준 카테고리만 남겨 'unbekannt' 같은 잡음을 배제하는 게 Open-Data 공개 전 정제의 핵심."
+  },
+  {
+   "id": "wiesbaden-statistik-sql:q6",
+   "title": "Wiesbaden 통계청 Datenanalyst — SQL · q6 (심화)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 데이터 품질 점검: anzahl 이 NULL 이거나 음수인 모든 행을 찾아 id, bezirk_id, jahr, altersgruppe, anzahl 을 id 오름차순으로 반환하라.\n[검증된 풀이 (sqlite)]\nSELECT id, bezirk_id, jahr, altersgruppe, anzahl FROM bevoelkerung WHERE anzahl IS NULL OR anzahl < 0 ORDER BY id;\n[핵심 원리] JD의 'Sicherstellen der Datenqualität durch systematische Prüfroutinen'에 해당. 결측(NULL)과 비현실값(음수)을 한 번에 걸러내는 점검 쿼리다. 실무에선 이런 쿼리를 자동화 루틴으로 정기 실행한다."
+  },
+  {
+   "id": "wiesbaden-statistik-sql:q7",
+   "title": "Wiesbaden 통계청 Datenanalyst — SQL · q7 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] Bezirk별 2023→2024 인구 증감을 구하라. 표준 연령대·유효 행만 합산한다. 컬럼: name, einw_2023, einw_2024, differenz(=2024-2023). name 오름차순.\n[검증된 풀이 (sqlite)]\nSELECT b.name, SUM(CASE WHEN v.jahr = 2023 THEN v.anzahl ELSE 0 END) AS einw_2023, SUM(CASE WHEN v.jahr = 2024 THEN v.anzahl ELSE 0 END) AS einw_2024, SUM(CASE WHEN v.jahr = 2024 THEN v.anzahl ELSE 0 END) - SUM(CASE WHEN v.jahr = 2023 THEN v.anzahl ELSE 0 END) AS differenz FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id ORDER BY b.name;\n[핵심 원리] 행으로 쌓인 연도 데이터를 열로 펼치는 '조건부 집계(피벗)'. SUM(CASE WHEN ...) 패턴은 시계열 비교·대시보드 데이터 준비에서 가장 자주 쓰는 기법이다."
+  },
+  {
+   "id": "wiesbaden-statistik-sql:q8",
+   "title": "Wiesbaden 통계청 Datenanalyst — SQL · q8 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] 2024년 Bezirk별 총인구와 인구 순위를 구하라(많은 순 1위, 동점은 같은 순위=RANK). 표준 연령대·유효 행만. 컬럼: name, einwohner, rang. rang, name 순으로 정렬.\n[검증된 풀이 (sqlite)]\nSELECT b.name, SUM(v.anzahl) AS einwohner, RANK() OVER (ORDER BY SUM(v.anzahl) DESC) AS rang FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.jahr = 2024 AND v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id ORDER BY rang, b.name;\n[핵심 원리] GROUP BY로 만든 집계 위에 순위 윈도우를 적용. RANK는 동점에 같은 순위를 주고 다음을 건너뛴다. 지구 랭킹·상위 N 분석의 표준 도구."
+  },
+  {
+   "id": "wiesbaden-statistik-sql:q9",
+   "title": "Wiesbaden 통계청 Datenanalyst — SQL · q9 (현업)",
+   "engine": "sql",
+   "hasSolution": true,
+   "text": "[과제] CTE를 사용해 2024년 각 Bezirk의 고령화 비율(65+ 인구 / 총인구 × 100, 소수 1자리 반올림)을 구하라. 표준 연령대·유효 행만. 컬럼: name, anteil_65plus. 비율 내림차순.\n[검증된 풀이 (sqlite)]\nWITH t AS (SELECT b.name, SUM(CASE WHEN v.altersgruppe = '65+' THEN v.anzahl ELSE 0 END) AS senioren, SUM(v.anzahl) AS gesamt FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.jahr = 2024 AND v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id) SELECT name, ROUND(senioren * 100.0 / gesamt, 1) AS anteil_65plus FROM t ORDER BY anteil_65plus DESC;\n[핵심 원리] CTE로 중간 집계에 이름을 붙여 2단계로 분리하면 비율 계산이 깔끔해진다. 정수끼리 나누면 0이 되므로 100.0(실수)을 곱해 실수 나눗셈을 유도하는 게 핵심 함정. 고령화율은 도시 통계의 대표 지표다."
+  }
+ ]
+}

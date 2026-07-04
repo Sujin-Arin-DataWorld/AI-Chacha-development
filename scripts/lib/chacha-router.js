@@ -209,6 +209,12 @@ function routeAiRequest(input = {}) {
     nvidiaScore += 4;
     nvidiaKeywords.push(`mode:${mode}`);
   }
+  // critic(코드 비평·에러 분석)과 architect(파이프라인 설계·Big-O)는 명시적 심층 모드 —
+  // 질문 텍스트가 코드 키워드(qwen 우세)여도 모드 선택이 이긴다 (+8: qwen 키워드 다수를 뒤집는 크기).
+  if (/^(critic|architect)$/i.test(mode)) {
+    nvidiaScore += 8;
+    nvidiaKeywords.push(`mode:${mode}`);
+  }
 
   const candidates = [
     candidate('qwen', models.qwen, qwenScore, qwenKeywords, 'SQL/Python/code/debug/syntax/function 후보', learning),

@@ -29,7 +29,11 @@
     "free:check": "node scripts/free-first-check.js",
     "chacha:dataset": "node scripts/chacha-build-dataset.js",
     "chacha:dataset:dry": "node scripts/chacha-build-dataset.js --dry-run",
-    "chacha:research": "node scripts/chacha-research.js"
+    "chacha:research": "node scripts/chacha-research.js",
+    "chacha:corpus": "node scripts/chacha-corpus.js",
+    "chacha:corpus:index": "node scripts/chacha-corpus.js index",
+    "chacha:exemplars": "node scripts/chacha-exemplars.js",
+    "chacha:critic": "node scripts/chacha-critic.js"
   },
   "engines": {
     "node": ">=18"

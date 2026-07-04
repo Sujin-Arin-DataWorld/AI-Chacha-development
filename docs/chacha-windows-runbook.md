@@ -134,7 +134,11 @@ Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
 
 `persona` 필드가 로드되어 있고 모델명이 `chacha-*-fable`이면 완료.
 
-## 7. VS Code — Claude 없이 코딩 (Continue + Ollama)
+## 7. VS Code — Claude 없이 코딩 (Continue + Ollama, **주력**)
+
+> Cursor는 폴백/선택지다 — 킬러 기능(Tab·Agent)이 구독 뒤에 있어 무구독 목표와 충돌.
+> 시험하거나 구독을 결정하면 [chacha-cursor-fallback.md](chacha-cursor-fallback.md) 참조.
+> `.cursor/rules/chacha.mdc`가 커밋돼 있어 Cursor를 열어도 Chacha 작업방식은 즉시 적용된다.
 
 1. VS Code 확장 설치: **Continue** (+ 저장소 추천: Python, Ruff, ESLint, SQLTools — `.vscode/extensions.json`)
 2. `.continue/config.yaml.example`을 Continue 설정으로 복사 (Continue 사이드바 → 설정 → YAML 열기)
@@ -165,6 +169,10 @@ Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
 | **문서 생성 5종** (docx/xlsx/pptx/**pdf**/design) | `python -m venv .venv; .venv\Scripts\pip install -r requirements-office.txt` → `npm run office:smoke` (5종 그린 확인) → 트레이너/CLI에서 "엑셀 만들어줘", "이력서 PDF 만들어줘" |
 | **리서치 모드** | `npm run chacha:research -- "질문"` 또는 `POST /api/ai/research` — 출처 표기([L1][W1]) 한국어 리포트, 화이트리스트 fetch(destatis·wiesbaden·govdata 등) |
 | **오피스 모델 재교육** | 기존 `chacha-office`(맥 GGUF)를 복사해 쓰거나, chacha-finetune.md의 오피스 트랙으로 Colab 재학습(`chacha-office-2`) → `eval_model.js`로 전/후 비교 |
+| **RAG 코퍼스** | 원문은 커밋됨(공식 PDF 3종 추출+시드 문서). **pull 후 1회: `npm run chacha:corpus:index`** (인덱스는 파생 파일이라 미커밋 — 수 초). 확장: `npm run chacha:corpus -- add <공식문서 URL>` (화이트리스트만) — 시드 문서(corpus/seed-*.md)는 공식 원문으로 교체 권장. 검색 테스트: `npm run chacha:corpus -- search "질의"` |
+| **Actor-Critic 코드 검증** | `npm run chacha:critic -- <파일>` — 실제 검사(문법·린터)→Nemotron 비평→수정→재검사. 원본은 `--write` 없이 절대 안 건드림 |
+| **아키텍트 모드** | 파이프라인 설계·최적화 질문에 `mode:"architect"` — Big-O·인덱스 근거 설명 강제 |
+| **Groq 폴백 (선택)** | console.groq.com 무료 키 → `.env`에 `GROQ_API_KEY=`+`AI_FALLBACK_PROVIDER=groq` — NIM 한도/장애 시 자동 우회 |
 | 교차 심판(예정) | `.env`에 `AI_JUDGE_MODEL` 추가 후 평가 재실행 — 자기채점 ⚠ 제거 (다음 세션) |
 
 **폰트 메모:** PDF·PPT 생성은 맑은 고딕(`C:\Windows\Fonts\malgun.ttf`)을 임베드하도록 구현된다 —

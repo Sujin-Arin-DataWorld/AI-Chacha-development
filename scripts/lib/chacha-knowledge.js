@@ -174,6 +174,23 @@ function retrieveContext(root, input, options = {}) {
     });
   }
 
+  // 코퍼스(공식문서) 청크 + 성공패턴(exemplar) — knowledge/corpus_index.json이 있을 때만.
+  // 쿼터: corpus 최대 2, exemplar 최대 1 — 큐레이션된 힌트를 밀어내지 않도록.
+  try {
+    const { searchIndex } = require('./chacha-corpus-index');
+    const corpusHits = searchIndex(root, searchText, { limit: 3, kinds: ['corpus'] });
+    for (const hit of corpusHits.slice(0, 2)) items.push({ ...hit, text: compact(hit.text) });
+    // 정답 유출 가드: 학습자가 지금 풀고 있는 문제의 exemplar(검증된 풀이 포함)는 주입 금지.
+    const currentProblemId = input && input.problem && input.problem.problemId ? String(input.problem.problemId) : null;
+    const exemplarHits = searchIndex(root, searchText, { limit: 3, kinds: ['exemplar'] })
+      .filter((hit) => !currentProblemId || !hit.source.includes(`:${currentProblemId} `));
+    for (const hit of exemplarHits.slice(0, 1)) {
+      items.push({ ...hit, text: compact(`[유사 문제의 검증된 풀이 — 학습자의 현재 문제 정답이 아님] ${hit.text}`) });
+    }
+  } catch {
+    /* 인덱스 없음/손상 — 기존 지식 검색만으로 동작 */
+  }
+
   return items.sort((a, b) => b.score - a.score).slice(0, limit);
 }
 

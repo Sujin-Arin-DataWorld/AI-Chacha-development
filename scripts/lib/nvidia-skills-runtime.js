@@ -159,6 +159,13 @@ const SKILL_RULES = {
     required: [{ type: 'writable-dir', path: 'out/office', label: 'out/office writable' }],
     fallback: 'No extra dependency needed; ensure the repo is writable.',
   },
+  'chacha-architect': {
+    useFor: 'Lead data-architect mode: pipeline design, SQL/index optimization with Big-O and EXPLAIN reasoning, memory-constrained code.',
+    mode: 'reference',
+    keywords: ['아키텍처', 'architecture', '설계', '파이프라인 설계', '최적화', 'big-o', 'explain', '인덱스 설계', '병목', 'datenarchitektur'],
+    required: [],
+    fallback: '깊은 설계 판단은 원격(Nemotron) 경로가 담당 — mode:architect로 호출.',
+  },
   'chacha-process': {
     useFor: 'Reference Claude-observed working processes: plan writing, debugging loop, coding order, verification checklist, mistake handling, research order.',
     mode: 'reference',
