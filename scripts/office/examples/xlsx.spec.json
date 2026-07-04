@@ -1,0 +1,19 @@
+{
+  "type": "xlsx",
+  "title": "1분기 매출 요약",
+  "sheets": [
+    {
+      "name": "매출",
+      "columns": [
+        { "name": "월" },
+        { "name": "매출", "format": "#,##0" },
+        { "name": "부가세", "format": "#,##0" }
+      ],
+      "rows": [["1월", 1200000, null], ["2월", 1350000, null], ["3월", 1580000, null]],
+      "formulas": [
+        { "cell": "C2", "formula": "=B2*0.1", "fill_down": true },
+        { "cell": "B6", "formula": "=SUM(B2:B4)", "label": "합계" }
+      ]
+    }
+  ]
+}

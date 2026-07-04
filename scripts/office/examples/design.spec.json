@@ -1,0 +1,32 @@
+{
+  "type": "design",
+  "title": "도시 데이터 리포트",
+  "theme": { "accent": "#0f766e" },
+  "blocks": [
+    { "kind": "hero", "title": "도시 데이터 리포트", "subtitle": "2026년 상반기 공공데이터 현황" },
+    {
+      "kind": "stats",
+      "items": [
+        { "label": "데이터셋", "value": "128개" },
+        { "label": "API 연동", "value": "42개" },
+        { "label": "월 사용자", "value": "3,400명" }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "분야별 데이터셋",
+      "data": [
+        { "label": "교통", "value": 38 },
+        { "label": "환경", "value": 29 },
+        { "label": "인구", "value": 21 }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "최근 공개",
+      "headers": ["이름", "분야", "공개일"],
+      "rows": [["자전거도로 현황", "교통", "2026-06-12"], ["대기질 측정", "환경", "2026-05-30"]]
+    },
+    { "kind": "text", "heading": "다음 단계", "body": "3분기에는 실시간 API 비중을 늘리고 시민 피드백 채널을 연다." }
+  ]
+}
