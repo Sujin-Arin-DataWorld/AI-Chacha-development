@@ -450,6 +450,34 @@ async function stageEvaluateModel(model, config, persona, fixtures, criteriaDefs
   const rows = [];
   const baseUrl = ollamaBaseUrl();
   log('evaluate', model.kind, 'start', `행동 fixture ${fixtures.length}개 평가 시작 (${model.label})`);
+  if (model.embed === 'ollama-create') {
+    // 워밍업: 8GB Mac에서 콜드 로드(스왑 압박 시 수 분)를 여기서 흡수한다.
+    // Node fetch(undici)는 헤더 타임아웃 ~300초라 로드가 그보다 길면 fetch failed로 끊기지만,
+    // Ollama는 백그라운드에서 로드를 계속하므로 재시도가 로드 완료를 잡아낸다.
+    const warmStarted = Date.now();
+    log('evaluate', model.kind, 'start', `${model.customName} 워밍업 (콜드 로드 흡수, 최대 3회 시도)`);
+    let warmed = false;
+    let warmError = '';
+    for (let attempt = 1; attempt <= 3 && !warmed; attempt += 1) {
+      try {
+        await callOllamaChat(baseUrl, [{ role: 'user', content: '준비되면 "ok"라고만 답해.' }], {
+          model: model.customName,
+          maxTokens: 5,
+          temperature: 0,
+          keepAlive: '10m',
+          numCtx: 2048,
+          timeoutMs: 290000,
+        });
+        warmed = true;
+      } catch (e) {
+        warmError = String((e && e.message) || e);
+        log('evaluate', model.kind, 'start', `워밍업 시도 ${attempt}/3 실패 (${warmError}) — 로드가 진행 중일 수 있어 재시도`);
+        await sleep(5000);
+      }
+    }
+    if (!warmed) throw new Error(`워밍업 3회 실패: ${warmError}`);
+    log('evaluate', model.kind, 'ok', `${model.customName} 워밍업 완료`, { durationMs: Date.now() - warmStarted });
+  }
   for (const fixture of fixtures) {
     const started = Date.now();
     let answer = '';
@@ -461,11 +489,11 @@ async function stageEvaluateModel(model, config, persona, fixtures, criteriaDefs
         // → 모델별 평가 동안 로드를 유지하고(10m), 루프가 끝나면 명시적으로 언로드한다.
         answer = await callOllamaChat(baseUrl, [{ role: 'user', content: fixtureUserMessage(fixture) }], {
           model: model.customName,
-          maxTokens: 500,
+          maxTokens: 250,
           temperature: 0.25,
           keepAlive: '10m',
           numCtx: 2048,
-          timeoutMs: 300000,
+          timeoutMs: 900000,
         });
       } else {
         // 서버(/api/ai/help)가 쓸 요청 시 주입 경로 그대로 검증.
