@@ -69,6 +69,27 @@ provider별 별칭도 지원한다. 자세한 운영법은 [docs/chacha-ops.md](
 서버가 AI 응답을 JSON으로 검증한 뒤 `problems/<lang>/<slug>.json`에 저장하고
 `problems/manifest.json`에 등록한다. 생성이 끝나면 새 세트로 바로 이동한다.
 
+## Chacha Office — 로컬 AI 문서 생성 (Word/Excel/PPT/디자인)
+
+로컬 Ollama 모델이 JSON 스펙을 쓰고, Python 빌더가 실제 파일을 만든다(API 키 불필요).
+한국어·독일어·영어 요청 모두 지원(자동 감지, `--lang ko|de|en`으로 강제 가능).
+
+```bash
+npm run chacha:office -- "3월 매출 요약 엑셀 만들어줘"        # → out/office/*.xlsx (수식 살아있음)
+npm run chacha:office -- "해커톤 피치덱 5장" --type pptx      # → out/office/*.pptx
+npm run chacha:office -- "Erstelle einen Wochenbericht"       # → out/office/*.docx (독일어)
+npm run chacha:office -- "팀 성과 인포그래픽" --type design    # → out/office/*.html
+npm run office:smoke                                          # AI 없이 빌더 4종 스모크
+```
+
+- 스킬 카드: `.agents/skills/{office-docx,office-xlsx,office-pptx,design-html}/`
+  (유출된 Claude Office 시스템 프롬프트를 로컬 도구용으로 각색 — `reference/anthropic-office-prompts/`)
+- 빌더/스펙 검증: `scripts/office/` (pydantic + python-docx/openpyxl/python-pptx)
+- 웹 UI 연결점: `POST /api/ai/office` body `{request, type?, lang?, model?}`
+- **파인튜닝 모델**: `ollama list`의 `chacha-office` — 이 레포의 스펙 형식으로 LoRA 학습된
+  전용 모델. `.env`에 `AI_OFFICE_MODEL=chacha-office`로 기본 지정.
+  학습/재학습 절차: [docs/office-lora-notes.md](docs/office-lora-notes.md)
+
 ## 전체 감사
 
 ```bash

@@ -63,12 +63,25 @@ AI_PERSONA_FILE=knowledge/coach_persona_fable.json
 - ✅ `chacha-qwen-fable` 생성 확인 (0.8초, SYSTEM 레이어만)
 - ❌ **사고: 로컬 평가 타임아웃** — 매 호출 `keep_alive: 0`으로 모델을 언로드해
   8GB Mac에서 콜드 로드를 반복 지불 → 120초 타임아웃 연발. 1차 실행 중단.
-- 🔧 **수정**: 모델별 평가 동안 로드 유지(`keep_alive: 10m`) → 루프 종료 후 명시 언로드,
-  `num_ctx` 4096→2048 (KV 캐시 메모리 절감), 로컬 타임아웃 120→300초, 로컬 maxTokens 700→500.
-- ▶ 재실행: `node scripts/chacha-learn-fable.js --skip-stage=distill` (증류본 재사용,
-  내장→평가→피드백→학습→대시보드 재수행)
-- ➡ 후속 계획(2026-07-04): 윈도우 이전 절차는 [chacha-windows-runbook.md](chacha-windows-runbook.md),
-  get_my_smarty 임포트·오피스 파이프라인·세션 로드맵은 [chacha-fable-import-plan.md](chacha-fable-import-plan.md).
+- 🔧 **수정 3건**: ① 모델별 평가 동안 로드 유지(`keep_alive: 10m`) → 루프 종료 후 명시 언로드,
+  `num_ctx` 4096→2048, ② Ollama 재시작 (스왑 5.5GB/6GB 고갈로 런너 먹통), ③ **스트리밍 전환** —
+  비스트리밍은 Node fetch(undici) 헤더 타임아웃 ~300초에 걸려 느린 머신에서 fetch failed 발생.
+  워밍업 단계(콜드 로드 흡수, 3회 재시도)도 추가.
+
+## 최종 결과 (2026-07-04 재실행, --skip-stage=distill --limit=5)
+
+- ✅ **파이프라인 전체 성공** (exit 0): 내장→평가→피드백(14건)→라우터학습→대시보드
+- 판정 평균: **Nemotron 4.47점** (자기 채점 주의) · **chacha-qwen-fable 4.13점** · **chacha-llama-fable 3.08점**
+  (llama 1건은 judge JSON 오류로 채점 제외 — 설계된 강등)
+- 라우터 학습 가중치: `{"nvidia": +2.35, "qwen": +2.1}` (llama는 평점 3.0으로 보정 0)
+- `.env` 반영 + 서버 재시작 완료. 검증:
+  - `/api/ai/status` → persona enabled·loaded, 커스텀 모델명 반영
+  - route-preview: pandas 질문 → `chacha-qwen-fable`, valueScore 43.1 = 기본 41 + **학습 보정 +2.1 적용 확인**
+  - 쉬운 설명 질문 → `chacha-llama-fable` 라우팅 확인
+- 대시보드: `out/chacha/learning-dashboard.html` (git 미포함 — `npm run chacha:learn:dashboard`로 재생성)
+- ➡ 후속 계획: 윈도우 이전 절차는 [chacha-windows-runbook.md](chacha-windows-runbook.md),
+  get_my_smarty 임포트·세션 로드맵은 [chacha-fable-import-plan.md](chacha-fable-import-plan.md),
+  진짜 파인튜닝(Colab QLoRA)은 [chacha-finetune.md](chacha-finetune.md).
 
 ## 알려진 한계
 

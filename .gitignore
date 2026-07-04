@@ -9,3 +9,5 @@ __pycache__/
 /out/
 eval/ai_answer_logs.jsonl
 session/
+logs/server.out
+.claude/settings.local.json

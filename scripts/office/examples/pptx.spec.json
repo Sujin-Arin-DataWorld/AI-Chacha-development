@@ -1,0 +1,26 @@
+{
+  "type": "pptx",
+  "title": "오픈데이터 해커톤 피치",
+  "slides": [
+    { "layout": "title", "title": "오픈데이터 해커톤 피치", "subtitle": "Wiesbaden 팀 · 2026" },
+    {
+      "layout": "bullets",
+      "title": "문제 정의",
+      "bullets": ["공공데이터 접근이 어렵다", "포맷이 제각각이다", "시민이 활용하기 힘들다"]
+    },
+    {
+      "layout": "two-col",
+      "title": "전과 후",
+      "left": ["수작업 다운로드", "엑셀 수동 정리"],
+      "right": ["자동 수집 파이프라인", "실시간 대시보드"]
+    },
+    {
+      "layout": "table",
+      "title": "로드맵",
+      "table": {
+        "headers": ["단계", "기간"],
+        "rows": [["프로토타입", "1주"], ["베타 공개", "4주"]]
+      }
+    }
+  ]
+}
