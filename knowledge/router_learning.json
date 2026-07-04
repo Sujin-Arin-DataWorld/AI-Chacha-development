@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-07-04T20:53:20.806Z",
+  "source": "logs/router_feedback.jsonl",
+  "minSamples": 3,
+  "sampleCount": 14,
+  "adjustments": {
+    "nvidia": 2.35,
+    "qwen": 2.1
+  },
+  "providerStats": [
+    {
+      "provider": "nvidia",
+      "samples": 5,
+      "avgRating": 4.4,
+      "helpful": 4,
+      "unhelpful": 1,
+      "helpfulRate": 0.8,
+      "adjustment": 2.35,
+      "enoughSamples": true
+    },
+    {
+      "provider": "qwen",
+      "samples": 5,
+      "avgRating": 4.2,
+      "helpful": 4,
+      "unhelpful": 1,
+      "helpfulRate": 0.8,
+      "adjustment": 2.1,
+      "enoughSamples": true
+    },
+    {
+      "provider": "llama",
+      "samples": 4,
+      "avgRating": 3,
+      "helpful": 2,
+      "unhelpful": 2,
+      "helpfulRate": 0.5,
+      "adjustment": 0,
+      "enoughSamples": true
+    }
+  ],
+  "note": "Generated from explicit router feedback. Apply at runtime only when AI_ROUTER_LEARNING=1."
+}
