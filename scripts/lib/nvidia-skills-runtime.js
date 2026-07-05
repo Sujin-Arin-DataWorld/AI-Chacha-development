@@ -158,6 +158,30 @@ const SKILL_RULES = {
     ],
     fallback: 'Existing skill-card.md files can be read, but rendering new cards needs jinja2.',
   },
+  'rag-perf': {
+    useFor: 'RAG server speed benchmarking planning (TTFT/latency/throughput via aiperf); accuracy scoring stays with rag-eval.',
+    mode: 'source-checkout',
+    keywords: ['rag 성능', 'rag perf', 'aiperf', 'ttft', '부하 테스트', 'latenz', '처리량 측정', '성능 벤치마크'],
+    required: [
+      { type: 'command', name: 'uv', label: 'uv' },
+      { type: 'path', path: 'scripts/rag-perf', label: 'NVIDIA RAG Blueprint rag-perf checkout' },
+    ],
+    fallback: '실행형 부하테스트는 RAG Blueprint checkout+서버가 있어야 한다. 여기서는 TTFT/지연/처리량 측정 설계 참고자료로만 사용.',
+  },
+  'nemotron-customize': {
+    useFor: 'Nemotron customization pipeline planning (curation→SFT/PEFT→eval→convert); reference for this repo LoRA workflow.',
+    mode: 'external-gpu',
+    keywords: ['nemotron customize', 'sft', 'peft', 'lora 파이프라인', '커스터마이징 파이프라인', 'dpo', '체크포인트 변환', 'modelopt'],
+    required: [{ type: 'command', name: 'nvidia-smi', label: 'NVIDIA GPU driver/runtime' }],
+    fallback: 'GPU 학습 실행은 이 환경에서 불가. 로컬 LoRA는 docs/office-lora-notes.md·docs/coach-lora-plan.md의 mlx 경로를 사용.',
+  },
+  'earth2studio-data-fetch': {
+    useFor: 'Weather/climate open-data fetch patterns (variable lexicon → ERA5/GFS → xarray) for heat/climate analysis problems.',
+    mode: 'external-cli',
+    keywords: ['기후 데이터', '날씨 데이터', 'era5', 'xarray', 'wetterdaten', 'klimadaten', '폭염 데이터', 'earth2studio'],
+    required: [{ type: 'python-import', name: 'earth2studio', label: 'Python earth2studio package in .venv' }],
+    fallback: '패키지 설치 전까지 개념 참고자료 전용. Wiesbaden 폭염 문제세트는 로컬 CSV/GENESIS 데이터 경로를 사용.',
+  },
 };
 
 function commandPath(name) {

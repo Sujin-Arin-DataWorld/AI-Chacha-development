@@ -28,5 +28,25 @@
     "expected_de_prefix": "DE:",
     "max_words": 200,
     "min_score": 8
+  },
+  {
+    "id": "eval_smarty_001",
+    "question": "smarty 분석 방법론이 뭐야?",
+    "expected_concept": "analysis methodology",
+    "must_include": ["docs/smarty-analysis-methodology.md", "검증"],
+    "must_not_include": ["SELECT", "정답은"],
+    "expected_de_prefix": "DE:",
+    "max_words": 200,
+    "min_score": 8
+  },
+  {
+    "id": "eval_nvidia_skill_001",
+    "question": "nvidia 스킬 학습은 어떻게 해?",
+    "expected_concept": "skill teaching",
+    "must_include": ["docs/nvidia-skill-teaching.md", "local_hints"],
+    "must_not_include": ["SELECT", "정답은"],
+    "expected_de_prefix": "DE:",
+    "max_words": 200,
+    "min_score": 8
   }
 ]

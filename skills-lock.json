@@ -90,6 +90,24 @@
       "sourceType": "github",
       "skillPath": "skills/skill-card-generator/SKILL.md",
       "computedHash": "c877be756e2fb1a1d488ded7f437942416f4a77f78962e1d89a155b6d310a87f"
+    },
+    "rag-perf": {
+      "source": "Sujin-Arin-DataWorld/NvidiaSkill",
+      "sourceType": "github",
+      "skillPath": "skills/rag-perf/SKILL.md",
+      "computedHash": "81f1d3a07186d9bfe3be54ae90fdb0addfef7c23b8845affd981c9e04a57fe54"
+    },
+    "nemotron-customize": {
+      "source": "Sujin-Arin-DataWorld/NvidiaSkill",
+      "sourceType": "github",
+      "skillPath": "skills/nemotron-customize/SKILL.md",
+      "computedHash": "985a97bb839e8f031a7a7c1bba67c54372fdef80ded896ba45a0b43ce83c5672"
+    },
+    "earth2studio-data-fetch": {
+      "source": "Sujin-Arin-DataWorld/NvidiaSkill",
+      "sourceType": "github",
+      "skillPath": "skills/earth2studio-data-fetch/SKILL.md",
+      "computedHash": "035abf88c10de48888423f7ab6a0efeeeaaa9f06b44d73d5ddbb8e4efd47ca7b"
     }
   }
 }
