@@ -83,6 +83,7 @@ function main() {
   const distillStore = readJson('session/fable-learning/distill-sections.json');
 
   const personaTargets = ['coach', 'coding', 'office', 'design', 'research'];
+  const personaDone = personaTargets.filter((t) => exists(`knowledge/${t}_persona_fable.json`)).length;
   const personaLine = personaTargets
     .map((t) => `${t} ${exists(`knowledge/${t}_persona_fable.json`) ? '✅' : '❌'}`)
     .join(' · ');
@@ -126,7 +127,7 @@ ${recent}
 |---|---|---|
 | Nemotron 550B (원격 NIM, 40RPM) | teacher·복잡 작업 | 요청 시 페르소나 주입 (server.js) — 키는 .env (저장소 밖) |
 | chacha-qwen-fable / llama-fable (3B) | 라운드1 완료판 | coach 페르소나 내장 (라운드1: 4.13 / 3.08점) |
-| chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 증류 대기 |
+| chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 페르소나 ${personaDone}/${personaTargets.length} (아래 줄 실측) |
 | chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF ${ggufs.length ? ggufs.join(', ') : '없음 — Colab 미실행 (finetune.md 실행기록 비어있음)'} |
 
 - 페르소나 파일 (라운드2 산출물): ${personaLine}

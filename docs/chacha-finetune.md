@@ -42,7 +42,9 @@ Colab에서도 그대로 돈다 — 윈도우 사용자의 실행 경로가 생�
    ```
 2. **Colab**: `finetune/chacha_qlora_colab.ipynb`를 [colab.research.google.com](https://colab.research.google.com)에 업로드
    → 런타임 **T4 GPU** → 설정 셀에서 `TRACK` 선택 (모델·출력명은 트랙이 정해줌) → 셀 순서대로 실행.
-   - behavior: `qwen3.5-9b` → `chacha-qwen35-fable-ft`, `MODEL_CHOICE="llama3.1-8b"`로 바꿔 2회차 → `chacha-llama8-fable-ft`
+   - behavior: `qwen3-8b` → `chacha-qwen35-fable-ft`(이름은 호환용 별칭 — 2026-07-05 HF 확인 결과
+     Qwen3.5-9B는 존재하지 않아 검증된 Qwen3-8B로 교체, 둘 다 ChatML이라 Modelfile 그대로 동작),
+     `MODEL_CHOICE="llama3.1-8b"`로 바꿔 2회차 → `chacha-llama8-fable-ft`
    - office/coach/problemset: `qwen2.5-coder-3b` (트랙 기본값)
    - **데이터 소스 3모드**: `upload`(기본, 파일 직접 업로드) / `github`(토큰으로 클론해 Colab 안에서
      데이터 재생성 — office/coach/problemset만; behavior 빌더는 node+NVIDIA 키라 불가, 정직 고지) /
@@ -78,9 +80,9 @@ Colab에서도 그대로 돈다 — 윈도우 사용자의 실행 경로가 생�
 
 ## 알려진 함정
 
-- **qwen3.5 GGUF 변환**: Qwen3.5는 멀티모달 계열이라 unsloth 로드/llama.cpp 변환이 막힐 수 있다.
-  노트북이 후보 ID를 순서대로 시도하고, 막히면 `qwen3-8b`(텍스트 전용, 변환 검증됨) 폴백을 안내한다 —
-  이 경우 산출물 이름은 그대로 두되 실제 베이스가 무엇인지 아래 기록 표에 남길 것.
+- **Qwen3.5-9B는 HF에 없다 (2026-07-05 실측)**: `Qwen/…`·`unsloth/…` 모두 404 — 노트북 기본 베이스를
+  `qwen3-8b`(텍스트 전용, 변환 검증됨)로 교체했다. VL(멀티모달) 계열은 llama.cpp 변환이 미지원일 수
+  있으니 text-only만 쓴다. 산출물 이름은 그대로 두되 실제 베이스가 무엇인지 아래 기록 표에 남길 것.
 - **Colab 무료 티어**: 세션 최대 수 시간·유휴 끊김. v2부터는 **끊김이 치명적이지 않다** —
   epoch마다 Drive에 체크포인트가 남고(`chacha_ft/<출력명>/checkpoints/`), 재실행하면 마지막
   체크포인트에서 이어서 학습한다. 학습 완료 직후 어댑터도 즉시 Drive에 저장되므로 GGUF 변환이
