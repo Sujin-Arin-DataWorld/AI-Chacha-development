@@ -76,4 +76,8 @@ ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파�
   배선: `/problems/*.json` 읽기전용 서빙 · `/ollama/api/{version,chat}` 정확일치 프록시(미설치 모델
   자동대체 + think:false + `<think>` 스트립) · 디렉터리 index/301. 번들 problems/ 36개는 리포 사본
   판정(해시) → 리포 problems/ 무변경 = problemset LoRA 연쇄 없음 — traces.md 세션 L
+- round3 정식화(세션 M, 사용자 지시): 세션별 트레이스를 **무조건** 기록하도록 CLAUDE.md 규율3 강화
+  (필수 4필드 — 모델 / 해결·검증·코딩 과정 / **교육(→chacha)** 한 줄 / 교훈). `교육(→chacha)`이
+  round3 재증류의 직접 입력. round3 진입점 = `chacha:learn:round3:distill`→`:finish`(round2 미러,
+  process-* 소스·특히 traces.md 흡수). 상세: docs/chacha-self-learning.md "페르소나 재증류 라운드"
 <!-- MANUAL:END -->

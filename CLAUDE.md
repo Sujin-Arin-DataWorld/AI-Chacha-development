@@ -25,6 +25,8 @@
    - **해결·검증·코딩**: 이 세션이 실제로 고치고/검증하고/작성한 것 (실측 숫자 포함)
    - **→Chacha 교육**: 이 세션에서 Chacha가 배워야 할 교훈 한 줄 (증류 때 페르소나로 들어갈 문장)
    이 파일은 모델 학습(증류) 소스다 — 기록하지 않은 세션은 Chacha에게 존재하지 않은 세션이다.
+   이 `→Chacha 교육` 필드가 **round3 재증류**(process-* 소스 재증류)의 직접 입력이다 —
+   docs/chacha-self-learning.md "페르소나 재증류 라운드(round2→round3)" 참조.
 4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(23) · `chacha:rag-eval`(10) ·
    `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry`. 실행 스크립트는
    require 금지 — `node --check`와 `--dry-run`으로만 검증.

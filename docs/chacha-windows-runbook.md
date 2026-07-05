@@ -168,12 +168,14 @@ git fetch origin; git pull origin claude/ai-model-progress-check-gj8z49
 # 2) 증류만 먼저 완주 (섹션 × 실측 90~100초 — 라운드2 시점 47섹션 ≈ 75~90분,
 #    2026-07-05 라운드3 소스 7종 추가 후 ~60섹션 ≈ 95~115분; 단 캐시 덕에
 #    이미 성공한 섹션은 재과금 없이 스킵되므로 라운드3 순증분은 ~13섹션 ≈ +20분)
-npm run chacha:learn:round2:distill
+#    round3 = process-* 스킬(특히 traces.md의 세션별 `교육(→chacha)` 필드) 재증류 라운드.
+#    round2 스크립트와 기계적으로 동일하나 강화된 traces를 흡수한다 (self-learning.md 참조).
+npm run chacha:learn:round3:distill
 #    중간에 실패/중단됐으면 같은 명령을 그냥 재실행 — 성공한 섹션은 캐시로 재사용되고
 #    실패분만 재시도한다 (원격 호출도 그만큼 절약).
 
 # 3) 내장→평가→피드백→라우터학습→대시보드 (증류 재사용)
-npm run chacha:learn:round2:finish
+npm run chacha:learn:round3:finish
 ```
 
 - 나눠 도는 이유: 증류(원격 의존)가 끝까지 성공했는지 먼저 확정하고, 로컬이 오래 걸리는
