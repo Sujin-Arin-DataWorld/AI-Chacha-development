@@ -1,0 +1,56 @@
+{
+  "id": "py-geo",
+  "engine": "python",
+  "geo": true,
+  "title_de": "Geodaten pur",
+  "title_ko": "순수 파이썬 기하",
+  "beschreibung_de": "Bounding-Box, Point-in-Polygon, Shoelace, nächster POI — ohne Bibliotheken, nur Mathematik.",
+  "beschreibung_ko": "라이브러리 없이: BBox · 폴리곤 포함판정 · 면적 · 최근접 POI",
+  "theory_de": "Point-in-Polygon per Ray-Casting: Ein Strahl vom Punkt nach rechts; jede gekreuzte Kante kippt innen/außen. Shoelace (Gauß): Fläche = |Σ(x1·y2 − x2·y1)| / 2. Haversine liefert km-Distanzen aus lat/lon. Genau diese drei Bausteine tragen den #hack4GDI_DE-Werkzeugkasten.",
+  "theory_ko": "레이캐스팅으로 점-폴리곤 포함판정(교차 홀짝), Shoelace 공식으로 면적, 하버사인으로 km 거리. 이 세 가지가 지오 기초 도구입니다.",
+  "pois": [
+    { "name": "Rathaus", "lat": 50.0825, "lon": 8.24 },
+    { "name": "Fasanerie", "lat": 50.1046, "lon": 8.1958 },
+    { "name": "Schloss Biebrich", "lat": 50.0378, "lon": 8.2339 },
+    { "name": "Neroberg", "lat": 50.0983, "lon": 8.2266 }
+  ],
+  "setup": "import math\n\n# Rechteckiger Ortsbezirk (lon, lat)\nortsbezirk = [(8.20, 50.06), (8.28, 50.06), (8.28, 50.10), (8.20, 50.10)]\n\npois = {\n    \"Rathaus\": (8.2400, 50.0825),\n    \"Fasanerie\": (8.1958, 50.1046),\n    \"Schloss Biebrich\": (8.2339, 50.0378),\n    \"Neroberg\": (8.2266, 50.0983),\n}\n\nhbf = (8.2439, 50.0705)\n\ndef haversine(p, q):\n    lon1, lat1 = p\n    lon2, lat2 = q\n    a = (math.sin(math.radians(lat2 - lat1) / 2) ** 2\n         + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2))\n         * math.sin(math.radians(lon2 - lon1) / 2) ** 2)\n    return 2 * 6371.0 * math.asin(math.sqrt(a))",
+  "tasks": [
+    {
+      "id": "t1",
+      "q_de": "Bounding-Box des Ortsbezirks: Gib das Tupel (min_lon, min_lat, max_lon, max_lat) mit print() aus.",
+      "q_ko": "구역 폴리곤의 BBox: (min_lon, min_lat, max_lon, max_lat) 튜플을 print().",
+      "hint_de": "Listen-Comprehensions für lons/lats, dann min()/max().",
+      "hint_ko": "lon/lat 리스트를 뽑아 min/max를 쓰세요.",
+      "starter": "lons = [p[0] for p in ortsbezirk]\nlats = [p[1] for p in ortsbezirk]\n# print((...))\n",
+      "solution": "lons = [p[0] for p in ortsbezirk]\nlats = [p[1] for p in ortsbezirk]\nprint((min(lons), min(lats), max(lons), max(lats)))"
+    },
+    {
+      "id": "t2",
+      "q_de": "Ray-Casting: Schreibe drin(pt, poly) und gib die sortierte Liste der POI-Namen aus, die IM Ortsbezirk liegen.",
+      "q_ko": "레이캐스팅 함수 drin(pt, poly)를 만들고, 구역 안에 있는 POI 이름을 정렬 리스트로 출력.",
+      "hint_de": "Für jede Kante: (y1 > y) != (y2 > y) prüfen, Schnitt-x berechnen, bei x < xs inside umschalten.",
+      "hint_ko": "각 변에서 y 교차 여부 확인 후 교차점 x보다 왼쪽이면 inside 토글.",
+      "starter": "def drin(pt, poly):\n    x, y = pt\n    inside = False\n    # dein Ray-Casting\n    return inside\n\nprint(sorted(n for n, p in pois.items() if drin(p, ortsbezirk)))",
+      "solution": "def drin(pt, poly):\n    x, y = pt\n    n = len(poly)\n    inside = False\n    for i in range(n):\n        x1, y1 = poly[i]\n        x2, y2 = poly[(i + 1) % n]\n        if (y1 > y) != (y2 > y):\n            xs = x1 + (y - y1) / (y2 - y1) * (x2 - x1)\n            if x < xs:\n                inside = not inside\n    return inside\n\nprint(sorted(n for n, p in pois.items() if drin(p, ortsbezirk)))"
+    },
+    {
+      "id": "t3",
+      "q_de": "Shoelace-Formel: Berechne die Fläche des Ortsbezirks in Grad² und gib round(flaeche, 4) aus. (Übungswert — echte Flächen rechnet man in EPSG:25832.)",
+      "q_ko": "Shoelace 공식으로 폴리곤 면적(도² 단위 연습값)을 round(...,4)로 출력. 실제 면적은 EPSG:25832에서 계산.",
+      "hint_de": "s += x1*y2 − x2*y1 über alle Kanten, dann abs(s)/2.",
+      "hint_ko": "모든 변에 대해 x1*y2 − x2*y1 합산 후 abs/2.",
+      "starter": "s = 0.0\nn = len(ortsbezirk)\n# dein Code: Kanten-Summe\nprint(round(abs(s) / 2, 4))",
+      "solution": "s = 0.0\nn = len(ortsbezirk)\nfor i in range(n):\n    x1, y1 = ortsbezirk[i]\n    x2, y2 = ortsbezirk[(i + 1) % n]\n    s += x1 * y2 - x2 * y1\nprint(round(abs(s) / 2, 4))"
+    },
+    {
+      "id": "t4",
+      "q_de": "Erreichbarkeit: Welcher POI ist dem Hauptbahnhof (hbf) am nächsten? Gib \"name km\" aus (km mit round auf 2), z. B. über min() mit key.",
+      "q_ko": "접근성: hbf에서 가장 가까운 POI를 찾아 \"이름 거리\"로 출력 (round 2). min(key=...) 활용.",
+      "hint_de": "min(pois, key=lambda n: haversine(hbf, pois[n])) — dann print(name, round(km, 2)).",
+      "hint_ko": "min의 key에 haversine을 넣고 print(name, round(km,2)).",
+      "starter": "# nutze haversine(hbf, pois[name])\n",
+      "solution": "name = min(pois, key=lambda n: haversine(hbf, pois[n]))\nprint(name, round(haversine(hbf, pois[name]), 2))"
+    }
+  ]
+}

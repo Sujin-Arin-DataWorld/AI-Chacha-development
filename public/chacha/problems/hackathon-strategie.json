@@ -1,0 +1,102 @@
+{
+  "id": "hackathon-strategie",
+  "engine": "quiz",
+  "title_de": "Hackathon Meisterklasse",
+  "title_ko": "해커톤 우승 전략",
+  "beschreibung_de": "Pitch-Timebox, Offline-Fallback, Code-Freeze, Jury-Psychologie — das Playbook fürs Gewinnen.",
+  "beschreibung_ko": "피치 타임박스 · 오프라인 폴백 · 코드 프리즈 · 심사위원 심리",
+  "theory_de": "Die 300s-Pitch-Struktur: Problem 45s → Daten 40s → Demo 90s → Vorschlag 60s → Ehrlichkeit 40s. Die Demo ist der größte Block — sie muss OHNE WLAN funktionieren (lokale Daten, statisches Dashboard, geprobt mit Flugmodus). Code-Freeze 30 Minuten vor der Demo. Jurys belohnen funktionierende Demos mit echten offenen Daten und ehrliche Grenzen — nicht Buzzwords.",
+  "theory_ko": "300초 피치 구조: 문제 45→데이터 40→데모 90→제안 60→정직 40초. 데모가 최대 블록이며 와이파이 없이 돌아가야 합니다(로컬 데이터·정적 대시보드·비행기모드 리허설). 데모 30분 전 코드 프리즈. 심사위원은 진짜 오픈데이터로 작동하는 데모와 정직한 한계 인정에 점수를 줍니다.",
+  "tasks": [
+    {
+      "id": "t1",
+      "q_de": "Der 5-Minuten-Pitch (300s Timebox): Welche Struktur gewinnt?",
+      "q_ko": "5분(300초) 피치: 이기는 구조는?",
+      "hint_de": "Die Demo ist der größte Block, Ehrlichkeit kommt zum Schluss.",
+      "hint_ko": "데모가 최대 블록, 마지막은 정직 슬라이드.",
+      "options": [
+        { "de": "Demo 3 Min zuerst, danach Technik-Architektur im Detail", "ko": "데모 3분 먼저, 그 후 기술 아키텍처 상세" },
+        { "de": "Problem 45s → Daten 40s → Demo 90s → Vorschlag 60s → Ehrlichkeit 40s", "ko": "문제 45초 → 데이터 40초 → 데모 90초 → 제안 60초 → 정직 40초" },
+        { "de": "Team-Vorstellung 60s, dann komplette Feature-Liste", "ko": "팀 소개 60초 후 전체 기능 나열" }
+      ],
+      "correct": 1,
+      "explain_de": "Erst das Problem verankern, die Demo als Herzstück (90s), und die Ehrlichkeits-Folie am Ende schafft Vertrauen bei der Jury.",
+      "explain_ko": "문제를 먼저 각인시키고 데모(90초)를 핵심으로, 마지막 '정직' 슬라이드가 심사위원 신뢰를 만듭니다."
+    },
+    {
+      "id": "t2",
+      "q_de": "Das WLAN fällt während der Demo aus. Was rettet dich?",
+      "q_ko": "데모 중 와이파이가 끊겼다. 무엇이 당신을 구하나?",
+      "hint_de": "Vorbereitung schlägt Improvisation — zweistufiger Fallback.",
+      "hint_ko": "준비가 임기응변을 이깁니다 — 2단 폴백.",
+      "options": [
+        { "de": "Schnell einen Handy-Hotspot suchen und improvisieren", "ko": "급히 핫스팟 찾아 임기응변" },
+        { "de": "Offline-Fallback: lokale Daten + selbstständiges HTML-Dashboard, vorher mit WLAN AUS geprobt", "ko": "오프라인 폴백: 로컬 데이터 + 자체완결 HTML 대시보드, 와이파이 끄고 리허설 완료" },
+        { "de": "Screenshots zeigen und sich bei der Jury entschuldigen", "ko": "스크린샷 보여주며 사과" }
+      ],
+      "correct": 1,
+      "explain_de": "Der Hackathon-Kit-Standard: CDN-freies, selbstständiges Dashboard + lokale Datenkopie. Und: Die Probe mit ausgeschaltetem WLAN ist Pflicht, kein Nice-to-have.",
+      "explain_ko": "CDN 없는 자체완결 대시보드 + 로컬 데이터 사본이 표준. 와이파이 끈 리허설은 필수입니다."
+    },
+    {
+      "id": "t3",
+      "q_de": "Wann ist Code-Freeze?",
+      "q_ko": "코드 프리즈는 언제?",
+      "hint_de": "Genug Puffer für Demo-Durchlauf und Hardware-Check.",
+      "hint_ko": "데모 리허설과 하드웨어 점검 버퍼가 필요합니다.",
+      "options": [
+        { "de": "5 Minuten vor der Demo — maximale Feature-Zeit", "ko": "데모 5분 전 — 기능 개발 시간 최대화" },
+        { "de": "30 Minuten vor der Demo — danach nur noch proben", "ko": "데모 30분 전 — 이후엔 리허설만" },
+        { "de": "Gar nicht — bis zur letzten Sekunde fixen", "ko": "프리즈 없음 — 마지막 초까지 수정" }
+      ],
+      "correct": 1,
+      "explain_de": "30 Minuten Puffer = ein voller Demo-Durchlauf + HDMI/Backup-Check. Der Last-Minute-Fix, der die Demo zerstört, ist das klassischste Hackathon-Scheitern.",
+      "explain_ko": "30분 버퍼면 풀 리허설 + HDMI/백업 점검 가능. 마지막 수정이 데모를 망치는 게 가장 흔한 실패입니다."
+    },
+    {
+      "id": "t4",
+      "q_de": "Was überzeugt eine Civic-Tech-Jury am meisten?",
+      "q_ko": "시빅테크 심사위원을 가장 설득하는 것은?",
+      "hint_de": "Arbeitende Software > Versprechen.",
+      "hint_ko": "작동하는 소프트웨어 > 약속.",
+      "options": [
+        { "de": "Perfekte Folien mit vielen angekündigten Features", "ko": "예정 기능이 가득한 완벽한 슬라이드" },
+        { "de": "Funktionierende Demo mit echten offenen Daten + ehrlich benannte Grenzen", "ko": "진짜 오픈데이터로 작동하는 데모 + 정직한 한계 인정" },
+        { "de": "Maximale KI-Buzzword-Dichte im Pitch", "ko": "피치에 AI 유행어 최대 투입" }
+      ],
+      "correct": 1,
+      "explain_de": "Echte Portal-Daten (z. B. opendata.cloud.wiesbaden.de) live verarbeitet zu sehen ist der stärkste Beweis. 'Keine Kausalaussage' zu sagen, wo es stimmt, erhöht die Glaubwürdigkeit.",
+      "explain_ko": "실제 포털 데이터를 라이브로 처리하는 모습이 최강의 증거. 한계를 정직하게 말하면 신뢰도가 올라갑니다."
+    },
+    {
+      "id": "t5",
+      "q_de": "Team-Git im 24h-Hackathon: Welcher Workflow?",
+      "q_ko": "24시간 해커톤 팀 Git: 어떤 워크플로우?",
+      "hint_de": "Kleine Einheiten, Review, saubere Historie.",
+      "hint_ko": "작은 단위, 리뷰, 깨끗한 히스토리.",
+      "options": [
+        { "de": "Alle committen direkt auf main — schnell ist schnell", "ko": "모두 main에 직접 커밋 — 빠른 게 최고" },
+        { "de": "Feature-Branches, kleine PRs mit Review, rebase vor dem Merge", "ko": "피처 브랜치, 리뷰 있는 작은 PR, 머지 전 rebase" },
+        { "de": "Code per USB-Stick austauschen und manuell mergen", "ko": "USB로 코드 교환 후 수동 병합" }
+      ],
+      "correct": 1,
+      "explain_de": "Feature-Branches + kleine PRs verhindern den 3-Uhr-nachts-Merge-Konflikt, der Teams eine Stunde kostet. Rebase hält die Historie lesbar.",
+      "explain_ko": "피처 브랜치 + 작은 PR이 새벽 3시 머지 지옥을 예방합니다. rebase로 히스토리를 깔끔하게."
+    },
+    {
+      "id": "t6",
+      "q_de": "Womit beginnt eine gewinnende Datenstory?",
+      "q_ko": "이기는 데이터 스토리는 무엇으로 시작하나?",
+      "hint_de": "Die Jury sind Menschen, keine Compiler.",
+      "hint_ko": "심사위원은 컴파일러가 아니라 사람입니다.",
+      "options": [
+        { "de": "Mit dem Tech-Stack: 'Wir nutzen Python, PGlite und WASM'", "ko": "기술 스택 소개부터: 'Python, PGlite, WASM 사용'" },
+        { "de": "Mit dem Problem der Bürger:innen — erst dann Daten und Lösung", "ko": "시민의 문제부터 — 그다음 데이터와 해법" },
+        { "de": "Mit der Geschichte, wie sich das Team kennengelernt hat", "ko": "팀 결성 스토리부터" }
+      ],
+      "correct": 1,
+      "explain_de": "'In Wiesbaden warten Senior:innen im Hitzesommer 40 Minuten auf den Bus' schlägt jede Architektur-Folie. Das Problem gibt allem danach Bedeutung — genau die 45s am Anfang der Timebox.",
+      "explain_ko": "'비스바덴 폭염에 어르신이 버스를 40분 기다린다'가 어떤 아키텍처 슬라이드보다 강력합니다. 문제가 모든 것에 의미를 부여합니다."
+    }
+  ]
+}

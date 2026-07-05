@@ -1,0 +1,49 @@
+{
+  "id": "viz-prep",
+  "engine": "python",
+  "title_de": "Viz-Datenaufbereitung",
+  "title_ko": "시각화 데이터 준비",
+  "beschreibung_de": "Top-N, Anteile, Binning, gleitende Mittel — die Daten hinter jedem guten Chart.",
+  "beschreibung_ko": "Top-N · 비율 · 비닝 · 이동평균 — 좋은 차트의 데이터 준비",
+  "theory_de": "Ein Chart ist nur so gut wie seine Datenform: Balken brauchen sortierte Top-N-Listen, Kreis/Anteil-Charts Prozentwerte (Summe ≈ 100), Histogramme Bin-Zählungen, Trendlinien geglättete Reihen (gleitender Durchschnitt). Diese Transformationen passieren VOR der Viz-Bibliothek.",
+  "theory_ko": "차트 품질은 데이터 형태가 결정합니다: 막대=정렬된 Top-N, 비율차트=합계 100의 %, 히스토그램=빈 카운트, 추세선=이동평균. 이 변환은 시각화 라이브러리 이전 단계입니다.",
+  "setup": "besucher = {\"Museum\": 48200, \"Kurpark\": 90500, \"Neroberg\": 61200, \"Thermalbad\": 38800, \"Schloss\": 52400}\nmonatswerte = [(\"Jan\", 210), (\"Feb\", 180), (\"Mär\", 260), (\"Apr\", 300), (\"Mai\", 280), (\"Jun\", 330)]",
+  "tasks": [
+    {
+      "id": "t1",
+      "q_de": "Balkendiagramm-Daten: Die Top-3 Orte nach Besuchern als Liste von (name, wert)-Tupeln, absteigend. print() sie.",
+      "q_ko": "막대차트용 Top-3: 방문자 내림차순 (이름, 값) 튜플 리스트를 출력.",
+      "hint_de": "sorted(besucher.items(), key=lambda kv: kv[1], reverse=True)[:3]",
+      "hint_ko": "items()를 값 기준 내림차순 정렬 후 슬라이스 [:3].",
+      "starter": "top3 = []\n# dein Code\nprint(top3)",
+      "solution": "top3 = sorted(besucher.items(), key=lambda kv: kv[1], reverse=True)[:3]\nprint(top3)"
+    },
+    {
+      "id": "t2",
+      "q_de": "Anteils-Chart: Dict mit Prozentanteil je Ort (round auf 1), Original-Reihenfolge. print() es.",
+      "q_ko": "비율 차트: 각 장소의 % 비중 dict (소수 1자리, 원래 순서 유지) 출력.",
+      "hint_de": "gesamt = sum(values), dann {k: round(v/gesamt*100, 1) …}.",
+      "hint_ko": "합계를 구한 뒤 dict 컴프리헨션으로 %.",
+      "starter": "gesamt = sum(besucher.values())\n# print({...})\n",
+      "solution": "gesamt = sum(besucher.values())\nprint({k: round(v / gesamt * 100, 1) for k, v in besucher.items()})"
+    },
+    {
+      "id": "t3",
+      "q_de": "Histogramm-Binning: Zähle Besucherwerte in Bins [<50000, 50000–69999, ≥70000] und gib die Liste [n1, n2, n3] aus.",
+      "q_ko": "히스토그램 비닝: [<5만, 5만~7만 미만, 7만 이상] 구간별 개수 리스트 출력.",
+      "hint_de": "if v < 50000 … elif v < 70000 … else — drei Zähler.",
+      "hint_ko": "if/elif/else로 세 카운터를 올리세요.",
+      "starter": "bins = [0, 0, 0]\nfor v in besucher.values():\n    pass  # dein Code\nprint(bins)",
+      "solution": "bins = [0, 0, 0]\nfor v in besucher.values():\n    if v < 50000:\n        bins[0] += 1\n    elif v < 70000:\n        bins[1] += 1\n    else:\n        bins[2] += 1\nprint(bins)"
+    },
+    {
+      "id": "t4",
+      "q_de": "Trendlinie: Gleitender 3-Monats-Durchschnitt über monatswerte als Liste von (monat, schnitt)-Tupeln (round 1), Fenster endet im jeweiligen Monat. print().",
+      "q_ko": "추세선: 3개월 이동평균 (월, 평균) 튜플 리스트 (round 1, 해당 월에서 창이 끝남) 출력.",
+      "hint_de": "Ab Index 2: Mittel aus i-2, i-1, i — Label ist monatswerte[i][0].",
+      "hint_ko": "인덱스 2부터 (i-2, i-1, i) 평균, 라벨은 해당 월.",
+      "starter": "glatt = []\nfor i in range(2, len(monatswerte)):\n    pass  # dein Code\nprint(glatt)",
+      "solution": "glatt = []\nfor i in range(2, len(monatswerte)):\n    fenster = [monatswerte[j][1] for j in (i - 2, i - 1, i)]\n    glatt.append((monatswerte[i][0], round(sum(fenster) / 3, 1)))\nprint(glatt)"
+    }
+  ]
+}

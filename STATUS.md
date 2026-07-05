@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T15:04:02.892Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `279be24 Merge pull request #3 from Sujin-Arin-DataWorld/claude/nvidia-skill-merge-pr-update-rbecof`
-- 동기화: `## claude/ai-model-progress-check-gj8z49...origin/main`
+- 생성: 2026-07-05T15:55:46.744Z · 브랜치 `main` · HEAD `e3d490c Merge pull request #4 from Sujin-Arin-DataWorld/claude/ai-model-progress-check-gj8z49`
+- 동기화: `## main...origin/main`
 
 ## 최근 커밋
 
 ```
+e3d490c Merge pull request #4 from Sujin-Arin-DataWorld/claude/ai-model-progress-check-gj8z49
+124c4ed feat(data): dbs 서브커맨드 — AI_DATA_DB 설정 전 DB 이름 확인 + 실측 이름 문서화
+7a8e4bc docs(env): .env 전환 안내를 라운드2 실측 기준 단계식으로 현행화
 279be24 Merge pull request #3 from Sujin-Arin-DataWorld/claude/nvidia-skill-merge-pr-update-rbecof
 ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파인튜닝 1회차 재료)
 12c82e2 Merge pull request #2: Nemotron 복귀 + QLoRA 4트랙 극대화 + 자가 개선 루프 + 실데이터 조회 모드
-fa24659 fix(eval): --fresh-eval이 라우터 피드백 오염까지 정리 — 캐시 무시만으로는 가중치 왜곡이 남는다
-a271a3c fix(finetune): 정정 — Qwen/Qwen3.5-9B는 HF에 실존 (404는 -Instruct·unsloth 4bit 변형뿐)
-ddfdd90 docs(status): 세션 K 트레이스 + STATUS 갱신 — 라운드2 푸시 완료 반영
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -28,8 +28,8 @@ ddfdd90 docs(status): 세션 K 트레이스 + STATUS 갱신 — 라운드2 푸�
 | chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF 없음 — Colab 미실행 (finetune.md 실행기록 비어있음) |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
-- 학습 파이프라인 마지막 런: fable-2026-07-05T13-18-39-697Z — 마지막 이벤트 2026-07-05T14:17:14.029Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
+- 학습 파이프라인 마지막 런: fable-2026-07-05T14-51-24-283Z — 마지막 이벤트 2026-07-05T15:10:21.043Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
+- 증류 캐시: 47개 섹션 저장됨 (재실행 시 재사용)
 
 ## 자산 수치 (실측)
 
@@ -40,7 +40,7 @@ ddfdd90 docs(status): 세션 K 트레이스 + STATUS 갱신 — 라운드2 푸�
 | 로컬 힌트 | 13개 · exemplar 268건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
-| 파이프라인 로그 | 213행 (logs/learning_pipeline.jsonl) |
+| 파이프라인 로그 | 241행 (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)
 
@@ -54,10 +54,10 @@ ddfdd90 docs(status): 세션 K 트레이스 + STATUS 갱신 — 라운드2 푸�
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
-1. **노트북: qwen35 재평가** — pull 후 `node scripts/chacha-learn-fable.js --models=qwen35 --skip-stage=prepare,skills,distill --fresh-eval` (1.57은 thinking 출력 결함으로 진단·수정됨 — 런북 5절). `.env` 전환: llama8은 지금, qwen35은 재평가 후
-2. Colab QLoRA 파인튜닝 (별도 세션, docs/chacha-finetune.md — 노트북 v2, 4트랙. 2026-07-05 수정: behavior 기본 베이스 `qwen3-8b`(Qwen3.5-9B는 실존하나 멀티모달·미검증 — '알려진 함정')·학습 셀 SFTConfig API)
-3. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>`
-4. PR #2 머지 판단 (사용자)
+1. Colab QLoRA 파인튜닝 (별도 세션, docs/chacha-finetune.md — 노트북 v2, 4트랙. 2026-07-05 수정: behavior 기본 베이스 `qwen3-8b`(Qwen3.5-9B는 실존하나 멀티모달·미검증 — '알려진 함정')·학습 셀 SFTConfig API)
+2. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>`
+3. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
+4. (완료 2026-07-05) ~~qwen35 재평가~~ — 통과 보고(4.93, QLoRA 트랙 세션). `.env` 전환 적용·실측: `AI_OLLAMA_MODEL=chacha-qwen35-fable`, `AI_ROUTER_LEARNING=1`, persona `loaded:true`(fable5-coach-persona) — 등호중복·인라인주석 2버그 수정 후
 
 ### 상시 루틴
 - 주간: `npm run chacha:self-update` (오프라인 — exemplar·인덱스·피드백 통계·트리거 판정)
@@ -72,4 +72,8 @@ ddfdd90 docs(status): 세션 K 트레이스 + STATUS 갱신 — 라운드2 푸�
   **실존**(404였던 건 -Instruct·unsloth bnb-4bit 변형뿐), 단 전 계열 멀티모달 + unsloth 4bit 부재로
   텍스트 QLoRA→GGUF 체인 미검증. 산출물 이름은 호환용 별칭 유지. Ollama qwen3.5:9b는 실존 —
   traces.md 세션 K(+정정)
+- 신규 프런트(Claude Design 핸드오프)는 **재작성 없이** `public/chacha/` 정적 서빙 + 이음새 3개로
+  배선: `/problems/*.json` 읽기전용 서빙 · `/ollama/api/{version,chat}` 정확일치 프록시(미설치 모델
+  자동대체 + think:false + `<think>` 스트립) · 디렉터리 index/301. 번들 problems/ 36개는 리포 사본
+  판정(해시) → 리포 problems/ 무변경 = problemset LoRA 연쇄 없음 — traces.md 세션 L
 <!-- MANUAL:END -->

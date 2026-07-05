@@ -1,0 +1,14 @@
+{
+  "_hinweis": "Repo-Variante: die große Aufgabenbibliothek liegt eine Ebene höher (../problems, von server.js read-only serviert). Ollama läuft über den server.js-Proxy /ollama (kein OLLAMA_ORIGINS nötig); Modell-Fallback macht der Proxy.",
+  "ziel": { "datum": "2026-12-01", "label_de": "Bewerbung Amt 12", "label_ko": "지원서 제출" },
+  "hackathon": { "datum": "2026-10-17", "label_de": "Civic-Tech Hackathon", "label_ko": "시빅테크 해커톤" },
+  "meilensteine": [
+    { "monat": "JUL", "m": 7, "label_de": "Kit-Beherrschung", "label_ko": "킷 숙달" },
+    { "monat": "AUG", "m": 8, "label_de": "Onboarding-Wissen", "label_ko": "온보딩 지식" },
+    { "monat": "SEP", "m": 9, "label_de": "Team-Sprints 24h", "label_ko": "팀 스프린트" },
+    { "monat": "OKT", "m": 10, "label_de": "HACKATHON", "label_ko": "해커톤", "highlight": true },
+    { "monat": "DEZ", "m": 12, "label_de": "Bewerbung Amt 12", "label_ko": "지원" }
+  ],
+  "ollama": { "url": "/ollama", "model": "chacha-qwen35-fable" },
+  "repo": { "manifest": "../problems/manifest.json", "base": "../problems/" }
+}
