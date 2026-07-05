@@ -52,7 +52,8 @@ def validate_problem(p):
 
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else "-"
-    text = sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read()
+    # stdin은 파이프 기본 인코딩(윈도우: ANSI 코드페이지)을 타므로 UTF-8로 명시 디코드
+    text = sys.stdin.buffer.read().decode("utf-8") if src == "-" else open(src, encoding="utf-8").read()
     try:
         data = json.loads(text)
     except json.JSONDecodeError as e:

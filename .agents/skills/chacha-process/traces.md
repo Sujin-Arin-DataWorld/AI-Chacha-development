@@ -419,3 +419,22 @@
 - **행동/결과**: `AI_PERSONA_FILE==...`(등호 중복)과 인라인 주석 2건 수정 → 재시작 후
   `loaded:true`(fable5-coach-persona) 실측. 교훈: **환경설정은 파일을 고친 것으로 끝이 아니라
   소비자(상태 API)에서 실측 확인까지가 한 단위다.** .env에 인라인 주석 금지.
+
+### 세션 L 추가: "게이트 4/4"는 머신마다 다시 실측해야 한다 — 윈도우에서 게이트는 돈 적이 없었다
+- **상황**: "--synthesize v2 결과(실행기록 표·게이트 숫자) 검증" 요청. 실측: v2 스냅샷 부재
+  (datasets엔 v1뿐, 실행 기록 표 "(아직 없음)", out/finetune은 v1 이전의 01:18 오프라인 빌드),
+  v1 무결성은 LF 정규화 sha256으로 manifest 일치 확인. 그런데 problemset:gate가 3/4 —
+  하필 양성 대조군(valid-sql-problem)만 FAIL.
+- **사고**: 양성만 떨어지고 음성 3개가 통과하면 "판정이 전부 fail로 수렴"을 의심한다.
+  추적: eval_model.js가 python3를 spawn — 이 머신의 python3/python은 MS Store 스텁이라
+  spawn 자체가 실패 → schema=false 전멸. venv 파이썬으로 직접 돌리자 이번엔
+  "level 값 오류: 기초"— validator가 stdin을 파이프 기본 인코딩(독일어 윈도우 cp1252)으로
+  읽어 UTF-8 한글이 깨진 것 (파일 경로 입력만 utf-8 지정, stdin 누락). 즉 노트북(macOS)의
+  4/4는 진짜지만, 윈도우에서 이 게이트는 한 번도 유효하게 실행된 적이 없다.
+- **행동**: ① eval_model.js — repo .venv 우선 인터프리터 해석(.venv/Scripts/python.exe →
+  .venv/bin/python → python3|python) + PYTHONUTF8=1 주입, ② validate_problem.py —
+  stdin을 buffer.read().decode("utf-8")로 명시. 둘 다 macOS/Linux에서 무동작 변경.
+- **결과**: problemset:gate 4/4 실측 복구, coach 6/6·pytest 46 무손상. 교훈 2개.
+  ① **음성 대조군의 PASS는 "잘못된 이유로 통과"일 수 있다 — 양성 대조군이 떨어지면 판정
+  파이프라인 자체를 의심하라.** ② 게이트 숫자는 머신 속성이다: 다른 OS에서 측정된 4/4를
+  이 머신의 사실로 옮겨 적지 말고, 커밋 전에 로컬에서 다시 돌린다.
