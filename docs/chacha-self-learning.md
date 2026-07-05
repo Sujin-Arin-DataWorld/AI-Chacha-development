@@ -16,15 +16,21 @@
 문제 풀이 → problems/    npm run chacha:self-update   ① dataset --synthesize (teacher)
 👍👎 피드백 → jsonl   →  · exemplar 재추출          → ② --snapshot (버전 기록·커밋)
 질문/답변 → 로그         · 코퍼스 인덱스 재생성        ③ Colab QLoRA (무료 T4, ~90분)
-                         · 피드백 통계·트리거 판정      ④ 게이트 평가 (fixture+결정적 게이트)
-                         · 라우터 학습 프리뷰           ⑤ 통과 시에만 .env 교체
+세션 노트 → session/     · 세션 수확 초안(traces 후보) ④ 게이트 평가 (fixture+결정적 게이트)
+                         · 피드백 통계·트리거 판정      ⑤ 통과 시에만 .env 교체
+                         · 라우터 학습 프리뷰
                          · STATUS.md 재생성
 ```
 
-- **일상**: 쓰기만 하면 된다. 피드백 버튼과 문제 저장이 곧 데이터 수집이다.
+- **일상**: 쓰기만 하면 된다. 피드백 버튼과 문제 저장이 곧 데이터 수집이다. Claude 세션의
+  session/<타임스탬프>/ 노트(nemo-rl-session-memory)도 그대로 두면 주간 수확이 줍는다.
 - **주간**: `npm run chacha:self-update` — 전부 오프라인(키 불필요). 새로 푼 문제가
   exemplar/RAG에 반영되므로 **재학습 없이도 모델 응답이 좋아지는** 갈래다.
   라우터 가중치 반영은 프리뷰 확인 후 `npm run chacha:router:learn -- --write`.
+  **세션 수확 이중 경로**: `chacha:session:harvest`가 session/*/를 traces.md 초안으로 만들고
+  (⚠️수동 필드는 사람이 채워 append — 자동 append 금지), 3필드(모델/해결·검증·코딩/→chacha 교육)가
+  채워진 트레이스는 ①증류 소스(process-traces → coding 페르소나)와 ②QLoRA 직접 행
+  (`scripts/lib/trace-sft.js`, origin `trace-process`) 두 갈래로 학습에 들어간다 — CLAUDE.md 규율 3.
 - **월간**: 아래 3절. 트리거 = 실사용 긍정 피드백(rating≥4, 파이프라인산 제외) **30건+**
   또는 월 1회 정기 — 먼저 오는 쪽.
 
@@ -41,7 +47,7 @@
 ## 월간 재학습 사이클 (명령 전문)
 
 ```powershell
-# ① 데이터셋 재합성 — 시드 36 + 페르소나 규칙 합성 + 실사용 👍 질문 재답변.
+# ① 데이터셋 재합성 — 시드 46 + 페르소나 규칙 합성 + 실사용 👍 질문 재답변.
 #    파이프라인산(fable-learning) 피드백은 기본 제외된다 — fixture 프롬프트가 학습셋에
 #    들어가면 게이트 평가가 오염되기 때문 (강제 포함: --include-pipeline-feedback).
 #    합성 캐시가 있어 중단돼도 같은 명령 재실행이면 이어달린다.
@@ -67,7 +73,9 @@ node scripts/problemset/eval_model.js
 
 1. **항상 베이스에서, 누적 전체 데이터셋으로 재학습한다.** LoRA 위에 LoRA를 얹지 않는다
    — 현 Colab 노트북이 이미 이 구조(매 실행 베이스 로드)이며, 바꾸지 않는다.
-2. **시드 36건은 영구 포함.** 데이터셋 빌더가 항상 시드를 앞에 넣는다 — 초기 행동 규범이
+2. **시드 46건은 영구 포함 (실측 2026-07-05: 31행동+15프로세스).** 데이터셋 빌더가 항상 시드를 앞에 넣고,
+   스냅샷(`chacha:self-update -- --snapshot`)이 manifest에 origin별 건수와 시드 전량 포함을 단언한다
+   — 초기 행동 규범이
    피드백 데이터에 밀려 사라지지 않게 하는 리플레이 데이터다.
 3. **게이트 미달 = 교체 금지.** fixture 판정 평균이 기존판보다 떨어지면 그 모델은 버린다.
    데이터만 남기고 다음 사이클에서 다시 학습한다.

@@ -26,6 +26,8 @@
     "chacha:learn:dashboard": "node scripts/chacha-learning-dashboard.js",
     "chacha:status": "node scripts/chacha-status.js",
     "chacha:self-update": "node scripts/chacha-self-update.js",
+    "chacha:session:harvest": "node scripts/chacha-session-harvest.js",
+    "chacha:session:harvest:dry": "node scripts/chacha-session-harvest.js --dry-run",
     "chacha:data": "node scripts/chacha-data.js",
     "chacha:office": "node scripts/chacha-office.js",
     "office:smoke": "node scripts/office-smoke.js",

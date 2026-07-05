@@ -56,13 +56,37 @@ function snapshotDataset() {
   const stamp = new Date().toISOString().slice(0, 10);
   const destDir = path.join(datasetsDir, `v${nextVersion}-${stamp}`);
   fs.mkdirSync(destDir, { recursive: true });
-  const manifest = { version: nextVersion, createdAt: new Date().toISOString(), files: {} };
+  const manifest = { version: nextVersion, createdAt: new Date().toISOString(), files: {}, originCounts: {} };
+  // origin별 집계 + 시드 단언 — 망각 방지 규칙 2(시드 영구 포함)·4(추가 데이터 역추적)의 기계화.
+  let seedCount = 0;
+  const bodies = new Map();
   for (const f of files) {
     const body = fs.readFileSync(path.join(outDir, f));
-    fs.writeFileSync(path.join(destDir, f), body);
+    bodies.set(f, body);
+    for (const line of body.toString('utf-8').split('\n')) {
+      if (!line.trim()) continue;
+      let origin = 'unparsed';
+      try { origin = (JSON.parse(line).meta || {}).origin || 'no-origin'; } catch (e) { /* unparsed로 집계 */ }
+      manifest.originCounts[origin] = (manifest.originCounts[origin] || 0) + 1;
+      if (String(origin).startsWith('seed-')) seedCount += 1;
+    }
+  }
+  const seedFile = path.join(ROOT, 'finetune', 'seed_dataset.jsonl');
+  const seedLines = fs.existsSync(seedFile)
+    ? fs.readFileSync(seedFile, 'utf-8').split('\n').filter((l) => l.trim()).length
+    : 0;
+  if (seedLines && seedCount < seedLines) {
+    console.error(`  ✖ 스냅샷 중단: 시드 ${seedLines}건 중 ${seedCount}건만 데이터셋에 존재 — 망각 방지 규칙 2 위반.`);
+    console.error('    시드는 리플레이 데이터라 항상 전량 포함이어야 한다. chacha:dataset을 다시 빌드한 뒤 재시도.');
+    return;
+  }
+  for (const f of files) {
+    fs.writeFileSync(path.join(destDir, f), bodies.get(f));
+    const body = bodies.get(f);
     manifest.files[f] = { lines: body.toString('utf-8').split('\n').filter((l) => l.trim()).length, sha256: crypto.createHash('sha256').update(body).digest('hex') };
   }
   fs.writeFileSync(path.join(destDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
+  console.log(`  origin별: ${Object.entries(manifest.originCounts).map(([o, n]) => `${o} ${n}`).join(' · ')} (시드 ${seedCount}/${seedLines} 포함 확인)`);
   console.log(`  스냅샷 저장: finetune/datasets/v${nextVersion}-${stamp}/ (${files.map((f) => `${f} ${manifest.files[f].lines}행`).join(', ')})`);
   console.log('  → 커밋하고, Colab 학습 후 docs/chacha-finetune.md 실행 기록 표에 이 버전을 적는다 (데이터셋↔모델 1:1 추적).');
 }
@@ -75,6 +99,9 @@ function main() {
   // 1) 지식 자가 확장 — 새로 푼 문제를 exemplar로, 코퍼스 인덱스 재생성
   run('exemplar 재추출 (problems/ → knowledge/exemplars.json)', 'node', ['scripts/chacha-exemplars.js']);
   run('코퍼스 청크 인덱스 재생성 (knowledge/corpus_index.json — 파생물)', 'node', ['scripts/chacha-corpus.js', 'index']);
+  // 1.5) 세션 수확 초안 — session/<타임스탬프>/ 기록을 traces.md 후보 초안으로 (자동 append 아님,
+  //      사람이 검토 후 append — CLAUDE.md 규율 3). session/ 없는 기기에서는 안내만 하고 통과.
+  run('세션 수확 초안 (session/*/ → out/chacha/session-harvest/draft-traces.md)', 'node', ['scripts/chacha-session-harvest.js']);
 
   // 2) 피드백 현황 + 라우터 학습 프리뷰 (dry-run — 가중치 파일은 건드리지 않음)
   const stats = feedbackStats();

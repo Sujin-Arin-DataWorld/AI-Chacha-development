@@ -521,6 +521,29 @@ const HEADING_SOURCES = [
     file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'finetune.md'),
     target: 'coding',
   },
+  // ---- 라운드 3b 추가분 (2026-07-05) — 튜터링 힌트 정책 3종, 전부 coach 타깃. additive:
+  // 기존 key 불변, 신규 섹션 4개(전문 1 + 헤딩블록 2 + 헤딩블록 1)만 원격콜 ≈ +6~7분 ----
+  {
+    key: 'openai-study-learn',
+    label: 'OpenAI Study & Learn (턴1 질문 하나씩·정답 미덤핑 튜터링 규칙)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'study-and-learn.md'),
+    target: 'coach',
+  },
+  {
+    key: 'gemini-guided-learning',
+    label: 'Gemini 가이드 학습 (구성주의 튜터 원칙·대화 흐름·칭찬과 교정 전략)',
+    file: () => path.join(GMS_ROOT, 'Google', 'gemini-2.5-pro-guided-learning.md'),
+    target: 'coach',
+    // 레벨1 블록이 하위 ##(첫 턴·유도 질문·칭찬과 교정)까지 포함한다 — 별도 나열 불필요.
+    headings: ['Core Principles', 'Dialogue Flow & Interaction Strategy'],
+  },
+  {
+    key: 'grok-homework-helper',
+    label: 'Grok Homework Helper (숙제 도우미 — 힌트 사다리·단계 확인)',
+    file: () => path.join(GMS_ROOT, 'xAI', 'grok-personas.md'),
+    target: 'coach',
+    headings: ['Homework Helper'],
+  },
 ];
 
 function parseSections(text) {

@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T15:55:46.744Z · 브랜치 `main` · HEAD `e3d490c Merge pull request #4 from Sujin-Arin-DataWorld/claude/ai-model-progress-check-gj8z49`
-- 동기화: `## main...origin/main`
+- 생성: 2026-07-05T17:58:37.497Z · 브랜치 `claude/chacha-round3-planning-pxd0z5` · HEAD `8499566 Merge pull request #11 from Sujin-Arin-DataWorld/claude/qwen35-reeval-feedback-state`
+- 동기화: `## claude/chacha-round3-planning-pxd0z5`
 
 ## 최근 커밋
 
 ```
-e3d490c Merge pull request #4 from Sujin-Arin-DataWorld/claude/ai-model-progress-check-gj8z49
-124c4ed feat(data): dbs 서브커맨드 — AI_DATA_DB 설정 전 DB 이름 확인 + 실측 이름 문서화
-7a8e4bc docs(env): .env 전환 안내를 라운드2 실측 기준 단계식으로 현행화
-279be24 Merge pull request #3 from Sujin-Arin-DataWorld/claude/nvidia-skill-merge-pr-update-rbecof
-ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파인튜닝 1회차 재료)
-12c82e2 Merge pull request #2: Nemotron 복귀 + QLoRA 4트랙 극대화 + 자가 개선 루프 + 실데이터 조회 모드
+8499566 Merge pull request #11 from Sujin-Arin-DataWorld/claude/qwen35-reeval-feedback-state
+1b8a357 data(router): qwen35 재평가 반영 — 오염 피드백 14행 교정 + qwen 가중치 복원
+7d51274 Merge pull request #9 from Sujin-Arin-DataWorld/claude/fix-data-think-false
+d56646a Merge pull request #10 from Sujin-Arin-DataWorld/fix/problemset-gate-windows
+9b6b6e1 test(encoding): UTF-8 no-BOM 가드 — 구조 감사 + 회귀 테스트로 고정
+c2b6c89 docs(claude): 브랜치 규칙 추가 — 작업 단위별 새 이름, 머지된 이름 재사용 금지 (사용자 지시)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -29,7 +29,7 @@ ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파�
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-05T14-51-24-283Z — 마지막 이벤트 2026-07-05T15:10:21.043Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 47개 섹션 저장됨 (재실행 시 재사용)
+- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
 
@@ -44,7 +44,8 @@ ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파�
 
 ## 문서 지도 (필요할 때만 따라가기)
 
-- 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절)
+- **라운드 3 정본**: docs/chacha-round3-plan.md (3a 첫 QLoRA → 3b 루프 확장 — 순서 고정)
+- 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절, 라운드3은 5.5절)
 - **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 `chacha:self-update` · 월간 재학습
 - 학습 계획·이력: docs/fable-learning-plan.md · 파인튜닝: docs/chacha-finetune.md
 - 결정 기록: docs/chacha-fable-import-plan.md · NvidiaSkill: docs/nvidia-skill-teaching.md
@@ -54,10 +55,16 @@ ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파�
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
-1. Colab QLoRA 파인튜닝 (별도 세션, docs/chacha-finetune.md — 노트북 v2, 4트랙. 2026-07-05 수정: behavior 기본 베이스 `qwen3-8b`(Qwen3.5-9B는 실존하나 멀티모달·미검증 — '알려진 함정')·학습 셀 SFTConfig API)
-2. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>`
-3. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
-4. (완료 2026-07-05) ~~qwen35 재평가~~ — 통과 보고(4.93, QLoRA 트랙 세션). `.env` 전환 적용·실측: `AI_OLLAMA_MODEL=chacha-qwen35-fable`, `AI_ROUTER_LEARNING=1`, persona `loaded:true`(fable5-coach-persona) — 등호중복·인라인주석 2버그 수정 후
+1. **라운드 3a: 첫 QLoRA 실행** (docs/chacha-round3-plan.md) — 라운드2 synthesize 완주 확인 →
+   `chacha:self-update -- --snapshot`(v2, origin 집계+시드 46 단언) → Colab behavior 트랙
+   (베이스 `qwen3-8b` — Qwen3.5-9B 아님, 알려진 함정) → **같은 런·같은 judge** 게이트
+   (`--models=qwen35,qwen35ft`) + coach 6/6 · problemset 4/4 → 통과 시에만 .env 교체 + finetune.md 표 기록.
+   **재증류보다 먼저** — 재증류는 합성 캐시 ~262콜을 무효화한다.
+2. 라운드 3b (라운드3 PR 머지 후, 런북 5.5절): distill 33소스(순증 ~17섹션 ≈ +25~30분) →
+   `chacha:session:harvest` 초안 큐레이션 → `chacha:dataset -- --synthesize --nvidia-evals` →
+   스냅샷 v3 → QLoRA 2차 → 게이트.
+3. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
+4. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
 
 ### 상시 루틴
 - 주간: `npm run chacha:self-update` (오프라인 — exemplar·인덱스·피드백 통계·트리거 판정)
@@ -76,4 +83,12 @@ ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파�
   배선: `/problems/*.json` 읽기전용 서빙 · `/ollama/api/{version,chat}` 정확일치 프록시(미설치 모델
   자동대체 + think:false + `<think>` 스트립) · 디렉터리 index/301. 번들 problems/ 36개는 리포 사본
   판정(해시) → 리포 problems/ 무변경 = problemset LoRA 연쇄 없음 — traces.md 세션 L
+- 라운드 3 = **3a(QLoRA 먼저) + 3b(루프 확장)** — 재증류가 rule 텍스트를 바꿔 합성 캐시
+  ~262콜을 무효화하므로 순서 고정 (docs/chacha-round3-plan.md, 2026-07-05)
+- CLAUDE.md 규율 3 강화 (사용자 지시 2026-07-05): 트레이스 **무조건** append + 3필드 필수
+  (모델/해결·검증·코딩/→chacha 교육) — `trace-sft.js`가 3필드 채워진 블록만 QLoRA 행으로 변환
+- 세션 수확은 이중 경로 (초안→사람 검토→traces.md + 결정적 SFT) — 원시 session/ 파일을
+  무검토로 학습셋에 넣지 않는다. 수확 스크립트는 traces.md에 자동 append 금지
+- nvidia-eval origin은 옵트인(`--nvidia-evals`) — 1사이클 게이트 통과 전에는 기본화하지 않는다.
+  eval의 ground_truth는 정답이 아니라 루브릭 (결정적 변환 불가 — teacher 합성 경유)
 <!-- MANUAL:END -->

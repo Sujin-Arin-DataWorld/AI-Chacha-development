@@ -17,11 +17,16 @@
    "없다/안 된다" 판정도 fetch 이후에만 (스테일 체크아웃 오판 전례 2회 — traces.md 참조).
 2. **성공은 즉시 저장**: 항목당 비용이 큰 루프(원격콜·모델콜)는 성공 직후 디스크 기록 +
    재실행 시 성공분 스킵. 규칙과 참조 구현은 `.agents/skills/chacha-process/code.md` 7번.
-3. **세션 종료 전 트레이스**: 의미 있는 문제해결·실수·정정이 있었으면
-   `.agents/skills/chacha-process/traces.md`에 상황→사고→행동→결과 형식으로 append
-   (append-only, 기존 블록 수정 금지). 이 파일은 모델 학습(증류) 소스다.
-4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(23) · `chacha:rag-eval`(10) ·
-   `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry`. 실행 스크립트는
+3. **세션 종료 전 트레이스 (무조건)**: 모든 세션은 종료 전에
+   `.agents/skills/chacha-process/traces.md`에 상황→사고→행동→결과 형식으로 append 한다 —
+   "의미 있는 세션만"이 아니라 예외 없이 매 세션 (append-only, 기존 블록 수정 금지).
+   각 트레이스에 3필드 필수: **모델**(작업을 수행한 모델) ·
+   **해결·검증·코딩**(이 세션에서 실제로 해결/검증/코딩한 것) ·
+   **→chacha 교육**(이 세션에서 Chacha에게 가르칠 것 1가지 이상).
+   이 파일은 모델 학습(증류) 소스다. 세션 노트는 session/<타임스탬프>/에 쌓이고
+   주간 `chacha:session:harvest`가 누락분 초안을 만들어 준다 (초안은 사람이 검토 후 append).
+4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(24) · `chacha:rag-eval`(10) ·
+   `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry` · `chacha:dataset:dry`. 실행 스크립트는
    require 금지 — `node --check`와 `--dry-run`으로만 검증.
 5. **실수는 기록으로**: 오판이 판명되면 숨기지 않고 traces.md에 정정 기록.
 6. **브랜치는 작업 단위별 새 이름** (사용자 지시 2026-07-05): 머지된 브랜치 이름을 재사용하지
