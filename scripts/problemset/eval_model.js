@@ -31,10 +31,24 @@ const CASES = [
   { level: '현업', req: "'배달 주문 로그' 세트(sql)에 현업 문제 1개. 더러운 데이터 소재.\n스키마: bestellung(id, zeit, betrag, status)" },
 ];
 
+// 윈도우엔 python3 명령이 없다(MS Store 스텁) — repo .venv 우선, 없으면 python3/python 순.
+function resolvePython() {
+  const candidates = [
+    path.join(ROOT, '.venv', 'Scripts', 'python.exe'), // Windows venv
+    path.join(ROOT, '.venv', 'bin', 'python'), // Unix venv
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return process.platform === 'win32' ? 'python' : 'python3';
+}
+
 function validateWithPython(problemJson) {
-  const res = spawnSync('python3', [path.join(ROOT, 'scripts', 'problemset', 'validate_problem.py'), '-'], {
+  const res = spawnSync(resolvePython(), [path.join(ROOT, 'scripts', 'problemset', 'validate_problem.py'), '-'], {
     input: JSON.stringify(problemJson),
     encoding: 'utf-8',
+    // 독일어 윈도우의 파이프 기본 인코딩(cp1252)이 한글 level 비교를 깨뜨림 — UTF-8 강제
+    env: { ...process.env, PYTHONUTF8: '1' },
   });
   return { ok: res.status === 0, output: `${res.stdout || ''}${res.stderr || ''}`.trim() };
 }
