@@ -517,3 +517,24 @@
   머지 시 세션 M(#13, 필수 필드) 선착과 라벨 충돌 → 이 블록을 세션 N으로 재번호(rebase 화해).
 - **교육(→chacha)**: 데이터 흐름을 바꾸라는 요청은 "이미 배선된 소스인지"부터 실측하라 — 없던 걸
   새로 만들기 전에 있는 것을 강화하는 게 맞을 때가 많다. · 타깃: coding
+## 2026-07-05 · 세션 O (모델·노력 배분 규칙 신설 — escalate.md)
+
+- **모델**: Claude Fable 5 (컨테이너 세션, ultracode 옵트인 턴)
+- **해결·검증·코딩**: escalate.md 신설(난이도 L0–L3 → 모델·effort·ultracode 매핑, 73줄)
+  + 색인 2곳(SKILL.md 표, CLAUDE.md 플레이북 줄) + CLAUDE.md 세션 규율 7 추가 +
+  HEADING_SOURCES에 process-escalate 등록(append-only). 검증 실측: node --check 통과,
+  chacha:learn:fable:dry 헤딩 소스 31/31 found — process-escalate✓ 포함.
+- **상황**: 사용자 지시 — "엄청 쉬운 걸 Fable 5 ultracode로 할 순 없잖아. 난이도별로
+  가장 효율적인 모델이 자동으로 골라지게 규칙을 세워라."
+- **사고**: 먼저 사실 경계를 확정했다 — 공식 문서 실측으로 "CLAUDE.md·세션 규칙은 메인
+  세션 모델을 못 바꾼다"를 확인(사용자 레버는 /model·settings "model"·--model·
+  ANTHROPIC_MODEL 4종뿐). 그래서 규칙을 두 열로 분리: 사용자가 고르는 열(모델·effort·
+  opusplan)과 세션이 자동으로 하는 열(위임 모델·단계별 effort·ultracode 허용 조건).
+  배치는 orchestrate.md 선례를 따랐다 — chacha-process에 두되 "로컬 Chacha 번역" 섹션
+  필수(폴더가 증류 소스). 탐색에서 계획을 고친 발견 하나: 증류는 폴더 글롭이 아니라
+  HEADING_SOURCES 개별 등록 — md 파일만 추가하면 Chacha에게는 안 보인다.
+- **행동/결과**: 4파일 편집 → dry-run에서 process-escalate✓ 실측 → 커밋. 단가는 공식
+  문서 실측만 인용(Haiku $1/$5 ~ Fable 5 $10/$50, 입·출력 모두 10배 차).
+- **→Chacha 교육**: 모델을 고르기 전에 문제의 크기를 먼저 판정하라 — 답의 품질이 아니라
+  문제의 크기가 지능의 단가를 정한다.
+  (리베이스 화해: 원래 세션 N으로 기록했으나 #14의 세션 N 선착으로 세션 O 재번호)

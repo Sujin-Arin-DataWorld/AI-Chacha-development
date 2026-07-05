@@ -34,9 +34,12 @@
 6. **브랜치는 작업 단위별 새 이름** (사용자 지시 2026-07-05): 머지된 브랜치 이름을 재사용하지
    않는다 — `claude/<무엇을-하는지>` 형식의 짧은 설명형 이름으로 매번 새로 만든다.
    (예: claude/fix-data-think-false). 세션 기본 지정 브랜치가 있어도 이 규칙이 이긴다.
+7. **모델·노력 배분** (사용자 지시 2026-07-05): 작업 시작 시 난이도 L0–L3을 판정하고
+   `.agents/skills/chacha-process/escalate.md`의 매핑을 따른다 — 기계적 위임은 haiku,
+   ultracode는 L3 + 사용자 opt-in일 때만.
 
 ## 작업 방식 플레이북
 
-`.agents/skills/chacha-process/` — plan/debug/code/verify/research/mistakes/orchestrate/finetune/traces.
+`.agents/skills/chacha-process/` — plan/debug/code/verify/research/mistakes/orchestrate/escalate/finetune/traces.
 자가 개선 루프(구독 제로 운영·재학습 사이클·망각 방지 규칙): `docs/chacha-self-learning.md`.
 문서 수치가 실측과 다르면 실측이 이기고, 문서를 고친다.

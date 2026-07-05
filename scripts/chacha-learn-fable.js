@@ -521,6 +521,12 @@ const HEADING_SOURCES = [
     file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'finetune.md'),
     target: 'coding',
   },
+  {
+    key: 'process-escalate',
+    label: '프로세스: 모델·노력 배분 (난이도 판정→최소 비용 지능)',
+    file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'escalate.md'),
+    target: 'coding',
+  },
 ];
 
 function parseSections(text) {

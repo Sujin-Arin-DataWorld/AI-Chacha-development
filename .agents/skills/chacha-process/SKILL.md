@@ -25,6 +25,7 @@ SFT 시드(finetune/seed_dataset.jsonl)의 원천이다.
 | [mistakes.md](mistakes.md) | 실수했을 때 | 숨기지 않고, 즉시 되돌리고, 원인을 기록한다 |
 | [traces.md](traces.md) | 세션 실전 기록 | 상황→사고→행동→결과 — 세션마다 실제 사고 과정을 덧붙인다 (append-only) |
 | [orchestrate.md](orchestrate.md) | 큰 작업 분해 | 분해→병렬 조사→적대적 검증→합성, 브리프에 증거 강제 |
+| [escalate.md](escalate.md) | 모델·노력 고르기 | 난이도 판정이 먼저 — 최소 비용 지능, ultracode는 L3 전용 |
 | [finetune.md](finetune.md) | 가중치 학습 (QLoRA) | 프롬프트 먼저·게이트 먼저·어댑터 선저장, 숫자로만 전환 |
 
 ## 사용
