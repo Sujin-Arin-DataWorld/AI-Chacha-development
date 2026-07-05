@@ -311,6 +311,7 @@ Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
 | **Actor-Critic 코드 검증** | `npm run chacha:critic -- <파일>` — 실제 검사(문법·린터)→Nemotron 비평→수정→재검사. 원본은 `--write` 없이 절대 안 건드림 |
 | **아키텍트 모드** | 파이프라인 설계·최적화 질문에 `mode:"architect"` — Big-O·인덱스 근거 설명 강제 |
 | **실데이터 조회 (read-only)** | `.env`에 `AI_DATA_DB=postgis_demo` (프로젝트 실측 이름 — 지리데이터; postgres-advanced는 `dbadv`, 모르면 `npm run chacha:data -- dbs`) → `npm run chacha:data -- tables` / `-- --sql "SELECT ..."` / `-- "자연어 질문"`(Ollama 필요) 또는 `POST /api/ai/data`. Chacha가 추측 대신 **방금 조회한 결과**로 답한다. 안전 2중: SELECT/WITH만 + DB층 read-only 강제(setval 우회 시도까지 거부 — 컨테이너 실측). 쓰기 영구 미지원 |
+| **실데이터 코칭 (mode:"data")** | 트레이너/`POST /api/ai/help`에서 `mode:"data"` — 질문이면 로컬 모델이 SQL 생성→실행→결과 근거로 코칭, **body.sql로 내 답안을 보내면 실행 결과를 보고 채점 코칭**(정답 비노출 사다리 유지). 모델 실패 시에도 조회 결과는 보존 반환. dbadv 셋업: `& "C:\...\createdb.exe" -U postgres dbadv` 후 `projects/postgres-advanced/run.sh`의 SQL 7종 로드 (PG16에서 7/7 검증됨 — 컨테이너 실측) |
 | **교차 심판** | `.env`에 `AI_JUDGE_MODEL`(+BASE_URL/API_KEY — Gemini 권장) 추가 후 평가 재실행 — 자기채점 ⚠ 제거 |
 
 **폰트 메모:** PDF·PPT 생성은 맑은 고딕(`C:\Windows\Fonts\malgun.ttf`)을 임베드하도록 구현된다 —
