@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-07-05T14:17:13.973Z",
+  "generatedAt": "2026-07-05T15:10:21.008Z",
   "source": "logs/router_feedback.jsonl",
   "minSamples": 3,
   "sampleCount": 56,
   "adjustments": {
     "nvidia": 2.53,
-    "qwen": -1.29,
+    "qwen": 3.07,
     "llama": 0.99
   },
   "providerStats": [
@@ -22,11 +22,11 @@
     {
       "provider": "qwen",
       "samples": 19,
-      "avgRating": 2.263157894736842,
-      "helpful": 6,
-      "unhelpful": 13,
-      "helpfulRate": 0.3157894736842105,
-      "adjustment": -1.29,
+      "avgRating": 4.7368421052631575,
+      "helpful": 18,
+      "unhelpful": 1,
+      "helpfulRate": 0.9473684210526315,
+      "adjustment": 3.07,
       "enoughSamples": true
     },
     {
