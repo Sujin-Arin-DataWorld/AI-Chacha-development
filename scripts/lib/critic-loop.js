@@ -40,7 +40,7 @@ function localCheck(root, filePath, lang) {
     if (proc.status !== 0) findings.push({ tool: 'node --check', output: clip(proc.stderr, 1200) });
   } else if (lang === 'python') {
     const py = venvPython(root);
-    const pyBin = fs.existsSync(py) ? py : 'python3';
+    const pyBin = fs.existsSync(py) ? py : process.platform === 'win32' ? 'python' : 'python3';
     const compile = spawnSync(pyBin, ['-m', 'py_compile', filePath], { encoding: 'utf-8' });
     checks.push('py_compile');
     if (compile.status !== 0) findings.push({ tool: 'py_compile', output: clip(compile.stderr, 1200) });
