@@ -111,3 +111,51 @@
   selfJudged를 "답변 모델 == judge 모델"의 사실 판정으로 교체, run.judgeModel에 실제 judge 기록.
 - **결과**: teacher=Nemotron + judge=Gemini 조합이 .env 3줄로 가능 — 점수의 신뢰도가 구조적으로
   개선되고, "어느 judge의 척도인가"가 대시보드에 남는다.
+
+## 2026-07-05 · 세션 D (NVIDIA 403 진단→해결 + .env 키 정리)
+
+### 진단: "키 없음"과 "키로 추론 불가"는 다른 실패다
+- **상황**: 이전 세션(클라우드 컨테이너)이 "NVIDIA 키 없음"으로 단정. 사용자가 ".env에 키 있는데 왜 안돼?"
+- **사고**: 두 세션의 **환경이 다르다** — 컨테이너엔 gitignore된 `.env`가 없어 키가 미설정(그 환경에선
+  진단이 맞음), 로컬엔 키가 있다. 하지만 "키 존재 ≠ 추론 가능"이다. 문서가 이미
+  "카탈로그 `GET /models` 200으로 판정 금지 — `/chat/completions`에 실호출"이라 명령 → 추측 말고 실측.
+- **행동**: getAiConfig로 키 해석 경로 확인(AI_API_KEY→NVIDIA_API_KEY 폴백) → 싼 모델
+  (meta/llama-3.1-8b-instruct)과 550B **둘 다** 실제 chat 호출하는 프로브를 작성·실행.
+- **결과**: 둘 다 403 "Authorization failed". 싼 모델까지 전부 403 = 특정 모델 게이트가 아니라
+  **계정이 추론 자체를 못 함(크레딧 소진)**. 위치·이름 문제가 아님을 실측으로 확정 — 코드는 정상.
+
+### 해결: 재발급 키를 실호출로 확인한 뒤에 "된다"고 말한다
+- **상황**: 사용자가 새 키를 AI_API_KEY·NVIDIA_API_KEY 양쪽에 붙여넣음.
+- **사고**: 문서 §4.5는 "재발급으로 복귀"라 낙관, 최신 커밋(decd781)은 "크레딧0 보류"라 비관 — **모순**.
+  어느 쪽도 믿지 말고 이 키로 실호출해 사실을 만든다.
+- **행동**: 같은 프로브 재실행.
+- **결과**: llama-8b 200(471ms)·nemotron-3-ultra-550b 200(25s). 403 해소 확정. §4.5가 실제와 일치하게 됨.
+  재증류 언블록. (교훈: 모순되는 두 문서 사이에서 판정하는 유일한 방법은 실측이다.)
+
+### 정리: 살아있는 값은 파괴하지 않는다
+- **상황**: `.env`에 키 9개 — 사용자가 "너무 많아 헷갈려. 정리해줘".
+- **사고**: grep로 실제 사용처 확인 — 파이프라인이 읽는 원격 키는 2개뿐(AI_API_KEY=NVIDIA teacher,
+  AI_JUDGE_API_KEY=Gemini judge). Groq 폴백은 코드에서 제거됨(어떤 .js도 AI_FALLBACK_PROVIDER/
+  GROQ_API_KEY를 안 읽음). 로컬 Ollama는 키 불필요. 정리하되 **살아있는 값(Gemini) 파괴 금지**,
+  Groq 값은 주석으로 보존(삭제는 되돌리기 어려운 credential 파괴).
+- **행동**: NVIDIA 키를 AI_API_KEY 한 곳으로 통일(중복 제거), 🌐원격2/💻로컬0 헤더 주석,
+  죽은 Groq 설정 제거, 빈 alias 6개는 주석 한 줄로 요약. 정리 후 프로브로 **AI_API_KEY 단독 해석 +
+  200**을 재검증.
+- **결과**: 기능 설정 무변경, 살아있는 키 보존, 200 유지. 키 혼란 해소.
+
+### 정정의 정정: "npm 단축이 없다"던 내 판정이 stale-checkout 오판이었다
+- **상황**: 나는 로컬 working-tree package.json을 읽고 "round2 단축은 실재하지 않는다, 그걸 커밋했다는
+  13d01be도 브랜치 로그에 없다"고 단정했다(원래 이 항목의 내용).
+- **실제(다음 턴 실측)**: 다른 세션이 반박 → `git fetch` 후 확인하니 원격
+  `origin/claude/ai-model-progress-check-gj8z49` HEAD가 `13d01be`이고, 그 package.json 24~25행에
+  round2 단축이 **실재**한다. `13d01be`의 부모가 내 로컬 HEAD(`49026c4`)라 로컬이 딱 1커밋 뒤였을 뿐 —
+  분기가 아니라 FF 대상. STAGES 배열에 스테이지가 다 있고 드라이런도 정상
+  (distill=prepare/skills/distill, finish=embed/evaluate/feedback/learn).
+- **교훈**: **부재 증명이야말로 fetch 후에 한다.** "내 트리에 없다"를 "존재하지 않는다"로 승격한 것이
+  세션 A가 이미 기록한 stale-branch 오판의 재현이다. '있다'는 실물로, '없다'는 fetch + 전 ref 검색으로.
+  실수를 숨기지 않고 정정의 정정을 남긴다 — 이 저장소의 원칙(mistakes.md) 그대로.
+
+### 로컬 자산 실측 (사용자 확인)
+- Ollama에 4개 존재: `llama3.1:8b`·`qwen3.5:9b`(신세대 베이스), `chacha-llama8-fable:latest`·
+  `chacha-qwen35-fable:latest`(라운드1 페르소나가 신세대 베이스에 내장된 fable 모델). 즉 "신세대 내장"
+  단계는 완료 — 남은 건 이제 작동하는 teacher(NVIDIA)로 라운드2 재증류뿐.
