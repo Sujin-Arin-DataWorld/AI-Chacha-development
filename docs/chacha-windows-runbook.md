@@ -161,11 +161,12 @@ git fetch origin; git pull origin claude/ai-model-progress-check-gj8z49
 # 1) (선택·권장) 교차 심판 — .env에 Gemini judge 3변수 설정 (.env.example 예시 참조).
 #    미설정이면 기존처럼 Nemotron 자기채점(⚠ 배지)으로 돌아간다.
 
-# 2) 증류만 먼저 완주 (43섹션 × 1.6초 페이싱 ≈ 30~50분, 끊기면 --resume)
-node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8 --skip-stage=embed,evaluate,feedback,learn
+# 2) 증류만 먼저 완주 (43섹션 × 1.6초 페이싱 ≈ 30~50분)
+npm run chacha:learn:round2:distill
+#    끊겼으면: npm run chacha:learn:round2:distill -- --resume
 
 # 3) 내장→평가→피드백→라우터학습→대시보드 (증류 재사용)
-node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8 --skip-stage=prepare,skills,distill
+npm run chacha:learn:round2:finish
 ```
 
 - 나눠 도는 이유: 증류(원격 의존)가 끝까지 성공했는지 먼저 확정하고, 로컬이 오래 걸리는

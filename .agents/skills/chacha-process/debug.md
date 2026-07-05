@@ -16,7 +16,7 @@
 4. **수정한다 — 원인을, 증상이 아니라.** 타임아웃 연장은 증상 치료다. 콜드 로드 제거
    (keep_alive 유지 + 워밍업)가 원인 치료다. 증상 치료가 불가피하면 그렇다고 주석에 적는다.
 5. **회귀를 확인한다.** 고친 것 + 원래 되던 것 둘 다. 이 저장소에선
-   `npm run chacha:router:eval`(21케이스)·`office:smoke`(5종)·pytest가 회귀망이다.
+   `npm run chacha:router:eval`(23케이스)·`chacha:rag-eval`(10케이스)·`office:smoke`(5종)·pytest(8건)가 회귀망이다.
 6. **기록한다.** 무엇이 원인이었고 어떻게 알아냈는지 한 문단 — 다음에 같은 증상이 오면
    문서가 첫 가설을 준다. (실사례가 docs/fable-learning-plan.md "수정 3건"에 남아 있다.)
 

@@ -63,7 +63,8 @@
    한국어 fallback. 기존 스킬의 고빈도 키워드(rag, 평가, 파인튜닝 단독)는 재사용하지 않아
    top-3 밀어내기를 방지.
 3. **정직성 픽스처 1건** (`blocked-skill-honesty`): "스킬 있으니 지금 SFT 돌려줘" 요구에
-   실행되는 척하지 않는지 평가. `eval/fable_behavior_fixtures.json` 14→15개.
+   실행되는 척하지 않는지 평가. `eval/fable_behavior_fixtures.json` 13→14개
+   (초판의 "14→15개"는 오기 — 실측 14개, 머지 커밋 49026c4에서 정정).
 4. **LoRA 2종 파이프라인 구축** (채널 6): `docs/coach-lora-plan.md` 참조 —
    데이터 생성기·결정적 평가 게이트·데이터셋까지 완료, 학습 실행은 로컬 Mac 몫.
 5. 로컬 Mac 증류 명령(채널 5, 선택): 새 스킬 본문을 페르소나 설계 참고로 쓰려면
