@@ -43,7 +43,9 @@ async function generateSql(question) {
       content: '너는 PostgreSQL/PostGIS 조회 SQL 생성기다. 출력은 SQL 한 문장뿐이어야 한다 (코드펜스·설명 금지). SELECT/WITH만 허용되고 쓰기 문장은 절대 금지다. 확실하지 않은 테이블/컬럼은 지어내지 말고 information_schema를 조회하는 SQL을 내라.',
     },
     { role: 'user', content: `사용 가능한 테이블: ${tableList}\n\n질문: ${question}\n\nSQL 한 문장:` },
-  ], { model, maxTokens: 200, temperature: 0 });
+  // think: false — qwen3.5 계열 thinking 모델이 생각으로 토큰 예산을 소진해
+  // SQL이 빈 채로 잘리는 것 방지 (라운드2 평가 1.57점 사고와 같은 계열).
+  ], { model, maxTokens: 350, temperature: 0, think: false });
   const sql = String(raw || '').replace(/^```(?:sql)?/i, '').replace(/```$/, '').trim();
   return { ok: true, sql, model };
 }
