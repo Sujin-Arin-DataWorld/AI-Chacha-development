@@ -41,6 +41,9 @@ def emit(ok: bool, path=None, errors=None, warnings=None) -> int:
         result["errors"] = errors[:5]
     if warnings:
         result["warnings"] = warnings
+    # 윈도우 이식성: 콘솔 코드페이지(cp949/cp1252)로 나가면 Node가 UTF-8로 읽는 한글 경로가 깨진다.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False))
     return 0 if ok else 2
 
