@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T14:49:50.082Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `fa24659 fix(eval): --fresh-eval이 라우터 피드백 오염까지 정리 — 캐시 무시만으로는 가중치 왜곡이 남는다`
-- 동기화: `## claude/ai-model-progress-check-gj8z49...origin/claude/ai-model-progress-check-gj8z49`
+- 생성: 2026-07-05T15:04:02.892Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `279be24 Merge pull request #3 from Sujin-Arin-DataWorld/claude/nvidia-skill-merge-pr-update-rbecof`
+- 동기화: `## claude/ai-model-progress-check-gj8z49...origin/main`
 
 ## 최근 커밋
 
 ```
+279be24 Merge pull request #3 from Sujin-Arin-DataWorld/claude/nvidia-skill-merge-pr-update-rbecof
+ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파인튜닝 1회차 재료)
+12c82e2 Merge pull request #2: Nemotron 복귀 + QLoRA 4트랙 극대화 + 자가 개선 루프 + 실데이터 조회 모드
 fa24659 fix(eval): --fresh-eval이 라우터 피드백 오염까지 정리 — 캐시 무시만으로는 가중치 왜곡이 남는다
 a271a3c fix(finetune): 정정 — Qwen/Qwen3.5-9B는 HF에 실존 (404는 -Instruct·unsloth 4bit 변형뿐)
 ddfdd90 docs(status): 세션 K 트레이스 + STATUS 갱신 — 라운드2 푸시 완료 반영
-f511b29 fix(finetune): Qwen3.5-404 수정을 노트북 v2에 포팅 — HF 실존 베이스만
-857fb02 fix: thinking 모델(qwen3.5) 출력 대응 — 라운드2 qwen35 1.57점 오판정의 원인 수정
-b06e0bd feat: 라운드2 완주 — 페르소나 5종 증류·신세대 내장·평가·라우터 학습
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)

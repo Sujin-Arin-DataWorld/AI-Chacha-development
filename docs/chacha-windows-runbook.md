@@ -208,18 +208,31 @@ node scripts/chacha-learn-fable.js --models=qwen35 --skip-stage=prepare,skills,d
 | `knowledge/router_learning.json` | 갱신됨 (⑦) |
 | `out/chacha/learning-dashboard.html` | 모델×단계 타임라인·judge 점수표 (⑧) |
 
-## 6. .env 전환 — 학습된 모델을 실사용에 투입
+## 6. .env 전환 — 학습된 모델을 실사용에 투입 (단계식, 실측 게이트 통과분만)
 
-`.env`에서 (주석 예시가 이미 준비되어 있음):
+**1단계 — 지금 (라운드2 실측 근거 있음):**
+
+```ini
+AI_LLAMA_MODEL=chacha-llama8-fable            # 판정 3.75 (라운드1 3.08 대비 개선)
+AI_PERSONA_FILE=knowledge/coach_persona_fable.json
+AI_ROUTER_LEARNING=1                          # 라운드2 가중치 {nvidia:+2.53, qwen:-1.29, llama:+0.99}
+```
+
+**2단계 — qwen35 재평가(5절 `--fresh-eval`) 통과 후에만:**
 
 ```ini
 AI_OLLAMA_MODEL=chacha-qwen35-fable
-AI_LLAMA_MODEL=chacha-llama8-fable
-AI_PERSONA_FILE=knowledge/coach_persona_fable.json
-AI_ROUTER_LEARNING=1
+AI_OLLAMA_STRONG_MODEL=chacha-qwen35-fable
 ```
 
-> 파인튜닝(아래 8.5절)까지 마치면 `chacha-qwen35-fable-ft`/`chacha-llama8-fable-ft`로 다시 교체.
+> 1차 평가 1.57은 thinking 출력 결함의 오판정으로 진단·수정됨 — 그래도 숫자 확인 전 전환 금지.
+> 재평가 전까지 AI_OLLAMA_MODEL은 현재 값 유지 (베이스 `qwen3.5:9b`도 서버가 페르소나를
+> 요청 시 주입하므로 동작한다).
+
+**3단계 — Colab 파인튜닝 게이트 통과 후:** `chacha-*-fable-ft`로 교체 (finetune.md 5~6절).
+
+> 참고: 윈도우 Ollama에는 3B 모델이 없다(세션 D 실측 4종뿐). `AI_OFFICE_MODEL=qwen2.5-coder:3b`를
+> 쓰는 문서 생성 기능이 필요하면 먼저 `ollama pull qwen2.5-coder:3b`.
 
 서버 재시작 후 확인:
 
@@ -269,7 +282,7 @@ Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
 | **RAG 코퍼스** | 원문은 커밋됨(공식 PDF 3종 추출+시드 문서). **pull 후 1회: `npm run chacha:corpus:index`** (인덱스는 파생 파일이라 미커밋 — 수 초). 확장: `npm run chacha:corpus -- add <공식문서 URL>` (화이트리스트만) — 시드 문서(corpus/seed-*.md)는 공식 원문으로 교체 권장. 검색 테스트: `npm run chacha:corpus -- search "질의"` |
 | **Actor-Critic 코드 검증** | `npm run chacha:critic -- <파일>` — 실제 검사(문법·린터)→Nemotron 비평→수정→재검사. 원본은 `--write` 없이 절대 안 건드림 |
 | **아키텍트 모드** | 파이프라인 설계·최적화 질문에 `mode:"architect"` — Big-O·인덱스 근거 설명 강제 |
-| **실데이터 조회 (read-only)** | `.env`에 `AI_DATA_DB=<로컬 DB이름>` → `npm run chacha:data -- tables` / `-- --sql "SELECT ..."` / `-- "자연어 질문"`(Ollama 필요) 또는 `POST /api/ai/data`. Chacha가 추측 대신 **방금 조회한 결과**로 답한다. 안전 2중: SELECT/WITH만 + DB층 read-only 강제(setval 우회 시도까지 거부 — 컨테이너 실측). 쓰기 영구 미지원 |
+| **실데이터 조회 (read-only)** | `.env`에 `AI_DATA_DB=postgis_demo` (프로젝트 실측 이름 — 지리데이터; postgres-advanced는 `dbadv`, 모르면 `npm run chacha:data -- dbs`) → `npm run chacha:data -- tables` / `-- --sql "SELECT ..."` / `-- "자연어 질문"`(Ollama 필요) 또는 `POST /api/ai/data`. Chacha가 추측 대신 **방금 조회한 결과**로 답한다. 안전 2중: SELECT/WITH만 + DB층 read-only 강제(setval 우회 시도까지 거부 — 컨테이너 실측). 쓰기 영구 미지원 |
 | **교차 심판** | `.env`에 `AI_JUDGE_MODEL`(+BASE_URL/API_KEY — Gemini 권장) 추가 후 평가 재실행 — 자기채점 ⚠ 제거 |
 
 **폰트 메모:** PDF·PPT 생성은 맑은 고딕(`C:\Windows\Fonts\malgun.ttf`)을 임베드하도록 구현된다 —
