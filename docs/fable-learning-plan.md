@@ -85,6 +85,10 @@ AI_PERSONA_FILE=knowledge/coach_persona_fable.json
 
 ## 라운드 2 (2026-07-04 컨테이너 세션 — 코드 완성, 실행은 윈도우에서)
 
+> ⏸ **2026-07-05 사용자 결정**: 라운드2 실행(증류·평가)은 NVIDIA 크레딧 소진으로
+> **8월 입사(업무 이메일 재가입) 후 550B로 보류**. 보류 중 사용 모드는
+> [chacha-windows-runbook.md](chacha-windows-runbook.md) 4.5절 "보류 모드" 참조.
+
 - **소스 확장 (복합 학습)**: fable-5 추가 9섹션(파일생성·인용/검색·자기점검 등) +
   Claude Code 1~77행 + claude-design/word/excel/ppt + Perplexity 2종 + **GPT-5.5/Codex 4종**
   (`reference/openai-prompts/`) + **Claude 작업 프로세스 플레이북 6종**(`.agents/skills/chacha-process/`) = 헤딩 소스 18개.
