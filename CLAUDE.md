@@ -31,7 +31,8 @@
    세션 노트는 session/<타임스탬프>/에 쌓이고 주간 `chacha:session:harvest`가 누락분
    초안을 만들어 준다 (초안은 사람이 검토·보완 후 append — 자동 append 금지).
 4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(24) · `chacha:rag-eval`(10) ·
-   `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry` · `chacha:dataset:dry`. 실행 스크립트는
+   `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry` · `chacha:dataset:dry` ·
+   `chacha:audit:leakage`(문제 세트 정답 노출 게이트 — 계층1·2 위반 0). 실행 스크립트는
    require 금지 — `node --check`와 `--dry-run`으로만 검증.
 5. **실수는 기록으로**: 오판이 판명되면 숨기지 않고 traces.md에 정정 기록.
 6. **브랜치는 작업 단위별 새 이름** (사용자 지시 2026-07-05): 머지된 브랜치 이름을 재사용하지

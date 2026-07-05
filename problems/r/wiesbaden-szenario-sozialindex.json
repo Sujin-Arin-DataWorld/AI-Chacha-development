@@ -9,7 +9,7 @@
       "id": "s1",
       "level": "기초",
       "prompt": "① 지표 정제: data.frame df(컬럼 gebiet, empfaenger, bev)에서 SGB-II-Quote(= empfaenger / bev × 100, 소수1)를 계산해 data.frame(컬럼 gebiet, quote)으로 반환하는 solve <- function(df)를 작성하라.",
-      "starter": "solve <- function(df) {\n  # quote = empfaenger / bev * 100, 소수1\n}",
+      "starter": "solve <- function(df) {\n  # TODO: gebiet과 계산한 율(소수1)을 두 컬럼 data.frame으로 반환\n}",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -17,17 +17,17 @@
           { "call": "solve(data.frame(gebiet = c('A','B'), empfaenger = c(150, 80), bev = c(1000, 2000), stringsAsFactors = FALSE))", "expected": "data.frame(gebiet = c('A','B'), quote = c(15.0, 4.0), stringsAsFactors = FALSE)" }
         ]
       },
-      "hints": ["벡터 연산: df$empfaenger / df$bev * 100", "round(..., 1)", "data.frame(gebiet=..., quote=...)로 반환"],
+      "hints": ["이 문제는 원시 건수를 모집단 대비 비율(백분율)로 바꾸는 정규화 패턴이다 — 대상 크기가 달라도 비교되도록 '단위당 율'로 환산한다", "예: 도서관 5곳의 월 대출 건수를 각 관의 회원 수로 나눈 뒤 100을 곱하면 회원당 대출률(%)이 된다. 두 벡터를 나누는 연산은 같은 위치끼리 자동으로 짝지어 한 번에 계산되므로 반복문이 필요 없다", "함정: 최종 표에는 식별자 컬럼과 계산된 율 컬럼을 함께 담아 반환하고, 요구된 소수 자릿수로 반올림하는 것을 잊지 말 것"],
       "explanation": "원시 건수를 비교 가능한 율(Quote)로 바꾸는 정규화. SGB-II-Quote(기초생활수급률)는 사회적 필요의 핵심 지표다. 절대 수가 아니라 인구 대비 율로 봐야 구역 크기와 무관하게 비교된다.",
       "faq": [
-        { "q": "dplyr로는?", "a": "df %>% mutate(quote = round(empfaenger/bev*100, 1)) %>% select(gebiet, quote). 결과는 동일." }
+        { "q": "dplyr로는?", "a": "mutate()로 율 컬럼을 새로 만들고 select()로 필요한 두 컬럼만 남기는 파이프라인으로도 같은 결과를 얻는다(round로 소수 자리 지정). base R 버전과 값은 동일." }
       ]
     },
     {
       "id": "s2",
       "level": "심화",
       "prompt": "② z-표준화: 숫자 벡터 werte를 z-표준화(scale)해 소수3으로 반올림한 숫자 벡터로 반환하는 solve <- function(werte)를 작성하라.",
-      "starter": "solve <- function(werte) {\n  # (x - Mittelwert) / SD, 소수3\n}",
+      "starter": "solve <- function(werte) {\n  # TODO: 표준화한 값을 소수3자리 숫자벡터로 반환\n}",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -36,7 +36,7 @@
           { "call": "solve(c(0, 50, 100))", "expected": "c(-1, 0, 1)" }
         ]
       },
-      "hints": ["scale(werte)가 (x−mean)/sd를 해준다", "scale은 행렬을 주니 as.numeric()으로 벡터화", "round(as.numeric(scale(werte)), 3)"],
+      "hints": ["이 문제는 z-표준화(표준점수) 패턴 — 값들을 평균 0, 표준편차 1의 공통 척도로 옮겨 단위가 다른 지표를 공정하게 비교·합성할 수 있게 한다", "예: 반 학생들의 키(cm)를 표준화하려면 각 키에서 반 평균 키를 빼고 그 결과를 키의 표준편차로 나눈다. 값이 평균이면 0, 평균보다 1 표준편차 크면 +1이 된다", "함정: base R의 표준화 도우미는 결과를 1열 행렬로 돌려주므로 평범한 숫자 벡터로 바꿔야 채점 형태와 맞고, 표준편차는 표본 기준(n−1)임을 기억하라"],
       "explanation": "지표마다 단위·범위가 달라(실업률 % vs 1인당 € 등) 그대로 합치면 큰 단위가 지배한다. z-표준화로 모든 지표를 평균0·표준편차1 척도로 맞춰야 공정하게 합성할 수 있다(다음 단계).",
       "faq": [
         { "q": "scale의 SD는?", "a": "표본표준편차(n−1)를 쓴다. 모집단(n) 기준이 필요하면 직접 계산. 지표 비교엔 표본 SD로 충분." }
@@ -54,7 +54,7 @@
           { "call": "solve(c(1, 0, -1), c(0.5, -0.5, 1), 0.6, 0.4)", "expected": "c(0.8, -0.2, -0.2)" }
         ]
       },
-      "hints": ["가중평균 = Σ(z·w) / Σw", "벡터 연산이라 한 줄로", "round(..., 3)"],
+      "hints": ["이 문제는 여러 지표를 가중치로 묶는 가중평균(가중 합성지수) 패턴이다 — 각 지표에 중요도를 곱해 더한 뒤 가중치 총합으로 나눈다", "예: 중간고사 70점(가중치 3)과 기말고사 90점(가중치 7)의 가중평균은 (70×3 + 90×7)을 (3+7)로 나눈 84점이다. 벡터끼리 곱하면 같은 위치끼리 곱해지므로 여러 대상을 한 번에 계산할 수 있다", "함정: 가중치 합이 1이 아니어도 반드시 가중치 총합으로 나눠야 원래 척도가 유지된다"],
       "explanation": "여러 표준화 지표를 정책 가중치로 묶어 하나의 Sozialindex를 만든다. 가중치는 어떤 차원(실업·빈곤·교육 등)을 더 중시할지의 정치적·전문적 판단을 담는다. 합성지수는 구역 순위·개입 우선순위의 근거가 된다.",
       "faq": [
         { "q": "왜 가중치 합으로 나누나?", "a": "가중치가 1로 정규화돼 있지 않아도 (Σz·w)/Σw로 나누면 항상 z 스케일이 유지된다. 가중치를 바꿔도 비교 가능." }
@@ -64,7 +64,7 @@
       "id": "s4",
       "level": "심화",
       "prompt": "④ 순위: data.frame df(컬럼 gebiet, index)에서 index가 높을수록 1위가 되도록 순위를 매겨 data.frame(컬럼 gebiet, index, rang)으로 반환하는 solve <- function(df)를 작성하라(동률은 같은 낮은 순위=min).",
-      "starter": "solve <- function(df) {\n  # rang = rank(-index, ties.method='min')\n}",
+      "starter": "solve <- function(df) {\n  # TODO: index 내림차순 순위(동률=공동 최소)를 rang 컬럼으로 추가\n}",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -72,7 +72,7 @@
           { "call": "solve(data.frame(gebiet = c('A','B','C'), index = c(0.8, -0.2, 1.5), stringsAsFactors = FALSE))", "expected": "data.frame(gebiet = c('A','B','C'), index = c(0.8, -0.2, 1.5), rang = c(2, 3, 1), stringsAsFactors = FALSE)" }
         ]
       },
-      "hints": ["높은 값이 1위 → rank(-df$index)", "동률 처리 ties.method='min'", "data.frame(gebiet, index, rang)로 묶기"],
+      "hints": ["이 문제는 값이 큰 쪽이 1위가 되는 내림차순 순위매김 패턴이다 — 순위 함수는 기본이 오름차순이므로 방향을 뒤집어 줘야 한다", "예: 게임 점수 8명 중 점수가 가장 높은 사람이 1등이 되게 하려면 순위 함수에 부호를 뒤집어 넣거나 내림차순 옵션을 준다. 동점자 규칙도 함께 지정한다", "함정: 동률 처리 방식에 따라 결과가 달라진다(공동 최소 순위 vs 평균 순위 vs 먼저 나온 순) — 문제가 요구하는 규칙을 명시적으로 지정하고, 최종 표에는 원래 컬럼과 순위 컬럼을 함께 담는다"],
       "explanation": "합성지수를 순위로 바꿔 '가장 필요가 큰 구역'을 식별한다. rank(-x)로 내림차순 순위를, ties.method로 동률 규칙을 명시한다. Sozialraumanalyse의 핵심 산출 — 어디에 자원을 우선 배분할지.",
       "faq": [
         { "q": "ties.method 종류?", "a": "'min'(동률에 가장 낮은 순위), 'max', 'average', 'first'. 순위표 관례에 맞춰 보통 min 또는 dense를 쓴다." }
@@ -82,7 +82,7 @@
       "id": "s5",
       "level": "현업",
       "prompt": "⑤ Handlungsbedarf 플래그: data.frame df(컬럼 gebiet, index)와 임계 schwelle에서 index가 schwelle를 초과하는 구역만 골라 data.frame(컬럼 gebiet, index)으로 반환하는 solve <- function(df, schwelle)를 작성하라.",
-      "starter": "solve <- function(df, schwelle) {\n  # index > schwelle 인 행만\n}",
+      "starter": "solve <- function(df, schwelle) {\n  # TODO: 임계(schwelle) 초과 구역만 골라 gebiet, index 두 컬럼으로 반환\n}",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -90,7 +90,7 @@
           { "call": "solve(data.frame(gebiet = c('A','B','C'), index = c(0.8, -0.2, 1.5), stringsAsFactors = FALSE), 0.5)", "expected": "data.frame(gebiet = c('A','C'), index = c(0.8, 1.5), stringsAsFactors = FALSE)" }
         ]
       },
-      "hints": ["논리 인덱싱: df[df$index > schwelle, ]", "결과를 data.frame(gebiet, index)로 재구성하면 rownames 신경 안 써도 됨", "초과(>)와 이상(>=) 경계 확인"],
+      "hints": ["이 문제는 조건을 만족하는 행만 남기는 논리 인덱싱(불리언 필터) 패턴이다 — 조건 벡터가 TRUE인 행만 선택된다", "예: 여러 날의 미세먼지 수치에서 기준치를 넘는 날만 남기려면 '수치가 기준보다 크다'는 참/거짓 벡터를 만들어 그 조건이 참인 행을 고른다", "함정: 경계를 초과(>)로 볼지 이상(>=)으로 볼지 문제 문구를 정확히 따르고, 필터 후 결과를 새 표로 다시 묶으면 남은 행 번호(rownames)가 어긋나 채점에 방해되는 일을 피할 수 있다"],
       "explanation": "임계 초과 구역을 'besonderer Handlungsbedarf(특별 개입 필요)'로 플래그한다. Sozialraumanalyse가 사회사업·예산 배분의 근거가 되는 지점 — 숫자가 정책 행동으로 전환된다.",
       "faq": [
         { "q": "임계는 어떻게 정하나?", "a": "분위수(상위 N%), 표준편차(평균+1SD), 또는 정책적 절대선을 쓴다. 임계 선택은 투명하게 문서화해야 한다." }
@@ -100,7 +100,7 @@
       "id": "s6",
       "level": "현업",
       "prompt": "⑥ 양극화: 숫자 벡터 index(구역별 Sozialindex)의 Spannweite(= max − min)를 소수3으로 반환하는 solve <- function(index)를 작성하라.",
-      "starter": "solve <- function(index) {\n  # max - min, 소수3\n}",
+      "starter": "solve <- function(index) {\n  # TODO: Spannweite를 소수3자리로 반환\n}",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -109,7 +109,7 @@
           { "call": "solve(c(1, 1, 1))", "expected": "0" }
         ]
       },
-      "hints": ["Spannweite = max(index) − min(index)", "round(..., 3)", "모두 같으면 0(양극화 없음)"],
+      "hints": ["이 문제는 분포의 폭(범위, range)을 재는 패턴이다 — 가장 큰 값과 가장 작은 값의 차이를 구한다", "예: 하루 최고기온이 28도, 최저기온이 19도면 일교차는 9도다. 값이 모두 같으면 차이는 0이 된다", "함정: 범위는 양 끝값만 보므로 이상치 하나에 크게 흔들린다 — 결과는 요구된 소수 자릿수로 반올림하라"],
       "explanation": "구역 간 지수의 폭(Spannweite)이나 분산은 사회적 양극화(Segregation)의 척도다. 폭이 커질수록 '잘사는 구역과 어려운 구역의 격차'가 벌어진다 — Wiesbaden Sozialraumanalyse가 추적하는 핵심 동학(„sozial gespaltene Stadt\").",
       "faq": [
         { "q": "분산/지니계수와 차이?", "a": "Spannweite는 양 끝만 본다(이상치 민감). 분산은 전체 퍼짐, 지니/Theil는 분포 불평등을 정교하게 잡는다. 모니터링엔 여러 지표를 함께 본다." }
