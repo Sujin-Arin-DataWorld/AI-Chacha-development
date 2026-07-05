@@ -24,7 +24,10 @@ function waitBeforeNextCall(lastCallAt, now, intervalMs) {
 }
 
 function isRateLimitMessage(message) {
-  return /429|rate.?limit|too many requests|quota/i.test(String(message || ''));
+  // ResourceExhausted / "request limit reached"는 NIM 공용 워커의 동시 처리 한도(혼잡)다 —
+  // 2026-07-05 v2 합성 실측: "ResourceExhausted: Worker local total request limit reached (33/32)".
+  // 크레딧 고갈(403)과 다르고, 분 단위 백오프가 맞는 부류라 레이트리밋으로 분류한다.
+  return /429|rate.?limit|too many requests|quota|resource.?exhausted|request limit reached/i.test(String(message || ''));
 }
 
 // 백오프 계획: 429는 15s→30s→60s (한도 창이 분 단위라 짧은 재시도는 낭비),
