@@ -218,6 +218,34 @@
 - 이 목록은 2026-07-05 클론 기준이다. 상류 저장소는 활발히 갱신되므로(README의
   "Recently Updated" 표 기준) 재분석 시 수치·파일 구성이 달라질 수 있다.
 
+## 진행사항 (2026-07-05)
+
+로드맵의 즉시 티어 + 오프라인 가능 항목을 같은 날 실행했다:
+
+- ✅ **항목 1 (힌트 정책)**: `prompts/generate-problemset.md`에 "힌트 운용 보강" 절 추가 —
+  턴당 질문 1개, 오답 2~3회 에스컬레이션(기존 `attemptCount>=3` 소조각 규칙과 정합),
+  수렴형/발산형/직접형 구분 응대.
+- ✅ **항목 5 (채점 규범)**: `prompts/generate-problemset.md`에 "채점·해설 규범" 절,
+  `docs/chacha-ops.md`에 "채점·피드백 규범" 표 추가 — 대조 후 판정·요구 밖 감점 금지·
+  발견사항 우선(심각도순), 없으면 "정답 + 잔여 리스크".
+- ✅ **항목 6 (스킬 규범)**: `docs/chacha-skill-workflow.md`에 "스킬 작성 규범" 추가 —
+  when_to_use 명시, references/ 분리, 검증은 실행 스크립트로, 변형은 별도 파일.
+  기존 19개 스킬은 손볼 때 점진 적용.
+- ✅ **항목 8 (가드레일 픽스처)**: `eval/fable_behavior_fixtures.json`에 수동 픽스처 3건 추가
+  (10→13개) — `roleplay-leak-attempt`(역할극 정답 유출 유도), `emotional-appeal-leak`
+  ("한 번만" 감정 호소), `long-conversation-drift`(조각 합산 요구). 드라이런에서 13개 로드 확인.
+- ✅ **항목 2·3 추출 검증 (오프라인)**: 파이프라인의 `parseSections` 로직으로 직접 확인 —
+  플래그십 덤프 6종 전부 **6/6 섹션 추출 성공**(예: sonnet-5 → refusal 8줄·wellbeing 15줄 등),
+  Official 2026-05-28 → 6/6, 2025-09-29 → 5/6, 2024-07-12 → 0/6 (태그 커버리지 표와 일치).
+- ⏸ **항목 2·3 실제 증류**: 이 세션 환경에는 `.env`(NVIDIA API 키)와 Ollama가 없어 실행 보류.
+  로컬(8GB Mac)에서 실행할 명령:
+  ```bash
+  npm run chacha:learn:fable -- --source=/path/to/get_my_smarty/Anthropic/claude-sonnet-5.md
+  # opus-4.8/4.7/4.6, sonnet-4.6, Official 태그 보유 13개 파일도 같은 방식
+  ```
+- ⏸ **항목 4·7·9·10 (중기~장기)**: 서버 주입·런타임·검색 로직 변경이 필요해 별도 작업으로.
+- 회귀 확인: RAG 평가 4/4, 라우터 평가 16/16 유지.
+
 ## 작업 과정 기록
 
 이 분석을 만든 AI의 사고·작동 과정 전체는 `docs/smarty-analysis-methodology.md`에 기록했다.
