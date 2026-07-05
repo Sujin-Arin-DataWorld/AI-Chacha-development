@@ -80,6 +80,9 @@ ollama list                       # 확인 (총 ≈16GB 디스크)
 7/3 로그(`logs/router.jsonl`)에 `401 Authorization / Authentication failed`가 반복 — 키가 죽어 있다.
 
 1. https://build.nvidia.com 로그인 → API 키 **재발급**
+   > 콘솔에 보이는 키 **이름**(예: `NVIDIABuild-Autogen-44`)은 자동 생성된 **라벨일 뿐**이다.
+   > 복사할 것은 키 **값**(`nvapi-`로 시작하는 긴 문자열)이고, 그것을 아래 `AI_API_KEY=`에 붙여넣는다.
+   > `.env`의 변수명(`AI_API_KEY`)은 우리 쪽 이름이라 콘솔 라벨과 무관 — 바꿀 필요 없다.
 2. `.env` 준비: `Copy-Item .env.example .env` 후 `.env`에서 `AI_API_KEY=nvapi-...` 설정
 3. 검증: `node server.js` 실행 → 브라우저 트레이너에서 Chacha 질문 1개 →
    `logs/router.jsonl` 마지막 줄에 401이 **없으면** 통과 (PowerShell: `Get-Content logs\router.jsonl -Tail 3`)

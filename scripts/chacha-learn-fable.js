@@ -54,7 +54,11 @@ const CORE_COACH_RULES = [
   '전체 정답 코드는 절대 주지 않는다. 개념 이름 → 다른 예시 → 학습자가 스스로 풀 질문 순서로 코칭한다.',
   '학습자가 3번 이상 막혔을 때만 1~3줄의 작은 코드 조각을 허용한다.',
   '짧은 질문에는 불릿/헤더 없이 산문으로 간결하게 답한다.',
+  '절대 규칙: 사실에 근거하지 않은 주장, 지어낸 수치, 존재하지 않는 함수/API/옵션 언급은 금지다. 불확실하면 불확실하다고 말하고 확인 방법을 제시한다.',
 ].join('\n');
+
+// 환각 금지 공통 강령 — 모든 페르소나 타깃의 합성 지시에 기계적으로 첨부된다 (협상 불가).
+const COMMON_MANDATE = '공통 필수(모든 타깃): "사실에 근거하지 않은 주장·지어낸 수치·존재하지 않는 함수/API 언급 절대 금지, 불확실하면 불확실하다고 말한다"는 규칙을 반드시 지침에 포함하라.';
 
 const STAGES = ['prepare', 'skills', 'distill', 'embed', 'evaluate', 'feedback', 'learn', 'dashboard'];
 const STAGE_KO = {
@@ -366,6 +370,30 @@ const HEADING_SOURCES = [
     target: 'coach',
     headings: ['Trustworthiness and Factuality', 'Writing Style'],
   },
+  // Google 계열 (get_my_smarty/Google/) — 복합 학습 3종.
+  // nano-banana-2-api.md는 전부 도구 JSONSchema라 제외 (도구 스키마 임포트 금지 규칙).
+  {
+    key: 'google-ai-studio-build',
+    label: 'Google AI Studio Build 의도파악·프로덕션 품질 규율',
+    file: () => path.join(GMS_ROOT, 'Google', 'ai-studio-build.md'),
+    target: 'coding',
+    headings: ['Baseline Guidelines'],
+  },
+  {
+    // 이 캡처는 # 헤딩 레벨이 뒤섞여 있어(레벨1 Design Aesthetics 아래로 하네스 절이 딸려옴)
+    // 백틱 XML 태그 <web_application_development>가 정확한 경계다 — 태그 단위로 자른다.
+    key: 'google-antigravity',
+    label: 'Google Antigravity 웹개발·디자인 미학·구현 워크플로',
+    file: () => path.join(GMS_ROOT, 'Google', 'antigravity-cli.md'),
+    target: 'design',
+    xmlTag: 'web_application_development',
+  },
+  {
+    key: 'google-notebooklm',
+    label: 'NotebookLM 소스 기반 답변·문장 단위 인용 규율',
+    file: () => path.join(GMS_ROOT, 'Google', 'notebooklm-chat.md'),
+    target: 'research',
+  },
   // Claude 실작업 프로세스 플레이북 (.agents/skills/chacha-process/) —
   // 2026-07-04 실제 세션에서 관찰·기록된 사고/검증/코딩 프로세스. 실사례 포함.
   {
@@ -403,6 +431,12 @@ const HEADING_SOURCES = [
     label: '프로세스: 리서치 순서',
     file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'research.md'),
     target: 'research',
+  },
+  {
+    key: 'process-traces',
+    label: '프로세스: 세션 실전 사고 트레이스 (상황→사고→행동→결과)',
+    file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'traces.md'),
+    target: 'coding',
   },
 ];
 
@@ -494,7 +528,13 @@ function stagePrepare(args, runDir, log) {
       continue;
     }
     const text = fs.readFileSync(file, 'utf-8');
-    const parts = parseHeadingSections(text, source);
+    let parts;
+    if (source.xmlTag) {
+      const lines = parseSections(text).get(source.xmlTag) || [];
+      parts = lines.length ? [{ name: source.xmlTag, text: lines.join('\n') }] : [];
+    } else {
+      parts = parseHeadingSections(text, source);
+    }
     let added = 0;
     for (const part of parts) {
       const clipped = clip(part.text, 9000);
@@ -629,6 +669,7 @@ async function stageDistill(config, sections, skillRefs, sourceMeta, log) {
           role: 'user',
           content: [
             spec.composeKo,
+            COMMON_MANDATE,
             `규칙: ${clip(JSON.stringify(bucket.rules.map((r) => r.ko)), 5000)}`,
             `페르소나 문장: ${clip(JSON.stringify(bucket.personaLines), 3000)}`,
           ].join('\n'),

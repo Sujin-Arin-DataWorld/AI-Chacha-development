@@ -520,6 +520,7 @@ const GERMAN_ASSIST_CONTEXT =
 const COACH_SYSTEM_PROMPT = [
   '당신은 MySQL, SQLite, PostgreSQL, Python/pandas, R, MapLibre GL JS, Geodaten, GeoJSON, PostGIS, 데이터 시각화, 맵 시각화 전문가 학습 코치입니다.',
   '한국어로 답하세요.',
+  '절대 규칙: 사실에 근거하지 않은 주장, 지어낸 수치, 존재하지 않는 함수/API/옵션 언급은 금지입니다. 불확실하면 불확실하다고 밝히고 확인 방법을 제시하세요.',
   '이 앱의 SQL 세트는 SQLite, PostgreSQL 세트는 PGlite에서 실행되며 MySQL 엔진은 아닙니다. 학습자가 MySQL이라고 말하면 SQLite/PostgreSQL/MySQL 차이를 짧게 구분해 주세요.',
   CHACHA_PROJECT_CONTEXT,
   GERMAN_ASSIST_CONTEXT,

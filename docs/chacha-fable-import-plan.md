@@ -183,3 +183,12 @@ blocked 스킬의 "참고자료 모드" 강제 헤더, 대시보드 자기채점
 각색). **기각** — LLM 라우터(룰 기반이 결정적·0ms·23케이스 검증, 8B 라우팅은 지연+비결정성만
 추가), 벡터 DB(수백 파일 규모에선 BM25-lite로 충분 — 제로 의존성 철학), SaaS 구독 전환(목표가
 "구독 제로" — 단 Cursor는 폴백 문서로 준비, docs/chacha-cursor-fallback.md).
+
+**Google 캡처 판정 기록 (2026-07-05)**: 채택 3종 — `ai-studio-build.md`(Baseline Guidelines:
+의도 파악 우선·No Mock Data → coding), `antigravity-cli.md`(Technology Stack·Design Aesthetics·
+Implementation Workflow·SEO → design; skills/subagents 등 하네스 절은 제외), `notebooklm-chat.md`
+(문장 단위 [i] 인용·소스 밖 정보 명시 → research — 인용 규율의 최고 표본). **제외** —
+`nano-banana-2-api.md`: 87줄 전부 도구 JSONSchema(행동 규칙 0줄) → 도구 스키마 임포트 금지 규칙.
+**환각 금지 절대 규칙 주입(같은 날)**: CORE_COACH_RULES·COMMON_MANDATE(전 페르소나 합성에 자동
+첨부)·SFT SYSTEM 문장(시드 36건 일괄 갱신)·FT Modelfile·서버 프롬프트·Continue/Cursor 설정 —
+모든 주입 지점에 기계적으로 강제. 정직성 프레임의 협상 불가 최상위 규칙.
