@@ -75,9 +75,16 @@ ollama pull llama3.2:3b           # 기존 3B 베이스
 ollama list                       # 확인 (총 ≈16GB 디스크)
 ```
 
-## 4. NVIDIA API 401 해결 (맥에서 이미 발생하던 문제)
+## 4. NVIDIA API 401/403 해결
 
 7/3 로그(`logs/router.jsonl`)에 `401 Authorization / Authentication failed`가 반복 — 키가 죽어 있다.
+
+> **403 "Authorization failed"가 나올 때 (2026-07-05 실측 교훈):**
+> `GET /models`(카탈로그)가 200이어도 추론 권한 증명이 아니다 — 카탈로그는 인증을 느슨하게 본다.
+> 여러 모델(비싼 550B뿐 아니라 저렴한 llama-3.1-8b까지)이 **전부 403**이면 특정 모델 게이트가 아니라
+> **키/계정이 추론 자체를 못 하는 것** — 대부분 무료 크레딧 소진이다. build.nvidia.com의
+> 계정/사용량 페이지에서 크레딧 잔량을 확인하고, 재발급·충전 후 실제 chat 호출로 재검증한다
+> (카탈로그 200으로 판정 금지 — 반드시 `/chat/completions`에 실호출).
 
 1. https://build.nvidia.com 로그인 → API 키 **재발급**
    > 콘솔에 보이는 키 **이름**(예: `NVIDIABuild-Autogen-44`)은 자동 생성된 **라벨일 뿐**이다.
@@ -175,7 +182,6 @@ Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
 | **RAG 코퍼스** | 원문은 커밋됨(공식 PDF 3종 추출+시드 문서). **pull 후 1회: `npm run chacha:corpus:index`** (인덱스는 파생 파일이라 미커밋 — 수 초). 확장: `npm run chacha:corpus -- add <공식문서 URL>` (화이트리스트만) — 시드 문서(corpus/seed-*.md)는 공식 원문으로 교체 권장. 검색 테스트: `npm run chacha:corpus -- search "질의"` |
 | **Actor-Critic 코드 검증** | `npm run chacha:critic -- <파일>` — 실제 검사(문법·린터)→Nemotron 비평→수정→재검사. 원본은 `--write` 없이 절대 안 건드림 |
 | **아키텍트 모드** | 파이프라인 설계·최적화 질문에 `mode:"architect"` — Big-O·인덱스 근거 설명 강제 |
-| **Groq 폴백 (선택)** | console.groq.com 무료 키 → `.env`에 `GROQ_API_KEY=`+`AI_FALLBACK_PROVIDER=groq` — NIM 한도/장애 시 자동 우회 |
 | 교차 심판(예정) | `.env`에 `AI_JUDGE_MODEL` 추가 후 평가 재실행 — 자기채점 ⚠ 제거 (다음 세션) |
 
 **폰트 메모:** PDF·PPT 생성은 맑은 고딕(`C:\Windows\Fonts\malgun.ttf`)을 임베드하도록 구현된다 —

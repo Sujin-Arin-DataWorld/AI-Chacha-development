@@ -135,11 +135,8 @@ npm run chacha:router:learn -- --write
 
 ## 원격 2차 폴백 체인 (2026-07-04 추가)
 
-원격 1차(NIM Nemotron)가 실패(401/429/5xx)하면, `.env`에 `AI_FALLBACK_PROVIDER=groq` +
-`GROQ_API_KEY`가 설정된 경우에만 원격 2차(Groq, OpenAI 호환)를 한 번 시도한다.
-그것도 실패하면 기존대로 다음 후보(로컬)→로컬 템플릿 순. 라우터 로그에는
-`remoteFallback:true`로 기록된다. 미설정 시 동작 변화 없음.
-정직 노트: Groq 무료 티어도 한도가 있다 — 이중화지 무제한이 아니다.
+(2026-07-05 제거됨 — 사용자 결정으로 Groq 폴백 삭제. 원격은 NIM 단일 경로이며,
+NIM 실패 시 기존대로 다음 후보(로컬)→로컬 템플릿 순으로 강등된다. 코드는 git 이력에 있음.)
 
 ## 신규 모드 보너스 (office/research/critic/architect)
 

@@ -52,38 +52,7 @@ function providerApiKey(provider) {
   if (key === 'openai') return process.env.OPENAI_API_KEY || '';
   if (key === 'deepseek') return process.env.DEEPSEEK_API_KEY || '';
   if (key === 'openrouter') return process.env.OPENROUTER_API_KEY || '';
-  if (key === 'groq') return process.env.GROQ_API_KEY || '';
   return '';
-}
-
-// 원격 2차(페일오버) 설정 — NIM 무료 티어 한도/장애 시 우회로.
-// AI_FALLBACK_PROVIDER=groq + GROQ_API_KEY가 있을 때만 활성. 없으면 null (폴백 없음이 기본).
-// 정직 노트: Groq 무료 티어도 한도가 있다 — 이중화지 무제한이 아니다.
-const FALLBACK_DEFAULTS = {
-  groq: { baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', label: 'Groq (폴백)' },
-  openrouter: { baseUrl: 'https://openrouter.ai/api/v1', model: '', label: 'OpenRouter (폴백)' },
-};
-
-function getFallbackAiConfig(root) {
-  if (root) loadEnvFile(path.join(root, '.env'));
-  const provider = String(process.env.AI_FALLBACK_PROVIDER || '').toLowerCase();
-  if (!provider) return null;
-  const apiKey = process.env.AI_FALLBACK_API_KEY || providerApiKey(provider);
-  if (!apiKey) return null;
-  const defaults = FALLBACK_DEFAULTS[provider] || {};
-  const baseUrl = String(process.env.AI_FALLBACK_BASE_URL || defaults.baseUrl || '').replace(/\/+$/, '');
-  const model = process.env.AI_FALLBACK_MODEL || defaults.model || '';
-  if (!baseUrl || !model) return null;
-  return {
-    provider,
-    providerLabel: process.env.AI_FALLBACK_LABEL || defaults.label || `${provider} (폴백)`,
-    baseUrl,
-    model,
-    apiKey,
-    coachName: process.env.AI_COACH_NAME || 'Chacha',
-    profile: process.env.AI_PROFILE || 'wiesbaden-open-data-coach',
-    deAssist: String(process.env.AI_DE_ASSIST || 'compact').toLowerCase(),
-  };
 }
 
 function getAiConfig(root, overrides = {}) {
@@ -172,7 +141,6 @@ module.exports = {
   clip,
   ensureDir,
   getAiConfig,
-  getFallbackAiConfig,
   loadEnvFile,
   providerApiKey,
   readJsonIfExists,

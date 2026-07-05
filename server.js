@@ -5,7 +5,6 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadKnowledge, renderLocalHint, retrieveContext } = require('./scripts/lib/chacha-knowledge');
-const { callChat: callChatWithConfig, getFallbackAiConfig } = require('./scripts/lib/chacha-common');
 const {
   redactSecrets,
   remoteProviderAllowed,
@@ -1331,50 +1330,6 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
         attempted: candidates.map((item) => `${item.kind}:${item.model}`),
       };
     } catch (e) {
-      // 원격 1차(NIM) 실패 시 원격 2차(예: Groq) — AI_FALLBACK_PROVIDER 설정 시에만.
-      // NIM 무료 티어 한도(429)·장애(5xx)·인증(401)에서 전체 마비를 막는 우회로다.
-      if (route.kind === 'remote') {
-        const fallbackConfig = getFallbackAiConfig(ROOT);
-        if (fallbackConfig) {
-          try {
-            const fallbackMessages = withRemoteRetrievalContext(messages, body);
-            const answer = await callChatWithConfig(fallbackConfig, fallbackMessages, { maxTokens, temperature });
-            appendRouterLog(body, route.intent, {
-              event: 'route_success',
-              provider: fallbackConfig.provider,
-              model: fallbackConfig.model,
-              latencyMs: Date.now() - started,
-              fallback: true,
-              remoteFallback: true,
-              attemptedRoutes: [...candidates.map((item) => `${item.kind}:${item.model}`), `fallback:${fallbackConfig.model}`],
-            });
-            if (onProgress) {
-              onProgress({
-                stage: 'route_success',
-                route: 'remote',
-                provider: fallbackConfig.provider,
-                providerLabel: fallbackConfig.providerLabel,
-                model: fallbackConfig.model,
-                percent: 80,
-                message: `${fallbackConfig.providerLabel} 응답 수신 완료 (원격 2차)`,
-              });
-            }
-            return {
-              ...route,
-              provider: fallbackConfig.provider,
-              providerLabel: fallbackConfig.providerLabel,
-              model: fallbackConfig.model,
-              route: 'remote',
-              routerIntent: route.intent,
-              remoteFallback: true,
-              answer: String(answer || '').trim(),
-              attempted: [...candidates.map((item) => `${item.kind}:${item.model}`), `fallback:${fallbackConfig.model}`],
-            };
-          } catch (fallbackError) {
-            errors.push(`fallback:${fallbackConfig.model}: ${fallbackError.message || String(fallbackError)}`);
-          }
-        }
-      }
       appendRouterLog(body, route.intent, {
         event: 'route_failed',
         provider: route.provider,

@@ -179,7 +179,7 @@ blocked 스킬의 "참고자료 모드" 강제 헤더, 대시보드 자기채점
 
 **외부 의견 판정 기록 (2026-07-04, Gemini 제안)**: 채택 — Actor-Critic 자가검증 루프
 (office-pipeline이 실측 증명한 패턴의 일반화 → critic-loop.js), 성공패턴 Dense RAG(트레이너
-검증 문제 268건 → exemplars), Groq 무료 폴백(NIM 의존 이중화), 아키텍트 모드(마스터 프롬프트
+검증 문제 268건 → exemplars), Groq 무료 폴백(이후 2026-07-05 사용자 결정으로 **제거** — git 이력에 보존), 아키텍트 모드(마스터 프롬프트
 각색). **기각** — LLM 라우터(룰 기반이 결정적·0ms·23케이스 검증, 8B 라우팅은 지연+비결정성만
 추가), 벡터 DB(수백 파일 규모에선 BM25-lite로 충분 — 제로 의존성 철학), SaaS 구독 전환(목표가
 "구독 제로" — 단 Cursor는 폴백 문서로 준비, docs/chacha-cursor-fallback.md).
