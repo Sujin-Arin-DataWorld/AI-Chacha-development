@@ -279,6 +279,34 @@
       "title": "Wiesbaden 통계청 SQL 연습",
       "file": "sql/wiesbaden-sql-practice-001.json",
       "count": 3
+    },
+    {
+      "id": "py-stats-01-descriptive",
+      "lang": "python",
+      "title": "Python 통계 ⓪-1 기술통계 — 평균부터 IQR까지",
+      "file": "python/py-stats-01-descriptive.json",
+      "count": 8
+    },
+    {
+      "id": "py-stats-02-distributions",
+      "lang": "python",
+      "title": "Python 통계 ⓪-2 분포와 확률 — 도수에서 z-점수까지",
+      "file": "python/py-stats-02-distributions.json",
+      "count": 8
+    },
+    {
+      "id": "py-viz-geo-01-geojson",
+      "lang": "python",
+      "title": "시각화·Geodaten ⓪-1 GeoJSON 데이터 준비 — 지도에 올리기 전 단계",
+      "file": "python/py-viz-geo-01-geojson.json",
+      "count": 8
+    },
+    {
+      "id": "r-basics-01",
+      "lang": "r",
+      "title": "R 기초 ⓪-1 벡터·팩터·데이터프레임 — R다운 첫걸음",
+      "file": "r/r-basics-01.json",
+      "count": 7
     }
   ]
 }
