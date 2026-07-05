@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T15:55:46.744Z · 브랜치 `main` · HEAD `e3d490c Merge pull request #4 from Sujin-Arin-DataWorld/claude/ai-model-progress-check-gj8z49`
-- 동기화: `## main...origin/main`
+- 생성: 2026-07-05T17:56:06.524Z · 브랜치 `claude/model-selection-rules-3bw6oc` · HEAD `cfa879b feat(process): escalate.md 신설 — 난이도 L0–L3 → 모델·effort·ultracode 배분 규칙`
+- 동기화: `## claude/model-selection-rules-3bw6oc...origin/claude/model-selection-rules-3bw6oc [ahead 3, behind 1]`
 
 ## 최근 커밋
 
 ```
-e3d490c Merge pull request #4 from Sujin-Arin-DataWorld/claude/ai-model-progress-check-gj8z49
-124c4ed feat(data): dbs 서브커맨드 — AI_DATA_DB 설정 전 DB 이름 확인 + 실측 이름 문서화
-7a8e4bc docs(env): .env 전환 안내를 라운드2 실측 기준 단계식으로 현행화
-279be24 Merge pull request #3 from Sujin-Arin-DataWorld/claude/nvidia-skill-merge-pr-update-rbecof
-ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파인튜닝 1회차 재료)
-12c82e2 Merge pull request #2: Nemotron 복귀 + QLoRA 4트랙 극대화 + 자가 개선 루프 + 실데이터 조회 모드
+cfa879b feat(process): escalate.md 신설 — 난이도 L0–L3 → 모델·effort·ultracode 배분 규칙
+0350272 Merge pull request #14 from Sujin-Arin-DataWorld/claude/round3-trace-teaching-field
+cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진입점 신설
+258f159 Merge pull request #13 from Sujin-Arin-DataWorld/claude/traces-mandatory-fields
+079ca25 docs(discipline): 트레이스 규율 3번 강화 — 무조건 기록 + 필수 필드 3종
+c5ffd72 Merge pull request #12 from Sujin-Arin-DataWorld/fix/remote-pace-resource-exhausted
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -29,7 +29,7 @@ ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파�
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-05T14-51-24-283Z — 마지막 이벤트 2026-07-05T15:10:21.043Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 47개 섹션 저장됨 (재실행 시 재사용)
+- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
 
@@ -64,6 +64,9 @@ ae30a43 feat: 행동 SFT 데이터셋 v1 스냅샷 — 오프라인 160건 (파�
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- 모델·노력 배분 규칙 신설 (사용자 지시 2026-07-05) — `.agents/skills/chacha-process/escalate.md`:
+  난이도 L0–L3 판정이 먼저, 기계적 위임은 haiku, ultracode는 L3+사용자 opt-in 전용.
+  CLAUDE.md 규율 7로 전 세션 자동 적용, 증류 소스(process-escalate) 등록 — traces.md 세션 O
 - Groq 폴백 제거(사용자 지시) — 원격은 NIM 단일 경로, teacher 교체는 .env 3변수로
 - 교차 심판은 Gemini judge 권장 (AI_JUDGE_* 3변수, .env.example 예시)
 - 증류 규칙은 한국어 유지 (영어화 제안 기각 — 페르소나가 최종 제품이므로)
