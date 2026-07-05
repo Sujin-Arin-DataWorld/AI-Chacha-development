@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T18:30:31.407Z · 브랜치 `claude/chacha-round3-planning-pxd0z5` · HEAD `4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합`
-- 동기화: `## claude/chacha-round3-planning-pxd0z5...origin/claude/chacha-round3-planning-pxd0z5`
+- 생성: 2026-07-05T19:43:03.684Z · 브랜치 `claude/rule3-hook-enforce` · HEAD `37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5`
+- 동기화: `## claude/rule3-hook-enforce...origin/main`
 
 ## 최근 커밋
 
 ```
+37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5
+f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블록 P→Q 재개명
 4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합
-ed9c242 Merge pull request #15 from Sujin-Arin-DataWorld/claude/model-selection-rules-3bw6oc
-91e4e75 feat: 라운드3 배선 — 세션 수확 이중 경로 + nvidia-eval origin + 튜터링 소스 3종 + 규율3 강화
-e5e3cd3 feat(process): escalate.md 신설 — 난이도 L0–L3 → 모델·effort·ultracode 배분 규칙
-0350272 Merge pull request #14 from Sujin-Arin-DataWorld/claude/round3-trace-teaching-field
-cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진입점 신설
+44bf915 Merge pull request #16 from Sujin-Arin-DataWorld/claude/sql-coaching-wiring
+540c5f7 docs(status): STATUS 재생성 — 세션 P(mode:"data" 코칭 배선)·escalate 규칙 반영, 상시 루틴에 매일 컨테이너 Routine 추가
+6fe44a6 feat(data): mode:"data" 실데이터 코칭 배선 — 채점·EXPLAIN 수업·즉석 사실확인
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -105,4 +105,8 @@ cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진�
   (필수 4필드 — 모델 / 해결·검증·코딩 과정 / **교육(→chacha)** 한 줄 / 교훈). `교육(→chacha)`이
   round3 재증류의 직접 입력. round3 진입점 = `chacha:learn:round3:distill`→`:finish`(round2 미러,
   process-* 소스·특히 traces.md 흡수). 상세: docs/chacha-self-learning.md "페르소나 재증류 라운드"
+- 규율 3 기계 보증 (사용자 지시 2026-07-05 "차단 말고 무조건"): .claude/settings.json 훅 —
+  SessionStart가 session/<ts>/ 스켈레톤 무조건 생성 + 리마인더 주입, SessionEnd가 미기록 세션의
+  ⚠️ 스텁을 traces.md 자동 append (차단 없음·1회·idempotent). ⚠️ 스텁은 학습 제외, 필드 채움은
+  append-only의 허용된 예외. 공용 로직은 scripts/lib/session-draft.js (harvest와 공유)
 <!-- MANUAL:END -->

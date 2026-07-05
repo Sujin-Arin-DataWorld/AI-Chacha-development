@@ -23,7 +23,9 @@
 ```
 
 - **일상**: 쓰기만 하면 된다. 피드백 버튼과 문제 저장이 곧 데이터 수집이다. Claude 세션의
-  session/<타임스탬프>/ 노트(nemo-rl-session-memory)도 그대로 두면 주간 수확이 줍는다.
+  session/<타임스탬프>/ 노트는 **SessionStart 훅이 무조건 생성**하고(.claude/settings.json),
+  트레이스를 안 남긴 세션은 **SessionEnd 훅이 ⚠️ 스텁을 traces.md에 자동 append** 한다 —
+  그대로 두면 주간 수확·재증류가 줍는다 (⚠️ 스텁은 필드를 채우기 전까지 학습 제외).
 - **주간**: `npm run chacha:self-update` — 전부 오프라인(키 불필요). 새로 푼 문제가
   exemplar/RAG에 반영되므로 **재학습 없이도 모델 응답이 좋아지는** 갈래다.
   라우터 가중치 반영은 프리뷰 확인 후 `npm run chacha:router:learn -- --write`.

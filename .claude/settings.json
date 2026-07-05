@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/chacha-session-note.js start",
+            "timeout": 15,
+            "statusMessage": "규율 3: 세션 노트 생성"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/chacha-session-note.js ensure",
+            "timeout": 15,
+            "statusMessage": "규율 3: 트레이스 기록 확인"
+          }
+        ]
+      }
+    ]
+  }
+}

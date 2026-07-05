@@ -8,6 +8,8 @@
 > 이 파일은 증류 파이프라인(coding 타깃)의 소스다 — 모델이 "어떻게 일하는가"를 여기서 배운다.
 > 3필드가 채워진(⚠️ 없는) 블록은 `scripts/lib/trace-sft.js`가 QLoRA 행(origin trace-process)으로도
 > 결정적 변환한다 — 증류(round3 재증류)와 가중치 학습 두 갈래가 같은 기록에서 나온다.
+> "(자동 기록 ...)" 헤딩의 스텁은 SessionEnd 훅이 남긴 미기록 세션 안전망이다 — ⚠️ 필드가 남은 동안
+> 학습에서 제외되며, ⚠️ 필드를 채우는 것은 append-only의 허용된 예외다 (완성이지 수정이 아님).
 >
 > **필수 필드 (CLAUDE.md 규율 3 — 무조건)**: 세션 헤더에 **모델**(어떤 모델·티어로 작업했는가)을
 > 적고, 각 작업 블록은 상황→사고→행동→결과로 **어떻게 해결·검증·코딩**했는지 담은 뒤,
@@ -610,3 +612,29 @@
   넣지 않고, 사람 검토(3필드)를 통과한 기록만 변환한다. 그리고 캐시를 무효화하는 작업(재증류)은
   이미 사 둔 데이터를 소비하는 작업(학습)보다 뒤에 놓는다 — 순서가 곧 비용이다.
   (재개명 이력: M→P→Q — #13의 M, #16의 P 선착으로 두 번 재번호. 병행 세션 화해 원칙 그대로.)
+
+## 2026-07-05 · 세션 R (규율 3 기계 보증 — 훅이 세션 노트·트레이스를 무조건 남기게)
+
+### 진단: "규칙이 무시당한다"는 절반은 stale checkout, 절반은 강제장치 부재
+- **상황**: 사용자 — "session 폴더·규율3·self-learning·process 폴더가 아예 업데이트 안 된다,
+  규칙이 계속 무시당하는 것 같다."
+- **사고**: 감정에 동의하기 전에 실측. main을 fetch해 확인하니 규율3·traces M~Q·round3 절은
+  전부 올라가 있었다(사용자 기기 pull 필요). 그러나 session/ 폴더는 진짜 공백 — .claude/
+  디렉터리 자체가 없어 훅 미설정이고, 이 컨테이너 세션조차 노트를 안 만들었다. 규칙이
+  문서로만 존재하면 세션들은 건너뛴다 (세션 B 교훈: 원칙의 주입은 문서가 아니라 기계로).
+- **행동**: .claude/settings.json 훅 신설 — SessionStart가 session/<타임스탬프>/ 스켈레톤을
+  무조건 생성+리마인더 주입, SessionEnd가 트레이스 미기록 세션의 ⚠️ 스텁을 traces.md에 1회
+  자동 append (사용자 지시 "차단 말고 무조건" — 차단안은 기각되고 자동 기록안으로 변경).
+  공용 로직은 scripts/lib/session-draft.js로 추출해 harvest와 공유 (중복 구현 금지).
+- **결과**: 실측 5케이스 통과 — start(스켈레톤 4파일)·ensure(스텁 1회 append·재실행 무동작)·
+  ⚠️ 스텁의 trace-sft 게이트 제외(taken 0)·harvest 중복 방지(기수록 스킵)·resume 폴더 재사용.
+
+- **모델**: Claude 오케스트레이터 (컨테이너 세션) — 위임 없이 직접 (L1 규모, escalate.md 기준)
+- **해결·검증·코딩**: 신규 .claude/settings.json(SessionStart/SessionEnd 훅)·
+  scripts/chacha-session-note.js(start/ensure)·scripts/lib/session-draft.js(공용 추출) +
+  chacha-session-harvest.js 리팩터링(중복 제거, readIfExists 잔여 참조 버그 즉시 수정) +
+  CLAUDE.md 규율3·traces 헤더·self-learning·runbook 5.4절·STATUS 동기화. 검증: 모의 루트
+  실측 5케이스 + jq 훅 스키마 검증 + node --check + 회귀망.
+- **→Chacha 교육**: 규칙이 반복해서 무시되면 사람을 다그치지 말고 규칙을 기계로 옮겨라 —
+  문서는 잊히지만 훅은 잊지 않는다. 그리고 "안 되고 있다"는 보고를 받으면 고치기 전에
+  어디까지가 사실인지 fetch부터 실측하라 (절반은 stale checkout이었다).
