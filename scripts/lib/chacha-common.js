@@ -136,6 +136,28 @@ function timestampForFile(date = new Date()) {
   return date.toISOString().replace(/[:.]/g, '-');
 }
 
+// JSONL 파일에서 dropFn(row)이 true인 행만 제거하고 나머지는 원문 그대로 보존한다.
+// 파싱 불가 행은 지우지 않는다 (데이터 파괴 금지). 반환: { dropped, kept }.
+function pruneJsonlFile(file, dropFn) {
+  if (!fs.existsSync(file)) return { dropped: 0, kept: 0 };
+  const lines = fs.readFileSync(file, 'utf-8').split(/\r?\n/).filter((line) => line.trim());
+  const kept = [];
+  let dropped = 0;
+  for (const line of lines) {
+    let row = null;
+    try {
+      row = JSON.parse(line);
+    } catch (e) {
+      kept.push(line);
+      continue;
+    }
+    if (dropFn(row)) dropped += 1;
+    else kept.push(line);
+  }
+  fs.writeFileSync(file, kept.length ? `${kept.join('\n')}\n` : '', 'utf-8');
+  return { dropped, kept: kept.length };
+}
+
 module.exports = {
   callChat,
   clip,
@@ -143,6 +165,7 @@ module.exports = {
   getAiConfig,
   loadEnvFile,
   providerApiKey,
+  pruneJsonlFile,
   readJsonIfExists,
   timestampForFile,
 };

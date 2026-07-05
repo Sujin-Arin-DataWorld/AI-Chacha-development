@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { callChat, clip, ensureDir, getAiConfig, readJsonIfExists, timestampForFile } = require('./lib/chacha-common');
+const { callChat, clip, ensureDir, getAiConfig, pruneJsonlFile, readJsonIfExists, timestampForFile } = require('./lib/chacha-common');
 const { callOllamaChat, createOllamaModel, ollamaAvailable, ollamaBaseUrl, unloadOllamaModel } = require('./lib/chacha-ollama');
 const { pacedCallWithRetry } = require('./lib/remote-pace');
 const { collectSkillReferences } = require('./lib/nvidia-skills-runtime');
@@ -947,8 +947,17 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
   // --fresh-eval: 캐시 무시 — 평가 경로 자체를 고친 뒤(예: thinking 대응) 나쁜 캐시를 덮을 때 사용.
   const personaSha = sha256(String(persona.personaKo || '')).slice(0, 12);
   const cachedRows = freshEval ? new Map() : loadEvalPartial(personaSha);
-  if (freshEval) log('evaluate', model.kind, 'start', '--fresh-eval: 채점 캐시 무시, 전체 재평가');
   const modelName = model.customName || config.model;
+  if (freshEval) {
+    // 캐시 무시만으로는 부족하다 — 나쁜 측정치를 소비한 곳까지 정리해야 한다:
+    // ① 평가 캐시 파일에서 이 모델의 옛 행 제거 (죽은 행 누적 방지)
+    // ② 파이프라인산 라우터 피드백에서 이 모델의 옛 행 제거 — 남겨두면 재평가의 새 행과
+    //    함께 평균되어 라우터 가중치(예: 병리 시점 qwen -1.29)가 계속 왜곡된다.
+    //    다른 모델의 행과 실사용(source!=fable-learning) 피드백은 건드리지 않는다.
+    const prunedEval = pruneJsonlFile(EVAL_PARTIAL, (row) => row && row.model === modelName);
+    const prunedFeedback = pruneJsonlFile(FEEDBACK_FILE, (row) => row && row.source === 'fable-learning' && row.model === modelName);
+    log('evaluate', model.kind, 'start', `--fresh-eval: 채점 캐시 무시(옛 캐시 ${prunedEval.dropped}건·파이프라인 피드백 ${prunedFeedback.dropped}건 제거), 전체 재평가`);
+  }
   log('evaluate', model.kind, 'start', `행동 fixture ${fixtures.length}개 평가 시작 (${model.label})`);
   const pendingFixtures = fixtures.filter((fixture) => !cachedRows.has(`${modelName}::${fixture.id}`));
   if (pendingFixtures.length < fixtures.length) {
