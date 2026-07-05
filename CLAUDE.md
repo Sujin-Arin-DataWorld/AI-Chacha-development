@@ -30,6 +30,10 @@
    docs/chacha-self-learning.md "페르소나 재증류 라운드(round2→round3)" 참조.
    세션 노트는 session/<타임스탬프>/에 쌓이고 주간 `chacha:session:harvest`가 누락분
    초안을 만들어 준다 (초안은 사람이 검토·보완 후 append — 자동 append 금지).
+   **기계 보증** (.claude/settings.json 훅, 2026-07-05): SessionStart가 session/<타임스탬프>/
+   스켈레톤을 무조건 생성하고, SessionEnd가 트레이스 미기록 세션의 ⚠️ 스텁을 자동 append 한다
+   (차단 없음). ⚠️ 스텁은 학습에서 제외되며, 스텁의 ⚠️ 필드를 채우는 것은 append-only의
+   허용된 예외다 — 완성이지 수정이 아니다.
 4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(24) · `chacha:rag-eval`(10) ·
    `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry` · `chacha:dataset:dry`. 실행 스크립트는
    require 금지 — `node --check`와 `--dry-run`으로만 검증.
