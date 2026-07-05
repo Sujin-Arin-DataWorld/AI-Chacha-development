@@ -114,6 +114,29 @@
 - `faq`/`explanation` 에 정확한 예외 타입 나열 등 복붙 가능한 정답 재료
 - **판정 기준: 힌트들을 그대로 이어붙였을 때 이 문제의 정답이 완성되면 위반.**
 
+### 스타터 유출 금지 — 기계 게이트 (2026-07-05 Jin 정책, 고질병 근절)
+
+`starter`는 **학습자가 채울 빈칸**이다. 정답을 미리 적어두면 문제가 아니라 베껴쓰기가 된다.
+b4e8f40에서 14세트 76문제의 프리필을 손으로 걷어냈지만 게이트가 없어
+wiesbaden-pg-advanced-ops(6/6)·wiesbaden-pg-recursive(5/6) 등에서 재발했다 —
+그래서 이 규칙은 텍스트가 아니라 **기계 게이트**로 존재한다.
+
+**규칙 (sql/postgres — grader=result_set):**
+1. starter는 뼈대(SELECT/FROM 골격) + placeholder(`/* ??? */`, `-- TODO`, `____`)만 담는다.
+2. 정규화(주석·공백 제거) 후 solution_sql 전체가 starter에 포함되면 위반.
+3. placeholder가 하나도 없는데 solution_sql과 유사도 ≥ 0.88이면 위반.
+
+**규칙 (python/r — grader=io_cases):**
+1. starter는 함수 시그니처 + 목표 한 줄 주석 + stub(`...`, `pass`)만 담는다.
+2. grader `expected` 리터럴이 starter 비주석 코드에 그대로 있으면 위반.
+
+**최종 판정 기준: starter를 아무것도 고치지 않고 그대로 실행해 채점을 통과하면 무조건 위반.**
+
+게이트 위치 (전부 자동 — 우회 불가):
+- `scripts/lib/starter-gate.js` (단일 원천) + `scripts/problemset/validate_problem.py` (미러)
+- 서버 생성 저장 시: `server.js validateGeneratedSet` — 유출 세트는 저장 거부
+- 저장소 전수: `npm run problems:audit` · LoRA 게이트: `npm run problemset:gate`
+
 ### 힌트 운용 보강 (2026-07-05 — 튜터링 프롬프트 분석 반영)
 
 `docs/smarty-integration-analysis.md` 항목 1에서 확인한 튜터링 모드 원문 규칙을 코치 응대에 적용한다:

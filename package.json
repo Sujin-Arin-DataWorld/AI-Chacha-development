@@ -41,6 +41,8 @@
     "coach:data": "node scripts/lib/run-python.js scripts/coach/make_training_data.py",
     "coach:gate": "node scripts/coach/eval_model.js --self-test",
     "coach:eval": "node scripts/coach/eval_model.js",
+    "problems:audit": "node scripts/problems-audit.js",
+    "problems:audit:self-test": "node scripts/problems-audit.js --self-test",
     "problemset:data": "node scripts/lib/run-python.js scripts/problemset/make_training_data.py",
     "problemset:gate": "node scripts/problemset/eval_model.js --self-test",
     "problemset:eval": "node scripts/problemset/eval_model.js",

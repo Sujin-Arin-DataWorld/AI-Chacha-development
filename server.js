@@ -16,6 +16,7 @@ const {
   discoverNvidiaSkills,
   summarizeSkills,
 } = require('./scripts/lib/nvidia-skills-runtime');
+const { checkStarterLeak, checkStubStarter } = require('./scripts/lib/starter-gate');
 
 const ROOT = __dirname;
 loadEnvFile(path.join(ROOT, '.env'));
@@ -753,6 +754,8 @@ ${topic}
 - level은 "기초", "심화", "현업"만 사용
 - 기초/심화/현업이 최대한 고르게 섞이게 구성
 - 각 문제에는 prompt, starter, grader, hints, explanation, faq를 포함
+- starter는 학습자가 채울 빈칸이다: 뼈대 + placeholder만 담고 정답 코드를 미리 적지 않는다
+  (starter를 그대로 실행해 정답이 나오면 위반 — 저장 시 기계 게이트가 거부한다)
 - hints는 정답을 그대로 주지 말고 점진 힌트 2~3개
 - faq는 [{"q":"...","a":"..."}] 배열
 - 모든 문자열은 JSON 문자열로 escape
@@ -783,18 +786,22 @@ ${topic}
 - dialect: "sqlite" 포함
 - seed_sql에 CREATE TABLE과 INSERT를 한 문자열로 포함
 - 각 문제에 solution_sql 포함
+- starter는 SELECT/FROM 뼈대 + placeholder("/* ??? */", "-- TODO", "____")만 포함.
+  solution_sql과 동일하거나 완성된 쿼리를 starter에 적으면 위반
 - grader는 {"type":"result_set","order_matters":true/false}
 - SQLite에서 실행 가능한 문법만 사용
 
 2. postgres
 - seed_sql에 PostgreSQL CREATE TABLE과 INSERT를 한 문자열로 포함
 - 각 문제에 solution_sql 포함
+- starter는 SELECT/FROM 뼈대 + placeholder("/* ??? */", "-- TODO", "____")만 포함.
+  solution_sql과 동일하거나 완성된 쿼리를 starter에 적으면 위반
 - grader는 {"type":"result_set","order_matters":true/false}
 - PGlite에서 실행 가능한 PostgreSQL 문법 사용, PostGIS 확장 금지
 
 3. python
 - 각 문제는 solve(...) 함수를 작성하게 만듦
-- starter는 함수 시그니처와 짧은 주석만 포함
+- starter는 함수 시그니처와 목표 한 줄 주석과 "..."만 포함 (본문 정답 코드 금지)
 - grader는 {"type":"io_cases","setup":"...","cases":[{"call":"solve(...)","expected":"..."}]}
 - expected는 eval 가능한 Python 표현식
 - pandas가 필요하면 setup에 "import pandas as pd" 포함
@@ -802,6 +809,7 @@ ${topic}
 
 4. r
 - 각 문제는 solve <- function(...) 형태
+- starter는 함수 시그니처와 목표 한 줄 주석만 포함 (본문 정답 코드 금지)
 - base R만 사용하도록 설계
 - grader는 {"type":"io_cases","setup":"","cases":[{"call":"solve(...)","expected":"..."}]}
 - expected는 R 표현식
@@ -909,6 +917,14 @@ function validateGeneratedSet(set, lang) {
     }
     if ((lang === 'sql' || lang === 'postgres') && p.grader.type !== 'result_set') {
       throw new Error(`${p.id || `q${i + 1}`} grader.type은 result_set이어야 합니다.`);
+    }
+    // 스타터 유출 게이트 (b4e8f40 재발 방지): starter에 정답이 미리 적힌 세트는 저장 자체를 거부
+    if (lang === 'sql' || lang === 'postgres') {
+      const leak = checkStarterLeak(p.starter, p.solution_sql);
+      if (!leak.ok) throw new Error(`${p.id || `q${i + 1}`} starter 정답 유출: ${leak.reason}`);
+    } else {
+      const stub = checkStubStarter(p.starter, p.grader);
+      if (!stub.ok) throw new Error(`${p.id || `q${i + 1}`} starter 정답 유출: ${stub.reason}`);
     }
   });
 }
