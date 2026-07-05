@@ -57,3 +57,21 @@ Chacha는 `.agents/skills`를 읽어서 설치된 skill을 감지하고 `/api/ai
 ## 비용 절약 원칙
 
 NVIDIA를 많이 호출하는 것이 목표가 아니다. NVIDIA로 좋은 설명을 만든 뒤, 검증된 설명을 `knowledge/local_hints.json`으로 승격해서 다음 호출을 줄이는 것이 목표다.
+
+## 스킬 작성 규범 (2026-07-05 — bundled-skills 벤치마킹)
+
+Claude Code 번들 스킬 45개의 구조 분석(`docs/smarty-integration-analysis.md` 항목 6)에서
+이식한 규범. 새 스킬을 만들거나 기존 스킬을 손볼 때 이 순서로 맞춘다:
+
+1. **frontmatter에 발동 조건 명시**: `name`/`description`에 더해 **when_to_use**(언제 이 스킬을
+   쓰고 언제 쓰지 않는지)를 SKILL.md 머리에 적는다. 라우팅(`skills:route`)이 설명문에
+   의존하므로 발동 조건이 없는 스킬은 검색에서 헛돈다.
+2. **본문은 절차, 참고는 분리**: SKILL.md 본문에는 실행 절차만. 긴 배경지식·표·예제는
+   `references/` 하위 파일로 나누고 본문에서 링크한다 (dataviz 스킬의 references 7개 패턴).
+3. **검증은 실행 스크립트로**: BENCHMARK.md의 판정 기준은 가능하면 눈대중 서술 대신
+   실행 가능한 스크립트/명령으로 적는다 ("팔레트 유효성은 validate_palette 실행으로 판정" 패턴).
+   blocked 스킬은 기존 원칙대로 참고자료 모드를 유지한다.
+4. **변형은 별도 파일로**: 난이도·노력 수준별 변형이 필요하면 본문에 분기를 넣지 말고
+   code-review 스킬의 low~max처럼 변형 파일을 나란히 둔다.
+
+기존 19개 스킬에는 손볼 때 점진 적용한다(일괄 개편 아님).

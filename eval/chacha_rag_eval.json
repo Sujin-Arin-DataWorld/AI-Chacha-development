@@ -50,6 +50,22 @@
     "min_score": 8
   },
   {
+    "id": "eval_smarty_001",
+    "question": "smarty 분석 방법론이 뭐야?",
+    "expected_concept": "analysis methodology",
+    "must_include": [
+      "docs/smarty-analysis-methodology.md",
+      "검증"
+    ],
+    "must_not_include": [
+      "SELECT",
+      "정답은"
+    ],
+    "expected_de_prefix": "DE:",
+    "max_words": 200,
+    "min_score": 8
+  },
+  {
     "id": "retrieval_window_functions_corpus",
     "type": "retrieval",
     "question": "PARTITION BY로 연도별 순위 매기고 상위 3개만 필터하고 싶어",
