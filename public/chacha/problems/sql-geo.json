@@ -1,0 +1,62 @@
+{
+  "id": "sql-geo",
+  "engine": "sql",
+  "geo": true,
+  "title_de": "Geo-SQL · Haversine",
+  "title_ko": "지오 SQL · 하버사인",
+  "beschreibung_de": "Bounding-Box, Distanzen und Radius-Suche über Wiesbadener Orte — reine SQL-Mathematik.",
+  "beschreibung_ko": "비스바덴 장소들로 배우는 BBox · 거리 · 반경 검색",
+  "theory_de": "Ohne PostGIS geht Geo-SQL mit Mathematik: Eine Bounding-Box ist ein doppeltes BETWEEN auf lat/lon. Die Haversine-Distanz in km: 6371 * acos( cos(radians(lat1))*cos(radians(lat2))*cos(radians(lon2)-radians(lon1)) + sin(radians(lat1))*sin(radians(lat2)) ). Radius-Suche = Distanz als Unterabfrage berechnen, dann filtern.",
+  "theory_ko": "PostGIS 없이도 수학으로 지오 SQL이 가능합니다. BBox는 lat/lon에 BETWEEN 두 번, 거리는 하버사인 공식(6371*acos(...)), 반경 검색은 서브쿼리로 거리 계산 후 필터링.",
+  "pois": [
+    { "name": "Rathaus", "lat": 50.0825, "lon": 8.24 },
+    { "name": "Hauptbahnhof", "lat": 50.0705, "lon": 8.2439 },
+    { "name": "Kurhaus", "lat": 50.0857, "lon": 8.2477 },
+    { "name": "Schloss Biebrich", "lat": 50.0378, "lon": 8.2339 },
+    { "name": "Neroberg", "lat": 50.0983, "lon": 8.2266 },
+    { "name": "Fasanerie", "lat": 50.1046, "lon": 8.1958 }
+  ],
+  "setup": "CREATE TABLE orte (name TEXT, typ TEXT, lat REAL, lon REAL);\nINSERT INTO orte VALUES\n('Rathaus','amt',50.0825,8.2400),\n('Hauptbahnhof','verkehr',50.0705,8.2439),\n('Kurhaus','kultur',50.0857,8.2477),\n('Schloss Biebrich','kultur',50.0378,8.2339),\n('Neroberg','natur',50.0983,8.2266),\n('Fasanerie','natur',50.1046,8.1958);",
+  "tasks": [
+    {
+      "id": "t1",
+      "q_de": "Bounding-Box: Alle Orte mit lat zwischen 50.06 und 50.10 UND lon zwischen 8.22 und 8.26. Nur name, alphabetisch sortiert.",
+      "q_ko": "BBox 검색: lat 50.06~50.10, lon 8.22~8.26 안의 장소 name만, 알파벳 순.",
+      "hint_de": "Zweimal BETWEEN: lat BETWEEN 50.06 AND 50.10 AND lon BETWEEN 8.22 AND 8.26.",
+      "hint_ko": "BETWEEN을 lat과 lon에 각각 사용하세요.",
+      "starter": "SELECT name\nFROM orte\n-- WHERE ... BETWEEN ...\nORDER BY name;",
+      "solution": "SELECT name FROM orte WHERE lat BETWEEN 50.06 AND 50.10 AND lon BETWEEN 8.22 AND 8.26 ORDER BY name;",
+      "ordered": true
+    },
+    {
+      "id": "t2",
+      "q_de": "Haversine: Distanz vom Rathaus (50.0825, 8.2400) zu allen anderen Orten als km (ROUND auf 2). Spalten: name, km. Sortiere nach km.",
+      "q_ko": "하버사인: Rathaus에서 다른 모든 장소까지 거리(km, 소수 2자리). name, km 컬럼, km 순 정렬.",
+      "hint_de": "6371 * acos( cos(radians(50.0825))*cos(radians(lat))*cos(radians(lon)-radians(8.24)) + sin(radians(50.0825))*sin(radians(lat)) )",
+      "hint_ko": "6371*acos(cos·cos·cos + sin·sin) 공식을 그대로 옮기고 ROUND(...,2) 하세요.",
+      "starter": "SELECT name,\n  -- ROUND(6371 * acos(...), 2) AS km\nFROM orte\nWHERE name <> 'Rathaus'\nORDER BY km;",
+      "solution": "SELECT name, ROUND(6371 * acos( cos(radians(50.0825))*cos(radians(lat))*cos(radians(lon)-radians(8.24)) + sin(radians(50.0825))*sin(radians(lat)) ), 2) AS km FROM orte WHERE name <> 'Rathaus' ORDER BY km;",
+      "ordered": true
+    },
+    {
+      "id": "t3",
+      "q_de": "Radius-Suche: Alle Orte (name, km) im 2,5-km-Radius um das Rathaus, ohne das Rathaus selbst. Tipp: Unterabfrage. Sortiere nach km.",
+      "q_ko": "반경 검색: Rathaus 기준 2.5km 이내 장소 (name, km), Rathaus 제외, 서브쿼리 사용, km 순.",
+      "hint_de": "SELECT name, km FROM ( … t2-Abfrage … ) WHERE km < 2.5 ORDER BY km;",
+      "hint_ko": "t2 쿼리를 서브쿼리로 감싸고 WHERE km < 2.5.",
+      "starter": "SELECT name, km FROM (\n  -- deine t2-Abfrage als Unterabfrage\n)\nWHERE km < 2.5\nORDER BY km;",
+      "solution": "SELECT name, km FROM (SELECT name, ROUND(6371 * acos( cos(radians(50.0825))*cos(radians(lat))*cos(radians(lon)-radians(8.24)) + sin(radians(50.0825))*sin(radians(lat)) ), 2) AS km FROM orte WHERE name <> 'Rathaus') WHERE km < 2.5 ORDER BY km;",
+      "ordered": true
+    },
+    {
+      "id": "t4",
+      "q_de": "Nächster Nachbar: Welcher Ort liegt dem Hauptbahnhof (50.0705, 8.2439) am nächsten? Gib name und km (ROUND 2), ohne den Hauptbahnhof. Nur 1 Zeile.",
+      "q_ko": "최근접 이웃: Hauptbahnhof에서 가장 가까운 장소 1곳 (name, km), Hbf 제외, LIMIT 1.",
+      "hint_de": "Gleiche Formel mit 50.0705/8.2439, dann ORDER BY km LIMIT 1.",
+      "hint_ko": "기준 좌표만 Hbf로 바꾸고 ORDER BY km LIMIT 1.",
+      "starter": "SELECT name,\n  -- km-Formel mit 50.0705 / 8.2439\nFROM orte\nWHERE name <> 'Hauptbahnhof'\nORDER BY km\nLIMIT 1;",
+      "solution": "SELECT name, ROUND(6371 * acos( cos(radians(50.0705))*cos(radians(lat))*cos(radians(lon)-radians(8.2439)) + sin(radians(50.0705))*sin(radians(lat)) ), 2) AS km FROM orte WHERE name <> 'Hauptbahnhof' ORDER BY km LIMIT 1;",
+      "ordered": true
+    }
+  ]
+}

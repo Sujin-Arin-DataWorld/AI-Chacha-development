@@ -1847,20 +1847,164 @@ function serveGenerateSetEvents(req, res) {
 }
 
 function serveStatic(res, pathname) {
-  const rel = pathname === '/' ? '/index.html' : pathname;
+  // 디렉터리 요청(/chacha/ 등)은 그 폴더의 index.html로 — '/'도 이 규칙에 포함된다.
+  const rel = pathname.endsWith('/') ? pathname + 'index.html' : pathname;
+  const base = path.resolve(PUBLIC);
   const file = path.resolve(PUBLIC, '.' + rel);
-  if (!file.startsWith(path.resolve(PUBLIC))) {
+  if (file !== base && !file.startsWith(base + path.sep)) {
     return send(res, 403, 'forbidden');
   }
   fs.readFile(file, (err, data) => {
+    if (err && err.code === 'EISDIR') {
+      // /chacha처럼 슬래시 없이 온 디렉터리 요청은 /chacha/로 보내 index.html 규칙을 태운다.
+      res.writeHead(301, { Location: rel + '/' });
+      return res.end();
+    }
     if (err) return send(res, 404, 'not found: ' + rel);
     send(res, 200, data, TYPES[path.extname(file)] || 'application/octet-stream');
   });
 }
 
+// ── Chacha Trainer(디자인판, public/chacha/) 배선 ─────────────────────────────
+// 디자인 앱은 ../problems/ 상대경로로 리포 문제 라이브러리를 직접 읽는다.
+// /api/set/:id는 id 기반이라 파일 경로 fetch를 못 받으므로 여기서 읽기 전용으로 서빙.
+// GET + .json 한정, PROBLEMS 밖 경로는 거부 (serveSet과 같은 sep 가드).
+function servePublicProblem(req, res, pathname) {
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return send(res, 405, JSON.stringify({ error: 'GET only' }), TYPES['.json']);
+  }
+  const rel = pathname.slice('/problems/'.length);
+  if (!rel || !rel.endsWith('.json')) {
+    return send(res, 404, JSON.stringify({ error: 'not found' }), TYPES['.json']);
+  }
+  const file = path.resolve(PROBLEMS, rel);
+  if (!file.startsWith(path.resolve(PROBLEMS) + path.sep)) {
+    return send(res, 400, JSON.stringify({ error: 'invalid path' }), TYPES['.json']);
+  }
+  fs.readFile(file, (err, data) => {
+    if (err) return send(res, 404, JSON.stringify({ error: 'not found: ' + rel }), TYPES['.json']);
+    send(res, 200, data, TYPES['.json']);
+  });
+}
+
+// 디자인 앱은 Ollama API 형태(GET {url}/api/version, POST {url}/api/chat)를 기대한다.
+// 브라우저가 11434를 직접 치면 CORS(OLLAMA_ORIGINS) 설정이 필요하므로 서버가 중계한다.
+// 요청 모델이 미설치면 .env 기본 모델로 대체하고(디자인 기본값 qwen2.5-coder:3b 미설치 대비),
+// thinking 모델의 <think> 출력은 사용자 노출 전에 제거한다.
+const OLLAMA_PROXY_CHAT_TIMEOUT_MS = Math.max(AI_OLLAMA_TIMEOUT_MS, 180000);
+
+function resolveInstalledModel(models, name) {
+  if (!name) return '';
+  if (models.includes(name)) return name;
+  if (models.includes(`${name}:latest`)) return `${name}:latest`;
+  return '';
+}
+
+async function serveOllamaVersion(req, res) {
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return send(res, 405, JSON.stringify({ error: 'GET only' }), TYPES['.json']);
+  }
+  try {
+    const upstream = await fetchWithTimeout(`${AI_OLLAMA_BASE_URL}/api/version`, {}, 2500);
+    const raw = await upstream.text();
+    return send(res, upstream.ok ? 200 : 502, raw || '{}', TYPES['.json']);
+  } catch (e) {
+    return send(res, 502, JSON.stringify({ error: 'Ollama 연결 실패' }), TYPES['.json']);
+  }
+}
+
+async function serveOllamaChat(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return send(res, 405, JSON.stringify({ error: 'POST only' }), TYPES['.json']);
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return send(res, e.statusCode || 400, JSON.stringify({ error: e.message }), TYPES['.json']);
+  }
+  // JSON.parse는 null/숫자/문자열/배열도 통과시킨다 — body.messages 접근 전에 객체로 강제
+  // (null 바디로 unhandled rejection → 프로세스 다운되는 실측 결함의 수정)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  if (!messages.length) {
+    return send(res, 400, JSON.stringify({ error: 'messages가 필요합니다.' }), TYPES['.json']);
+  }
+  try {
+    const status = await getOllamaStatus();
+    if (!status.available) {
+      return send(res, 503, JSON.stringify({ error: `Ollama 연결 불가: ${status.error || 'unknown'}` }), TYPES['.json']);
+    }
+    const model =
+      resolveInstalledModel(status.models, String(body.model || '')) ||
+      resolveInstalledModel(status.models, AI_OLLAMA_MODEL) ||
+      resolveInstalledModel(status.models, AI_OLLAMA_STRONG_MODEL) ||
+      resolveInstalledModel(status.models, AI_LLAMA_MODEL) ||
+      status.models[0];
+    if (!model) {
+      return send(res, 503, JSON.stringify({ error: 'Ollama에 설치된 모델이 없습니다.' }), TYPES['.json']);
+    }
+    const upstream = await fetchWithTimeout(
+      `${AI_OLLAMA_BASE_URL}/api/chat`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages: sanitizeMessages(messages, process.env),
+          stream: false,
+          think: false, // callOllamaAi와 동일 — thinking 모델 토큰 소진 방지
+          options: body.options && typeof body.options === 'object' ? body.options : {},
+        }),
+      },
+      OLLAMA_PROXY_CHAT_TIMEOUT_MS
+    );
+    const raw = await upstream.text();
+    let data = {};
+    try {
+      data = raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      data = {};
+    }
+    if (!upstream.ok) {
+      const message = (data.error && String(data.error)) || `Ollama API 오류: ${upstream.status}`;
+      return send(res, upstream.status >= 500 ? 502 : upstream.status, JSON.stringify({ error: message }), TYPES['.json']);
+    }
+    const { stripThinking } = require('./scripts/lib/chacha-ollama');
+    const content = stripThinking(
+      (data.message && typeof data.message.content === 'string' && data.message.content) ||
+        (typeof data.response === 'string' && data.response) ||
+        ''
+    );
+    return send(
+      res,
+      200,
+      JSON.stringify({ model, message: { role: 'assistant', content }, done: true }),
+      TYPES['.json']
+    );
+  } catch (e) {
+    const timeout = e && e.name === 'AbortError';
+    return send(
+      res,
+      timeout ? 504 : 502,
+      JSON.stringify({ error: timeout ? 'Ollama 응답 시간 초과' : `Ollama 프록시 오류: ${e.message || e}` }),
+      TYPES['.json']
+    );
+  }
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  const p = decodeURIComponent(url.pathname);
+  let p;
+  try {
+    p = decodeURIComponent(url.pathname);
+  } catch (e) {
+    // '/chacha/%' 같은 잘못된 %인코딩이 URIError로 프로세스를 죽이던 기존 결함 방지
+    return send(res, 400, JSON.stringify({ error: 'malformed path' }), TYPES['.json']);
+  }
 
   if (p === '/api/manifest') {
     try {
@@ -1919,6 +2063,17 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/api/')) {
     return send(res, 404, JSON.stringify({ error: 'unknown api' }), TYPES['.json']);
+  }
+  if (p === '/ollama/api/version') {
+    serveOllamaVersion(req, res);
+    return;
+  }
+  if (p === '/ollama/api/chat') {
+    serveOllamaChat(req, res);
+    return;
+  }
+  if (p.startsWith('/problems/')) {
+    return servePublicProblem(req, res, p);
   }
   return serveStatic(res, p);
 });

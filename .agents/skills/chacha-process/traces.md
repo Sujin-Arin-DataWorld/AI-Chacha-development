@@ -389,3 +389,33 @@
 - 결과: 교훈 — **나쁜 측정치는 지우는 것으로 끝나지 않는다. 그것을 소비한 곳(캐시·가중치·
   로그)까지 추적해 정리하라.** 그리고 병렬 작업의 충돌은 "누가 이기나"가 아니라
   "합집합에서 중복만 빼기"로 푼다.
+
+### 세션 L: Claude Design 핸드오프(Chacha Trainer) 실사용 배선 — 재작성 없이 3개 이음새로
+- **상황**: 사용자가 Claude Design으로 만든 7탭 트레이너(`Chacha Trainer.dc.html`, 148KB DC
+  프로토타입)를 "실사용하게 연동" 요청. 번들에는 problems/·office/·data/ 사본이 딸려 있었다.
+- **사고**: ① 프로토타입은 support.js(DC 런타임)로 정적 서빙만으로 완주하는 자립형 앱 —
+  React 재작성은 불필요하고 이음새만 배선하면 된다. ② 번들 problems/ 36개는 해시 대조 결과
+  리포 사본(EOL 차이만) — 리포 problems/를 건드리지 않으면 problemset LoRA 골드소스 연쇄
+  (242/26쌍·exemplar 114건 재생성)가 발생하지 않는다. ③ 앱의 Ollama 직행 호출은 브라우저
+  CORS(OLLAMA_ORIGINS) 요구 — 서버 프록시로 흡수하고, 그 프록시에 오늘 다른 트랙이 고친
+  thinking 대응(think:false + stripThinking)을 처음부터 내장한다.
+- **행동**: public/chacha/에 export 배치(config만 수정: url=/ollama, 리포 브리지 ../problems/),
+  server.js에 ① /problems/*.json 읽기전용 정적 서빙(GET+json+sep 가드) ② /ollama/api/version·
+  chat 정확일치 화이트리스트 프록시(미설치 모델 자동 대체: 디자인 기본 qwen2.5-coder:3b 부재)
+  ③ 디렉터리 →index.html/301. 검증: 스모크 15경로 + 회귀망(router 24/24·rag 10/10·office 5/5·
+  pytest 46·dry) + 적대적 리뷰 워크플로 3방향(부트 시퀀스 40/40세트 실측·남용 25항목).
+- **결과**: 리뷰가 회귀망이 못 잡은 **프로세스 다운 결함**을 확정 — JSON 바디 리터럴 `null`이
+  `body.messages`에서 unhandled rejection → 서버 전체 사망(재현됨). 부수로 기존 결함
+  (`/chacha/%` 같은 malformed %인코딩 → decodeURIComponent 크래시)도 확인·수정, raw curl로
+  400 실측. 교훈: **회귀망 그린은 "기존 기능 무손상"이지 "새 표면 안전"이 아니다 — 새 입력
+  표면에는 적대적 페이로드 배터리를 별도로 돌려라.** 그리고 null은 typeof 'object'다 —
+  JSON.parse 결과는 객체 가드(`!body || typeof !== 'object' || Array.isArray`) 없이 쓰지 마라.
+
+### 세션 L 부수 발견: .env는 조용히 거짓말한다 — 상태 API로 실측하라
+- **상황**: .env 전환(qwen35 주력) 확인 중 상태 API가 `persona.loaded:false`,
+  `llamaModel:"chacha-llama8-fable #llama3.2:3b"`를 반환.
+- **사고**: loadEnvFile 파서는 첫 `=`에서 자르고 인라인 주석을 안 벗긴다 — `KEY==value`는
+  값이 `=value`가 되고, `value #주석`은 통째로 값이 된다. 둘 다 에러 없이 조용히 흡수된다.
+- **행동/결과**: `AI_PERSONA_FILE==...`(등호 중복)과 인라인 주석 2건 수정 → 재시작 후
+  `loaded:true`(fable5-coach-persona) 실측. 교훈: **환경설정은 파일을 고친 것으로 끝이 아니라
+  소비자(상태 API)에서 실측 확인까지가 한 단위다.** .env에 인라인 주석 금지.
