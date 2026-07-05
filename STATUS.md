@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T17:56:06.524Z · 브랜치 `claude/model-selection-rules-3bw6oc` · HEAD `cfa879b feat(process): escalate.md 신설 — 난이도 L0–L3 → 모델·effort·ultracode 배분 규칙`
-- 동기화: `## claude/model-selection-rules-3bw6oc...origin/claude/model-selection-rules-3bw6oc [ahead 3, behind 1]`
+- 생성: 2026-07-05T18:08:04.763Z · 브랜치 `claude/sql-coaching-wiring` · HEAD `55dce11 docs(status): STATUS 재생성 — 세션 O(mode:"data" 코칭 배선) 반영, 다음 할 일에 v2 스냅샷·PR 머지 판단 추가`
+- 동기화: `## claude/sql-coaching-wiring...origin/claude/sql-coaching-wiring [ahead 4, behind 2]`
 
 ## 최근 커밋
 
 ```
-cfa879b feat(process): escalate.md 신설 — 난이도 L0–L3 → 모델·effort·ultracode 배분 규칙
+55dce11 docs(status): STATUS 재생성 — 세션 O(mode:"data" 코칭 배선) 반영, 다음 할 일에 v2 스냅샷·PR 머지 판단 추가
+6fe44a6 feat(data): mode:"data" 실데이터 코칭 배선 — 채점·EXPLAIN 수업·즉석 사실확인
+ed9c242 Merge pull request #15 from Sujin-Arin-DataWorld/claude/model-selection-rules-3bw6oc
+e5e3cd3 feat(process): escalate.md 신설 — 난이도 L0–L3 → 모델·effort·ultracode 배분 규칙
 0350272 Merge pull request #14 from Sujin-Arin-DataWorld/claude/round3-trace-teaching-field
 cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진입점 신설
-258f159 Merge pull request #13 from Sujin-Arin-DataWorld/claude/traces-mandatory-fields
-079ca25 docs(discipline): 트레이스 규율 3번 강화 — 무조건 기록 + 필수 필드 3종
-c5ffd72 Merge pull request #12 from Sujin-Arin-DataWorld/fix/remote-pace-resource-exhausted
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -37,7 +37,7 @@ c5ffd72 Merge pull request #12 from Sujin-Arin-DataWorld/fix/remote-pace-resourc
 |---|---|
 | 행동 픽스처 | 14개 (eval/fable_behavior_fixtures.json) |
 | RAG 평가 케이스 | 10개 · 라우터 평가 24개 |
-| 로컬 힌트 | 13개 · exemplar 268건 |
+| 로컬 힌트 | 14개 · exemplar 268건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
 | 파이프라인 로그 | 241행 (logs/learning_pipeline.jsonl) |
@@ -54,12 +54,17 @@ c5ffd72 Merge pull request #12 from Sujin-Arin-DataWorld/fix/remote-pace-resourc
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
-1. Colab QLoRA 파인튜닝 (별도 세션, docs/chacha-finetune.md — 노트북 v2, 4트랙. 2026-07-05 수정: behavior 기본 베이스 `qwen3-8b`(Qwen3.5-9B는 실존하나 멀티모달·미검증 — '알려진 함정')·학습 셀 SFTConfig API)
-2. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>`
-3. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
-4. (완료 2026-07-05) ~~qwen35 재평가~~ — 통과 보고(4.93, QLoRA 트랙 세션). `.env` 전환 적용·실측: `AI_OLLAMA_MODEL=chacha-qwen35-fable`, `AI_ROUTER_LEARNING=1`, persona `loaded:true`(fable5-coach-persona) — 등호중복·인라인주석 2버그 수정 후
+1. 노트북: `--synthesize` 완주 → `chacha:self-update -- --snapshot`(데이터셋 v2) → 새 브랜치로 커밋·푸시
+2. Colab QLoRA 파인튜닝 (별도 세션, docs/chacha-finetune.md — 노트북 v2, 4트랙. 2026-07-05 수정: behavior 기본 베이스 `qwen3-8b`(Qwen3.5-9B는 실존하나 멀티모달·미검증 — '알려진 함정')·학습 셀 SFTConfig API)
+3. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
+4. PR #17(라운드3 배선) rebase — #15·#16 머지로 traces.md·STATUS.md 충돌 예상 (해당 세션 몫, append-only 두 블록 보존 방식)
+5. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>`
+6. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
+7. (완료 2026-07-05) ~~qwen35 재평가~~ — 통과 보고(4.93, QLoRA 트랙 세션). `.env` 전환 적용·실측: `AI_OLLAMA_MODEL=chacha-qwen35-fable`, `AI_ROUTER_LEARNING=1`, persona `loaded:true`(fable5-coach-persona) — 등호중복·인라인주석 2버그 수정 후
 
 ### 상시 루틴
+- 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
+  노트북발 푸시(합성·스냅샷) 도착 확인. 특이사항만 보고 (2026-07-05 신설, Claude Code Routines에서 변경·삭제)
 - 주간: `npm run chacha:self-update` (오프라인 — exemplar·인덱스·피드백 통계·트리거 판정)
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
@@ -79,6 +84,9 @@ c5ffd72 Merge pull request #12 from Sujin-Arin-DataWorld/fix/remote-pace-resourc
   배선: `/problems/*.json` 읽기전용 서빙 · `/ollama/api/{version,chat}` 정확일치 프록시(미설치 모델
   자동대체 + think:false + `<think>` 스트립) · 디렉터리 index/301. 번들 problems/ 36개는 리포 사본
   판정(해시) → 리포 problems/ 무변경 = problemset LoRA 연쇄 없음 — traces.md 세션 L
+- SQL 실데이터 코칭(세션 P): 서버 `/api/ai/help` mode:"data" — 학습자 SQL은 read-only 실행해
+  결과 보고 채점(정답 미노출), 질문은 로컬 모델 SQL 생성→검증→실행, 근거(실행 SQL·행수)는 항상
+  응답에 노출. 조회 실패 시 수치 추측 금지, AI 전멸 시에도 증거 보존 응답. 쓰기 영구 미지원.
 - round3 정식화(세션 M, 사용자 지시): 세션별 트레이스를 **무조건** 기록하도록 CLAUDE.md 규율3 강화
   (필수 4필드 — 모델 / 해결·검증·코딩 과정 / **교육(→chacha)** 한 줄 / 교훈). `교육(→chacha)`이
   round3 재증류의 직접 입력. round3 진입점 = `chacha:learn:round3:distill`→`:finish`(round2 미러,

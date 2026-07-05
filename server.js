@@ -472,6 +472,7 @@ const AI_MODE_INSTRUCTIONS = {
   viz: '데이터 시각화 관점에서 차트 선택, 인코딩, 집계 단위, 색상/범례/접근성, 해석 위험을 설명하세요. 정답 전체 코드는 쓰지 마세요.',
   maplibre: 'MapLibre와 웹 지도 시각화 관점에서 source, layer, style, GeoJSON, 좌표 순서, fitBounds, popup, choropleth 설계를 설명하세요. 정답 전체 코드는 쓰지 마세요.',
   interview: '면접에서 설명할 수 있는 접근법과 말할 포인트로 정리해 주세요.',
+  data: '컨텍스트에 [실데이터] 블록이 있으면 그 수치만 사실로 사용해 답하고, 실행된 SQL을 근거로 코칭하세요. 학습자가 직접 쓴 SQL이면 결과를 보고 다음 단계 힌트를 주되 정답 전체는 쓰지 마세요. [실데이터 조회 실패] 블록이 있으면 실패 사실을 밝히고 수치를 추측하지 마세요.',
 };
 
 const PUBLIC_DATA_CONTEXT = [
@@ -545,7 +546,60 @@ function coachSystemPrompt() {
   return `${COACH_SYSTEM_PROMPT}\n[Fable 페르소나 규칙 — 시스템 프롬프트 증류본, 파인튜닝 아님]\n${clip(persona.personaKo, 2600)}`;
 }
 
-function buildAiPrompt(body) {
+// mode:"data" — 실데이터 근거 수집: 학습자 SQL(body.sql)이 있으면 채점용으로 실행,
+// 없으면 로컬 모델이 질문→SQL 생성 후 실행. 전부 read-only 2중 안전판(lib/chacha-data.js).
+// 실패는 실패로 반환한다 — 조회한 척 금지 (프롬프트에 실패 블록으로 주입).
+async function buildDataEvidence(body) {
+  if (String(body.mode || '').toLowerCase() !== 'data') return null;
+  const { buildCatalogContext, dataConfig, runReadOnlyQuery } = require('./scripts/lib/chacha-data');
+  if (!dataConfig().db) return { error: 'AI_DATA_DB 미설정 — 실데이터 조회가 꺼져 있음 (.env 설정 필요)' };
+  let sql = String(body.sql || '').trim();
+  let generated = false;
+  if (!sql) {
+    const catalog = buildCatalogContext();
+    if (!catalog.ok) return { error: `카탈로그 조회 실패: ${catalog.error}` };
+    try {
+      const raw = await callOllamaAi([
+        {
+          role: 'system',
+          content: '너는 PostgreSQL/PostGIS 조회 SQL 생성기다. 출력은 SQL 한 문장뿐 (코드펜스·설명 금지). SELECT/WITH만 허용. 아래 카탈로그에 없는 테이블/컬럼은 지어내지 않는다.',
+        },
+        { role: 'user', content: `카탈로그:\n${catalog.text}\n\n질문: ${clip(body.question, 500)}\n\nSQL 한 문장:` },
+      ], 350, 0, AI_OLLAMA_MODEL);
+      sql = String(raw || '').replace(/^```(?:sql)?/i, '').replace(/```$/, '').trim();
+      generated = true;
+    } catch (e) {
+      return { error: `SQL 생성 실패 (로컬 모델): ${e.message || e}` };
+    }
+  }
+  const result = runReadOnlyQuery({ sql });
+  if (!result.ok) return { error: result.error, sql, generated };
+  return {
+    sql: result.sql,
+    columns: result.columns,
+    rows: result.rows.slice(0, 20),
+    rowCount: result.rowCount,
+    generated,
+    honesty: result.honesty,
+  };
+}
+
+function renderDataEvidence(evidence) {
+  if (!evidence) return '';
+  if (evidence.error) {
+    return `[실데이터 조회 실패]\n사유: ${evidence.error}${evidence.sql ? `\n시도한 SQL: ${evidence.sql}` : ''}\n→ 수치를 추측하지 말고 조회가 실패했음을 알릴 것.\n`;
+  }
+  return [
+    `[실데이터 — 방금 조회 (읽기 전용, ${evidence.rowCount}행${evidence.generated ? ', SQL은 로컬 모델 생성' : ', SQL은 학습자 작성'})]`,
+    `SQL: ${evidence.sql}`,
+    evidence.columns.join(' | '),
+    ...evidence.rows.map((row) => row.join(' | ')),
+    '→ 위 수치만 사실로 사용. 실행한 SQL을 근거로 설명할 것.',
+    '',
+  ].join('\n');
+}
+
+function buildAiPrompt(body, dataEvidence = null) {
   const problem = body.problem || {};
   const mode = Object.prototype.hasOwnProperty.call(AI_MODE_INSTRUCTIONS, body.mode)
     ? body.mode
@@ -571,6 +625,7 @@ function buildAiPrompt(body) {
         ].join('\n')
       : '',
     nvidiaSkillContext ? `[NVIDIA Skill Context]\n${clip(nvidiaSkillContext, 1800)}\n` : '',
+    renderDataEvidence(dataEvidence),
     '[문제 맥락]',
     `세트: ${clip(problem.setTitle, 180)}`,
     `언어: ${clip(problem.lang, 40)}`,
@@ -1242,7 +1297,8 @@ function withRemoteRetrievalContext(messages, body) {
 async function aiRouteCandidates(body, purpose) {
   const remoteEnabled = !!getAiApiKey();
   const ollama = await getOllamaStatus();
-  const localHintAvailable = purpose !== 'generate-set' && !!localAiHelp(body);
+  // data 모드는 실데이터 근거 경로 전용 — 힌트 템플릿이 라우팅 단계에서도 가로채지 않는다.
+  const localHintAvailable = purpose !== 'generate-set' && String(body.mode || '').toLowerCase() !== 'data' && !!localAiHelp(body);
   const intent = classifyAiIntent(body, purpose, localHintAvailable);
   const ollamaModel = ollama.available ? pickOllamaModel(ollama, body, purpose, intent) : '';
   if (intent.provider === 'local') return [];
@@ -1625,7 +1681,8 @@ async function serveAiHelp(req, res) {
     return sendJson(res, 200, { ...cached, cached: true });
   }
 
-  const local = localAiHelp(body);
+  // mode:data는 실데이터 근거 경로가 우선 — 로컬 힌트 템플릿이 가로채지 않게 한다.
+  const local = String(body.mode || '').toLowerCase() === 'data' ? null : localAiHelp(body);
   if (local) {
     const payload = {
       provider: 'local',
@@ -1646,12 +1703,20 @@ async function serveAiHelp(req, res) {
     return sendJson(res, 200, payload);
   }
 
+  // mode:data — 답변 생성 전에 실데이터 근거를 먼저 확보 (실패해도 실패 블록으로 정직 주입).
+  let dataEvidence = null;
+  try {
+    dataEvidence = await buildDataEvidence(body);
+  } catch (e) {
+    dataEvidence = { error: String((e && e.message) || e) };
+  }
+
   const messages = [
     {
       role: 'system',
       content: coachSystemPrompt(),
     },
-    { role: 'user', content: buildAiPrompt(body) },
+    { role: 'user', content: buildAiPrompt(body, dataEvidence) },
   ];
 
   try {
@@ -1667,6 +1732,9 @@ async function serveAiHelp(req, res) {
       routerIntent: routed.routerIntent,
       attemptedRoutes: routed.attempted,
       answer: routed.answer || '응답 본문이 비어 있습니다.',
+      dataEvidence: dataEvidence
+        ? { sql: dataEvidence.sql || null, rowCount: dataEvidence.rowCount ?? null, generated: !!dataEvidence.generated, error: dataEvidence.error || null }
+        : null,
     };
     appendAiAnswerLog(body, payload);
     cacheSet(key, payload);
@@ -1675,12 +1743,37 @@ async function serveAiHelp(req, res) {
     const fallback = localAiHelp({ ...body, mode: 'debug' }) || localAiHelp({ ...body, mode: 'concept' });
     const isAuthFallback = e.fallback === true;
     if (fallback) {
+      // 실데이터 근거는 이미 확보됐으면 모델 실패와 무관하게 보존해 반환한다 (조회 결과가 곧 답의 일부).
+      const evidenceNote = dataEvidence && dataEvidence.rows
+        ? `\n\n[실데이터 조회 결과 — 모델 응답 실패와 무관하게 유효]\nSQL: ${dataEvidence.sql}\n${dataEvidence.columns.join(' | ')}\n${dataEvidence.rows.map((r) => r.join(' | ')).join('\n')}`
+        : '';
       return sendJson(res, 200, {
         provider: 'local',
         model: 'free-local-template',
-        answer: `${fallback}\n\n참고: ${AI_PROVIDER_LABEL} ${isAuthFallback ? '인증 오류로' : '호출 실패로'} 로컬 힌트로 대신 답했습니다.`,
+        answer: `${fallback}${evidenceNote}\n\n참고: ${AI_PROVIDER_LABEL} ${isAuthFallback ? '인증 오류로' : '호출 실패로'} 로컬 힌트로 대신 답했습니다.`,
         local: true,
         upstreamError: e.message || String(e),
+        dataEvidence: dataEvidence
+          ? { sql: dataEvidence.sql || null, rowCount: dataEvidence.rowCount ?? null, generated: !!dataEvidence.generated, error: dataEvidence.error || null }
+          : null,
+      });
+    }
+    // 답변 모델이 전부 죽어도 실데이터 근거가 있으면 그것이 곧 답이다 — 버리지 않는다.
+    if (dataEvidence && dataEvidence.rows) {
+      return sendJson(res, 200, {
+        provider: 'local',
+        model: 'data-evidence-only',
+        answer: [
+          `[실데이터 — 방금 조회 (읽기 전용, ${dataEvidence.rowCount}행)]`,
+          `SQL: ${dataEvidence.sql}`,
+          dataEvidence.columns.join(' | '),
+          ...dataEvidence.rows.map((row) => row.join(' | ')),
+          '',
+          '참고: 코치 모델 응답은 실패했지만 조회 결과는 유효합니다.',
+        ].join('\n'),
+        local: true,
+        upstreamError: e.message || String(e),
+        dataEvidence: { sql: dataEvidence.sql, rowCount: dataEvidence.rowCount, generated: !!dataEvidence.generated, error: null },
       });
     }
     sendJson(res, e.statusCode || 502, { error: e.message || `${AI_PROVIDER_LABEL} API 요청 실패` });

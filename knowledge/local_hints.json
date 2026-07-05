@@ -191,5 +191,19 @@
     "example": "예를 들어 rag-perf 절차는 힌트로 등록하고, LoRA는 코치 말투 순종에만 써요.",
     "next_question": "가르치려는 내용이 지식(절차)인가요, 형식(말투·구조)인가요?",
     "de": "DE: Wissensvermittlung (지식 전달), Feinabstimmung (파인튜닝) · Satz: Der Leitfaden steht in docs/nvidia-skill-teaching.md."
+  },
+  "실데이터 조회": {
+    "aliases": [
+      "chacha:data",
+      "실제 데이터로 확인",
+      "데이터베이스에서 조회",
+      "echte daten abfragen",
+      "postgis_demo"
+    ],
+    "concept": "read-only real-data query / 실데이터 근거 답변",
+    "ko": "추측 대신 진짜 DB에서 확인하는 기능이 있어요. 터미널에서 npm run chacha:data -- \"질문\" 하면 로컬 PostGIS(postgis_demo)에 읽기 전용 SELECT를 실행해 실측으로 답합니다. 트레이너에서는 mode:\"data\"로 물으면 코치가 방금 조회한 결과를 근거로 코칭해요. 직접 쓴 SQL을 채점받고 싶으면 body.sql로 보내면 실행 결과를 보고 힌트를 줍니다 (쓰기는 영구 불가).",
+    "example": "다른 예시: \"구역별 충전소 수를 세어봐\" 문제를 풀었다면, 내 답안 SQL을 data 모드로 보내서 실제 결과(Mitte 2, Biebrich 1)와 비교해볼 수 있어요.",
+    "next_question": "다음 질문: 지금 풀고 있는 문제의 답안을 실데이터에서 실행해보면 기대한 행 수가 나오나요?",
+    "de": "DE: die Abfrage(조회), schreibgeschützt(읽기 전용), das Ergebnis(결과)"
   }
 }

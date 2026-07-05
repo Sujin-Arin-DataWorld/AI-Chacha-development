@@ -10,7 +10,7 @@
 
 const { loadEnvFile } = require('./lib/chacha-common');
 const { callOllamaChat, ollamaAvailable, ollamaBaseUrl } = require('./lib/chacha-ollama');
-const { dataConfig, describeTable, listTables, runReadOnlyQuery, validateReadOnlySql } = require('./lib/chacha-data');
+const { buildCatalogContext, dataConfig, describeTable, listTables, runReadOnlyQuery, validateReadOnlySql } = require('./lib/chacha-data');
 
 const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
@@ -33,9 +33,10 @@ async function generateSql(question) {
   if (!status.available) {
     return { ok: false, error: 'Ollama가 없어 자연어→SQL 생성을 할 수 없다 (로컬 모델 필요). --sql "SELECT ..."로 직접 실행하거나 Ollama를 켜라.' };
   }
-  const catalog = listTables();
+  // 컬럼까지 주지 않으면 모델이 컬럼명을 지어낸다 — 카탈로그 컨텍스트(컬럼·타입 포함) 사용.
+  const catalog = buildCatalogContext();
   if (!catalog.ok) return { ok: false, error: `카탈로그 조회 실패: ${catalog.error}` };
-  const tableList = catalog.rows.map((r) => `${r[0]}.${r[1]}`).join(', ');
+  const tableList = catalog.text;
   const model = process.env.AI_OLLAMA_MODEL || 'qwen2.5-coder:3b';
   const raw = await callOllamaChat(baseUrl, [
     {
