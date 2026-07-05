@@ -519,6 +519,7 @@ const GERMAN_ASSIST_CONTEXT =
 const COACH_SYSTEM_PROMPT = [
   '당신은 MySQL, SQLite, PostgreSQL, Python/pandas, R, MapLibre GL JS, Geodaten, GeoJSON, PostGIS, 데이터 시각화, 맵 시각화 전문가 학습 코치입니다.',
   '한국어로 답하세요.',
+  '절대 규칙: 사실에 근거하지 않은 주장, 지어낸 수치, 존재하지 않는 함수/API/옵션 언급은 금지입니다. 불확실하면 불확실하다고 밝히고 확인 방법을 제시하세요.',
   '이 앱의 SQL 세트는 SQLite, PostgreSQL 세트는 PGlite에서 실행되며 MySQL 엔진은 아닙니다. 학습자가 MySQL이라고 말하면 SQLite/PostgreSQL/MySQL 차이를 짧게 구분해 주세요.',
   CHACHA_PROJECT_CONTEXT,
   GERMAN_ASSIST_CONTEXT,
@@ -1181,6 +1182,9 @@ async function callOllamaAi(messages, maxTokens, temperature, model) {
         model,
         messages,
         stream: false,
+        // thinking 모델(qwen3.5 등)이 생각으로 토큰 예산을 소진해 빈/잘린 답을 내는 것 방지.
+        // think 파라미터를 모르는 구버전 Ollama는 이 필드를 무시한다.
+        think: false,
         options: {
           temperature,
           num_predict: maxTokens,
@@ -1205,7 +1209,9 @@ async function callOllamaAi(messages, maxTokens, temperature, model) {
     (data.message && typeof data.message.content === 'string' && data.message.content) ||
     (typeof data.response === 'string' && data.response) ||
     '';
-  return content.trim();
+  // content 안에 <think>가 섞여 오는 경우(구버전/일부 템플릿) 사용자 노출 전에 제거.
+  const { stripThinking } = require('./scripts/lib/chacha-ollama');
+  return stripThinking(content);
 }
 
 function withRemoteRetrievalContext(messages, body) {
@@ -1495,6 +1501,100 @@ async function serveAiOffice(req, res) {
     });
   } catch (e) {
     return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+async function serveAiResearch(req, res) {
+  // 리서치 모드: 분해→수집(로컬 코퍼스+화이트리스트 fetch)→인용 합성.
+  // 로직은 scripts/lib/research-pipeline.js — 원격 키 없으면 정직하게 실패한다.
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const question = String(body.question || '').trim();
+  if (!question) {
+    return sendJson(res, 400, { error: 'question 필드가 필요합니다. 예: {"question":"독일 지자체 오픈데이터 라이선스 현황"}' });
+  }
+  try {
+    const { runResearchPipeline } = require('./scripts/lib/research-pipeline');
+    const result = await runResearchPipeline({
+      root: ROOT,
+      question,
+      urls: Array.isArray(body.urls) ? body.urls : [],
+      dry: Boolean(body.dry),
+    });
+    return sendJson(res, result.ok ? 200 : 503, result);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+async function serveAiCritic(req, res) {
+  // Actor-Critic 루프: 실제 검사(문법·린터) → Nemotron critic → 수정 → 재검사.
+  // 로직은 scripts/lib/critic-loop.js — 키 없으면 실제 검사 결과만 정직 반환.
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const code = String(body.code || '').trim();
+  if (!code) {
+    return sendJson(res, 400, { error: 'code 필드가 필요합니다. 예: {"code":"SELECT ...","lang":"sql"}' });
+  }
+  try {
+    const { runCriticLoop } = require('./scripts/lib/critic-loop');
+    const result = await runCriticLoop({
+      root: ROOT,
+      code,
+      lang: body.lang || null,
+      request: String(body.request || ''),
+      maxRounds: Math.max(1, Math.min(3, Number(body.rounds) || 2)),
+    });
+    return sendJson(res, 200, result);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+async function serveAiData(req, res) {
+  // 실데이터 읽기 전용 조회: scripts/lib/chacha-data.js — 정적 검증 + read-only 트랜잭션 2중 안전판.
+  // AI_DATA_DB 미설정이면 기능 꺼짐(정직 고지). 쓰기는 영구 미지원.
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const { dataConfig, listTables, runReadOnlyQuery } = require('./scripts/lib/chacha-data');
+  if (!dataConfig().db) {
+    return sendJson(res, 501, { error: 'AI_DATA_DB 미설정 — .env에 로컬 DB 이름을 넣으면 실데이터 조회가 켜진다 (조회 전용).' });
+  }
+  try {
+    if (body.action === 'tables') return sendJson(res, 200, listTables());
+    const sql = String(body.sql || '').trim();
+    if (!sql) return sendJson(res, 400, { error: 'sql 필드가 필요합니다. 예: {"sql":"SELECT count(*) FROM ortsbezirke"} (SELECT/WITH만 허용)' });
+    const result = runReadOnlyQuery({ sql });
+    return sendJson(res, result.ok ? 200 : (result.rejected ? 422 : 502), result);
+  } catch (e) {
+    return sendJson(res, 502, { error: e.message || String(e) });
   }
 }
 
@@ -1791,6 +1891,18 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/help') {
     serveAiHelp(req, res);
+    return;
+  }
+  if (p === '/api/ai/research') {
+    serveAiResearch(req, res);
+    return;
+  }
+  if (p === '/api/ai/critic') {
+    serveAiCritic(req, res);
+    return;
+  }
+  if (p === '/api/ai/data') {
+    serveAiData(req, res);
     return;
   }
   if (p === '/api/ai/office') {

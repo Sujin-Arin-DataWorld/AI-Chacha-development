@@ -9,6 +9,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const { callOllama, extractJson } = require('./ollama-client');
+const { venvPython } = require('./python-bin');
 
 const DEFAULT_MODEL = process.env.AI_OFFICE_MODEL || 'qwen2.5-coder:3b';
 
@@ -16,6 +17,7 @@ const BUILDERS = {
   docx: 'build_docx.py',
   xlsx: 'build_xlsx.py',
   pptx: 'build_pptx.py',
+  pdf: 'build_pdf.py',
   design: 'build_design_html.py',
 };
 
@@ -23,6 +25,7 @@ const SKILL_DIRS = {
   docx: 'office-docx',
   xlsx: 'office-xlsx',
   pptx: 'office-pptx',
+  pdf: 'office-pdf',
   design: 'design-html',
 };
 
@@ -30,6 +33,7 @@ const SKILL_DIRS = {
 const TYPE_RULES = [
   ['xlsx', /엑셀|excel|xlsx|스프레드시트|spreadsheet|tabelle|표\s*계산|시트|수식/i],
   ['pptx', /파워포인트|powerpoint|pptx?|슬라이드|발표|피피티|피치덱|presentation|präsentation|folien|deck/i],
+  ['pdf', /pdf|이력서|lebenslauf|인쇄용|druckversion|공문|안내문/i],
   ['design', /디자인|design|랜딩|landing|포스터|poster|인포그래픽|infographic|웹\s*페이지|html/i],
   ['docx', /워드|word|docx|보고서|문서|리포트|report|bericht|dokument|계획서|제안서/i],
 ];
@@ -86,7 +90,7 @@ function isTunedModel(model) {
 }
 
 function runBuilder(root, type, specPath, outPath) {
-  const py = path.join(root, '.venv', 'bin', 'python');
+  const py = venvPython(root);
   const builder = path.join(root, 'scripts', 'office', BUILDERS[type]);
   const args = [builder, specPath];
   if (outPath) args.push('-o', outPath);

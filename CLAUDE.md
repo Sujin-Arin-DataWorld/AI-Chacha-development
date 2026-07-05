@@ -1,0 +1,32 @@
+# Chacha 프로젝트 — 모든 세션 공통 규칙
+
+**절대 규칙**: 거짓·환각·AI의 착각 배제. 사실에 기초해서만 작업하고 말한다.
+불확실하면 불확실하다고 명시한다. 수치는 실측 후에 적는다 (추정이면 "추정"이라 표기).
+
+## 세션 시작·종료 절차 (전체 파일을 뒤지지 말 것)
+
+- **시작**: `STATUS.md`를 먼저 읽는다 — 모델 현황·자산 수치·다음 할 일·최근 결정이
+  실측으로 요약된 진입점이다. 필요할 때만 거기 적힌 링크를 따라간다.
+- **종료**: 상태가 바뀌었으면 `npm run chacha:status`로 재생성하고, MANUAL 블록
+  (다음 할 일·최근 결정)을 손으로 갱신한 뒤 **커밋에 포함**한다 — 푸시 안 된 STATUS는
+  다른 기기 세션에게 존재하지 않는 것과 같다.
+
+## 세션 규율 (자동 적용)
+
+1. **상태 측정이 먼저**: 코드를 만지기 전에 `git fetch` + 원격/로컬 상태 확인.
+   "없다/안 된다" 판정도 fetch 이후에만 (스테일 체크아웃 오판 전례 2회 — traces.md 참조).
+2. **성공은 즉시 저장**: 항목당 비용이 큰 루프(원격콜·모델콜)는 성공 직후 디스크 기록 +
+   재실행 시 성공분 스킵. 규칙과 참조 구현은 `.agents/skills/chacha-process/code.md` 7번.
+3. **세션 종료 전 트레이스**: 의미 있는 문제해결·실수·정정이 있었으면
+   `.agents/skills/chacha-process/traces.md`에 상황→사고→행동→결과 형식으로 append
+   (append-only, 기존 블록 수정 금지). 이 파일은 모델 학습(증류) 소스다.
+4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(23) · `chacha:rag-eval`(10) ·
+   `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry`. 실행 스크립트는
+   require 금지 — `node --check`와 `--dry-run`으로만 검증.
+5. **실수는 기록으로**: 오판이 판명되면 숨기지 않고 traces.md에 정정 기록.
+
+## 작업 방식 플레이북
+
+`.agents/skills/chacha-process/` — plan/debug/code/verify/research/mistakes/orchestrate/finetune/traces.
+자가 개선 루프(구독 제로 운영·재학습 사이클·망각 방지 규칙): `docs/chacha-self-learning.md`.
+문서 수치가 실측과 다르면 실측이 이기고, 문서를 고친다.

@@ -132,3 +132,21 @@ npm run chacha:router:learn -- --write
 ```
 
 첫 명령은 dry-run으로 provider별 feedback adjustment 후보만 보여준다. `--write`를 붙이면 `knowledge/router_learning.json`을 생성한다. 실제 라우팅에 적용하려면 `.env`에서 `AI_ROUTER_LEARNING=1`을 켠다.
+
+## 원격 2차 폴백 체인 (2026-07-04 추가)
+
+(2026-07-05 제거됨 — 사용자 결정으로 Groq 폴백 삭제. 원격은 NIM 단일 경로이며,
+NIM 실패 시 기존대로 다음 후보(로컬)→로컬 템플릿 순으로 강등된다. 코드는 git 이력에 있음.)
+
+## 신규 모드 보너스 (office/research/critic/architect)
+
+- `office-xlsx`·`office-docx`·`design` → qwen +3 (단순 스펙은 로컬로 충분)
+- `office-pptx`·`office-pdf`·`research` → nvidia +4 (레이아웃·인용 판단)
+- `critic`·`architect` → nvidia +8 (명시적 심층 모드 — 코드 키워드의 qwen 우세를 뒤집는 크기)
+
+## 검색 컨텍스트 확장 (RAG)
+
+`retrieveContext`가 기존 지식 3종에 더해 청크 인덱스(knowledge/corpus_index.json)에서
+공식문서 코퍼스(corpus/, 최대 2개)와 성공패턴 exemplar(문제 풀이, 최대 1개)를 병합한다.
+학습자가 현재 풀고 있는 문제의 exemplar는 정답 유출 가드로 제외된다.
+인덱스 재생성: `npm run chacha:corpus:index` · 성공패턴 갱신: `npm run chacha:exemplars`.

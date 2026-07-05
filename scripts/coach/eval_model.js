@@ -7,6 +7,7 @@
 //   node scripts/coach/eval_model.js [--models qwen2.5-coder:3b,chacha-qwen-coach] [--limit N]
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -130,7 +131,12 @@ async function evalModel(model, cases) {
       reply = '';
     }
     const { checks, passed } = checkReply(reply, c.attempts);
-    rows.push({ q: c.q, passed, checks, secs: (Date.now() - started) / 1000 });
+    const row = { q: c.q, passed, checks, secs: (Date.now() - started) / 1000 };
+    rows.push(row);
+    // 성공 즉시 저장: 판정 결과를 케이스마다 디스크에 남긴다 (콘솔 소실 방지).
+    const evalDir = path.join(ROOT, 'out', 'coach', 'eval');
+    fs.mkdirSync(evalDir, { recursive: true });
+    fs.appendFileSync(path.join(evalDir, 'rows.jsonl'), `${JSON.stringify({ model, ...row })}\n`, 'utf-8');
     process.stdout.write(passed ? '✓' : '✗');
   }
   process.stdout.write('\n');

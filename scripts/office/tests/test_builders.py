@@ -69,6 +69,17 @@ def test_design_html(tmp_path):
     assert "http://" not in page and "https://" not in page  # 자체완결(외부 의존 0)
 
 
+def test_pdf(tmp_path):
+    out = tmp_path / "r.pdf"
+    code, result = run("build_pdf.py", EXAMPLES / "pdf.spec.json", out)
+    assert code == 0 and result["ok"]
+    raw = out.read_bytes()
+    assert raw[:5] == b"%PDF-" and b"%%EOF" in raw[-1024:]
+    assert out.stat().st_size > 1000
+    # CJK 폰트가 없는 환경에서는 경고로 정직하게 알린다 (윈도우 맑은 고딕에선 경고 없음)
+    assert isinstance(result.get("warnings", []), list)
+
+
 def test_invalid_spec_error_format(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"type": "xlsx", "title": "x", "sheets": [

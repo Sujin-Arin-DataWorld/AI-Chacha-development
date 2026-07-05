@@ -79,6 +79,29 @@ AI_PERSONA_FILE=knowledge/coach_persona_fable.json
   - route-preview: pandas 질문 → `chacha-qwen-fable`, valueScore 43.1 = 기본 41 + **학습 보정 +2.1 적용 확인**
   - 쉬운 설명 질문 → `chacha-llama-fable` 라우팅 확인
 - 대시보드: `out/chacha/learning-dashboard.html` (git 미포함 — `npm run chacha:learn:dashboard`로 재생성)
+- ➡ 후속 계획: 윈도우 이전 절차는 [chacha-windows-runbook.md](chacha-windows-runbook.md),
+  get_my_smarty 임포트·세션 로드맵은 [chacha-fable-import-plan.md](chacha-fable-import-plan.md),
+  진짜 파인튜닝(Colab QLoRA)은 [chacha-finetune.md](chacha-finetune.md).
+
+## 라운드 2 (2026-07-04 컨테이너 세션 — 코드 완성, 실행은 윈도우에서)
+
+> ✅ **2026-07-05 보류 해제**: 같은 날 키 재발급으로 Nemotron 복귀 (한도 40 RPM — "크레딧
+> 40 잔여"는 오판으로 판명, 정정 기록은 `.agents/skills/chacha-process/traces.md`).
+> 파이프라인에 RPM 페이싱+429 백오프 안전판 내장(`AI_REMOTE_MIN_INTERVAL_MS`),
+> `AI_JUDGE_MODEL`로 교차 심판(예: Gemini judge) 가능 — 자기채점 ⚠ 해소 경로.
+> 재개 실행 순서는 [chacha-windows-runbook.md](chacha-windows-runbook.md) 4.5절·5절 참조.
+
+- **소스 확장 (복합 학습)**: fable-5 추가 9섹션(파일생성·인용/검색·자기점검 등) +
+  Claude Code 1~77행 + claude-design/word/excel/ppt + Perplexity 2종 + **GPT-5.5/Codex 4종**
+  (`reference/openai-prompts/`) + **Claude 작업 프로세스 플레이북 7종**(`.agents/skills/chacha-process/`, traces 포함)
+  + **Google 캡처 3종**(ai-studio-build·antigravity·notebooklm) = 헤딩 소스 **23개** (코드 `HEADING_SOURCES` 실측; 초판 "18개"는 Google 3종·traces·orchestrate 추가 전 수치).
+- **페르소나 5종**: coach(보강)·coding(Continue systemMessage용)·office·design·research —
+  `SECTION_TARGET`/`HEADING_SOURCES`가 타깃별로 합성. 로컬 SYSTEM 예산(≤2.4k자)은 coach 중심 유지.
+- **신세대 모델**: `--models=nvidia,qwen35,llama8` → `chacha-qwen35-fable`(qwen3.5:9b)·
+  `chacha-llama8-fable`(llama3.1:8b). 베이스는 env로 오버라이드 가능. FT 비교용 `qwen35ft`/`llama8ft`(preexisting).
+- **진짜 파인튜닝 트랙 분리**: 시드 36건(`finetune/seed_dataset.jsonl`) + `chacha:dataset -- --synthesize`
+  → Colab QLoRA(`finetune/chacha_qlora_colab.ipynb`) → GGUF → `ollama create` — [chacha-finetune.md](chacha-finetune.md).
+- 실행 순서(윈도우): 런북 5절 → 판정 평균이 라운드 1(qwen 4.13/llama 3.08)보다 오르는지 대시보드로 확인.
 
 ## 알려진 한계
 

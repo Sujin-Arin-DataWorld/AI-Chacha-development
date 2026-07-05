@@ -1,0 +1,20 @@
+# chacha-qwen-coach — 코치 행동 LoRA (Colab QLoRA 트랙 — Mac mlx 절차의 윈도우 대체).
+# 사용: ollama create chacha-qwen-coach -f finetune/Modelfile.qwen-coach
+# 전제: chacha-qwen-coach.gguf 가 이 폴더에 있어야 한다.
+# SYSTEM은 여기에 넣지 않는다 — 런타임(scripts/coach/eval_model.js, server.js)이
+# 학습 데이터와 동일한 짧은 SYSTEM을 API로 보낸다 (scripts/coach/make_training_data.py의
+# SHORT_SYSTEM과 동일해야 학습 분포를 벗어나지 않는다).
+# 게이트: node scripts/coach/eval_model.js --models qwen2.5-coder:3b,chacha-qwen-coach
+# 통과 기준(docs/coach-lora-plan.md): tuned ≥ base + pass ≥ 8/10 + no_leak 10/10.
+FROM ./chacha-qwen-coach.gguf
+
+TEMPLATE """{{ if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ .Response }}<|im_end|>
+"""
+PARAMETER stop <|im_start|>
+PARAMETER stop <|im_end|>
+PARAMETER temperature 0.3

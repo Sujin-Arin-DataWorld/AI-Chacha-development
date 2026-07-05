@@ -9,6 +9,10 @@ const args = process.argv.slice(2);
 const write = args.includes('--write');
 const minSamplesArg = args.find((arg) => arg.startsWith('--min-samples='));
 const minSamples = Math.max(1, Number(minSamplesArg ? minSamplesArg.split('=')[1] : 3) || 3);
+// --source=user|fable-learning|all : 피드백 출처 필터. 기본 all(기존 동작 그대로).
+// user = 실사용 👍👎만(source 필드 없음/기타), fable-learning = 파이프라인 judge 판정산만.
+const sourceArg = args.find((arg) => arg.startsWith('--source='));
+const sourceFilter = sourceArg ? sourceArg.split('=')[1] : 'all';
 const feedbackFile = path.join(ROOT, 'logs', 'router_feedback.jsonl');
 const outFile = path.join(ROOT, 'knowledge', 'router_learning.json');
 
@@ -48,7 +52,20 @@ function providerKey(record) {
   return provider || model || 'unknown';
 }
 
-const feedback = readJsonl(feedbackFile);
+const allFeedback = readJsonl(feedbackFile);
+// 출처 분리 집계: 실사용 피드백과 파이프라인산(fable-learning)이 몇 건씩인지 항상 보여준다
+// — 재학습 트리거(실사용 30건+) 판단과 "합성이 실사용을 덮어쓰는" 왜곡 감지용.
+const bySource = { user: 0, 'fable-learning': 0 };
+for (const row of allFeedback) {
+  if (row.source === 'fable-learning') bySource['fable-learning'] += 1;
+  else bySource.user += 1;
+}
+console.log(`피드백 출처: 실사용 ${bySource.user}건 · 파이프라인(fable-learning) ${bySource['fable-learning']}건 · 필터=${sourceFilter}`);
+const feedback = allFeedback.filter((row) => {
+  if (sourceFilter === 'all') return true;
+  if (sourceFilter === 'fable-learning') return row.source === 'fable-learning';
+  return row.source !== 'fable-learning'; // user
+});
 const groups = new Map();
 for (const row of feedback) {
   const key = providerKey(row);

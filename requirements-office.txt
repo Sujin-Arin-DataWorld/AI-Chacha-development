@@ -1,3 +1,6 @@
 python-docx
 openpyxl
 python-pptx
+reportlab
+pypdf
+pydantic

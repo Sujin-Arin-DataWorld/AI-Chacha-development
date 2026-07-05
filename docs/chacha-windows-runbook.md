@@ -1,0 +1,279 @@
+# Chacha 윈도우 노트북 런북 — 맥에서 이사하기
+
+> **정직성 고지:** 이 절차로 Chacha의 행동·작업방식은 Fable 5에 가까워지지만,
+> 로컬 7B는 물론 Nemotron 원격 경로가 상한이며 그것도 Fable 5는 아니다.
+> 구현 계획·근거는 [chacha-fable-import-plan.md](chacha-fable-import-plan.md).
+>
+> **현재 상태(2026-07-04):** 맥 작업은 전부 커밋·푸시됨(`fable-learning-pipeline` 브랜치, 커밋 `87473f9`).
+> 파이프라인은 ⑤평가/qwen 단계에서 맥 8GB 메모리 부족으로 중단 — **윈도우에서 재실행만 하면 이어진다.**
+> 타임아웃 수정(keep_alive 유지, num_ctx 축소)은 이미 커밋되어 있다.
+
+명령은 **PowerShell** 기준. `<사용자>`는 본인 윈도우 계정명으로 치환.
+
+---
+
+## 0. 사양 확인 (1분 — 모델 크기를 정하는 단계)
+
+```powershell
+systeminfo | findstr /C:"Total Physical Memory"     # 총 RAM
+Get-CimInstance Win32_VideoController | Select-Object Name   # 그래픽카드 이름
+nvidia-smi                                          # NVIDIA GPU면 VRAM 표시, 아니면 명령 없음/에러
+Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores
+```
+
+"램 18에 그중 8이…" 라고 기억하는 부분을 여기서 확정한다:
+- `nvidia-smi`가 **동작하고 VRAM이 표시되면** → NVIDIA GPU 있음 (아래 표의 GPU 행)
+- 에러가 나면 → CPU 전용 (Intel/AMD 내장그래픽은 Ollama 가속에 사실상 무의미)
+
+### 사양별 모델 추천표 (2026-07 갱신 — 신세대 Qwen3.5 기준)
+
+| 사양 | 주력(범용·추론) | 언어/독일어 | 자동완성 전용 | 비고 |
+|---|---|---|---|---|
+| **CPU 전용, RAM 16~18GB** (예상 시나리오) | `qwen3.5:9b` (6.6GB, 2026-02 신세대, 256K ctx) | `llama3.1:8b` (Q4, ≈4.9GB) | `qwen2.5-coder:3b` (FIM 지원) | 9B는 CPU에서 4~8토큰/초 — 코치 용도 충분 |
+| NVIDIA GPU VRAM 6GB+ | 동일 모델이 **수 배 빠름** (오프로드) | 동일 | 동일 | `ollama ps`로 GPU 사용 확인 |
+
+> **Qwen3.6은?** 최신 세대(4월)지만 오픈웨이트가 27B(17GB)·35B-A3B뿐이라 18GB 노트북에는
+> 안 들어간다 — 스왑으로 억지로 돌리면 맥에서 겪은 멈춤이 재현된다. 3.5:9b가 현실적 최신이다.
+>
+> 3B 베이스 2개(`qwen2.5-coder:3b`, `llama3.2:3b`)도 함께 받는다 — 기존 3B 학습 모델의 베이스이자
+> 자동완성·오피스 스펙 생성용으로 계속 쓰인다. 라운드 2 파이프라인은 `--models=nvidia,qwen35,llama8`로
+> 신세대 베이스를 직접 지정한다 (env 오버라이드: `AI_LEARN_QWEN35_BASE` 등).
+
+---
+
+## 1. 설치 (winget)
+
+```powershell
+winget install Git.Git
+winget install OpenJS.NodeJS.LTS
+winget install Python.Python.3.12
+winget install Ollama.Ollama
+```
+
+설치 후 **새 PowerShell 창**을 열고 확인: `git --version` · `node --version` (18+) · `python --version` · `ollama --version`
+
+## 2. 클론 (두 저장소 나란히)
+
+```powershell
+cd $HOME\Developer     # 없으면: mkdir $HOME\Developer
+git clone https://github.com/Sujin-Arin-DataWorld/Uebung-macht-Meister.git
+git clone https://github.com/Sujin-Arin-DataWorld/get_my_smarty.git
+cd Uebung-macht-Meister
+git checkout fable-learning-pipeline    # 현재 파이프라인이 있는 브랜치 (main 머지 후엔 main으로)
+```
+
+> 이후 컨테이너 세션들의 신규 작업은 `claude/ai-model-progress-check-gj8z49` 브랜치에 쌓인다.
+> 그 기능을 받으려면: `git fetch origin; git checkout claude/ai-model-progress-check-gj8z49`
+
+## 3. 모델 받기 (인터넷·디스크 ≈15GB, 시간 걸림)
+
+```powershell
+ollama pull qwen3.5:9b            # 신세대 주력 (라운드 2 qwen35 베이스)
+ollama pull llama3.1:8b           # 언어/독일어 주력 (라운드 2 llama8 베이스)
+ollama pull qwen2.5-coder:3b      # 자동완성·오피스 스펙·기존 3B 베이스
+ollama pull llama3.2:3b           # 기존 3B 베이스
+ollama list                       # 확인 (총 ≈16GB 디스크)
+```
+
+## 4. NVIDIA API 401/403 해결
+
+7/3 로그(`logs/router.jsonl`)에 `401 Authorization / Authentication failed`가 반복 — 키가 죽어 있다.
+
+> **403 "Authorization failed"가 나올 때 (2026-07-05 실측 교훈):**
+> `GET /models`(카탈로그)가 200이어도 추론 권한 증명이 아니다 — 카탈로그는 인증을 느슨하게 본다.
+> 여러 모델(비싼 550B뿐 아니라 저렴한 llama-3.1-8b까지)이 **전부 403**이면 특정 모델 게이트가 아니라
+> **키/계정이 추론 자체를 못 하는 것** — 대부분 무료 크레딧 소진이다. build.nvidia.com의
+> 계정/사용량 페이지에서 크레딧 잔량을 확인하고, 재발급·충전 후 실제 chat 호출로 재검증한다
+> (카탈로그 200으로 판정 금지 — 반드시 `/chat/completions`에 실호출).
+
+1. https://build.nvidia.com 로그인 → API 키 **재발급**
+   > 콘솔에 보이는 키 **이름**(예: `NVIDIABuild-Autogen-44`)은 자동 생성된 **라벨일 뿐**이다.
+   > 복사할 것은 키 **값**(`nvapi-`로 시작하는 긴 문자열)이고, 그것을 아래 `AI_API_KEY=`에 붙여넣는다.
+   > `.env`의 변수명(`AI_API_KEY`)은 우리 쪽 이름이라 콘솔 라벨과 무관 — 바꿀 필요 없다.
+2. `.env` 준비: `Copy-Item .env.example .env` 후 `.env`에서 `AI_API_KEY=nvapi-...` 설정
+3. 검증: `node server.js` 실행 → 브라우저 트레이너에서 Chacha 질문 1개 →
+   `logs/router.jsonl` 마지막 줄에 401이 **없으면** 통과 (PowerShell: `Get-Content logs\router.jsonl -Tail 3`)
+
+## 4.5 ✅ 보류 해제 (2026-07-05 — 키 재발급으로 Nemotron 복귀)
+
+> **해제 경위**: 같은 날 키를 재발급하니 550B 실호출이 다시 성공했다. 한도는 **40 RPM**
+> (분당 요청 수 — 매분 리셋). 이전에 콘솔의 "40"을 크레딧 잔량으로 해석했던 것은 오판이었다
+> — 새 키로 호출이 성공한 것이 증거다 (정정 기록: `.agents/skills/chacha-process/traces.md`).
+> 사용자 결정: "일단 Nemotron으로 학습할 수 있을 때까지 학습시키자."
+>
+> **재개 절차**: `.env`에서 `AI_ALLOW_REMOTE=1` 복귀 → 아래 5절 재증류 실행.
+> 파이프라인에 **RPM 안전판이 내장**되어(호출 간 1.6초 자동 페이싱 + 429 지수 백오프
+> 15s→30s→60s, `AI_REMOTE_MIN_INTERVAL_MS`로 조절) 40 RPM 아래로 알아서 긴다 —
+> 노트북 라운드2가 12/43 섹션에서 레이트리밋으로 중단됐던 사고의 재발 방지.
+> 증류 실측(2026-07-05 1차 시도): 섹션 47개, 550B가 섹션당 **90~100초** → 완주 ≈ **75~90분**
+> (이전 "43섹션 ≈ 30~50분" 추정은 과소 — 병목은 페이싱이 아니라 550B 생성 시간).
+> 1차 시도는 3번째 섹션의 JSON 잘림으로 중단됐고, 이후 파이프라인에 섹션별 격리+성공분
+> 디스크 캐시(`session/fable-learning/distill-sections.json`)가 들어가 **실패해도 같은 명령
+> 재실행이면 성공분(각 ~90초)은 다시 사지 않는다.**
+>
+> **판정 점수 주의**: 라운드2에서 Groq judge가 매긴 qwen35 3.23 / llama8 4.50은
+> **Groq 척도**다 — 라운드1의 Nemotron judge 점수(4.13/3.08)와 절대 비교 금지
+> (심판이 다르면 척도가 다르다). 주력 모델 교체는 같은 judge로 재평가한 뒤,
+> 1주 실사용 피드백(👍👎)까지 보고 결정한다.
+>
+> 아래 원문은 보류 당시 기록으로 보존한다 (크레딧 소진 시 대응 절차로 여전히 유효).
+
+<details><summary>⏸ 보류 모드 원문 (2026-07-05 오전, 키 재발급 전)</summary>
+
+**결정**: NVIDIA 무료 크레딧 소진(잔여 40으로는 라운드2 증류만 ~35콜이라 중간 고갈 — 반쯤 하다
+죽는 게 최악)으로, **라운드2 증류·평가는 8월 입사 후 업무 이메일로 NVIDIA 재가입하고 550B로 실행**한다.
+Nemotron이 이미 만든 것(코치 페르소나·chacha-*-fable 모델·라우터 가중치·오피스 LoRA)은 전부
+파일로 보존되어 있어 잃는 것 없음.
+
+**보류 중에도 되는 것 (원격 호출 0회):**
+- 로컬 코칭(3B/9B) · 문서생성 5종(스펙은 로컬 모델) · RAG 검색 · VS Code 자동완성 · 트레이너 전체
+- **신세대 내장(선택)**: 커밋된 라운드1 페르소나를 새 베이스에 넣는 것은 원격이 필요 없다 —
+  ```powershell
+  node scripts/chacha-learn-fable.js --models=qwen35,llama8 --skip-stage=distill,evaluate,feedback,learn
+  ```
+  → `chacha-qwen35-fable`·`chacha-llama8-fable` 생성 (라운드2 신규 페르소나는 아니지만 행동 규칙은 탑재)
+
+**안 되는 것 (정직하게)**: 라운드2 신규 페르소나 증류, judge 평가, 리서치 합성, 새 문제세트 생성.
+
+**낭비 방지**: `.env`에 `AI_ALLOW_REMOTE=0` — 죽어있는 원격에 실패 호출을 반복하며 지연을 만들지
+않게 원격 후보를 아예 끈다 (8월에 `1`로 복귀). 남은 40크레딧은 비상금(급한 550B 1~2콜)으로 보관.
+
+**8월 재개 절차**: 업무 이메일로 재가입(회사의 외부 서비스 정책 먼저 확인) → 키 발급 →
+저렴한 모델 1콜 실검증(위 4절 — 카탈로그 200 아님, chat 실호출) → `AI_ALLOW_REMOTE=1` → 아래 5절.
+
+</details>
+
+## 5. 라운드 2 파이프라인 실행 — 신세대 모델에 행동+작업방식 전부 입히기
+
+맥에서 3B 라운드 1은 이미 **완주**됐다 (평가 nvidia 4.47 / qwen 4.13 / llama 3.08).
+윈도우에서는 **라운드 2**를 돈다: 증류 소스가 대폭 확장됐고(fable-5 추가 9섹션 + Claude Code +
+claude-design/word/excel/ppt + Perplexity + **GPT-5.5/Codex 캡처** — 복합 학습), 페르소나가
+5종(coach/coding/office/design/research)으로 나뉘며, 신세대 베이스(qwen3.5:9b·llama3.1:8b)에 내장된다:
+
+```powershell
+node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8
+```
+
+### 재개 실행 순서 (2026-07-05, 40 RPM 키 기준 권장)
+
+```powershell
+# 0) 최신 코드 받기 — 페이싱·교차 심판이 여기 들어있다.
+#    NvidiaSkill 통합 세션(smarty-integration-analysis 브랜치)이 커밋을 더 올렸다면
+#    그 브랜치가 이 브랜치에 머지됐는지 확인하고 pull (새 스킬은 ② 스킬참고 단계가 자동 수집).
+git fetch origin; git pull origin claude/ai-model-progress-check-gj8z49
+
+# 1) (선택·권장) 교차 심판 — .env에 Gemini judge 3변수 설정 (.env.example 예시 참조).
+#    미설정이면 기존처럼 Nemotron 자기채점(⚠ 배지)으로 돌아간다.
+
+# 2) 증류만 먼저 완주 (섹션 × 실측 90~100초 — 라운드2 시점 47섹션 ≈ 75~90분,
+#    2026-07-05 라운드3 소스 7종 추가 후 ~60섹션 ≈ 95~115분; 단 캐시 덕에
+#    이미 성공한 섹션은 재과금 없이 스킵되므로 라운드3 순증분은 ~13섹션 ≈ +20분)
+npm run chacha:learn:round2:distill
+#    중간에 실패/중단됐으면 같은 명령을 그냥 재실행 — 성공한 섹션은 캐시로 재사용되고
+#    실패분만 재시도한다 (원격 호출도 그만큼 절약).
+
+# 3) 내장→평가→피드백→라우터학습→대시보드 (증류 재사용)
+npm run chacha:learn:round2:finish
+```
+
+- 나눠 도는 이유: 증류(원격 의존)가 끝까지 성공했는지 먼저 확정하고, 로컬이 오래 걸리는
+  평가를 별도 세션으로 분리 — 중간에 죽어도 잃는 범위가 단계 하나로 준다.
+
+### qwen35 재평가 (2026-07-05 라운드2 후속 — thinking 대응 반영판)
+
+라운드2 1차 평가에서 qwen35가 1.57점(13/14 fail, 균일 1점 + 균일 63~69초)을 받았다 —
+**모델 열화가 아니라 qwen3.5 thinking 출력이 250토큰 예산을 소진해 빈 답으로 채점된
+시스템 결함**으로 진단·수정됨(think:false + <think> 제거 + 한도 400). pull 후:
+
+```powershell
+node scripts/chacha-learn-fable.js --models=qwen35 --skip-stage=prepare,skills,distill --fresh-eval
+```
+
+- `--fresh-eval`이 없으면 채점 캐시가 1점짜리 이전 결과를 재사용한다 — 반드시 붙일 것.
+- ~15~20분 (qwen35 1모델 × 14 fixture). 판정 평균이 llama8(3.75) 수준 이상으로 회복되는지 확인.
+- `.env`의 `AI_OLLAMA_MODEL=chacha-qwen35-fable` 전환은 **재평가 숫자 확인 후에만**.
+- `--source` 지정 불필요 — get_my_smarty를 저장소 옆에 클론했으면 자동으로 찾는다
+  (다른 위치면 `.env`에 `CHACHA_GMS_DIR=경로`).
+- 증류(③)는 Nemotron 호출 ~20분(섹션이 늘었다), 로컬 평가는 9B 기준 CPU에서 수십 분.
+  끊기면 `--resume`. 진행 로그: 터미널 + `logs/learning_pipeline.jsonl`.
+- 기존 3B 모델을 다시 만들 필요는 없다 — 신세대가 주력이 되고 3B는 폴백.
+
+### 완료 검증 체크리스트
+
+| 확인 | 기대 |
+|---|---|
+| `ollama list` | `chacha-qwen35-fable`, `chacha-llama8-fable` 추가됨 |
+| `knowledge/` | `coding_persona_fable.json`·`office_persona_fable.json`·`design_persona_fable.json`·`research_persona_fable.json` 신규 생성 |
+| `logs/learning_pipeline.jsonl` 끝부분 | qwen35/llama8 평가가 timeout 없이 점수 기록 |
+| `knowledge/router_learning.json` | 갱신됨 (⑦) |
+| `out/chacha/learning-dashboard.html` | 모델×단계 타임라인·judge 점수표 (⑧) |
+
+## 6. .env 전환 — 학습된 모델을 실사용에 투입
+
+`.env`에서 (주석 예시가 이미 준비되어 있음):
+
+```ini
+AI_OLLAMA_MODEL=chacha-qwen35-fable
+AI_LLAMA_MODEL=chacha-llama8-fable
+AI_PERSONA_FILE=knowledge/coach_persona_fable.json
+AI_ROUTER_LEARNING=1
+```
+
+> 파인튜닝(아래 8.5절)까지 마치면 `chacha-qwen35-fable-ft`/`chacha-llama8-fable-ft`로 다시 교체.
+
+서버 재시작 후 확인:
+
+```powershell
+node server.js
+# 다른 창에서:
+Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
+```
+
+`persona` 필드가 로드되어 있고 모델명이 `chacha-*-fable`이면 완료.
+
+## 7. VS Code — Claude 없이 코딩 (Continue + Ollama, **주력**)
+
+> Cursor는 폴백/선택지다 — 킬러 기능(Tab·Agent)이 구독 뒤에 있어 무구독 목표와 충돌.
+> 시험하거나 구독을 결정하면 [chacha-cursor-fallback.md](chacha-cursor-fallback.md) 참조.
+> `.cursor/rules/chacha.mdc`가 커밋돼 있어 Cursor를 열어도 Chacha 작업방식은 즉시 적용된다.
+
+1. VS Code 확장 설치: **Continue** (+ 저장소 추천: Python, Ruff, ESLint, SQLTools — `.vscode/extensions.json`)
+2. `.continue/config.yaml.example`을 Continue 설정으로 복사 (Continue 사이드바 → 설정 → YAML 열기)
+3. 사양표대로 모델 교체: `qwen2.5-coder:3b` → **`qwen2.5-coder:7b`** (주력), 학습 모델을 쓰려면 `chacha-qwen-fable`
+4. S3 세션 이후에는 코딩 페르소나 `systemMessage`가 example에 반영된다 — 그때 재복사
+
+> 원리는 [free-vscode.md](free-vscode.md) 그대로: 로컬 검사(node --check·Ruff·pytest)가 1차,
+> Continue+Ollama가 2차, Chacha/NVIDIA는 필요할 때만.
+
+## 8. 일일 루틴 (학습 루프를 계속 먹이는 것)
+
+1. `node server.js` → 트레이너 사용 (ROADMAP.md의 P1 루틴)
+2. Chacha 답변마다 **👍👎 피드백 클릭** — 이것이 라우터 학습 데이터가 된다
+3. 주 1회: `npm run chacha:router:learn -- --write` → 라우팅 가중치 갱신 (`AI_ROUTER_LEARNING=1`일 때 적용)
+4. 대시보드 재생성: `npm run chacha:learn:dashboard`
+
+## 8.5 진짜 파인튜닝 (Colab QLoRA — 선택이지만 권장)
+
+행동을 가중치에 새겨서 프롬프트 토큰 없이도 지키게 만든다. 전체 절차는
+**[chacha-finetune.md](chacha-finetune.md)** — 요약: `npm run chacha:dataset -- --synthesize`
+→ `finetune/chacha_qlora_colab.ipynb`를 Colab(T4)에서 실행 → GGUF 다운로드 →
+`ollama create` → 비교 평가 → `.env` 전환. 맥의 MLX 절차는 윈도우에서 안 돌아간다 — Colab이 대체 경로다.
+
+## 9. 이미 준비된 기능 (git pull 후 바로 사용)
+
+| 기능 | 윈도우에서 할 일 |
+|---|---|
+| **문서 생성 5종** (docx/xlsx/pptx/**pdf**/design) | `python -m venv .venv; .venv\Scripts\pip install -r requirements-office.txt` → `npm run office:smoke` (5종 그린 확인) → 트레이너/CLI에서 "엑셀 만들어줘", "이력서 PDF 만들어줘" |
+| **리서치 모드** | `npm run chacha:research -- "질문"` 또는 `POST /api/ai/research` — 출처 표기([L1][W1]) 한국어 리포트, 화이트리스트 fetch(destatis·wiesbaden·govdata 등) |
+| **오피스 모델 재교육** | 기존 `chacha-office`(맥 GGUF)를 복사해 쓰거나, chacha-finetune.md의 오피스 트랙으로 Colab 재학습(`chacha-office-2`) → `eval_model.js`로 전/후 비교 |
+| **RAG 코퍼스** | 원문은 커밋됨(공식 PDF 3종 추출+시드 문서). **pull 후 1회: `npm run chacha:corpus:index`** (인덱스는 파생 파일이라 미커밋 — 수 초). 확장: `npm run chacha:corpus -- add <공식문서 URL>` (화이트리스트만) — 시드 문서(corpus/seed-*.md)는 공식 원문으로 교체 권장. 검색 테스트: `npm run chacha:corpus -- search "질의"` |
+| **Actor-Critic 코드 검증** | `npm run chacha:critic -- <파일>` — 실제 검사(문법·린터)→Nemotron 비평→수정→재검사. 원본은 `--write` 없이 절대 안 건드림 |
+| **아키텍트 모드** | 파이프라인 설계·최적화 질문에 `mode:"architect"` — Big-O·인덱스 근거 설명 강제 |
+| **실데이터 조회 (read-only)** | `.env`에 `AI_DATA_DB=<로컬 DB이름>` → `npm run chacha:data -- tables` / `-- --sql "SELECT ..."` / `-- "자연어 질문"`(Ollama 필요) 또는 `POST /api/ai/data`. Chacha가 추측 대신 **방금 조회한 결과**로 답한다. 안전 2중: SELECT/WITH만 + DB층 read-only 강제(setval 우회 시도까지 거부 — 컨테이너 실측). 쓰기 영구 미지원 |
+| **교차 심판** | `.env`에 `AI_JUDGE_MODEL`(+BASE_URL/API_KEY — Gemini 권장) 추가 후 평가 재실행 — 자기채점 ⚠ 제거 |
+
+**폰트 메모:** PDF·PPT 생성은 맑은 고딕(`C:\Windows\Fonts\malgun.ttf`)을 임베드하도록 구현된다 —
+한국어와 독일어 움라우트(ä·ö·ü·ß)가 동시에 깨지지 않는 조합. 별도 설치 불필요.
+
+**메모리 메모:** 파이프라인 실행 중에는 브라우저 등 큰 앱을 닫는다(맥에서의 교훈).
+18GB면 7B 2개를 번갈아 로드해도 여유가 있지만, 14B 실험 시에는 다른 앱을 정리할 것.

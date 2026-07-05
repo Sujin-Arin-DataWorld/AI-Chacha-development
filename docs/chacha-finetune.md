@@ -1,0 +1,127 @@
+# Chacha 진짜 파인튜닝 — Colab QLoRA 트랙
+
+> **정직성 고지**: 파인튜닝이 바꾸는 것은 **행동·형식 순종도**다 — 프롬프트 토큰 없이도
+> 규칙(정답 비노출 사다리, 담백한 톤, 정직한 한계 고지, 스펙 JSON 형식)을 지키게 된다.
+> 지식·추론 능력은 늘지 않으며, 결과물이 Fable 5가 되는 것도 아니다.
+> **Nemotron(원격 NIM)은 파인튜닝이 물리적으로 불가능** — 페르소나 주입만 적용된다.
+> 윈도우 노트북(CPU)에서는 QLoRA가 비현실적이고, 맥의 MLX 절차(office-lora-notes.md)는
+> 애플 실리콘 전용이라 윈도우에서 못 쓴다 → **무료 Colab T4가 유일한 현실적 경로**다.
+>
+> 방법론(트랙 선택·게이트·어댑터 선저장 원칙): `.agents/skills/chacha-process/finetune.md`
+
+## 네 개의 데이터셋, 하나의 노트북
+
+노트북 v2(2026-07-05)는 설정 셀의 `TRACK` 하나로 4트랙을 전환한다. coach/problemset은
+원래 맥 mlx 전용 절차(docs/coach-lora-plan.md)였지만, 생성기가 표준 파이썬이라
+Colab에서도 그대로 돈다 — 윈도우 사용자의 실행 경로가 생긴 것.
+
+| TRACK | 만드는 법 | 가르치는 것 | 결과 모델 |
+|---|---|---|---|
+| **behavior** | `npm run chacha:dataset` (시드+exemplar 변환, 오프라인) / `-- --synthesize` (Nemotron 합성 포함, `.env` 키 필요) | Fable 5 행동+작업방식 (코칭 사다리·정직성·서식 절제·작업 프로세스) | `chacha-qwen35-fable-ft`, `chacha-llama8-fable-ft` |
+| **office** | `.venv\Scripts\python scripts/office/make_training_data.py --per-combo 32` (또는 Colab github 모드) | 4종 문서 스펙 JSON을 예시 없이 1차에 유효 출력 | `chacha-office-2` |
+| **coach** | `npm run coach:data` (윈도우: `py -3 scripts/coach/make_training_data.py`) | 짧은 SYSTEM만으로 힌트 정책 순종 (정답 비유출·다음 질문:·DE:) | `chacha-qwen-coach` |
+| **problemset** | `npm run problemset:data` (윈도우: `py -3 scripts/problemset/make_training_data.py`) | 문제 1개 JSON 계약 (id/level/prompt/grader) | `chacha-problemset` |
+
+행동 SFT 구성: 수작업 시드 46건(31 행동 + 15 프로세스, `finetune/seed_dataset.jsonl` 커밋됨)
++ **exemplar 결정적 변환 ~114건**(`knowledge/exemplars.json`의 [핵심 원리]를 "원리 설명" 레코드로
+재배치 — 원격콜 0, 풀이는 user 턴에만. 제외: `--no-exemplars`, 조절: `--exemplar-cap=N`)
++ Nemotron 합성(페르소나 규칙 × 규칙당 4건, 자기평가 4점 미만 컷 — 라운드2 완주 후 페르소나
+5종이 모두 생기면 합성 폭이 coach 33규칙 → 5타깃 전체로 늘어난다) + 실사용 👍 피드백 재답변.
+모든 예시의 system은 한 문장으로 고정되고, assistant가 Claude를 자칭하는 예시는 빌더가 걸러낸다.
+
+주의: 데이터 구성(exemplar 포함 여부·합성 규모)이 바뀌면 train/val 분할도 재셔플되므로
+**val loss는 같은 구성 안에서만 비교**한다. 실행 기록 표에 구성(건수)을 함께 적는 이유.
+
+## 절차 (윈도우 ↔ Colab)
+
+1. **데이터셋 생성 (윈도우)**
+   ```powershell
+   npm run chacha:dataset -- --synthesize     # → out/finetune/chacha_sft.{train,val}.jsonl
+   # 오피스 재학습도 하려면:
+   .venv\Scripts\python scripts/office/make_training_data.py --per-combo 32   # → out/office/train/
+   ```
+2. **Colab**: `finetune/chacha_qlora_colab.ipynb`를 [colab.research.google.com](https://colab.research.google.com)에 업로드
+   → 런타임 **T4 GPU** → 설정 셀에서 `TRACK` 선택 (모델·출력명은 트랙이 정해줌) → 셀 순서대로 실행.
+   - behavior: `qwen3-8b` → `chacha-qwen35-fable-ft`(이름은 호환용 별칭 — 기본 베이스는 검증된
+     Qwen3-8B, 둘 다 ChatML이라 Modelfile 그대로 동작. Qwen3.5-9B는 실존하나 멀티모달이라
+     미검증 — 아래 '알려진 함정'), `MODEL_CHOICE="llama3.1-8b"`로 바꿔 2회차 → `chacha-llama8-fable-ft`
+   - office/coach/problemset: `qwen2.5-coder-3b` (트랙 기본값)
+   - **데이터 소스 3모드**: `upload`(기본, 파일 직접 업로드) / `github`(토큰으로 클론해 Colab 안에서
+     데이터 재생성 — office/coach/problemset만; behavior 빌더는 node+NVIDIA 키라 불가, 정직 고지) /
+     `drive`(Drive의 `chacha_ft/<출력명>/data/`에 미리 둔 파일)
+   - T4에서 회당 약 30~90분. **끊겨도 안전**: epoch마다 Drive 체크포인트 → 재실행하면 이어서 학습.
+   - 학습 직후 어댑터가 Drive에 저장되고, **결정적 게이트**(⑨셀)를 통과해야 GGUF로 진행된다.
+3. **GGUF 배치 (윈도우)**: Drive에서 내려받은 `*.gguf`를 `finetune/` 폴더에 둔다.
+4. **Ollama 등록**
+   ```powershell
+   ollama create chacha-qwen35-fable-ft -f finetune/Modelfile.qwen35-ft
+   ollama create chacha-llama8-fable-ft -f finetune/Modelfile.llama8-ft
+   ollama create chacha-office-2        -f finetune/Modelfile.office2
+   ollama create chacha-qwen-coach      -f finetune/Modelfile.qwen-coach
+   ollama create chacha-problemset     -f finetune/Modelfile.problemset
+   ```
+5. **비교 평가 — 숫자로 확인하고 나서 전환한다**
+   ```powershell
+   # 행동: SYSTEM판 vs 파인튜닝판 (fixture 판정 평균 비교)
+   node scripts/chacha-learn-fable.js --models=qwen35,qwen35ft --skip-stage=distill,feedback,learn
+   node scripts/chacha-learn-fable.js --models=llama8,llama8ft --skip-stage=distill,feedback,learn
+   # 오피스: 1차 성공률/시간 비교 (held-out 20건)
+   $env:AI_OFFICE_MODEL="chacha-office-2"; node scripts/office/eval_model.js
+   # 코치/문제셋: 결정적 게이트 (통과 기준은 docs/coach-lora-plan.md)
+   npm run coach:eval -- --models qwen2.5-coder:3b,chacha-qwen-coach
+   npm run problemset:eval -- --models qwen2.5-coder:3b,chacha-problemset
+   ```
+6. **.env 전환 (판정/게이트가 기존판 이상일 때만)**
+   ```ini
+   AI_OLLAMA_MODEL=chacha-qwen35-fable-ft
+   AI_LLAMA_MODEL=chacha-llama8-fable-ft
+   AI_OFFICE_MODEL=chacha-office-2
+   ```
+
+## 알려진 함정
+
+- **Qwen3.5 베이스 (2026-07-05 실측 — 같은 날 정정)**: `Qwen/Qwen3.5-9B`·`-Base`는 HF에 **실존**한다.
+  앞선 "404" 기록은 `-Instruct`·`unsloth …-bnb-4bit` 변형에만 해당(그 이름들은 없다 — Qwen3.5부터
+  -Instruct 접미사 폐지). 단 Qwen3.5 전 계열은 멀티모달(image-text-to-text)이고 unsloth 4bit
+  사전양자화판이 없어(unsloth 산출물은 GGUF·풀정밀 미러뿐) 이 노트북의 텍스트 QLoRA→GGUF 체인에서
+  미검증. 기본 베이스는 검증된 `qwen3-8b`, 도전 시 `MODEL_CHOICE="qwen3.5-9b"`(로드·변환 실패 가능).
+  실제 베이스가 무엇인지 아래 기록 표에 남길 것.
+- **Colab 무료 티어**: 세션 최대 수 시간·유휴 끊김. v2부터는 **끊김이 치명적이지 않다** —
+  epoch마다 Drive에 체크포인트가 남고(`chacha_ft/<출력명>/checkpoints/`), 재실행하면 마지막
+  체크포인트에서 이어서 학습한다. 학습 완료 직후 어댑터도 즉시 Drive에 저장되므로 GGUF 변환이
+  죽어도 변환만 재시도하면 된다. 단 재개는 같은 트랙·데이터·설정일 때만 유효 — 트랙이나
+  데이터를 바꿨으면 `checkpoints/`를 비우고 시작한다.
+- **맥 GGUF 재사용**: 맥에서 만든 `chacha-office` GGUF(Q8_0)가 있으면 그 파일을 복사해
+  윈도우 Ollama에 그대로 등록해도 된다 — 재학습은 베이스 모델을 바꿀 때만 필요.
+- **평가의 자기채점 한계**: judge가 Nemotron이므로 nvidia 행은 자기채점(대시보드 ⚠).
+  교차 심판 도입 전까지 로컬 모델 간 비교(qwen35 vs qwen35ft)가 가장 신뢰할 수 있는 숫자다.
+
+## 왜 550B(Nemotron) 자체호스팅·자체튜닝은 안 되는가 (2026-07-04 판정 기록)
+
+build.nvidia.com의 "Self-Hosted Deployments" 탭(90일 NVIDIA AI Enterprise 평가판)을 보면
+"다운받아서 나만 쓰면 자체 튜닝도 되지 않나" 싶어진다. **안 된다 — 라이선스가 아니라 물리 문제다.**
+평가판은 소프트웨어 사용권이지 하드웨어가 아니다.
+
+| | 필요한 것 | 우리가 가진 것 |
+|---|---|---|
+| 가중치 크기 (550B MoE) | FP8 ≈ 550GB, 4-bit 압축해도 ≈ **275GB** | RAM **18GB** (~15배 부족) |
+| 구동 | NIM 도커 = NVIDIA **데이터센터 GPU 전제** (H100급 다수 — 없으면 컨테이너 시작 불가) | GPU 없음 (CPU 노트북) |
+| 자체 튜닝 | LoRA조차 가중치 전체를 GPU에 상주 — H100 8장급 노드, 의미 있는 1회 학습에 수천 달러 | — |
+
+- 정직 각주: RAM 300GB+ 전용 서버로 MoE를 CPU 구동(초당 1~3토큰)하는 사례는 존재한다 —
+  수백만 원짜리 별개 세계이고 18GB 노트북과 무관하다.
+- 현재 구조가 이 하드웨어의 최적해다: **빌리는 두뇌**(NIM 원격 API) +
+  **소유하고 튜닝하는 손발**(9B/8B — 위의 Colab QLoRA 트랙).
+- 이 판정이 바뀌는 조건은 하나뿐: 유료 GPU 대여(A100급 시간당 $0.5~2)로 30~70B를 직접 튜닝하는
+  중간 경로 — "구독 제로" 원칙의 예외를 의식적으로 감수할 때만 고려한다.
+
+## 실행 기록 (실측만 적는다 — 계획·추정 금지)
+
+데이터셋 열에는 스냅샷 버전과 건수를 적는다 (`npm run chacha:self-update -- --snapshot` →
+`finetune/datasets/v<N>-<날짜>/`, sha256 manifest 포함) — 데이터셋↔모델 1:1 추적과
+롤백(이전 모델명 원복)의 근거다. 재학습 주기·트리거는 [chacha-self-learning.md](chacha-self-learning.md).
+베이스(실제)는 ⑥-1셀이 출력한 로드 ID를 적는다 (후보 폴백이 있어 이름과 다를 수 있다).
+
+| 날짜 | 트랙 | 데이터셋 (스냅샷·건수) | 베이스(실제) | 산출물 | val loss | 게이트 | 판정 평균 (SYSTEM판 → FT판) |
+|---|---|---|---|---|---|---|---|
+| _(아직 없음)_ | | | | | | | |

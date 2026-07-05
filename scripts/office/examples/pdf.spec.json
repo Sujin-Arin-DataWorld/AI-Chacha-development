@@ -1,0 +1,23 @@
+{
+  "type": "pdf",
+  "title": "오픈데이터 검증 게이트 안내",
+  "subtitle": "Statistikamt · 데이터 발행 절차 요약 (Qualitätsprüfung)",
+  "lang": "ko",
+  "sections": [
+    {
+      "heading": "원칙",
+      "level": 1,
+      "paragraphs": ["검증을 통과한 데이터만 발행한다. 실패한 데이터셋은 발행이 차단되고 검토 큐로 이동한다."],
+      "bullets": ["자동 검증 규칙 9종 (R-1 ~ R-9)", "실패 시 Prüfbericht 자동 생성", "재발행은 수정 후 재검증 통과가 전제"]
+    },
+    {
+      "heading": "최근 검증 결과",
+      "level": 2,
+      "table": {
+        "headers": ["데이터셋", "규칙 통과", "상태"],
+        "rows": [["Bevölkerung 2024", "9/9", "발행"], ["Kfz-Bestand", "7/9", "차단"], ["Baugenehmigungen", "9/9", "발행"]]
+      }
+    }
+  ],
+  "footer": "생성: Chacha Office · 문의: Statistikamt Wiesbaden"
+}

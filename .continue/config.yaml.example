@@ -1,32 +1,50 @@
 name: Chacha free-first for python-sql-trainer
-version: 1.0.0
+version: 1.2.0
 schema: v1
 
-# Free-first VS Code setup:
-# 1) Install Ollama.
-# 2) Run: ollama pull qwen2.5-coder:3b
-# 3) Copy this file to your Continue config.
-# 4) Keep NVIDIA only as an optional fallback. Never commit a real key.
-# If your Mac has enough memory later, replace 3b with qwen2.5-coder:7b.
+# Chacha VS Code 셋업 (Claude 연동 없음):
+# 1) Ollama 설치 후: ollama pull qwen3.5:9b && ollama pull qwen2.5-coder:3b
+# 2) 이 파일을 Continue 설정으로 복사.
+# 3) chat 주력은 신세대 Qwen3.5 9B — 학습 파이프라인을 돌렸다면 chacha-qwen35-fable,
+#    Colab QLoRA까지 마쳤다면 chacha-qwen35-fable-ft 로 model 값을 바꾼다.
+# 4) autocomplete(탭 자동완성)는 FIM을 지원하는 qwen2.5-coder 계열이 여전히 적합 — 역할 분담.
+# 5) systemMessage는 knowledge/coding_persona_fable.json 의 personaKo 를 붙여넣는다
+#    (라운드 2 증류 후 생성됨 — 그 전까지는 아래 기본 문장 유지).
+# 6) NVIDIA는 선택 폴백. 진짜 키를 이 파일에 커밋하지 말 것.
 models:
-  - name: Local Qwen Coder 3B
+  - name: Chacha Qwen3.5 9B
     provider: ollama
-    model: qwen2.5-coder:3b
+    model: qwen3.5:9b # 학습 후: chacha-qwen35-fable / 파인튜닝 후: chacha-qwen35-fable-ft
     roles:
       - chat
       - edit
     defaultCompletionOptions:
       temperature: 0.2
-      numCtx: 4096
+      numCtx: 8192
+    systemMessage: |
+      너는 개인 코딩 어시스턴트 Chacha다. 결론부터 말하고, 읽기 쉬움을 짧음보다 우선하며,
+      실패나 미완성은 있는 그대로 보고한다. 완료 선언 전에 실제로 실행해 확인한다.
+      절대 규칙: 지어낸 수치·존재하지 않는 함수/API 언급 금지. 불확실하면 불확실하다고 말한다.
+      프로젝트 상태가 궁금하면 저장소 루트 STATUS.md를 먼저 읽으라고 안내한다.
+      (라운드 2 증류 후 knowledge/coding_persona_fable.json 의 personaKo 로 교체)
 
-  - name: Local Qwen Coder 7B Strong
+  - name: Chacha Llama 8B (언어/설명)
     provider: ollama
-    model: qwen2.5-coder:7b
+    model: llama3.1:8b # 학습 후: chacha-llama8-fable / 파인튜닝 후: chacha-llama8-fable-ft
     roles:
       - chat
     defaultCompletionOptions:
       temperature: 0.2
       numCtx: 8192
+
+  - name: Qwen Coder 자동완성 전용
+    provider: ollama
+    model: qwen2.5-coder:3b
+    roles:
+      - autocomplete
+    defaultCompletionOptions:
+      temperature: 0.1
+      numCtx: 4096
 
   - name: Chacha NVIDIA Ultra Optional
     provider: nvidia

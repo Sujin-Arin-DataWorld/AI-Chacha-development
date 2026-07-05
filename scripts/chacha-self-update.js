@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+'use strict';
+
+// 자가 개선 루프의 "주간 1명령" — 오프라인으로 되는 준비 단계를 순서 실행하고,
+// 원격 키/Colab이 필요한 월간 단계는 실행하지 않고 명령만 안내한다 (하는 척 금지).
+// 전체 루프 설계: docs/chacha-self-learning.md
+// 사용: npm run chacha:self-update [-- --snapshot]
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const FEEDBACK_FILE = path.join(ROOT, 'logs', 'router_feedback.jsonl');
+const TRIGGER_USER_FEEDBACK = 30; // 재학습 트리거: 실사용 rating>=4 피드백 건수 (self-learning.md)
+
+function run(label, cmd, cmdArgs) {
+  console.log(`\n▶ ${label}`);
+  const result = spawnSync(cmd, cmdArgs, { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
+  if (result.status !== 0) {
+    console.error(`  ✖ 실패 (exit ${result.status}) — 아래 단계는 계속 진행`);
+    return false;
+  }
+  return true;
+}
+
+function feedbackStats() {
+  const stats = { user: 0, userPositive: 0, pipeline: 0 };
+  if (!fs.existsSync(FEEDBACK_FILE)) return stats;
+  for (const line of fs.readFileSync(FEEDBACK_FILE, 'utf-8').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const row = JSON.parse(line);
+      if (row.source === 'fable-learning') stats.pipeline += 1;
+      else {
+        stats.user += 1;
+        if ((row.rating || 0) >= 4) stats.userPositive += 1;
+      }
+    } catch (e) { /* skip */ }
+  }
+  return stats;
+}
+
+function snapshotDataset() {
+  const outDir = path.join(ROOT, 'out', 'finetune');
+  const files = ['chacha_sft.train.jsonl', 'chacha_sft.val.jsonl'].filter((f) => fs.existsSync(path.join(outDir, f)));
+  if (!files.length) {
+    console.log('  스냅샷 대상 없음 — out/finetune/chacha_sft.*.jsonl 미생성 (먼저 chacha:dataset 실행)');
+    return;
+  }
+  const datasetsDir = path.join(ROOT, 'finetune', 'datasets');
+  fs.mkdirSync(datasetsDir, { recursive: true });
+  const existing = fs.readdirSync(datasetsDir).filter((d) => /^v\d+/.test(d));
+  const nextVersion = existing.length + 1;
+  const stamp = new Date().toISOString().slice(0, 10);
+  const destDir = path.join(datasetsDir, `v${nextVersion}-${stamp}`);
+  fs.mkdirSync(destDir, { recursive: true });
+  const manifest = { version: nextVersion, createdAt: new Date().toISOString(), files: {} };
+  for (const f of files) {
+    const body = fs.readFileSync(path.join(outDir, f));
+    fs.writeFileSync(path.join(destDir, f), body);
+    manifest.files[f] = { lines: body.toString('utf-8').split('\n').filter((l) => l.trim()).length, sha256: crypto.createHash('sha256').update(body).digest('hex') };
+  }
+  fs.writeFileSync(path.join(destDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
+  console.log(`  스냅샷 저장: finetune/datasets/v${nextVersion}-${stamp}/ (${files.map((f) => `${f} ${manifest.files[f].lines}행`).join(', ')})`);
+  console.log('  → 커밋하고, Colab 학습 후 docs/chacha-finetune.md 실행 기록 표에 이 버전을 적는다 (데이터셋↔모델 1:1 추적).');
+}
+
+function main() {
+  const snapshot = process.argv.includes('--snapshot');
+  console.log('=== Chacha 자가 개선 — 주간 준비 (오프라인) ===');
+  console.log('원격 키·Colab이 필요한 단계는 실행하지 않고 안내만 한다 (docs/chacha-self-learning.md).');
+
+  // 1) 지식 자가 확장 — 새로 푼 문제를 exemplar로, 코퍼스 인덱스 재생성
+  run('exemplar 재추출 (problems/ → knowledge/exemplars.json)', 'node', ['scripts/chacha-exemplars.js']);
+  run('코퍼스 청크 인덱스 재생성 (knowledge/corpus_index.json — 파생물)', 'node', ['scripts/chacha-corpus.js', 'index']);
+
+  // 2) 피드백 현황 + 라우터 학습 프리뷰 (dry-run — 가중치 파일은 건드리지 않음)
+  const stats = feedbackStats();
+  console.log(`\n▶ 피드백 현황: 실사용 ${stats.user}건 (rating≥4: ${stats.userPositive}건) · 파이프라인산 ${stats.pipeline}건`);
+  run('라우터 학습 프리뷰 (dry-run — 반영은 --write로 별도)', 'node', ['scripts/chacha-router-learn.js']);
+
+  // 3) 스냅샷 (옵션)
+  if (snapshot) {
+    console.log('\n▶ 데이터셋 스냅샷');
+    snapshotDataset();
+  }
+
+  // 4) 상태 파일 갱신
+  run('STATUS.md 재생성', 'node', ['scripts/chacha-status.js']);
+
+  // 5) 월간 단계 안내 — 트리거 판정 포함
+  console.log('\n=== 월간 재학습 트리거 판정 ===');
+  const triggered = stats.userPositive >= TRIGGER_USER_FEEDBACK;
+  console.log(`실사용 긍정 피드백 ${stats.userPositive}/${TRIGGER_USER_FEEDBACK}건 → ${triggered ? '✅ 재학습 권장' : '⏳ 아직 (또는 월 1회 정기 실행)'}`);
+  console.log('\n재학습 절차 (키/Colab 필요 — docs/chacha-self-learning.md 3절):');
+  console.log('  1. npm run chacha:dataset -- --synthesize      # teacher 합성 (캐시로 이어달리기 가능)');
+  console.log('  2. npm run chacha:self-update -- --snapshot     # 데이터셋 스냅샷 커밋');
+  console.log('  3. Colab: finetune/chacha_qlora_colab.ipynb (T4) → GGUF → ollama create');
+  console.log('  4. 게이트: node scripts/chacha-learn-fable.js --models=qwen35,qwen35ft --skip-stage=distill,feedback,learn');
+  console.log('     + node scripts/coach/eval_model.js / scripts/problemset/eval_model.js');
+  console.log('  5. 게이트 통과 시에만 .env 교체 (이전 모델명을 finetune.md 표에 기록 — 롤백 대비)');
+}
+
+main();

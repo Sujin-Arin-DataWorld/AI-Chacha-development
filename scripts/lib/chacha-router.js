@@ -191,9 +191,34 @@ function routeAiRequest(input = {}) {
     qwenScore += 3;
     qwenKeywords.push(`mode:${mode}`);
   }
+  // data(실데이터 읽기 전용 조회): SQL 생성은 로컬 qwen 강점 — 원격 불필요·무료·빠름.
+  if (/^data$/i.test(mode)) {
+    qwenScore += 3;
+    qwenKeywords.push(`mode:${mode}`);
+  }
   if (/^(translation|german|interview|summary)$/i.test(mode)) {
     llamaScore += 3;
     llamaKeywords.push(`mode:${mode}`);
+  }
+  // 오피스 문서 생성: 단순 시트/문서/디자인 스펙은 로컬 qwen이 충분(무료·빠름),
+  // 슬라이드/PDF는 레이아웃·내용 판단이 무거워 nvidia 우선. 리서치는 인용·검증 때문에 nvidia.
+  if (/^office-(xlsx|docx)$|^design$|^office-design$/i.test(mode)) {
+    qwenScore += 3;
+    qwenKeywords.push(`mode:${mode}`);
+  }
+  if (/^office-(pptx|pdf)$/i.test(mode)) {
+    nvidiaScore += 4;
+    nvidiaKeywords.push(`mode:${mode}`);
+  }
+  if (/^research$/i.test(mode)) {
+    nvidiaScore += 4;
+    nvidiaKeywords.push(`mode:${mode}`);
+  }
+  // critic(코드 비평·에러 분석)과 architect(파이프라인 설계·Big-O)는 명시적 심층 모드 —
+  // 질문 텍스트가 코드 키워드(qwen 우세)여도 모드 선택이 이긴다 (+8: qwen 키워드 다수를 뒤집는 크기).
+  if (/^(critic|architect)$/i.test(mode)) {
+    nvidiaScore += 8;
+    nvidiaKeywords.push(`mode:${mode}`);
   }
 
   const candidates = [

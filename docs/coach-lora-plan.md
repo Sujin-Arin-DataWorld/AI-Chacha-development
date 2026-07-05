@@ -9,6 +9,10 @@ office LoRA(`docs/office-lora-notes.md`, 2026-07-04 실측 성공: 55분 학습�
 > 8GB M2에서 지식 주입형 파인튜닝은 불가하며 하는 척하지 않는다.
 > 학습 실행은 Apple 실리콘(mlx) 전용이라 원격 세션에서는 못 돌린다 — 이 문서의
 > 데이터 생성기·평가 게이트까지가 원격 세션의 완결점이고, 학습은 로컬 Mac에서 실행한다.
+>
+> **윈도우 대체 경로 (2026-07-05)**: Colab 노트북 v2(`finetune/chacha_qlora_colab.ipynb`)의
+> `TRACK="coach"` / `"problemset"`이 같은 데이터·게이트로 T4에서 학습한다 — Mac이 없어도 된다.
+> 절차는 `docs/chacha-finetune.md`, 게이트·통과 기준은 이 문서가 원본이다.
 
 ## L1 — 코치 행동 LoRA (`chacha-qwen-coach`)
 
