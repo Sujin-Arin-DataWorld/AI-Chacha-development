@@ -4,15 +4,15 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T18:08:04.763Z · 브랜치 `claude/sql-coaching-wiring` · HEAD `55dce11 docs(status): STATUS 재생성 — 세션 O(mode:"data" 코칭 배선) 반영, 다음 할 일에 v2 스냅샷·PR 머지 판단 추가`
-- 동기화: `## claude/sql-coaching-wiring...origin/claude/sql-coaching-wiring [ahead 4, behind 2]`
+- 생성: 2026-07-05T18:30:31.407Z · 브랜치 `claude/chacha-round3-planning-pxd0z5` · HEAD `4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합`
+- 동기화: `## claude/chacha-round3-planning-pxd0z5...origin/claude/chacha-round3-planning-pxd0z5`
 
 ## 최근 커밋
 
 ```
-55dce11 docs(status): STATUS 재생성 — 세션 O(mode:"data" 코칭 배선) 반영, 다음 할 일에 v2 스냅샷·PR 머지 판단 추가
-6fe44a6 feat(data): mode:"data" 실데이터 코칭 배선 — 채점·EXPLAIN 수업·즉석 사실확인
+4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합
 ed9c242 Merge pull request #15 from Sujin-Arin-DataWorld/claude/model-selection-rules-3bw6oc
+91e4e75 feat: 라운드3 배선 — 세션 수확 이중 경로 + nvidia-eval origin + 튜터링 소스 3종 + 규율3 강화
 e5e3cd3 feat(process): escalate.md 신설 — 난이도 L0–L3 → 모델·effort·ultracode 배분 규칙
 0350272 Merge pull request #14 from Sujin-Arin-DataWorld/claude/round3-trace-teaching-field
 cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진입점 신설
@@ -44,7 +44,8 @@ cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진�
 
 ## 문서 지도 (필요할 때만 따라가기)
 
-- 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절)
+- **라운드 3 정본**: docs/chacha-round3-plan.md (3a 첫 QLoRA → 3b 루프 확장 — 순서 고정)
+- 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절, 라운드3은 5.5절)
 - **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 `chacha:self-update` · 월간 재학습
 - 학습 계획·이력: docs/fable-learning-plan.md · 파인튜닝: docs/chacha-finetune.md
 - 결정 기록: docs/chacha-fable-import-plan.md · NvidiaSkill: docs/nvidia-skill-teaching.md
@@ -54,13 +55,18 @@ cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진�
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
-1. 노트북: `--synthesize` 완주 → `chacha:self-update -- --snapshot`(데이터셋 v2) → 새 브랜치로 커밋·푸시
-2. Colab QLoRA 파인튜닝 (별도 세션, docs/chacha-finetune.md — 노트북 v2, 4트랙. 2026-07-05 수정: behavior 기본 베이스 `qwen3-8b`(Qwen3.5-9B는 실존하나 멀티모달·미검증 — '알려진 함정')·학습 셀 SFTConfig API)
+1. **라운드 3a: 첫 QLoRA 실행** (docs/chacha-round3-plan.md) — 노트북에서 라운드2 `--synthesize`
+   완주 확인 → `chacha:self-update -- --snapshot`(v2, origin 집계+시드 46 단언) → 새 브랜치로
+   커밋·푸시 → Colab behavior 트랙 (베이스 `qwen3-8b` — Qwen3.5-9B 아님, 알려진 함정; 노트북 v2,
+   학습 셀 SFTConfig API) → **같은 런·같은 judge** 게이트 (`--models=qwen35,qwen35ft`) +
+   coach 6/6 · problemset 4/4 → 통과 시에만 .env 교체 + finetune.md 표 기록.
+   **재증류보다 먼저** — 재증류는 합성 캐시 ~262콜을 무효화한다.
+2. 라운드 3b (라운드3 PR #17 머지 후, 런북 5.5절): `chacha:learn:round3:distill` 34소스
+   (순증 ~18섹션 ≈ +27~30분) → `chacha:session:harvest` 초안 큐레이션 →
+   `chacha:dataset -- --synthesize --nvidia-evals` → 스냅샷 v3 → QLoRA 2차 → 게이트.
 3. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
-4. PR #17(라운드3 배선) rebase — #15·#16 머지로 traces.md·STATUS.md 충돌 예상 (해당 세션 몫, append-only 두 블록 보존 방식)
-5. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>`
-6. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
-7. (완료 2026-07-05) ~~qwen35 재평가~~ — 통과 보고(4.93, QLoRA 트랙 세션). `.env` 전환 적용·실측: `AI_OLLAMA_MODEL=chacha-qwen35-fable`, `AI_ROUTER_LEARNING=1`, persona `loaded:true`(fable5-coach-persona) — 등호중복·인라인주석 2버그 수정 후
+4. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
+5. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
 
 ### 상시 루틴
 - 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
@@ -84,6 +90,14 @@ cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진�
   배선: `/problems/*.json` 읽기전용 서빙 · `/ollama/api/{version,chat}` 정확일치 프록시(미설치 모델
   자동대체 + think:false + `<think>` 스트립) · 디렉터리 index/301. 번들 problems/ 36개는 리포 사본
   판정(해시) → 리포 problems/ 무변경 = problemset LoRA 연쇄 없음 — traces.md 세션 L
+- 라운드 3 = **3a(QLoRA 먼저) + 3b(루프 확장)** — 재증류가 rule 텍스트를 바꿔 합성 캐시
+  ~262콜을 무효화하므로 순서 고정 (docs/chacha-round3-plan.md, 2026-07-05)
+- CLAUDE.md 규율 3 강화 (사용자 지시 2026-07-05): 트레이스 **무조건** append + 3필드 필수
+  (모델/해결·검증·코딩/→Chacha 교육 — 표기 3형 전부 인식) — `trace-sft.js`가 3필드 채워진 블록만 QLoRA 행으로 변환
+- 세션 수확은 이중 경로 (초안→사람 검토→traces.md + 결정적 SFT) — 원시 session/ 파일을
+  무검토로 학습셋에 넣지 않는다. 수확 스크립트는 traces.md에 자동 append 금지
+- nvidia-eval origin은 옵트인(`--nvidia-evals`) — 1사이클 게이트 통과 전에는 기본화하지 않는다.
+  eval의 ground_truth는 정답이 아니라 루브릭 (결정적 변환 불가 — teacher 합성 경유)
 - SQL 실데이터 코칭(세션 P): 서버 `/api/ai/help` mode:"data" — 학습자 SQL은 read-only 실행해
   결과 보고 채점(정답 미노출), 질문은 로컬 모델 SQL 생성→검증→실행, 근거(실행 SQL·행수)는 항상
   응답에 노출. 조회 실패 시 수치 추측 금지, AI 전멸 시에도 증거 보존 응답. 쓰기 영구 미지원.

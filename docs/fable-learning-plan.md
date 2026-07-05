@@ -99,9 +99,23 @@ AI_PERSONA_FILE=knowledge/coach_persona_fable.json
   `SECTION_TARGET`/`HEADING_SOURCES`가 타깃별로 합성. 로컬 SYSTEM 예산(≤2.4k자)은 coach 중심 유지.
 - **신세대 모델**: `--models=nvidia,qwen35,llama8` → `chacha-qwen35-fable`(qwen3.5:9b)·
   `chacha-llama8-fable`(llama3.1:8b). 베이스는 env로 오버라이드 가능. FT 비교용 `qwen35ft`/`llama8ft`(preexisting).
-- **진짜 파인튜닝 트랙 분리**: 시드 36건(`finetune/seed_dataset.jsonl`) + `chacha:dataset -- --synthesize`
+- **진짜 파인튜닝 트랙 분리**: 시드 46건(`finetune/seed_dataset.jsonl` — 초판 36건에서 확장, 실측 2026-07-05) + `chacha:dataset -- --synthesize`
   → Colab QLoRA(`finetune/chacha_qlora_colab.ipynb`) → GGUF → `ollama create` — [chacha-finetune.md](chacha-finetune.md).
 - 실행 순서(윈도우): 런북 5절 → 판정 평균이 라운드 1(qwen 4.13/llama 3.08)보다 오르는지 대시보드로 확인.
+
+## 라운드 3 (2026-07-05 컨테이너 세션 — 배선 완료, 실행은 윈도우/Colab에서)
+
+> 정본: [chacha-round3-plan.md](chacha-round3-plan.md). 요지만:
+
+- **3a = 첫 QLoRA 실행** (코드 변경 없음): 라운드 2 synthesize 산출물 → 스냅샷 v2 →
+  Colab behavior 트랙 → 같은 런·같은 judge 게이트 → 통과 시에만 교체. **재증류보다 먼저**
+  (재증류는 rule 텍스트 변경으로 합성 캐시 ~262콜을 무효화한다).
+- **3b = 루프 확장** (이 세션에서 배선): 헤딩 소스 30→**33** (튜터링 3종: openai-study-learn·
+  gemini-guided-learning·grok-homework-helper — 전부 coach) · 세션 수확 이중 경로
+  (`chacha:session:harvest` → traces 초안 → ①증류 ②`trace-sft.js` 결정적 SFT) ·
+  NvidiaSkill eval 84케이스→라운드로빈 60 (`chacha:dataset -- --synthesize --nvidia-evals`) ·
+  스냅샷 manifest origin 집계+시드 46 단언 · `chacha:corpus md <경로>` 서브커맨드 ·
+  CLAUDE.md 규율 3 강화 (트레이스 무조건 + 3필드).
 
 ## 알려진 한계
 

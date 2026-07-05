@@ -25,10 +25,13 @@
    - **해결·검증·코딩**: 이 세션이 실제로 고치고/검증하고/작성한 것 (실측 숫자 포함)
    - **→Chacha 교육**: 이 세션에서 Chacha가 배워야 할 교훈 한 줄 (증류 때 페르소나로 들어갈 문장)
    이 파일은 모델 학습(증류) 소스다 — 기록하지 않은 세션은 Chacha에게 존재하지 않은 세션이다.
-   이 `→Chacha 교육` 필드가 **round3 재증류**(process-* 소스 재증류)의 직접 입력이다 —
+   이 `→Chacha 교육` 필드가 **round3 재증류**(process-* 소스 재증류)의 직접 입력이자
+   QLoRA 직접 행(`scripts/lib/trace-sft.js`, origin trace-process)의 원천이다 —
    docs/chacha-self-learning.md "페르소나 재증류 라운드(round2→round3)" 참조.
-4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(23) · `chacha:rag-eval`(10) ·
-   `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry`. 실행 스크립트는
+   세션 노트는 session/<타임스탬프>/에 쌓이고 주간 `chacha:session:harvest`가 누락분
+   초안을 만들어 준다 (초안은 사람이 검토·보완 후 append — 자동 append 금지).
+4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(24) · `chacha:rag-eval`(10) ·
+   `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry` · `chacha:dataset:dry`. 실행 스크립트는
    require 금지 — `node --check`와 `--dry-run`으로만 검증.
 5. **실수는 기록으로**: 오판이 판명되면 숨기지 않고 traces.md에 정정 기록.
 6. **브랜치는 작업 단위별 새 이름** (사용자 지시 2026-07-05): 머지된 브랜치 이름을 재사용하지

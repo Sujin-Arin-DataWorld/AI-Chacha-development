@@ -147,7 +147,8 @@ ${recent}
 
 ## 문서 지도 (필요할 때만 따라가기)
 
-- 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절)
+- **라운드 3 정본**: docs/chacha-round3-plan.md (3a 첫 QLoRA → 3b 루프 확장 — 순서 고정)
+- 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절, 라운드3은 5.5절)
 - **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 \`chacha:self-update\` · 월간 재학습
 - 학습 계획·이력: docs/fable-learning-plan.md · 파인튜닝: docs/chacha-finetune.md
 - 결정 기록: docs/chacha-fable-import-plan.md · NvidiaSkill: docs/nvidia-skill-teaching.md

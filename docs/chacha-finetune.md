@@ -17,7 +17,7 @@ Colab에서도 그대로 돈다 — 윈도우 사용자의 실행 경로가 생�
 
 | TRACK | 만드는 법 | 가르치는 것 | 결과 모델 |
 |---|---|---|---|
-| **behavior** | `npm run chacha:dataset` (시드+exemplar 변환, 오프라인) / `-- --synthesize` (Nemotron 합성 포함, `.env` 키 필요) | Fable 5 행동+작업방식 (코칭 사다리·정직성·서식 절제·작업 프로세스) | `chacha-qwen35-fable-ft`, `chacha-llama8-fable-ft` |
+| **behavior** | `npm run chacha:dataset` (시드+exemplar+trace 변환, 오프라인) / `-- --synthesize` (Nemotron 합성 포함, `.env` 키 필요) / `-- --synthesize --nvidia-evals` (라운드 3b: NvidiaSkill eval 케이스 한국어 각색 합성, origin `nvidia-eval` — skills-lock 등재 스킬만, 라운드로빈 cap 60). 큐레이션 완료 트레이스(3필드)는 origin `trace-process`로 자동 합류 (scripts/lib/trace-sft.js) | Fable 5 행동+작업방식 (코칭 사다리·정직성·서식 절제·작업 프로세스) | `chacha-qwen35-fable-ft`, `chacha-llama8-fable-ft` |
 | **office** | `.venv\Scripts\python scripts/office/make_training_data.py --per-combo 32` (또는 Colab github 모드) | 4종 문서 스펙 JSON을 예시 없이 1차에 유효 출력 | `chacha-office-2` |
 | **coach** | `npm run coach:data` (윈도우: `py -3 scripts/coach/make_training_data.py`) | 짧은 SYSTEM만으로 힌트 정책 순종 (정답 비유출·다음 질문:·DE:) | `chacha-qwen-coach` |
 | **problemset** | `npm run problemset:data` (윈도우: `py -3 scripts/problemset/make_training_data.py`) | 문제 1개 JSON 계약 (id/level/prompt/grader) | `chacha-problemset` |

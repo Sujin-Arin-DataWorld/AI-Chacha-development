@@ -6,6 +6,7 @@
 // 사용:
 //   npm run chacha:corpus -- add <url> [--slug=이름]      # 화이트리스트 URL fetch → corpus/<slug>.md
 //   npm run chacha:corpus -- pdf <경로> [--slug=이름]      # PDF 텍스트 추출 → corpus/<slug>.md (.venv pypdf)
+//   npm run chacha:corpus -- md <파일.md> [--slug=이름]     # 로컬 마크다운 임포트 → corpus/<slug>.md
 //   npm run chacha:corpus -- index                          # knowledge/corpus_index.json 재생성
 //   npm run chacha:corpus -- search <질의>                  # 검색 테스트
 //   npm run chacha:corpus -- list                           # 코퍼스 목록
@@ -120,6 +121,20 @@ function cmdPdf(pdfPath, slugOverride) {
   console.log(`인덱스 갱신: ${index.totalChunks} 청크`);
 }
 
+function cmdMd(mdPath, slugOverride) {
+  const abs = path.resolve(ROOT, mdPath);
+  if (!fs.existsSync(abs) || path.extname(abs).toLowerCase() !== '.md') {
+    console.error(`마크다운 파일이 없거나 .md가 아닙니다: ${abs}`);
+    process.exit(1);
+  }
+  const raw = fs.readFileSync(abs, 'utf-8');
+  const slug = slugify(slugOverride || path.basename(mdPath, '.md'));
+  const file = writeCorpusFile(slug, { source: path.relative(ROOT, abs), fetchedAt: new Date().toISOString(), kind: 'local-md' }, raw.slice(0, 300000));
+  console.log(`저장: ${path.relative(ROOT, file)} (${raw.length}자)`);
+  const index = buildIndex(ROOT);
+  console.log(`인덱스 갱신: ${index.totalChunks} 청크`);
+}
+
 function cmdIndex() {
   const index = buildIndex(ROOT);
   const kinds = {};
@@ -158,10 +173,11 @@ async function main() {
 
   if (command === 'add' && positional[0]) return cmdAdd(positional[0], slugArg);
   if (command === 'pdf' && positional[0]) return cmdPdf(positional[0], slugArg);
+  if (command === 'md' && positional[0]) return cmdMd(positional[0], slugArg);
   if (command === 'index') return cmdIndex();
   if (command === 'search' && positional.length) return cmdSearch(positional.join(' '));
   if (command === 'list') return cmdList();
-  console.error('사용법: chacha-corpus <add url|pdf 경로|index|search 질의|list> [--slug=이름]');
+  console.error('사용법: chacha-corpus <add url|pdf 경로|md 파일.md|index|search 질의|list> [--slug=이름]');
   process.exit(1);
 }
 

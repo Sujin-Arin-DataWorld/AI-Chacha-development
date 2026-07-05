@@ -166,8 +166,9 @@ git fetch origin; git pull origin claude/ai-model-progress-check-gj8z49
 #    미설정이면 기존처럼 Nemotron 자기채점(⚠ 배지)으로 돌아간다.
 
 # 2) 증류만 먼저 완주 (섹션 × 실측 90~100초 — 라운드2 시점 47섹션 ≈ 75~90분,
-#    2026-07-05 라운드3 소스 7종 추가 후 ~60섹션 ≈ 95~115분; 단 캐시 덕에
-#    이미 성공한 섹션은 재과금 없이 스킵되므로 라운드3 순증분은 ~13섹션 ≈ +20분)
+#    2026-07-05 라운드3 소스 7종 + escalate + 튜터링 3종(코치 힌트 정책) 추가 후 ~65섹션
+#    ≈ 100~120분; 단 캐시 덕에 이미 성공한 섹션은 재과금 없이 스킵되므로 순증분은
+#    ~18섹션 ≈ +27~30분)
 #    round3 = process-* 스킬(특히 traces.md의 세션별 `교육(→chacha)` 필드) 재증류 라운드.
 #    round2 스크립트와 기계적으로 동일하나 강화된 traces를 흡수한다 (self-learning.md 참조).
 npm run chacha:learn:round3:distill
@@ -209,6 +210,31 @@ node scripts/chacha-learn-fable.js --models=qwen35 --skip-stage=prepare,skills,d
 | `logs/learning_pipeline.jsonl` 끝부분 | qwen35/llama8 평가가 timeout 없이 점수 기록 |
 | `knowledge/router_learning.json` | 갱신됨 (⑦) |
 | `out/chacha/learning-dashboard.html` | 모델×단계 타임라인·judge 점수표 (⑧) |
+
+## 5.5 라운드 3 — 첫 QLoRA 실행 + 루프 확장 (정본: docs/chacha-round3-plan.md)
+
+**순서 규칙: 3a(QLoRA)를 재증류보다 먼저.** 재증류는 페르소나 rule 텍스트를 바꿔 합성 캐시
+(~262콜 ≈ 2~2.5h)를 무효화한다 — 지금 라운드 2가 사 둔 합성분으로 먼저 학습한다.
+
+```powershell
+# ── 3a: 첫 가중치 학습 (합성 완주 후) ──────────────────────────────
+npm run chacha:self-update -- --snapshot     # v2 스냅샷 + origin 집계 + 시드 46 단언 → 커밋
+# Colab: finetune/chacha_qlora_colab.ipynb · TRACK=behavior · 베이스 qwen3-8b (~90분) → GGUF
+ollama create chacha-qwen35-fable-ft -f finetune/Modelfile.qwen35-ft
+node scripts/chacha-learn-fable.js --models=qwen35,qwen35ft --skip-stage=distill,feedback,learn
+node scripts/coach/eval_model.js             # 6/6
+node scripts/problemset/eval_model.js        # 4/4
+# 같은 런에서 ft ≥ 기존판일 때만 .env 교체 + finetune.md 표 기록. 미달 = 교체 금지.
+
+# ── 3b: 루프 확장 (다음 사이클) ────────────────────────────────────
+npm run chacha:learn:round3:distill          # 헤딩 소스 34 — 순증분만 원격콜 (위 2) 참조)
+npm run chacha:session:harvest               # session/*/ → 초안 → ⚠️수동 채워 traces.md append
+npm run chacha:dataset -- --synthesize --nvidia-evals   # 재합성 ~262 + eval ≤60 (캐시 재개 안전)
+npm run chacha:self-update -- --snapshot     # v3 → Colab 2차 → 게이트 → 교체 판단
+```
+
+- 게이트 비교는 **같은 런·같은 judge**로만 — 저장된 4.93과 교차 비교 금지.
+- 선별 코퍼스 임포트(선택): `npm run chacha:corpus -- md <NvidiaSkill 문서 경로> --slug=이름` 2~3개만.
 
 ## 6. .env 전환 — 학습된 모델을 실사용에 투입 (단계식, 실측 게이트 통과분만)
 
