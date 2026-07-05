@@ -137,7 +137,7 @@ ${recent}
 | RAG 평가 케이스 | ${Array.isArray(ragEval) ? ragEval.length : '?'}개 · 라우터 평가 ${Array.isArray(routerEval) ? routerEval.length : (routerEval && routerEval.cases ? routerEval.cases.length : '?')}개 |
 | 로컬 힌트 | ${hints ? Object.keys(hints).length : '?'}개 · exemplar ${exemplars && exemplars.count ? exemplars.count : '?'}건 |
 | corpus 문서 | ${corpusFiles.length}개 (공식 PDF 추출 ${corpusFiles.length - seedCount} + 시드 ${seedCount} — 시드는 공식 URL 교체 대상) |
-| 설치 스킬 | ${skillsLock && skillsLock.skills ? skillsLock.skills.length : '?'}개 (skills-lock.json) |
+| 설치 스킬 | ${skillsLock && skillsLock.skills ? (Array.isArray(skillsLock.skills) ? skillsLock.skills.length : Object.keys(skillsLock.skills).length) : '?'}개 (skills-lock.json) |
 | 파이프라인 로그 | ${pipelineLog == null ? '없음' : `${pipelineLog}행`} (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)

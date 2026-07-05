@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T12:44:54.397Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `15aa084 feat: '성공 즉시 저장' 원칙 전면 적용 + 오케스트레이션 플레이북 + CLAUDE.md 세션 규율`
+- 생성: 2026-07-05T12:51:12.693Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `0b56c5a feat: STATUS.md 자동 생성 진입점 — 어떤 세션이든 파일 1개로 전체 상태 파악`
 - 동기화: `## claude/ai-model-progress-check-gj8z49...origin/claude/ai-model-progress-check-gj8z49`
 
 ## 최근 커밋
 
 ```
+0b56c5a feat: STATUS.md 자동 생성 진입점 — 어떤 세션이든 파일 1개로 전체 상태 파악
 15aa084 feat: '성공 즉시 저장' 원칙 전면 적용 + 오케스트레이션 플레이북 + CLAUDE.md 세션 규율
 d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운드2 1차 실패 3결함 수정
 3514e76 docs(traces): 세션 D 기록 — NVIDIA 403 해결·.env 키 정리·round2 정정의 정정
 13d01be chore: 문서 실측 정정 3건 + 라운드2 원커맨드 스크립트
 49026c4 merge: NvidiaSkill 카탈로그 통합 합류 (스킬 3종·힌트 4건·정직성 픽스처 14개·LoRA 2종 생성기)
-9a49b94 feat: NvidiaSkill 카탈로그 통합 — 스킬 3종 설치·모델 가르치기 채널 적용·LoRA 2종 파이프라인
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -28,8 +28,8 @@ d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운
 | chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF 없음 — Colab 미실행 (finetune.md 실행기록 비어있음) |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ❌ · office ❌ · design ❌ · research ❌
-- 학습 파이프라인 마지막 런: fable-2026-07-04T20-36-14-035Z — 마지막 이벤트 2026-07-04T20:53:20.840Z [dashboard] 대시보드 생성: out/chacha/learning-dashboard.html
-- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
+- 학습 파이프라인 마지막 런: fable-2026-07-05T12-13-19-000Z — 마지막 이벤트 2026-07-05T12:50:56.746Z [distill] 섹션 codex-plan-mode 증류 완료 (규칙 5개 → coding)
+- 증류 캐시: 29개 섹션 저장됨 (재실행 시 재사용)
 
 ## 자산 수치 (실측)
 
@@ -39,8 +39,8 @@ d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운
 | RAG 평가 케이스 | 10개 · 라우터 평가 23개 |
 | 로컬 힌트 | 13개 · exemplar 268건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
-| 설치 스킬 | undefined개 (skills-lock.json) |
-| 파이프라인 로그 | 74행 (logs/learning_pipeline.jsonl) |
+| 설치 스킬 | 18개 (skills-lock.json) |
+| 파이프라인 로그 | 122행 (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)
 
