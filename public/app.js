@@ -271,6 +271,8 @@
 
         <button id="today-session-btn" class="mw-session-btn">🎯 오늘의 세션 시작</button>
 
+        ${renderRoadmap()}
+
         <div class="mw-heatmap-wrap">
           <div class="mw-heatmap-title">최근 16주 활동</div>
           <div id="mw-heatmap" class="mw-heatmap"></div>
@@ -279,6 +281,9 @@
 
     const sessionBtn = $('today-session-btn');
     if (sessionBtn) sessionBtn.addEventListener('click', openTodaySession);
+    document.querySelectorAll('.rm-set').forEach((btn) => {
+      btn.addEventListener('click', () => selectSet(btn.dataset.id));
+    });
     renderHeatmap();
   }
 
@@ -721,6 +726,80 @@
 
   const LANG_GROUP_ORDER = ['python', 'postgres', 'sql', 'r'];
 
+  // ---- Meisterweg 로드맵 (manifest의 stage/order 주석 기반, postgres 마스터 여정) ----
+  // stage 0 배우기(기초⓪) → 1 풀기(고급) → 2 적용(실데이터·시나리오) → 3 엔지니어링(실 PG16 프로젝트)
+  const ROADMAP_STAGES = [
+    { stage: 0, icon: '⓪', name: '배우기 — PostgreSQL 기초', desc: 'SELECT부터 서브쿼리까지, 개념 카드와 함께' },
+    { stage: 1, icon: '①', name: '풀기 — 고급 문법', desc: '윈도우·재귀·JSONB·집합연산 (PGlite 실전)' },
+    { stage: 2, icon: '②', name: '적용 — 실무 시나리오', desc: 'KPI·시나리오 세트 + AI 코치 실데이터(mode:data) 미션' },
+    { stage: 3, icon: '③', name: '엔지니어링 — 실 PostgreSQL 16', desc: 'EXPLAIN·인덱스·트리거·RLS·파티셔닝·동시성' },
+  ];
+  const SOFT_LOCK_PCT = 70; // 이전 단계 권장 진도 (소프트 잠금 — 차단하지 않음)
+
+  function setsOfStage(stage) {
+    return ((state.manifest && state.manifest.sets) || []).filter((s) => s.stage === stage);
+  }
+
+  // stage 진도: state.index 기준 해당 세트들의 solved/total
+  function stageProgress(stage) {
+    const ids = new Set(setsOfStage(stage).map((s) => s.id));
+    if (!ids.size || !state.index || !state.index.sets) return { solved: 0, total: 0, pct: 0 };
+    let total = 0;
+    let solved = 0;
+    for (const s of state.index.sets) {
+      if (!ids.has(s.id)) continue;
+      for (const p of s.problems || []) {
+        total += 1;
+        if (Progress.isSolved(`${s.id}::${p.id}`)) solved += 1;
+      }
+    }
+    return { solved, total, pct: total ? Math.round((solved / total) * 100) : 0 };
+  }
+
+  function renderRoadmap() {
+    const anyStaged = ((state.manifest && state.manifest.sets) || []).some((s) => s.stage != null);
+    if (!anyStaged) return '';
+    let prevPct = 100;
+    const cards = ROADMAP_STAGES.map((st) => {
+      const sets = setsOfStage(st.stage);
+      const prog = stageProgress(st.stage);
+      const locked = prevPct < SOFT_LOCK_PCT;
+      const lockNote = locked
+        ? `<div class="rm-lock">🔒 이전 단계 ${SOFT_LOCK_PCT}% 권장 (지금 ${prevPct}%) — 그래도 열 수 있어요</div>`
+        : '';
+      const chips = sets
+        .map(
+          (s) =>
+            `<button type="button" class="rm-set" data-id="${escapeHtml(s.id)}">${escapeHtml(s.title.replace(/^PostgreSQL /, ''))}</button>`
+        )
+        .join('');
+      const body =
+        st.stage === 3
+          ? `<div class="rm-desc">${escapeHtml(st.desc)}</div>
+             <div class="rm-external">로컬 프로젝트 <code>projects/postgres-advanced/</code> — 실행법은 <code>RUN.md</code> ⑥. 브라우저 밖, 진짜 PostgreSQL 16으로 마무리합니다.</div>`
+          : `<div class="rm-desc">${escapeHtml(st.desc)}</div>
+             <div class="rm-sets">${chips || '<span class="muted">세트 준비 중</span>'}</div>`;
+      const progHtml =
+        st.stage === 3
+          ? ''
+          : `<div class="rm-prog"><span class="rm-prog-fill" style="width:${prog.pct}%"></span></div>
+             <div class="rm-count">${prog.solved} / ${prog.total} · ${prog.pct}%</div>`;
+      if (st.stage !== 3) prevPct = prog.pct;
+      return `
+        <div class="rm-card ${locked ? 'locked' : ''}">
+          <div class="rm-head"><span class="rm-icon">${st.icon}</span><span class="rm-name">${escapeHtml(st.name)}</span></div>
+          ${body}
+          ${progHtml}
+          ${lockNote}
+        </div>`;
+    }).join('');
+    return `
+      <div class="rm-wrap">
+        <div class="rm-title">🗺️ PostgreSQL Meisterweg — 배우기 → 풀기 → 적용 → 엔지니어링</div>
+        <div class="rm-grid">${cards}</div>
+      </div>`;
+  }
+
   function renderSets() {
     const sets = (state.manifest && state.manifest.sets) || [];
     if (!sets.length) {
@@ -730,9 +809,21 @@
 
     // lang 별로 그룹화. 그룹 순서: LANG_GROUP_ORDER 우선, manifest 에 존재하는 lang 만.
     // 목록에 없는 lang 은 뒤에(첫 등장 순서로) 붙인다.
+    // 그룹 안에서는 로드맵 (stage, order) 우선 정렬 — 주석 없는 세트는 manifest 순서 유지.
     const byLang = {};
-    sets.forEach((s) => {
-      (byLang[s.lang] = byLang[s.lang] || []).push(s);
+    sets.forEach((s, i) => {
+      (byLang[s.lang] = byLang[s.lang] || []).push({ ...s, _i: i });
+    });
+    Object.values(byLang).forEach((items) => {
+      items.sort((a, b) => {
+        const sa = a.stage != null ? a.stage : 99;
+        const sb = b.stage != null ? b.stage : 99;
+        if (sa !== sb) return sa - sb;
+        const oa = a.order != null ? a.order : 999;
+        const ob = b.order != null ? b.order : 999;
+        if (oa !== ob) return oa - ob;
+        return a._i - b._i;
+      });
     });
     const knownLangs = LANG_GROUP_ORDER.filter((l) => byLang[l]);
     const extraLangs = Object.keys(byLang).filter((l) => !LANG_GROUP_ORDER.includes(l));
@@ -741,11 +832,13 @@
     $('sets').innerHTML = orderedLangs
       .map((lang) => {
         const items = byLang[lang];
+        const STAGE_ICONS = ['⓪', '①', '②', '③'];
         const btns = items
           .map(
             (s) => `
         <button class="set-btn" data-id="${escapeHtml(s.id)}" data-title="${escapeHtml(s.title.toLowerCase())}">
           <span class="lang-tag ${s.lang}">${langLabel(s.lang)}</span>
+          ${s.stage != null ? `<span class="stage-tag" title="Meisterweg 단계 ${s.stage}">${STAGE_ICONS[s.stage] || s.stage}</span>` : ''}
           <span class="set-title">${escapeHtml(s.title)}</span>
         </button>`
           )
