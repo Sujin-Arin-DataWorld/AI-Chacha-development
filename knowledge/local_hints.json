@@ -105,5 +105,33 @@
     "example": "예를 들어 도시별 평균 기온을 구한 뒤 평균이 특정 기준 이상인 도시만 남길 때 HAVING을 써요.",
     "next_question": "네 문제에서는 원본 행을 먼저 거를까요, 아니면 집계된 그룹 결과를 거를까요?",
     "de": "DE: HAVING filtert aggregierte Gruppen."
+  },
+  "smarty 통합 분석": {
+    "aliases": [
+      "get_my_smarty",
+      "smarty",
+      "시스템 프롬프트 유출",
+      "프롬프트 통합",
+      "system prompts leaks"
+    ],
+    "concept": "get_my_smarty 통합 분석 / integration analysis",
+    "ko": "get_my_smarty(asgeirtj/system_prompts_leaks 포크, CC0)의 유출 시스템 프롬프트에서 힌트 정책·페르소나 모드·채점 규범·평가 픽스처·RAG 개선 등 개선 항목 10가지를 사실 검증해 정리했어요. 전체 목록과 근거 파일 경로는 docs/smarty-integration-analysis.md에 있어요.",
+    "example": "예를 들어 OpenAI study-and-learn.md의 '학생 대신 풀지 않기' 규칙을 3단계 힌트 정책 보강에 쓰는 식이에요.",
+    "next_question": "10개 항목 중 어떤 것부터 적용해 볼까요? 문서의 우선순위 로드맵 표를 먼저 확인해 보세요.",
+    "de": "DE: Integrationsanalyse (통합 분석), Systemprompt (시스템 프롬프트) · Satz: Die Analyse steht in docs/smarty-integration-analysis.md."
+  },
+  "smarty 분석 방법론": {
+    "aliases": [
+      "분석 방법론",
+      "작업 과정",
+      "ai 작업 기록",
+      "methodology",
+      "vorgehensweise"
+    ],
+    "concept": "AI 분석 방법론 / analysis methodology",
+    "ko": "AI(Claude)가 smarty 통합 분석을 수행한 전 과정 기록이에요. 요청 해석 → 병렬 탐색 → 사실 검증(뒤집힌 가정 교정 포함) → 항목 선정·배제 → 문서화 → 검증 순서로 진행했고, 전체 기록과 판단 원칙 8가지는 docs/smarty-analysis-methodology.md에 있어요.",
+    "example": "예를 들어 Official 폴더가 33개가 아니라 31개임을 태그 스캔으로 확인해 수치를 교정하고 기록에 남겼어요.",
+    "next_question": "이 방법론의 판단 원칙 중 어떤 것을 네 다음 작업에 재사용하고 싶은가요?",
+    "de": "DE: Vorgehensweise (방법론), Nachvollziehbarkeit (추적 가능성) · Satz: Der Arbeitsprozess ist in docs/smarty-analysis-methodology.md dokumentiert."
   }
 }
