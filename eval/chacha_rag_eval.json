@@ -38,5 +38,15 @@
     "expected_de_prefix": "DE:",
     "max_words": 200,
     "min_score": 8
+  },
+  {
+    "id": "eval_nvidia_skill_001",
+    "question": "nvidia 스킬 학습은 어떻게 해?",
+    "expected_concept": "skill teaching",
+    "must_include": ["docs/nvidia-skill-teaching.md", "local_hints"],
+    "must_not_include": ["SELECT", "정답은"],
+    "expected_de_prefix": "DE:",
+    "max_words": 200,
+    "min_score": 8
   }
 ]
