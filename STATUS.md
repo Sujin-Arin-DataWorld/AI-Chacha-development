@@ -65,9 +65,14 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
    (순증 ~18+8섹션 ≈ +40분 — PDF 추출 교본 `pdf-extraction-lesson` 8섹션 포함, PR 미머지 시 pull 선행)
    → `chacha:session:harvest` 초안 큐레이션 →
    `chacha:dataset -- --synthesize --nvidia-evals` → 스냅샷 v3 → QLoRA 2차 → 게이트.
-3. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
-4. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
-5. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
+3. **노트북: PDF 추출 셋업 (PR #20)** — pull → `.venv\Scripts\pip install -r requirements-office.txt`
+   재실행(pdfplumber·pytesseract 추가됨) → `npm run office:smoke`(6/6)·pytest(17) 재확인 →
+   스캔 PDF 다룰 때만 tesseract 설치(UB-Mannheim, deu+kor 언어팩 —
+   `.agents/skills/office-pdf-extract/SKILL.md` 절차). 컨테이너는 원격으로 노트북을 못 만진다 —
+   이 항목은 노트북 세션/사람 몫.
+4. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
+5. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
+6. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
 
 ### 상시 루틴
 - 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
