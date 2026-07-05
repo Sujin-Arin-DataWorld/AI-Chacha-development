@@ -550,6 +550,16 @@ const HEADING_SOURCES = [
     target: 'coach',
     headings: ['Homework Helper'],
   },
+  // ---- PDF 데이터 추출 교본 (2026-07-05) — additive: 기존 key·clip 계약 불변, 신규 8섹션만
+  // 원격콜 ≈ +12분. 소스는 get_my_smarty 발굴 + 본 저장소 실전 구현의 한국어 각색본.
+  // 주의: headings 매칭은 includes()라 'OCR'을 쓰면 문서 제목(#)과 오매칭 — '스캔 PDF 처리'로 지정.
+  {
+    key: 'pdf-extraction-lesson',
+    label: 'PDF 데이터 추출 작업 루프 (선별→추출→검증→보고 — 표·이미지·OCR·업계 사례)',
+    file: () => path.join(ROOT, 'reference', 'office-extraction', 'pdf-extraction-lehren.md'),
+    target: 'office',
+    headings: ['작업 루프', '디지털 PDF와 스캔 PDF 판별', '텍스트 추출', '표 추출', '이미지 추출', '스캔 PDF 처리', '라이브러리 선택', '검증과 품질 보고'],
+  },
 ];
 
 function parseSections(text) {
