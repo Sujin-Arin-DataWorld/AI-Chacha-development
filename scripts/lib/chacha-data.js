@@ -137,7 +137,42 @@ function describeTable(name, options = {}) {
   });
 }
 
+// PostGIS 설치가 딸려 보내는 카탈로그성 테이블 — 학습 대상이 아니므로 SQL 생성 컨텍스트에서 제외.
+const CATALOG_NOISE = new Set([
+  'geography_columns', 'geometry_columns', 'spatial_ref_sys', 'raster_columns', 'raster_overviews',
+  'pointcloud_columns', 'pointcloud_formats', 'mobilitydb_opcache', 'us_gaz', 'us_lex', 'us_rules',
+  'layer', 'topology',
+]);
+
+// SQL 생성용 카탈로그 컨텍스트 — 테이블 이름만 주면 모델이 컬럼을 지어낸다(환각).
+// 사용자 테이블(public 우선, PostGIS 부속 제외) 상위 N개의 컬럼·타입까지 포함.
+function buildCatalogContext(options = {}) {
+  const maxTables = Math.max(1, Number(options.maxTables) || 8);
+  const tables = listTables(options);
+  if (!tables.ok) return { ok: false, error: tables.error };
+  const names = tables.rows
+    .filter((r) => !CATALOG_NOISE.has(r[1]) && !['tiger', 'topology'].includes(r[0]))
+    .map((r) => `${r[0]}.${r[1]}`);
+  const prioritized = [...names.filter((n) => n.startsWith('public.')), ...names.filter((n) => !n.startsWith('public.'))];
+  const detailed = [];
+  for (const full of prioritized.slice(0, maxTables)) {
+    const described = describeTable(full, options);
+    detailed.push(
+      described.ok && described.rows.length
+        ? `${full}(${described.rows.map((r) => `${r[0]} ${r[1]}`).join(', ')})`
+        : full
+    );
+  }
+  const omitted = prioritized.length - Math.min(prioritized.length, maxTables);
+  return {
+    ok: true,
+    tableCount: prioritized.length,
+    text: detailed.join('\n') + (omitted > 0 ? `\n(+${omitted}개 테이블 생략)` : ''),
+  };
+}
+
 module.exports = {
+  buildCatalogContext,
   dataConfig,
   describeTable,
   enforceLimit,

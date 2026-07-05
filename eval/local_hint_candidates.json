@@ -1,42 +1,12 @@
 [
   {
-    "keyword": "rag 성능 측정",
-    "aliases": ["rag perf", "aiperf", "ttft", "지연시간", "latenz", "처리량"],
-    "concept": "RAG performance benchmarking / RAG 성능 측정",
-    "ko": "RAG는 품질(정확도)과 성능(속도)을 따로 측정해요. 정확도는 RAGAS류 평가(rag-eval)로, 속도는 TTFT(첫 토큰까지 시간)·지연시간·처리량을 부하 도구(aiperf)로 재요. 이럴 때는 단일 설정 파일로 프로파일 → 부하 테스트 순서로 진행하세요.",
-    "example": "예를 들어 해커톤 데모 전에 동시 사용자 4명 기준으로 TTFT가 2초를 넘는지 미리 재보는 식이에요.",
-    "next_question": "네 RAG에서 지금 느린 구간은 검색(retrieval)일까요, 생성(LLM)일까요?",
-    "de": "DE: Antwortlatenz (응답 지연), Durchsatz (처리량) · Satz: Ich messe Latenz und Durchsatz getrennt von der Qualität.",
-    "score": 9
-  },
-  {
-    "keyword": "파인튜닝 파이프라인",
-    "aliases": ["sft", "peft", "lora", "커스터마이징", "finetuning pipeline", "feinabstimmung"],
-    "concept": "model customization pipeline / 모델 커스터마이징 파이프라인",
-    "ko": "모델 커스터마이징은 한 방이 아니라 파이프라인이에요: 데이터 정제(curation) → 학습(SFT/PEFT·LoRA) → 평가 게이트 → 변환·반영 순서로 잇고, 단계마다 통과 기준을 둬요. 우리 저장소의 office LoRA(docs/office-lora-notes.md)가 이 순서의 실측 사례예요.",
-    "example": "예를 들어 코치 말투 LoRA도 데이터 생성 → mlx 학습 → 검증 게이트 통과 후에만 .env를 바꿔요.",
-    "next_question": "네 파이프라인에 지금 빠져 있는 단계는 데이터 정제, 학습, 평가 게이트 중 무엇인가요?",
-    "de": "DE: Feinabstimmung (파인튜닝), Prüfschwelle (통과 기준) · Satz: Ich feinjustiere in Schritten mit klaren Prüfschwellen.",
-    "score": 9
-  },
-  {
-    "keyword": "기후 데이터 수집",
-    "aliases": ["날씨 데이터", "era5", "xarray", "wetterdaten", "klimadaten", "폭염 데이터"],
-    "concept": "climate open-data fetch / 기후 데이터 수집",
-    "ko": "기후·날씨 데이터를 쓸 때는 먼저 변수 사전(lexicon)에서 원하는 변수(기온·강수 등)를 지원하는 소스(ERA5, GFS 등)를 확인하고, 기간·지역을 좁혀 xarray 형태로 받아요. 전 지구 원본을 통째로 받지 않는 것이 핵심이에요.",
-    "example": "예를 들어 Wiesbaden 폭염 분석이라면 특정 기간·지역의 2m 기온만 골라 받아 구역별 집계로 넘겨요.",
-    "next_question": "네 분석에 꼭 필요한 최소 변수와 기간은 무엇인가요?",
-    "de": "DE: Klimadaten (기후 데이터), Rasterdaten (격자 데이터) · Satz: Ich lade nur die benötigten Variablen und Zeiträume.",
-    "score": 9
-  },
-  {
-    "keyword": "nvidia 스킬 학습",
-    "aliases": ["nvidia skill", "스킬 가르치기", "skill teaching", "스킬 학습"],
-    "concept": "NVIDIA skill teaching / 스킬 가르치기",
-    "ko": "NVIDIA 스킬을 모델에게 가르치는 건 파인튜닝이 아니라 채널 선택이에요: 절차·지식은 local_hints 검색으로, 상황 안내는 skills:route 메타데이터로, 항상 켜질 소수 규칙만 페르소나로, 반복 구조화 출력만 좁은 LoRA로. 채널 비교와 결정 가이드는 docs/nvidia-skill-teaching.md에 있어요.",
-    "example": "예를 들어 rag-perf 절차는 힌트로 등록하고, LoRA는 코치 말투 순종에만 써요.",
-    "next_question": "가르치려는 내용이 지식(절차)인가요, 형식(말투·구조)인가요?",
-    "de": "DE: Wissensvermittlung (지식 전달), Feinabstimmung (파인튜닝) · Satz: Der Leitfaden steht in docs/nvidia-skill-teaching.md.",
+    "keyword": "실데이터 조회",
+    "aliases": ["chacha:data", "실제 데이터로 확인", "데이터베이스에서 조회", "echte daten abfragen", "postgis_demo"],
+    "concept": "read-only real-data query / 실데이터 근거 답변",
+    "ko": "추측 대신 진짜 DB에서 확인하는 기능이 있어요. 터미널에서 npm run chacha:data -- \"질문\" 하면 로컬 PostGIS(postgis_demo)에 읽기 전용 SELECT를 실행해 실측으로 답합니다. 트레이너에서는 mode:\"data\"로 물으면 코치가 방금 조회한 결과를 근거로 코칭해요. 직접 쓴 SQL을 채점받고 싶으면 body.sql로 보내면 실행 결과를 보고 힌트를 줍니다 (쓰기는 영구 불가).",
+    "example": "다른 예시: \"구역별 충전소 수를 세어봐\" 문제를 풀었다면, 내 답안 SQL을 data 모드로 보내서 실제 결과(Mitte 2, Biebrich 1)와 비교해볼 수 있어요.",
+    "next_question": "다음 질문: 지금 풀고 있는 문제의 답안을 실데이터에서 실행해보면 기대한 행 수가 나오나요?",
+    "de": "DE: die Abfrage(조회), schreibgeschützt(읽기 전용), das Ergebnis(결과)",
     "score": 9
   }
 ]
