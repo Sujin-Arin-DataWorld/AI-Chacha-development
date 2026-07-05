@@ -17,9 +17,14 @@
    "없다/안 된다" 판정도 fetch 이후에만 (스테일 체크아웃 오판 전례 2회 — traces.md 참조).
 2. **성공은 즉시 저장**: 항목당 비용이 큰 루프(원격콜·모델콜)는 성공 직후 디스크 기록 +
    재실행 시 성공분 스킵. 규칙과 참조 구현은 `.agents/skills/chacha-process/code.md` 7번.
-3. **세션 종료 전 트레이스**: 의미 있는 문제해결·실수·정정이 있었으면
-   `.agents/skills/chacha-process/traces.md`에 상황→사고→행동→결과 형식으로 append
-   (append-only, 기존 블록 수정 금지). 이 파일은 모델 학습(증류) 소스다.
+3. **세션 종료 전 트레이스 — 무조건** (사용자 지시 2026-07-05): 작업한 세션은 예외 없이
+   `.agents/skills/chacha-process/traces.md`에 상황→사고→행동→결과 형식으로 append한다
+   (append-only, 기존 블록 수정 금지). "의미 있는 것이 없었다"는 판단으로 생략하지 않는다 —
+   그 판단 자체가 한 줄 기록감이다. 각 세션 블록에 **필수 필드 3종**을 반드시 포함한다:
+   - **모델**: 작업을 수행한 모델/세션 (예: Claude Fable 5, 컨테이너/윈도우/Colab 구분)
+   - **해결·검증·코딩**: 이 세션이 실제로 고치고/검증하고/작성한 것 (실측 숫자 포함)
+   - **→Chacha 교육**: 이 세션에서 Chacha가 배워야 할 교훈 한 줄 (증류 때 페르소나로 들어갈 문장)
+   이 파일은 모델 학습(증류) 소스다 — 기록하지 않은 세션은 Chacha에게 존재하지 않은 세션이다.
 4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(23) · `chacha:rag-eval`(10) ·
    `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry`. 실행 스크립트는
    require 금지 — `node --check`와 `--dry-run`으로만 검증.
