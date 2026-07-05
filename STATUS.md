@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T18:30:31.407Z · 브랜치 `claude/chacha-round3-planning-pxd0z5` · HEAD `4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합`
-- 동기화: `## claude/chacha-round3-planning-pxd0z5...origin/claude/chacha-round3-planning-pxd0z5`
+- 생성: 2026-07-05T20:12:15.825Z · 브랜치 `claude/chacha-pdf-extraction-kp16u5` · HEAD `680e48a feat(learn): PDF 추출 교본 round3 증류 소스 등록 (additive, 신규 8섹션)`
+- 동기화: `## claude/chacha-pdf-extraction-kp16u5`
 
 ## 최근 커밋
 
 ```
+680e48a feat(learn): PDF 추출 교본 round3 증류 소스 등록 (additive, 신규 8섹션)
+8ad8f59 feat(corpus): PDF 수집을 표·이미지 포함 추출로 승격 + Chacha 자율 추출 CLI
+1ac26d0 feat(office): PDF 데이터 추출기 — 선별→추출→검증 루프 (표·이미지·OCR)
+37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5
+f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블록 P→Q 재개명
 4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합
-ed9c242 Merge pull request #15 from Sujin-Arin-DataWorld/claude/model-selection-rules-3bw6oc
-91e4e75 feat: 라운드3 배선 — 세션 수확 이중 경로 + nvidia-eval origin + 튜터링 소스 3종 + 규율3 강화
-e5e3cd3 feat(process): escalate.md 신설 — 난이도 L0–L3 → 모델·effort·ultracode 배분 규칙
-0350272 Merge pull request #14 from Sujin-Arin-DataWorld/claude/round3-trace-teaching-field
-cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진입점 신설
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -36,7 +36,7 @@ cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진�
 | 자산 | 수치 |
 |---|---|
 | 행동 픽스처 | 14개 (eval/fable_behavior_fixtures.json) |
-| RAG 평가 케이스 | 10개 · 라우터 평가 24개 |
+| RAG 평가 케이스 | 11개 · 라우터 평가 24개 |
 | 로컬 힌트 | 14개 · exemplar 268건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
@@ -61,8 +61,9 @@ cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진�
    학습 셀 SFTConfig API) → **같은 런·같은 judge** 게이트 (`--models=qwen35,qwen35ft`) +
    coach 6/6 · problemset 4/4 → 통과 시에만 .env 교체 + finetune.md 표 기록.
    **재증류보다 먼저** — 재증류는 합성 캐시 ~262콜을 무효화한다.
-2. 라운드 3b (라운드3 PR #17 머지 후, 런북 5.5절): `chacha:learn:round3:distill` 34소스
-   (순증 ~18섹션 ≈ +27~30분) → `chacha:session:harvest` 초안 큐레이션 →
+2. 라운드 3b (라운드3 PR #17 머지 후, 런북 5.5절): `chacha:learn:round3:distill` **35소스**
+   (순증 ~18+8섹션 ≈ +40분 — PDF 추출 교본 `pdf-extraction-lesson` 8섹션 포함, PR 미머지 시 pull 선행)
+   → `chacha:session:harvest` 초안 큐레이션 →
    `chacha:dataset -- --synthesize --nvidia-evals` → 스냅샷 v3 → QLoRA 2차 → 게이트.
 3. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
 4. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
@@ -75,6 +76,13 @@ cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진�
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **PDF 데이터 추출은 pdfplumber+pypdf+pytesseract** (사용자 확정 2026-07-05, OCR 필수) —
+  PyMuPDF는 AGPL, camelot/tabula는 시스템 의존성(ghostscript/java)으로 배제. 방법론은
+  선별→계층 추출→자가 검증(QA JSON)→페이지 출처 루프 (`scripts/office/extract_pdf_data.py`,
+  교본 `reference/office-extraction/pdf-extraction-lehren.md`). get_my_smarty엔 추출 코드 없음
+  (프롬프트 아카이브) — 업계 서술만 교본에 각색. 증류는 **등록만**(35번째 소스, additive) —
+  실행은 라운드 3b에서 (3a QLoRA 선행 제약 준수). 회귀망 수치 실측 갱신: office:smoke 6 ·
+  pytest 17 · rag-eval 11 — traces.md 세션 R
 - 모델·노력 배분 규칙 신설 (사용자 지시 2026-07-05) — `.agents/skills/chacha-process/escalate.md`:
   난이도 L0–L3 판정이 먼저, 기계적 위임은 haiku, ultracode는 L3+사용자 opt-in 전용.
   CLAUDE.md 규율 7로 전 세션 자동 적용, 증류 소스(process-escalate) 등록 — traces.md 세션 O
