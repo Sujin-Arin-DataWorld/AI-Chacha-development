@@ -521,6 +521,12 @@ const HEADING_SOURCES = [
     file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'finetune.md'),
     target: 'coding',
   },
+  {
+    key: 'process-escalate',
+    label: '프로세스: 모델·노력 배분 (난이도 판정→최소 비용 지능)',
+    file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'escalate.md'),
+    target: 'coding',
+  },
   // ---- 라운드 3b 추가분 (2026-07-05) — 튜터링 힌트 정책 3종, 전부 coach 타깃. additive:
   // 기존 key 불변, 신규 섹션 4개(전문 1 + 헤딩블록 2 + 헤딩블록 1)만 원격콜 ≈ +6~7분 ----
   {

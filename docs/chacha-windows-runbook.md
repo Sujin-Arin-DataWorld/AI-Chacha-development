@@ -166,14 +166,17 @@ git fetch origin; git pull origin claude/ai-model-progress-check-gj8z49
 #    미설정이면 기존처럼 Nemotron 자기채점(⚠ 배지)으로 돌아간다.
 
 # 2) 증류만 먼저 완주 (섹션 × 실측 90~100초 — 라운드2 시점 47섹션 ≈ 75~90분,
-#    2026-07-05 라운드3 소스 7종 + 튜터링 3종(코치 힌트 정책) 추가 후 ~64섹션 ≈ 100~120분;
-#    단 캐시 덕에 이미 성공한 섹션은 재과금 없이 스킵되므로 순증분은 ~17섹션 ≈ +25~30분)
-npm run chacha:learn:round2:distill
+#    2026-07-05 라운드3 소스 7종 + escalate + 튜터링 3종(코치 힌트 정책) 추가 후 ~65섹션
+#    ≈ 100~120분; 단 캐시 덕에 이미 성공한 섹션은 재과금 없이 스킵되므로 순증분은
+#    ~18섹션 ≈ +27~30분)
+#    round3 = process-* 스킬(특히 traces.md의 세션별 `교육(→chacha)` 필드) 재증류 라운드.
+#    round2 스크립트와 기계적으로 동일하나 강화된 traces를 흡수한다 (self-learning.md 참조).
+npm run chacha:learn:round3:distill
 #    중간에 실패/중단됐으면 같은 명령을 그냥 재실행 — 성공한 섹션은 캐시로 재사용되고
 #    실패분만 재시도한다 (원격 호출도 그만큼 절약).
 
 # 3) 내장→평가→피드백→라우터학습→대시보드 (증류 재사용)
-npm run chacha:learn:round2:finish
+npm run chacha:learn:round3:finish
 ```
 
 - 나눠 도는 이유: 증류(원격 의존)가 끝까지 성공했는지 먼저 확정하고, 로컬이 오래 걸리는
@@ -224,7 +227,7 @@ node scripts/problemset/eval_model.js        # 4/4
 # 같은 런에서 ft ≥ 기존판일 때만 .env 교체 + finetune.md 표 기록. 미달 = 교체 금지.
 
 # ── 3b: 루프 확장 (다음 사이클) ────────────────────────────────────
-npm run chacha:learn:round2:distill          # 헤딩 소스 33 — 순증분만 원격콜 (위 2) 참조)
+npm run chacha:learn:round3:distill          # 헤딩 소스 34 — 순증분만 원격콜 (위 2) 참조)
 npm run chacha:session:harvest               # session/*/ → 초안 → ⚠️수동 채워 traces.md append
 npm run chacha:dataset -- --synthesize --nvidia-evals   # 재합성 ~262 + eval ≤60 (캐시 재개 안전)
 npm run chacha:self-update -- --snapshot     # v3 → Colab 2차 → 게이트 → 교체 판단

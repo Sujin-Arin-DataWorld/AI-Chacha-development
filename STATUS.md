@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T17:58:37.497Z · 브랜치 `claude/chacha-round3-planning-pxd0z5` · HEAD `8499566 Merge pull request #11 from Sujin-Arin-DataWorld/claude/qwen35-reeval-feedback-state`
-- 동기화: `## claude/chacha-round3-planning-pxd0z5`
+- 생성: 2026-07-05T18:28:44.508Z · 브랜치 `claude/chacha-round3-planning-pxd0z5` · HEAD `91e4e75 feat: 라운드3 배선 — 세션 수확 이중 경로 + nvidia-eval origin + 튜터링 소스 3종 + 규율3 강화`
+- 동기화: `## claude/chacha-round3-planning-pxd0z5...origin/claude/chacha-round3-planning-pxd0z5`
 
 ## 최근 커밋
 
 ```
+91e4e75 feat: 라운드3 배선 — 세션 수확 이중 경로 + nvidia-eval origin + 튜터링 소스 3종 + 규율3 강화
 8499566 Merge pull request #11 from Sujin-Arin-DataWorld/claude/qwen35-reeval-feedback-state
 1b8a357 data(router): qwen35 재평가 반영 — 오염 피드백 14행 교정 + qwen 가중치 복원
 7d51274 Merge pull request #9 from Sujin-Arin-DataWorld/claude/fix-data-think-false
 d56646a Merge pull request #10 from Sujin-Arin-DataWorld/fix/problemset-gate-windows
 9b6b6e1 test(encoding): UTF-8 no-BOM 가드 — 구조 감사 + 회귀 테스트로 고정
-c2b6c89 docs(claude): 브랜치 규칙 추가 — 작업 단위별 새 이름, 머지된 이름 재사용 금지 (사용자 지시)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -60,9 +60,9 @@ c2b6c89 docs(claude): 브랜치 규칙 추가 — 작업 단위별 새 이름, �
    (베이스 `qwen3-8b` — Qwen3.5-9B 아님, 알려진 함정) → **같은 런·같은 judge** 게이트
    (`--models=qwen35,qwen35ft`) + coach 6/6 · problemset 4/4 → 통과 시에만 .env 교체 + finetune.md 표 기록.
    **재증류보다 먼저** — 재증류는 합성 캐시 ~262콜을 무효화한다.
-2. 라운드 3b (라운드3 PR 머지 후, 런북 5.5절): distill 33소스(순증 ~17섹션 ≈ +25~30분) →
-   `chacha:session:harvest` 초안 큐레이션 → `chacha:dataset -- --synthesize --nvidia-evals` →
-   스냅샷 v3 → QLoRA 2차 → 게이트.
+2. 라운드 3b (라운드3 PR 머지 후, 런북 5.5절): `chacha:learn:round3:distill` 34소스
+   (순증 ~18섹션 ≈ +27~30분) → `chacha:session:harvest` 초안 큐레이션 →
+   `chacha:dataset -- --synthesize --nvidia-evals` → 스냅샷 v3 → QLoRA 2차 → 게이트.
 3. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
 4. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
 
@@ -71,6 +71,9 @@ c2b6c89 docs(claude): 브랜치 규칙 추가 — 작업 단위별 새 이름, �
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- 모델·노력 배분 규칙 신설 (사용자 지시 2026-07-05) — `.agents/skills/chacha-process/escalate.md`:
+  난이도 L0–L3 판정이 먼저, 기계적 위임은 haiku, ultracode는 L3+사용자 opt-in 전용.
+  CLAUDE.md 규율 7로 전 세션 자동 적용, 증류 소스(process-escalate) 등록 — traces.md 세션 O
 - Groq 폴백 제거(사용자 지시) — 원격은 NIM 단일 경로, teacher 교체는 .env 3변수로
 - 교차 심판은 Gemini judge 권장 (AI_JUDGE_* 3변수, .env.example 예시)
 - 증류 규칙은 한국어 유지 (영어화 제안 기각 — 페르소나가 최종 제품이므로)
@@ -86,9 +89,13 @@ c2b6c89 docs(claude): 브랜치 규칙 추가 — 작업 단위별 새 이름, �
 - 라운드 3 = **3a(QLoRA 먼저) + 3b(루프 확장)** — 재증류가 rule 텍스트를 바꿔 합성 캐시
   ~262콜을 무효화하므로 순서 고정 (docs/chacha-round3-plan.md, 2026-07-05)
 - CLAUDE.md 규율 3 강화 (사용자 지시 2026-07-05): 트레이스 **무조건** append + 3필드 필수
-  (모델/해결·검증·코딩/→chacha 교육) — `trace-sft.js`가 3필드 채워진 블록만 QLoRA 행으로 변환
+  (모델/해결·검증·코딩/→Chacha 교육 — 표기 3형 전부 인식) — `trace-sft.js`가 3필드 채워진 블록만 QLoRA 행으로 변환
 - 세션 수확은 이중 경로 (초안→사람 검토→traces.md + 결정적 SFT) — 원시 session/ 파일을
   무검토로 학습셋에 넣지 않는다. 수확 스크립트는 traces.md에 자동 append 금지
 - nvidia-eval origin은 옵트인(`--nvidia-evals`) — 1사이클 게이트 통과 전에는 기본화하지 않는다.
   eval의 ground_truth는 정답이 아니라 루브릭 (결정적 변환 불가 — teacher 합성 경유)
+- round3 정식화(세션 M, 사용자 지시): 세션별 트레이스를 **무조건** 기록하도록 CLAUDE.md 규율3 강화
+  (필수 4필드 — 모델 / 해결·검증·코딩 과정 / **교육(→chacha)** 한 줄 / 교훈). `교육(→chacha)`이
+  round3 재증류의 직접 입력. round3 진입점 = `chacha:learn:round3:distill`→`:finish`(round2 미러,
+  process-* 소스·특히 traces.md 흡수). 상세: docs/chacha-self-learning.md "페르소나 재증류 라운드"
 <!-- MANUAL:END -->

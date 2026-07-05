@@ -40,11 +40,11 @@
 
 윈도우 실행 순서 (캐시 경제학 — ①과 ③ 사이에 재증류를 끼우지 말 것):
 
-1. `npm run chacha:learn:round2:distill` — 헤딩 소스 **33개** (라운드3 기배선 7종 ~13섹션 +
+1. `npm run chacha:learn:round3:distill` (#14 신설 진입점) — 헤딩 소스 **34개** (라운드3 기배선 7종 ~13섹션 + escalate 1 +
    신규 튜터링 3종 4섹션: openai-study-learn 전문 1 · gemini-guided-learning 레벨1 블록 2 ·
    grok-homework-helper 1, 전부 coach 타깃). 기증류분은 캐시로 0분, 순증분 ≈ 25~30분.
 2. 세션 수확: `npm run chacha:session:harvest` → `out/chacha/session-harvest/draft-traces.md`
-   검토, ⚠️수동 필드(사고·모델·→chacha 교육) 채워서 traces.md에 append.
+   검토, ⚠️수동 필드(사고·모델·→Chacha 교육) 채워서 traces.md에 append.
 3. `npm run chacha:dataset -- --synthesize --nvidia-evals` — 페르소나 재합성 ~262콜(≈2~2.5h)
    + nvidia eval ≤60콜(≈20~40분) + 피드백 질문. 전부 성공 즉시 저장 캐시로 재개 안전.
 4. 스냅샷 v3 → Colab QLoRA 2차 → 게이트(3a 승자와 같은 런 비교) → 교체 판단 → 표 기록.
@@ -73,7 +73,8 @@ session/<YYYYMMDD_HHMMSS>/          chacha:session:harvest        사람 검토�
 ```
 
 - 경로 ①은 기존 파이프라인 그대로 (traces.md는 원래 증류 소스).
-- 경로 ②는 **3필드(모델/해결·검증·코딩/→chacha 교육)가 채워지고 ⚠️가 없는 세션 블록만** 변환 —
+- 경로 ②는 **3필드(모델/해결·검증·코딩/→Chacha 교육 — 표기 3형 `→Chacha 교육`/`→chacha 교육`/`교육(→chacha)` 전부 인식)가
+  채워지고 ⚠️가 없는 세션 블록만** 변환 —
   기존 A~L 블록은 필드가 없어 0건 산출이 정상 (게이트 작동 증거, 실측 sessions 11 · taken 0).
 - 원시 session/ 파일은 직접 SFT에 넣지 않는다 — 무검토 기록의 학습셋 오염 차단.
 

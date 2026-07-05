@@ -18,8 +18,11 @@ const TRACES_REL_PATH = path.join('.agents', 'skills', 'chacha-process', 'traces
 const SESSION_FIELD_LABELS = {
   model: '모델',
   solveVerifyCode: '해결·검증·코딩',
-  teachChacha: '→chacha 교육',
 };
+
+// 교육 필드는 세 표기가 공존한다 (→Chacha 교육 · →chacha 교육 · 교육(→chacha)) —
+// CLAUDE.md 규율 3·traces.md 템플릿·실제 세션 블록이 각기 다른 표기를 써서 전부 수용한다.
+const TEACH_LABEL_SOURCE = '(?:→[Cc]hacha\\s*교육|교육\\s*\\(→chacha\\))';
 
 // 단위 블록(### ...) 필드 라벨
 const UNIT_FIELD_LABELS = {
@@ -43,11 +46,11 @@ function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// 라벨(`- **라벨**:`) 뒤 값을 다음 불릿 또는 다음 헤딩(## / ###) 전까지 추출.
+// 라벨 패턴(`- **<패턴>**:`) 뒤 값을 다음 불릿 또는 다음 헤딩(## / ###) 전까지 추출.
 // 문서에 여러 번 나오면 전부 반환(등장 순서 유지) — 호출부가 첫/마지막 선택을 결정한다.
-function extractFieldValues(text, label) {
+function extractFieldValuesBySource(text, labelSource) {
   const re = new RegExp(
-    `-\\s*\\*\\*${escapeRegExp(label)}\\*\\*\\s*:([\\s\\S]*?)(?=\\n\\s*-\\s*\\*\\*|\\n#{2,3}\\s|$)`,
+    `-\\s*\\*\\*${labelSource}\\*\\*\\s*:([\\s\\S]*?)(?=\\n\\s*-\\s*\\*\\*|\\n#{2,3}\\s|$)`,
     'g'
   );
   const values = [];
@@ -58,9 +61,18 @@ function extractFieldValues(text, label) {
   return values;
 }
 
+function extractFieldValues(text, label) {
+  return extractFieldValuesBySource(text, escapeRegExp(label));
+}
+
 // 마지막 등장값 (세션 블록 끝쪽 불릿 — 명세: "블록 끝쪽 불릿, 단위 블록 안에 있어도 인정")
 function lastFieldValue(text, label) {
   const values = extractFieldValues(text, label);
+  return values.length ? values[values.length - 1] : null;
+}
+
+function lastFieldValueBySource(text, labelSource) {
+  const values = extractFieldValuesBySource(text, labelSource);
   return values.length ? values[values.length - 1] : null;
 }
 
@@ -87,9 +99,14 @@ function parseTraceBlocks(text) {
     const sessionIdMatch = cur.title.match(/세션\s*(.+)$/);
     const sessionId = sessionIdMatch ? sessionIdMatch[1].trim() : cur.title;
 
-    const model = lastFieldValue(fullBlock, SESSION_FIELD_LABELS.model);
+    // 모델은 불릿(`- **모델**:`)이 우선, 없으면 세션 헤딩 접미("— 모델: ...")에서 —
+    // traces.md 템플릿이 헤딩 표기를 쓴다 (세션 N 실례).
+    const headingModel = cur.title.match(/[—-]\s*모델\s*:\s*(.+)$/);
+    const model =
+      lastFieldValue(fullBlock, SESSION_FIELD_LABELS.model) ||
+      (headingModel ? headingModel[1].trim() : null);
     const solveVerifyCode = lastFieldValue(fullBlock, SESSION_FIELD_LABELS.solveVerifyCode);
-    const teachChacha = lastFieldValue(fullBlock, SESSION_FIELD_LABELS.teachChacha);
+    const teachChacha = lastFieldValueBySource(fullBlock, TEACH_LABEL_SOURCE);
 
     // 단위 블록(### ...) 파싱
     const unitHeadingRe = /^###[ \t]+(.+)$/gm;
@@ -109,7 +126,10 @@ function parseTraceBlocks(text) {
         thought: lastFieldValue(uBody, UNIT_FIELD_LABELS.thought),
         action: lastFieldValue(uBody, UNIT_FIELD_LABELS.action),
         result: lastFieldValue(uBody, UNIT_FIELD_LABELS.result),
-        lesson: lastFieldValue(uBody, UNIT_FIELD_LABELS.lesson),
+        // 교훈이 없으면 단위 레벨 교육(→chacha) 라인을 교훈으로 (템플릿 표기 수용)
+        lesson:
+          lastFieldValue(uBody, UNIT_FIELD_LABELS.lesson) ||
+          lastFieldValueBySource(uBody, TEACH_LABEL_SOURCE),
       });
     }
 

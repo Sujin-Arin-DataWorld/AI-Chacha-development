@@ -17,14 +17,19 @@
    "없다/안 된다" 판정도 fetch 이후에만 (스테일 체크아웃 오판 전례 2회 — traces.md 참조).
 2. **성공은 즉시 저장**: 항목당 비용이 큰 루프(원격콜·모델콜)는 성공 직후 디스크 기록 +
    재실행 시 성공분 스킵. 규칙과 참조 구현은 `.agents/skills/chacha-process/code.md` 7번.
-3. **세션 종료 전 트레이스 (무조건)**: 모든 세션은 종료 전에
-   `.agents/skills/chacha-process/traces.md`에 상황→사고→행동→결과 형식으로 append 한다 —
-   "의미 있는 세션만"이 아니라 예외 없이 매 세션 (append-only, 기존 블록 수정 금지).
-   각 트레이스에 3필드 필수: **모델**(작업을 수행한 모델) ·
-   **해결·검증·코딩**(이 세션에서 실제로 해결/검증/코딩한 것) ·
-   **→chacha 교육**(이 세션에서 Chacha에게 가르칠 것 1가지 이상).
-   이 파일은 모델 학습(증류) 소스다. 세션 노트는 session/<타임스탬프>/에 쌓이고
-   주간 `chacha:session:harvest`가 누락분 초안을 만들어 준다 (초안은 사람이 검토 후 append).
+3. **세션 종료 전 트레이스 — 무조건** (사용자 지시 2026-07-05): 작업한 세션은 예외 없이
+   `.agents/skills/chacha-process/traces.md`에 상황→사고→행동→결과 형식으로 append한다
+   (append-only, 기존 블록 수정 금지). "의미 있는 것이 없었다"는 판단으로 생략하지 않는다 —
+   그 판단 자체가 한 줄 기록감이다. 각 세션 블록에 **필수 필드 3종**을 반드시 포함한다:
+   - **모델**: 작업을 수행한 모델/세션 (예: Claude Fable 5, 컨테이너/윈도우/Colab 구분)
+   - **해결·검증·코딩**: 이 세션이 실제로 고치고/검증하고/작성한 것 (실측 숫자 포함)
+   - **→Chacha 교육**: 이 세션에서 Chacha가 배워야 할 교훈 한 줄 (증류 때 페르소나로 들어갈 문장)
+   이 파일은 모델 학습(증류) 소스다 — 기록하지 않은 세션은 Chacha에게 존재하지 않은 세션이다.
+   이 `→Chacha 교육` 필드가 **round3 재증류**(process-* 소스 재증류)의 직접 입력이자
+   QLoRA 직접 행(`scripts/lib/trace-sft.js`, origin trace-process)의 원천이다 —
+   docs/chacha-self-learning.md "페르소나 재증류 라운드(round2→round3)" 참조.
+   세션 노트는 session/<타임스탬프>/에 쌓이고 주간 `chacha:session:harvest`가 누락분
+   초안을 만들어 준다 (초안은 사람이 검토·보완 후 append — 자동 append 금지).
 4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(24) · `chacha:rag-eval`(10) ·
    `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry` · `chacha:dataset:dry`. 실행 스크립트는
    require 금지 — `node --check`와 `--dry-run`으로만 검증.
@@ -32,9 +37,12 @@
 6. **브랜치는 작업 단위별 새 이름** (사용자 지시 2026-07-05): 머지된 브랜치 이름을 재사용하지
    않는다 — `claude/<무엇을-하는지>` 형식의 짧은 설명형 이름으로 매번 새로 만든다.
    (예: claude/fix-data-think-false). 세션 기본 지정 브랜치가 있어도 이 규칙이 이긴다.
+7. **모델·노력 배분** (사용자 지시 2026-07-05): 작업 시작 시 난이도 L0–L3을 판정하고
+   `.agents/skills/chacha-process/escalate.md`의 매핑을 따른다 — 기계적 위임은 haiku,
+   ultracode는 L3 + 사용자 opt-in일 때만.
 
 ## 작업 방식 플레이북
 
-`.agents/skills/chacha-process/` — plan/debug/code/verify/research/mistakes/orchestrate/finetune/traces.
+`.agents/skills/chacha-process/` — plan/debug/code/verify/research/mistakes/orchestrate/escalate/finetune/traces.
 자가 개선 루프(구독 제로 운영·재학습 사이클·망각 방지 규칙): `docs/chacha-self-learning.md`.
 문서 수치가 실측과 다르면 실측이 이기고, 문서를 고친다.
