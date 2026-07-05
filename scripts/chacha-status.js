@@ -56,6 +56,10 @@ function preservedManual() {
     '3. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (컨테이너는 네트워크 차단)',
     '4. PR #2 머지 판단 (사용자)',
     '',
+    '### 상시 루틴',
+    '- 주간: `npm run chacha:self-update` (오프라인 — exemplar·인덱스·피드백 통계·트리거 판정)',
+    '- 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)',
+    '',
     '### 최근 결정 (겹치는 판단 방지용)',
     '- Groq 폴백 제거(사용자 지시) — 원격은 NIM 단일 경로, teacher 교체는 .env 3변수로',
     '- 교차 심판은 Gemini judge 권장 (AI_JUDGE_* 3변수, .env.example 예시)',
@@ -143,6 +147,7 @@ ${recent}
 ## 문서 지도 (필요할 때만 따라가기)
 
 - 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절)
+- **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 \`chacha:self-update\` · 월간 재학습
 - 학습 계획·이력: docs/fable-learning-plan.md · 파인튜닝: docs/chacha-finetune.md
 - 결정 기록: docs/chacha-fable-import-plan.md · NvidiaSkill: docs/nvidia-skill-teaching.md
 - 작업 방식: .agents/skills/chacha-process/ (SKILL.md 색인, traces.md 세션 기록)

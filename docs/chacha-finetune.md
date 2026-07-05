@@ -86,6 +86,10 @@ build.nvidia.com의 "Self-Hosted Deployments" 탭(90일 NVIDIA AI Enterprise 평
 
 ## 실행 기록 (실측만 적는다 — 계획·추정 금지)
 
-| 날짜 | 데이터셋 | 베이스(실제) | 산출물 | val loss | 판정 평균 (SYSTEM판 → FT판) |
+데이터셋 열에는 스냅샷 버전을 적는다 (`npm run chacha:self-update -- --snapshot` →
+`finetune/datasets/v<N>-<날짜>/`, sha256 manifest 포함) — 데이터셋↔모델 1:1 추적과
+롤백(이전 모델명 원복)의 근거다. 재학습 주기·트리거는 [chacha-self-learning.md](chacha-self-learning.md).
+
+| 날짜 | 데이터셋 (스냅샷 버전) | 베이스(실제) | 산출물 | val loss | 판정 평균 (SYSTEM판 → FT판) |
 |---|---|---|---|---|---|
 | _(아직 없음)_ | | | | | |

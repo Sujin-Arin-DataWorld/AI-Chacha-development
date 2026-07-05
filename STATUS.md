@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T12:51:12.693Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `0b56c5a feat: STATUS.md 자동 생성 진입점 — 어떤 세션이든 파일 1개로 전체 상태 파악`
-- 동기화: `## claude/ai-model-progress-check-gj8z49...origin/claude/ai-model-progress-check-gj8z49`
+- 생성: 2026-07-05T13:10:55.946Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `4f62a29 feat: 구독 제로 자가 개선 루프 — 운영 문서 + 주간 원커맨드 + 평가셋 오염 수정`
+- 동기화: `## claude/ai-model-progress-check-gj8z49...origin/claude/ai-model-progress-check-gj8z49 [ahead 1]`
 
 ## 최근 커밋
 
 ```
+4f62a29 feat: 구독 제로 자가 개선 루프 — 운영 문서 + 주간 원커맨드 + 평가셋 오염 수정
+6f37597 fix(status): 설치 스킬 카운트 — skills-lock의 skills는 객체(18키)라 .length가 undefined
 0b56c5a feat: STATUS.md 자동 생성 진입점 — 어떤 세션이든 파일 1개로 전체 상태 파악
 15aa084 feat: '성공 즉시 저장' 원칙 전면 적용 + 오케스트레이션 플레이북 + CLAUDE.md 세션 규율
 d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운드2 1차 실패 3결함 수정
 3514e76 docs(traces): 세션 D 기록 — NVIDIA 403 해결·.env 키 정리·round2 정정의 정정
-13d01be chore: 문서 실측 정정 3건 + 라운드2 원커맨드 스크립트
-49026c4 merge: NvidiaSkill 카탈로그 통합 합류 (스킬 3종·힌트 4건·정직성 픽스처 14개·LoRA 2종 생성기)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -28,8 +28,8 @@ d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운
 | chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF 없음 — Colab 미실행 (finetune.md 실행기록 비어있음) |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ❌ · office ❌ · design ❌ · research ❌
-- 학습 파이프라인 마지막 런: fable-2026-07-05T12-13-19-000Z — 마지막 이벤트 2026-07-05T12:50:56.746Z [distill] 섹션 codex-plan-mode 증류 완료 (규칙 5개 → coding)
-- 증류 캐시: 29개 섹션 저장됨 (재실행 시 재사용)
+- 학습 파이프라인 마지막 런: fable-2026-07-04T20-36-14-035Z — 마지막 이벤트 2026-07-04T20:53:20.840Z [dashboard] 대시보드 생성: out/chacha/learning-dashboard.html
+- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
 
@@ -40,11 +40,12 @@ d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운
 | 로컬 힌트 | 13개 · exemplar 268건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
-| 파이프라인 로그 | 122행 (logs/learning_pipeline.jsonl) |
+| 파이프라인 로그 | 74행 (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)
 
 - 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절)
+- **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 `chacha:self-update` · 월간 재학습
 - 학습 계획·이력: docs/fable-learning-plan.md · 파인튜닝: docs/chacha-finetune.md
 - 결정 기록: docs/chacha-fable-import-plan.md · NvidiaSkill: docs/nvidia-skill-teaching.md
 - 작업 방식: .agents/skills/chacha-process/ (SKILL.md 색인, traces.md 세션 기록)
@@ -56,6 +57,10 @@ d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운
 2. Colab QLoRA 파인튜닝 (별도 세션, docs/chacha-finetune.md)
 3. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (컨테이너는 네트워크 차단)
 4. PR #2 머지 판단 (사용자)
+
+### 상시 루틴
+- 주간: `npm run chacha:self-update` (오프라인 — exemplar·인덱스·피드백 통계·트리거 판정)
+- 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
 - Groq 폴백 제거(사용자 지시) — 원격은 NIM 단일 경로, teacher 교체는 .env 3변수로

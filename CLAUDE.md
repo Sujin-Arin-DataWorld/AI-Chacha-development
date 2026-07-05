@@ -28,4 +28,5 @@
 ## 작업 방식 플레이북
 
 `.agents/skills/chacha-process/` — plan/debug/code/verify/research/mistakes/orchestrate/traces.
+자가 개선 루프(구독 제로 운영·재학습 사이클·망각 방지 규칙): `docs/chacha-self-learning.md`.
 문서 수치가 실측과 다르면 실측이 이기고, 문서를 고친다.
