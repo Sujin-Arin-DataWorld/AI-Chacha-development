@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T14:39:31.275Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `f511b29 fix(finetune): Qwen3.5-404 수정을 노트북 v2에 포팅 — HF 실존 베이스만`
-- 동기화: `## claude/ai-model-progress-check-gj8z49...origin/claude/ai-model-progress-check-gj8z49 [ahead 1]`
+- 생성: 2026-07-05T14:49:50.082Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `fa24659 fix(eval): --fresh-eval이 라우터 피드백 오염까지 정리 — 캐시 무시만으로는 가중치 왜곡이 남는다`
+- 동기화: `## claude/ai-model-progress-check-gj8z49...origin/claude/ai-model-progress-check-gj8z49`
 
 ## 최근 커밋
 
 ```
+fa24659 fix(eval): --fresh-eval이 라우터 피드백 오염까지 정리 — 캐시 무시만으로는 가중치 왜곡이 남는다
+a271a3c fix(finetune): 정정 — Qwen/Qwen3.5-9B는 HF에 실존 (404는 -Instruct·unsloth 4bit 변형뿐)
+ddfdd90 docs(status): 세션 K 트레이스 + STATUS 갱신 — 라운드2 푸시 완료 반영
 f511b29 fix(finetune): Qwen3.5-404 수정을 노트북 v2에 포팅 — HF 실존 베이스만
 857fb02 fix: thinking 모델(qwen3.5) 출력 대응 — 라운드2 qwen35 1.57점 오판정의 원인 수정
 b06e0bd feat: 라운드2 완주 — 페르소나 5종 증류·신세대 내장·평가·라우터 학습
-2879acf feat: 실데이터 읽기 전용 조회 모드 — Chacha가 로컬 PostGIS를 직접 조회해 답한다
-40984c2 feat: QLoRA 4트랙 통합 노트북 v2 + exemplar 결정적 변환 + 라운드3 소스 배선 + finetune 플레이북
-59753b6 feat: 구독 제로 자가 개선 루프 — 운영 문서 + 주간 원커맨드 + 평가셋 오염 수정
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -29,7 +29,7 @@ b06e0bd feat: 라운드2 완주 — 페르소나 5종 증류·신세대 내장·
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-05T13-18-39-697Z — 마지막 이벤트 2026-07-05T14:17:14.029Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 47개 섹션 저장됨 (재실행 시 재사용)
+- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
 

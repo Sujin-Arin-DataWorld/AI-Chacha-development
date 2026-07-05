@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "createdAt": "2026-07-05T14:49:50.012Z",
+  "files": {
+    "chacha_sft.train.jsonl": {
+      "lines": 152,
+      "sha256": "63fd3533cebc327eedebda954829a997eea62cfa3370ca52a0067360d03494c3"
+    },
+    "chacha_sft.val.jsonl": {
+      "lines": 8,
+      "sha256": "f2409228d6c9a32ae5f8539073dc620ba565e2e46ba81d633051cbd8ef2e5607"
+    }
+  }
+}
