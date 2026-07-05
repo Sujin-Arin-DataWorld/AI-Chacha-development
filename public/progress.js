@@ -103,6 +103,19 @@ const Progress = (() => {
     return e;
   }
 
+  // 정답 공개 기록 — 문제 엔트리에 revealed 플래그. 풀이(passes)와 별개로 유지해
+  // 첫시도 통과율 등 기존 지표를 오염시키지 않는다.
+  function markRevealed(key) {
+    const e =
+      db[key] ||
+      { attempts: 0, passes: 0, fails: 0, streak: 0, firstTry: null, lastAttempt: null, due: null, status: 'new' };
+    e.revealed = true;
+    db[key] = e;
+    save();
+    return e;
+  }
+  const isRevealed = (key) => !!db[key] && !!db[key].revealed;
+
   const isSolved = (key) => !!db[key] && db[key].passes > 0;
   const isArchived = (key) => !!db[key] && db[key].status === 'archived';
   function isDue(key) {
@@ -180,6 +193,8 @@ const Progress = (() => {
     get,
     isSolved,
     isArchived,
+    markRevealed,
+    isRevealed,
     isDue,
     dueKeys,
     dueCount,
