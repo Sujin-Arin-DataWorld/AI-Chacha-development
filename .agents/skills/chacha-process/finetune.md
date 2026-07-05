@@ -22,7 +22,7 @@
 
 | 트랙 | 행동 폭 | 베이스 | 데이터 |
 |---|---|---|---|
-| behavior | 넓음 (페르소나 전반) | qwen3-8b / llama3.1-8b (HF에 Qwen3.5-9B 없음 — 2026-07-05 실측 404) | 시드+exemplar 변환+합성 (`npm run chacha:dataset`) |
+| behavior | 넓음 (페르소나 전반) | qwen3-8b / llama3.1-8b (Qwen3.5-9B는 실존하나 멀티모달·unsloth 4bit 부재로 미검증 — 2026-07-05 실측) | 시드+exemplar 변환+합성 (`npm run chacha:dataset`) |
 | office | 좁음 (스펙 JSON) | qwen2.5-coder-3b | 순열 생성+pydantic 게이트 (384쌍) |
 | coach | 좁음 (힌트 정책) | qwen2.5-coder-3b | local_hints 결정적 생성 (208쌍) |
 | problemset | 좁음 (문제 JSON) | qwen2.5-coder-3b | 골드 268문제 재배치 (268쌍) |

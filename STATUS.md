@@ -55,7 +55,7 @@ b06e0bd feat: 라운드2 완주 — 페르소나 5종 증류·신세대 내장·
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
 1. **노트북: qwen35 재평가** — pull 후 `node scripts/chacha-learn-fable.js --models=qwen35 --skip-stage=prepare,skills,distill --fresh-eval` (1.57은 thinking 출력 결함으로 진단·수정됨 — 런북 5절). `.env` 전환: llama8은 지금, qwen35은 재평가 후
-2. Colab QLoRA 파인튜닝 (별도 세션, docs/chacha-finetune.md — 노트북 v2, 4트랙. 2026-07-05 수정: behavior 베이스 `qwen3-8b`(HF에 Qwen3.5-9B 없음)·학습 셀 SFTConfig API)
+2. Colab QLoRA 파인튜닝 (별도 세션, docs/chacha-finetune.md — 노트북 v2, 4트랙. 2026-07-05 수정: behavior 기본 베이스 `qwen3-8b`(Qwen3.5-9B는 실존하나 멀티모달·미검증 — '알려진 함정')·학습 셀 SFTConfig API)
 3. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>`
 4. PR #2 머지 판단 (사용자)
 
@@ -68,7 +68,8 @@ b06e0bd feat: 라운드2 완주 — 페르소나 5종 증류·신세대 내장·
 - 교차 심판은 Gemini judge 권장 (AI_JUDGE_* 3변수, .env.example 예시)
 - 증류 규칙은 한국어 유지 (영어화 제안 기각 — 페르소나가 최종 제품이므로)
 - NVIDIA 40 = 크레딧 아니라 RPM 한도 (오판 정정 기록: traces.md 세션 C)
-- Qwen3.5-9B는 HF에 없음(2026-07-05 실측 404) — Colab 파인튜닝 베이스는 qwen3-8b, 산출물
-  이름 chacha-qwen35-fable-ft는 호환용 별칭 유지. Ollama의 qwen3.5:9b는 실존(채널이 다름) —
-  traces.md 세션 K
+- Colab 파인튜닝 기본 베이스는 qwen3-8b (2026-07-05 실측·같은 날 정정) — Qwen/Qwen3.5-9B는 HF에
+  **실존**(404였던 건 -Instruct·unsloth bnb-4bit 변형뿐), 단 전 계열 멀티모달 + unsloth 4bit 부재로
+  텍스트 QLoRA→GGUF 체인 미검증. 산출물 이름은 호환용 별칭 유지. Ollama qwen3.5:9b는 실존 —
+  traces.md 세션 K(+정정)
 <!-- MANUAL:END -->
