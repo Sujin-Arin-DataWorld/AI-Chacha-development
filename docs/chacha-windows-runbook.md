@@ -105,7 +105,11 @@ ollama list                       # 확인 (총 ≈16GB 디스크)
 > 파이프라인에 **RPM 안전판이 내장**되어(호출 간 1.6초 자동 페이싱 + 429 지수 백오프
 > 15s→30s→60s, `AI_REMOTE_MIN_INTERVAL_MS`로 조절) 40 RPM 아래로 알아서 긴다 —
 > 노트북 라운드2가 12/43 섹션에서 레이트리밋으로 중단됐던 사고의 재발 방지.
-> 43섹션 증류는 페이싱 포함 ≈ 30~50분 예상.
+> 증류 실측(2026-07-05 1차 시도): 섹션 47개, 550B가 섹션당 **90~100초** → 완주 ≈ **75~90분**
+> (이전 "43섹션 ≈ 30~50분" 추정은 과소 — 병목은 페이싱이 아니라 550B 생성 시간).
+> 1차 시도는 3번째 섹션의 JSON 잘림으로 중단됐고, 이후 파이프라인에 섹션별 격리+성공분
+> 디스크 캐시(`session/fable-learning/distill-sections.json`)가 들어가 **실패해도 같은 명령
+> 재실행이면 성공분(각 ~90초)은 다시 사지 않는다.**
 >
 > **판정 점수 주의**: 라운드2에서 Groq judge가 매긴 qwen35 3.23 / llama8 4.50은
 > **Groq 척도**다 — 라운드1의 Nemotron judge 점수(4.13/3.08)와 절대 비교 금지
@@ -161,9 +165,10 @@ git fetch origin; git pull origin claude/ai-model-progress-check-gj8z49
 # 1) (선택·권장) 교차 심판 — .env에 Gemini judge 3변수 설정 (.env.example 예시 참조).
 #    미설정이면 기존처럼 Nemotron 자기채점(⚠ 배지)으로 돌아간다.
 
-# 2) 증류만 먼저 완주 (43섹션 × 1.6초 페이싱 ≈ 30~50분)
+# 2) 증류만 먼저 완주 (47섹션 × 실측 90~100초 ≈ 75~90분)
 npm run chacha:learn:round2:distill
-#    끊겼으면: npm run chacha:learn:round2:distill -- --resume
+#    중간에 실패/중단됐으면 같은 명령을 그냥 재실행 — 성공한 섹션은 캐시로 재사용되고
+#    실패분만 재시도한다 (원격 호출도 그만큼 절약).
 
 # 3) 내장→평가→피드백→라우터학습→대시보드 (증류 재사용)
 npm run chacha:learn:round2:finish

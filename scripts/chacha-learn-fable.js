@@ -41,6 +41,9 @@ const PERSONA_FILE = path.join(ROOT, 'knowledge', 'coach_persona_fable.json');
 const PIPELINE_LOG = path.join(ROOT, 'logs', 'learning_pipeline.jsonl');
 const FEEDBACK_FILE = path.join(ROOT, 'logs', 'router_feedback.jsonl');
 const CHECKPOINT_FILE = path.join(ROOT, 'session', 'fable-learning', 'checkpoint.json');
+// 섹션별 증류 성공분 캐시 — 실행이 중간에 죽어도(레이트리밋·파싱 실패) 성공한 섹션(각 ~90초)을
+// 다시 사지 않는다. 같은 명령을 재실행하면 캐시 히트분은 원격 호출 없이 재사용된다.
+const DISTILL_STORE = path.join(ROOT, 'session', 'fable-learning', 'distill-sections.json');
 const FIXTURES_FILE = path.join(ROOT, 'eval', 'fable_behavior_fixtures.json');
 const OUT_BASE = path.join(ROOT, 'out', 'chacha', 'fable-learning');
 
@@ -258,7 +261,9 @@ async function callChatJson(config, messages, options = {}) {
       { role: 'assistant', content: clip(first, 2000) },
       { role: 'user', content: `방금 출력이 JSON 파싱에 실패했습니다 (${parseError.message}). 코드펜스·설명 없이 유효한 JSON 객체 1개만 다시 출력하세요.` },
     ];
-    const second = await callChatWithRetry(config, retryMessages, options);
+    // 파싱 실패의 흔한 원인은 max_tokens 잘림(배열이 안 닫힘) — 재시도는 한도를 1.5배로 올린다.
+    const retryOptions = { ...options, maxTokens: Math.ceil(Number(options.maxTokens || 2500) * 1.5) };
+    const second = await callChatWithRetry(config, retryMessages, retryOptions);
     return parseJsonLoose(second);
   }
 }
@@ -577,7 +582,7 @@ function stagePrepare(args, runDir, log) {
 function stageSkills(log) {
   log('skills', null, 'start', 'NVIDIA skills 참고자료 수집 시작 (참고자료 모드 — GPU/CLI 실행 아님)');
   const started = Date.now();
-  const references = collectSkillReferences(ROOT, '학습 파이프라인 평가 judge fixture 합성 데이터 파인튜닝 체크포인트 rag eval', { limit: 8, maxCharsPerSkill: 6000 });
+  const references = collectSkillReferences(ROOT, '학습 파이프라인 평가 judge fixture 합성 데이터 파인튜닝 체크포인트 rag eval rag 성능 sft peft 커스터마이징 파이프라인', { limit: 10, maxCharsPerSkill: 6000 });
   const summary = references.map((ref) => ({
     name: ref.name,
     state: ref.state,
@@ -622,26 +627,50 @@ async function stageDistill(config, sections, skillRefs, sourceMeta, log) {
   const allRules = [];
   const allCards = [];
   const allPersonaLines = [];
+  // 섹션별 격리: 한 섹션의 실패(잘림·파싱·레이트리밋)가 나머지 46개를 버리게 두지 않는다.
+  // 성공분은 즉시 디스크 캐시에 저장 — 재실행 시 원격 호출 없이 재사용된다 (2026-07-05 사고 재발 방지).
+  const store = readJsonIfExists(DISTILL_STORE, null) || { sections: {} };
+  if (!store.sections) store.sections = {};
+  const failedSections = [];
+  let reusedCount = 0;
   for (const section of sections) {
     const sectionStarted = Date.now();
-    const result = await callChatJson(
-      config,
-      [
-        { role: 'system', content: distillSystemPrompt(designNotes) },
-        {
-          role: 'user',
-          content: [
-            `섹션 이름: ${section.path}`,
-            '요구 스키마: {"rulesKo":[{"id":"kebab-id","ko":"규칙 설명","evidence":"원문 인용 200자 이하"}],"knowledgeCards":[{"title":"...","body":"...","tags":["..."]}],"personaLinesKo":["코치 페르소나 문장"]}',
-            'rulesKo는 3~6개, personaLinesKo는 2~4문장, knowledgeCards는 0~2개.',
-            '--- 원문 시작 ---',
-            clip(section.text, 9000),
-            '--- 원문 끝 ---',
-          ].join('\n'),
-        },
-      ],
-      { maxTokens: 1200, temperature: 0.2 }
-    );
+    const sectionSha = sha256(section.text);
+    const cached = store.sections[section.path];
+    let result = null;
+    if (cached && cached.sectionSha === sectionSha && cached.result) {
+      result = cached.result;
+      reusedCount += 1;
+      log('distill', null, 'ok', `섹션 ${section.path} — 이전 성공분 재사용 (원격 호출 생략, distilledBy ${cached.distilledBy || '?'})`);
+    } else {
+      try {
+        result = await callChatJson(
+          config,
+          [
+            { role: 'system', content: distillSystemPrompt(designNotes) },
+            {
+              role: 'user',
+              content: [
+                `섹션 이름: ${section.path}`,
+                '요구 스키마: {"rulesKo":[{"id":"kebab-id","ko":"규칙 설명","evidence":"원문 인용 120자 이하"}],"knowledgeCards":[{"title":"...","body":"...","tags":["..."]}],"personaLinesKo":["코치 페르소나 문장"]}',
+                'rulesKo는 3~6개, personaLinesKo는 2~4문장, knowledgeCards는 0~2개. 전체 출력은 간결하게 — 긴 인용은 잘라라.',
+                '--- 원문 시작 ---',
+                clip(section.text, 9000),
+                '--- 원문 끝 ---',
+              ].join('\n'),
+            },
+          ],
+          { maxTokens: 2400, temperature: 0.2 }
+        );
+        store.sections[section.path] = { sectionSha, distilledBy: config.model, at: new Date().toISOString(), result };
+        ensureDir(path.dirname(DISTILL_STORE));
+        fs.writeFileSync(DISTILL_STORE, `${JSON.stringify(store, null, 2)}\n`, 'utf-8');
+      } catch (e) {
+        failedSections.push({ path: section.path, error: String((e && e.message) || e) });
+        log('distill', null, 'fail', `섹션 ${section.path} 증류 실패 — 건너뛰고 계속 (재실행 시 이 섹션만 재시도): ${String((e && e.message) || e)}`, { durationMs: Date.now() - sectionStarted });
+        continue;
+      }
+    }
     const rules = Array.isArray(result.rulesKo) ? result.rulesKo : [];
     const cards = Array.isArray(result.knowledgeCards) ? result.knowledgeCards : [];
     const lines = Array.isArray(result.personaLinesKo) ? result.personaLinesKo : [];
@@ -663,14 +692,18 @@ async function stageDistill(config, sections, skillRefs, sourceMeta, log) {
   }
 
   // 타깃별 합성: coach는 기존 파일/스키마 그대로, 나머지는 모드별 지침 파일로.
+  // 합성도 타깃별 격리 — 한 타깃의 실패가 나머지 페르소나 파일 생성을 막지 않는다.
   const targetsSummary = {};
+  const failedTargets = [];
   let coachPersona = null;
   for (const [targetKey, spec] of Object.entries(PERSONA_TARGETS)) {
     const bucket = byTarget[targetKey];
     if (!bucket || (!bucket.rules.length && !bucket.personaLines.length)) continue;
     const capMatch = spec.composeKo.match(/(\d{3,4})자 이하/);
     const cap = capMatch ? Number(capMatch[1]) : 2400;
-    const composed = await callChatJson(
+    let composed = null;
+    try {
+      composed = await callChatJson(
       config,
       [
         { role: 'system', content: ['너는 개인 AI "Chacha"의 지침 편집자다. 출력은 {"personaKo":"..."} JSON 객체 1개뿐이어야 한다.', INJECTION_GUARD].join('\n') },
@@ -684,8 +717,13 @@ async function stageDistill(config, sections, skillRefs, sourceMeta, log) {
           ].join('\n'),
         },
       ],
-      { maxTokens: 1600, temperature: 0.2 }
-    );
+      { maxTokens: 3000, temperature: 0.2 }
+      );
+    } catch (e) {
+      failedTargets.push({ target: targetKey, error: String((e && e.message) || e) });
+      log('distill', null, 'fail', `[${targetKey}] 페르소나 합성 실패 — 건너뛰고 계속 (재실행 시 규칙 캐시로 재합성): ${String((e && e.message) || e)}`);
+      continue;
+    }
     let personaKo = clip(String(composed.personaKo || bucket.personaLines.join('\n')), cap);
     if (!personaKo.includes(PERSONA_CLOSING)) {
       personaKo = clip(personaKo, cap - PERSONA_CLOSING.length - 1);
@@ -713,10 +751,13 @@ async function stageDistill(config, sections, skillRefs, sourceMeta, log) {
   if (!coachPersona) {
     coachPersona = readJsonIfExists(PERSONA_FILE, null);
     if (!coachPersona) throw new Error('coach 페르소나를 합성하지 못했고 기존 증류본도 없습니다.');
-    log('distill', null, 'ok', 'coach 섹션이 없어 기존 coach 증류본을 재사용합니다.');
+    log('distill', null, 'ok', 'coach 페르소나가 이번에 합성되지 않아 기존 coach 증류본을 재사용합니다.');
   }
-  log('distill', null, 'ok', `페르소나 증류 완료 (타깃 ${Object.keys(targetsSummary).length}개, 총 규칙 ${allRules.length}개)`, { durationMs: Date.now() - started });
-  return { ...coachPersona, targetsSummary };
+  const okCount = sections.length - failedSections.length;
+  log('distill', null, failedSections.length || failedTargets.length ? 'fail' : 'ok',
+    `페르소나 증류 ${failedSections.length || failedTargets.length ? '부분 완료' : '완료'} — 섹션 ${okCount}/${sections.length} 성공(캐시 재사용 ${reusedCount}), 타깃 ${Object.keys(targetsSummary).length}개 합성, 총 규칙 ${allRules.length}개${failedSections.length ? ` · 실패 섹션 ${failedSections.length}개(같은 명령 재실행 시 실패분만 재시도)` : ''}`,
+    { durationMs: Date.now() - started });
+  return { ...coachPersona, targetsSummary, distillStats: { total: sections.length, ok: okCount, reused: reusedCount, failedSections, failedTargets } };
 }
 
 // ---------- Stage 4: embed ----------
@@ -1136,7 +1177,15 @@ async function main() {
   } else {
     try {
       persona = await stageDistill(config, prepared.sections, skillRefs, prepared.source, log);
-      run.stages.distill = { status: 'ok', rules: persona.rules.length, personaChars: persona.personaKo.length, targets: persona.targetsSummary || null };
+      const stats = persona.distillStats || { failedSections: [], failedTargets: [] };
+      const partial = (stats.failedSections && stats.failedSections.length) || (stats.failedTargets && stats.failedTargets.length);
+      run.stages.distill = {
+        status: partial ? 'partial' : 'ok',
+        rules: persona.rules.length,
+        personaChars: persona.personaKo.length,
+        targets: persona.targetsSummary || null,
+        stats,
+      };
     } catch (e) {
       const existing = readJsonIfExists(PERSONA_FILE, null);
       if (existing && existing.personaKo) {
@@ -1273,13 +1322,31 @@ async function main() {
   for (const line of envLines) console.log(`  ${line}`);
   console.log('');
 
-  const modelOutcomes = activeModels.map((model) => {
-    const evalStatus = run.perModel[model.kind].evaluate && run.perModel[model.kind].evaluate.status;
-    return evalStatus === 'ok';
-  });
-  if (!modelOutcomes.some(Boolean)) {
-    console.error('모든 모델의 학습/평가가 실패했습니다. 로그를 확인하세요: logs/learning_pipeline.jsonl');
-    process.exit(1);
+  // 종료 판정은 "실제로 실행한 단계" 기준. 평가를 스킵한 실행(예: 증류 전용
+  // chacha:learn:round2:distill)에 "모든 모델의 학습/평가가 실패" 오탐을 내지 않는다.
+  const evalStatuses = activeModels.map((model) => (run.perModel[model.kind].evaluate && run.perModel[model.kind].evaluate.status) || 'skip');
+  const evaluateRan = evalStatuses.some((status) => status !== 'skip');
+  if (evaluateRan) {
+    if (!evalStatuses.includes('ok')) {
+      console.error('모든 모델의 학습/평가가 실패했습니다. 로그를 확인하세요: logs/learning_pipeline.jsonl');
+      process.exit(1);
+    }
+  } else {
+    const distill = run.stages.distill || {};
+    if (distill.status === 'failed') {
+      console.error('증류가 실패했습니다. 로그를 확인하세요: logs/learning_pipeline.jsonl');
+      process.exit(1);
+    }
+    if (distill.status === 'partial') {
+      const failedCount = (distill.stats && distill.stats.failedSections && distill.stats.failedSections.length) || 0;
+      console.error(`증류 부분 완료 — 섹션 ${failedCount}개 실패. 같은 명령을 다시 실행하면 성공분은 캐시로 재사용되고 실패분만 재시도합니다.`);
+      process.exit(1);
+    }
+    if (distill.reused) {
+      console.error('증류 호출이 실패해 기존 증류본을 재사용했습니다 — 원격 상태 확인 후 같은 명령을 재실행하세요.');
+      process.exit(1);
+    }
+    console.log('요청한 단계가 모두 완료됐습니다 (평가는 이 실행에서 스킵 — 다음 단계: npm run chacha:learn:round2:finish).');
   }
 }
 
