@@ -1,0 +1,77 @@
+{
+  "id": "wiesbaden-lagebild-kpi",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 고급 ⑤ Lagebild KPI · 구역 vs 시평균 (분석)",
+  "source": "Jin 큐레이션 — 실제 면접 제안 ②(Wiesbaden-Lagebild v2.8 대시보드): 26 Ortsbezirke 실시간 KPI를 '구역 vs Stadt-Durchschnitt'로 보여줌. 실데이터 앵커: Südost(05) Bev 16.789·Ausländer 35.2%·Alter 39.4·Kaltmiete 11.60·Wahlbet 52.3%; 스토리 'Alter 13년 격차(Westend↔Heßloch)', 'Wahlbeteiligung 45pp 격차(Amöneburg 27↔Heßloch 72)'. 윈도우 OVER()로 구역 대비 시평균을 계산. 엔진 PGlite.",
+  "seed_sql": "CREATE TABLE ortsbezirke (ortsbezirk_id text, name text, einwohner int, auslaenderanteil numeric, durchschnittsalter numeric, kaltmiete numeric, wahlbeteiligung numeric); INSERT INTO ortsbezirke VALUES ('01','Mitte',19884,38.5,38.2,12.50,48.0),('05','Südost',16789,35.2,39.4,11.60,52.3),('14','Biebrich',39212,30.7,42.0,10.80,45.0),('19','Sonnenberg',8100,12.0,45.0,13.20,68.0),('23','Dotzheim',26000,18.0,44.0,10.50,58.0),('26','Heßloch',1200,9.0,46.5,11.00,72.0),('51','Mainz-Amöneburg',1600,28.0,43.0,10.00,27.0),('08','Westend/Bleichstraße',17000,45.0,33.5,11.90,40.0);",
+  "schema_note": "ortsbezirke(ortsbezirk_id, name, einwohner, auslaenderanteil, durchschnittsalter, kaltmiete, wahlbeteiligung)\n  — 8개 구역 샘플(실제 Wiesbaden Lagebild KPI 구조). auslaenderanteil·wahlbeteiligung 은 %, kaltmiete 는 €/m².\n엔진: PostgreSQL(PGlite). 윈도우 함수 지원.",
+  "problems": [
+    {
+      "id": "l1",
+      "level": "기초",
+      "prompt": "도시 헤더 KPI: 구역 수(anzahl)와 총 인구(gesamt)를 한 행으로 구하라. 컬럼: anzahl, gesamt.",
+      "starter": "-- TODO: 구역 수와 총 인구를 각각 어떤 집계 함수로 구할지 채우기\nSELECT /* ??? */ AS anzahl, /* ??? */ AS gesamt\nFROM ortsbezirke;",
+      "solution_sql": "SELECT COUNT(*) AS anzahl, SUM(einwohner) AS gesamt FROM ortsbezirke;",
+      "grader": { "type": "result_set", "order_matters": false },
+      "hints": ["행(구역) 개수를 세는 집계 함수를 떠올려 보자", "인구 컬럼을 전부 더하는 집계 함수가 필요하다", "GROUP BY 없이 한 SELECT 에 두 집계를 나란히 두면 한 행"],
+      "explanation": "대시보드 상단 헤더 KPI의 기본형 — 전체 규모를 한눈에. COUNT 와 SUM 을 한 SELECT 에 넣어 '구역 N개, 인구 합 M명'을 만든다.",
+      "faq": [ { "q": "구역별로 나오게 하려면?", "a": "GROUP BY ortsbezirk_id 를 붙이면 구역별 행이 된다. 여기선 GROUP BY 없이 전체 집계라 한 행." } ]
+    },
+    {
+      "id": "l2",
+      "level": "기초",
+      "prompt": "투표율 Top-3 구역: wahlbeteiligung 이 높은 상위 3개 구역을 name, wahlbeteiligung 으로 반환하라. wahlbeteiligung 내림차순.",
+      "starter": "-- TODO: 무엇을 기준으로 어느 방향 정렬하고 몇 개로 자를지 채우기\nSELECT name, wahlbeteiligung\nFROM ortsbezirke\nORDER BY /* ??? */\nLIMIT /* ??? */;",
+      "solution_sql": "SELECT name, wahlbeteiligung FROM ortsbezirke ORDER BY wahlbeteiligung DESC LIMIT 3;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["투표율 컬럼을 기준으로 정렬하되, '높은 순'이 되려면 방향을 어떻게?", "상위 몇 개만 남기려면 결과 행 수를 제한하는 절이 필요하다", "name 과 투표율 값을 함께 선택"],
+      "explanation": "정렬 + LIMIT 로 Top-N. 대시보드의 '가장 높은/낮은 구역' 하이라이트에 쓰는 기본 패턴. 여기선 Heßloch·Sonnenberg·Dotzheim 이 상위.",
+      "faq": [ { "q": "동점이면 LIMIT 이 위험하지 않나?", "a": "동점 경계에서 어느 행이 잘릴지 불확정이다. 그럴 땐 ORDER BY 에 tie-breaker(예: name)를 추가하거나 RANK 로 동점을 명시 처리한다." } ]
+    },
+    {
+      "id": "l3",
+      "level": "심화",
+      "prompt": "구역 vs 시평균(핵심 KPI): 각 구역의 wahlbeteiligung 과, 그것이 전체 평균 대비 몇 %p 차이인지(vs_schnitt, 소수1자리)를 윈도우로 구하라. 컬럼: name, wahlbeteiligung, vs_schnitt. 정렬 자유.",
+      "starter": "-- TODO: 각 구역값에서 '전체 평균'을 빼서 시평균 대비 차이를 소수1자리로\n-- 힌트: 전체 평균은 윈도우 함수 OVER (...) 로 각 행에 붙일 수 있다\nSELECT name, wahlbeteiligung,\n  ROUND(/* ??? */, 1) AS vs_schnitt\nFROM ortsbezirke;",
+      "solution_sql": "SELECT name, wahlbeteiligung, ROUND(wahlbeteiligung - AVG(wahlbeteiligung) OVER (), 1) AS vs_schnitt FROM ortsbezirke;",
+      "grader": { "type": "result_set", "order_matters": false },
+      "hints": ["전체 평균 = AVG(wahlbeteiligung) OVER () — GROUP BY 없이 모든 행에 브로드캐스트", "각 구역값 − 평균 = vs 시평균", "ROUND(..., 1) 로 소수1자리"],
+      "explanation": "Lagebild 의 시그니처 — 모든 KPI를 'vs Stadt-Durchschnitt'로 보여준다. OVER () 윈도우가 전체 평균을 각 행에 붙여, 한 쿼리로 '이 구역은 평균보다 +/− 얼마'를 만든다. GROUP BY로는 원본 행을 유지하며 이걸 못 한다.",
+      "faq": [ { "q": "왜 서브쿼리 대신 윈도우?", "a": "둘 다 되지만 윈도우가 한 번의 스캔으로 각 행 옆에 평균을 붙여 간결하다. `- (SELECT AVG(...) FROM ...)` 서브쿼리도 같은 결과." } ]
+    },
+    {
+      "id": "l4",
+      "level": "심화",
+      "prompt": "임대료 순위: 각 구역을 kaltmiete 내림차순으로 순위(rang)를 매겨라. 컬럼: name, kaltmiete, rang. rang 오름차순.",
+      "starter": "-- TODO: kaltmiete 내림차순으로 순위를 매기는 윈도우 함수 채우기 (동점은 같은 순위)\nSELECT name, kaltmiete,\n  /* ??? */ AS rang\nFROM ortsbezirke\nORDER BY rang;",
+      "solution_sql": "SELECT name, kaltmiete, RANK() OVER (ORDER BY kaltmiete DESC) AS rang FROM ortsbezirke ORDER BY rang;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["순위 윈도우 함수에 ORDER BY 로 kaltmiete 를 내림차순 지정하면 비싼 구역이 1등", "동점을 같은 순위로 처리하는 함수를 고른다(다음 순위는 건너뜀)", "바깥 ORDER BY rang 로 순위순 정렬"],
+      "explanation": "RANK 윈도우로 지표별 랭킹. 코로플레스 지도의 색상 순서나 '가장 비싼/싼 구역' 리스트에 쓴다. RANK 는 동점을 같은 순위로 처리(다음 순위는 건너뜀)하는 게 ROW_NUMBER 와의 차이.",
+      "faq": [ { "q": "RANK vs DENSE_RANK?", "a": "동점 뒤 처리가 다르다. RANK: 1,1,3(건너뜀). DENSE_RANK: 1,1,2(연속). '몇 등인가'엔 RANK, '몇 단계인가'엔 DENSE_RANK." } ]
+    },
+    {
+      "id": "l5",
+      "level": "현업",
+      "prompt": "연령 격차 스토리(가장 젊은/늙은 구역): durchschnittsalter 가 최소인 구역과 최대인 구역만 뽑아 name, durchschnittsalter 로 반환하라(나이 오름차순). Lagebild 스토리 'Ortsbezirke 간 13년 나이차'의 양 끝.",
+      "starter": "-- TODO: WHERE 에서 나이가 '최솟값'이거나 '최댓값'인 행만 남기는 조건 채우기\n-- 힌트: 최솟값·최댓값은 서브쿼리 (SELECT ... FROM ortsbezirke) 로 구한다\nSELECT name, durchschnittsalter\nFROM ortsbezirke\nWHERE /* ??? */\n   OR /* ??? */\nORDER BY durchschnittsalter;",
+      "solution_sql": "SELECT name, durchschnittsalter FROM ortsbezirke WHERE durchschnittsalter = (SELECT MIN(durchschnittsalter) FROM ortsbezirke) OR durchschnittsalter = (SELECT MAX(durchschnittsalter) FROM ortsbezirke) ORDER BY durchschnittsalter;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["최소·최대값을 서브쿼리로 구해 WHERE 로 그 값을 가진 행만", "= MIN OR = MAX", "나이 오름차순 정렬 → 젊은 구역 먼저"],
+      "explanation": "대시보드 '데이터 스토리'의 전형 — 극단 대비. 서브쿼리로 최소·최대를 구해 양 끝 구역을 뽑는다. 결과(Westend 33.5 ↔ Heßloch 46.5)의 차이가 곧 스토리(13년). '평균'만 보면 놓치는 불평등을 극단이 드러낸다.",
+      "faq": [ { "q": "격차(13년)만 한 값으로 구하려면?", "a": "SELECT MAX(durchschnittsalter) - MIN(durchschnittsalter) FROM ortsbezirke. 여기선 어느 구역인지도 보여주려고 양 끝 행을 뽑았다." } ]
+    },
+    {
+      "id": "l6",
+      "level": "현업",
+      "prompt": "정책 타깃(저투표 + 고임대): 투표율이 시평균 미만이면서 임대료가 시평균 초과인 구역의 name 을 반환하라(이름 오름차순). 윈도우 또는 서브쿼리로 시평균과 비교.",
+      "starter": "-- TODO: 파생 테이블에서 투표율·임대료의 '시평균'을 윈도우로 만들고,\n--       바깥 WHERE 에서 '투표율 < 시평균 AND 임대료 > 시평균' 조건을 채우기\nSELECT name\nFROM (\n  SELECT name, wahlbeteiligung, kaltmiete,\n         /* ??? */ AS aw,\n         /* ??? */ AS ak\n  FROM ortsbezirke\n) t\nWHERE /* ??? */\nORDER BY name;",
+      "solution_sql": "SELECT name FROM (SELECT name, wahlbeteiligung, kaltmiete, AVG(wahlbeteiligung) OVER () AS aw, AVG(kaltmiete) OVER () AS ak FROM ortsbezirke) t WHERE wahlbeteiligung < aw AND kaltmiete > ak ORDER BY name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["윈도우 AVG 를 서브쿼리(파생 테이블)에서 만든 뒤 바깥에서 비교", "윈도우 결과는 WHERE 에서 직접 못 써서 한 번 감싼다", "두 조건 AND 로 결합, 이름 정렬"],
+      "explanation": "여러 KPI를 결합한 분석 질의 — '투표 참여는 낮은데 주거비는 높은' 구역을 찾아 정책 우선순위를 제안한다. 윈도우 평균은 WHERE 에서 바로 못 쓰므로 파생 테이블로 감싼 뒤 비교하는 게 핵심 패턴. 결과: Mitte·Westend/Bleichstraße.",
+      "faq": [ { "q": "윈도우를 WHERE 에 바로 쓰면?", "a": "안 된다 — WHERE 는 윈도우 계산 전에 평가된다. 파생 테이블/CTE로 한 번 구체화한 뒤 바깥에서 필터한다. 서브쿼리 AVG로도 대체 가능." } ]
+    }
+  ]
+}

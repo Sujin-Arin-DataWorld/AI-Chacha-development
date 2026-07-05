@@ -1,0 +1,46 @@
+{
+  "type": "design",
+  "title": "Open-Data Monatsreport",
+  "theme": { "accent": "#f5a942" },
+  "blocks": [
+    {
+      "kind": "hero",
+      "title": "Open Data Wiesbaden",
+      "subtitle": "Monatsreport Juli 2026 · opendata.cloud.wiesbaden.de"
+    },
+    {
+      "kind": "stats",
+      "items": [
+        { "label": "Datensätze", "value": "214" },
+        { "label": "Downloads", "value": "12.480" },
+        { "label": "Neue Sets", "value": "+9" },
+        { "label": "MQA-Score", "value": "82 %" }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Top-Kategorien nach Downloads",
+      "items": [
+        { "label": "Bevölkerung", "value": 86 },
+        { "label": "Verkehr", "value": 64 },
+        { "label": "Umwelt", "value": 52 },
+        { "label": "Geodaten", "value": 47 }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "Neu veröffentlicht",
+      "headers": ["Datensatz", "Format", "Lizenz"],
+      "rows": [
+        ["Ladesäulen 2026", "GeoJSON · CSV", "CC BY 4.0"],
+        ["Hitzesensoren Juli", "CSV", "CC0"],
+        ["Ortsbezirke (aktualisiert)", "GeoJSON", "CC BY 4.0"]
+      ]
+    },
+    {
+      "kind": "text",
+      "title": "Fazit",
+      "body": "Die Nachfrage wächst den dritten Monat in Folge zweistellig. GeoJSON-Formate treiben das Wachstum — der Geodaten-Katalog wird priorisiert ausgebaut."
+    }
+  ]
+}

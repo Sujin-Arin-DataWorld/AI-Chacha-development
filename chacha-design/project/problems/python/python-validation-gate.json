@@ -1,0 +1,111 @@
+{
+  "id": "python-validation-gate",
+  "lang": "python",
+  "title": "Python — 검증 게이트 · 10 Prüfroutinen (엔지니어)",
+  "source": "Jin 큐레이션 — 실제 학습플랜의 '10가지 Prüfroutinen'(Pflichtfelder·Datentypen·fehlende Werte·Duplikate·Wertebereiche·PK-Eindeutigkeit·FK-Integrität·Summenprüfung·Anteilsrechnung·Zeitreihenkonsistenz)을 브라우저 실행·채점으로. 기존 세트(범위·이상치·행합·중복)와 겹치지 않는 6개 + 게이트 오케스트레이션. 실무는 pandera/dbt 로(→ reference/quality-gate-pandera-dbt.md). 반환은 순수 파이썬.",
+  "schema_note": "각 문제는 solve(...) 를 정의한다(순수 파이썬). 발행 게이트의 개별 Prüfroutine 을 함수로 구현하고, 마지막에 결과를 종합해 pass/fail 을 낸다.",
+  "problems": [
+    {
+      "id": "v1",
+      "level": "기초",
+      "prompt": "필수필드(Pflichtfelder): 레코드 리스트 rows 와 필수 컬럼명 리스트 required 로, 필수 컬럼 중 하나라도 결측(None 또는 빈 문자열)인 행의 인덱스(0-based)를 리스트로 반환하는 solve(rows, required) 를 작성하라.",
+      "starter": "def solve(rows, required):\n    # 필수 컬럼에 None/'' 이 있는 행 인덱스\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'id': '01', 'name': 'Mitte'}, {'id': '02', 'name': ''}, {'id': None, 'name': 'X'}], ['id', 'name'])", "expected": "[1, 2]" },
+          { "call": "solve([{'id': '01', 'name': 'A'}], ['id', 'name'])", "expected": "[]" }
+        ]
+      },
+      "hints": ["enumerate 로 인덱스와 함께", "any(r.get(c) in (None, '') for c in required)", "결측 있으면 인덱스 수집"],
+      "explanation": "가장 기본적이고 자주 걸리는 게이트 — '있어야 할 값이 있나'. 필수 컬럼(예: ortsbezirk_id)이 비면 그 행은 어디에도 귀속시킬 수 없다. 발행 전에 필수필드 완전성을 확인해 못 쓰는 행을 격리한다.",
+      "faq": [ { "q": "0 은 결측인가?", "a": "아니다. r.get(c) in (None, '') 는 0 을 걸러내지 않는다(0 == '' 은 False). 유효한 0 과 결측을 절대 뭉치지 말 것(null≠0)." } ]
+    },
+    {
+      "id": "v2",
+      "level": "기초",
+      "prompt": "FK 무결성(Fremdschlüsselintegrität): 팩트의 키 리스트 fact_ids 와 참조테이블의 유효 키 리스트 valid_ids 로, valid_ids 에 없는(고아) fact 키를 중복 없이 오름차순 리스트로 반환하는 solve(fact_ids, valid_ids) 를 작성하라.",
+      "starter": "def solve(fact_ids, valid_ids):\n    # valid 에 없는 fact 키(고아), 중복 제거·정렬\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['01', '02', '99'], ['01', '02', '03'])", "expected": "['99']" },
+          { "call": "solve(['01', '01'], ['01', '02'])", "expected": "[]" }
+        ]
+      },
+      "hints": ["valid 를 set 으로", "fact 중 valid 에 없는 것", "sorted(set(...)) 로 중복 제거·정렬"],
+      "explanation": "참조 무결성 — 팩트의 모든 ortsbezirk_id 가 참조테이블에 존재해야 한다. 고아 키는 오타·표기변형·삭제된 구역을 뜻한다. SQL 이면 fact f LEFT JOIN ref r ON f.id=r.id WHERE r.id IS NULL. 참조테이블(SSoT)이 있어야 이 검사가 가능하다.",
+      "faq": [ { "q": "고아 키가 나오면?", "a": "이름 변형이면 Alias 로 korrigieren, 진짜 미등록이면 zurückfragen. 참조테이블을 안정적 키의 단일 출처로 유지하는 게 예방책." } ]
+    },
+    {
+      "id": "v3",
+      "level": "심화",
+      "prompt": "합계 검증(Summenprüfung): 레코드 리스트 rows(각 {'id':…, 'wert':수}, 합계행 id='00' 포함)에서 비합계 행들의 wert 합이 합계행 wert 와 일치하는지 검사해 {'summe': 부분합, 'gesamt': 합계행값, 'ok': 일치여부} 를 반환하는 solve(rows) 를 작성하라.",
+      "starter": "def solve(rows):\n    # id='00' 은 gesamt, 나머지 합 = summe, ok = summe==gesamt\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'id': '00', 'wert': 300}, {'id': '01', 'wert': 100}, {'id': '02', 'wert': 200}])", "expected": "{'summe': 300, 'gesamt': 300, 'ok': True}" },
+          { "call": "solve([{'id': '00', 'wert': 300}, {'id': '01', 'wert': 100}, {'id': '02', 'wert': 150}])", "expected": "{'summe': 250, 'gesamt': 300, 'ok': False}" }
+        ]
+      },
+      "hints": ["합계행(id=='00')은 gesamt 로 따로 보관", "나머지 wert 를 누적해 summe", "ok = (summe == gesamt)"],
+      "explanation": "구역 합계가 도시 전체(00 Wiesbaden)와 맞는지 대사(reconciliation). 면접의 Pkw-Bestand 검산과 같은 원리다. 안 맞으면 누락 구역·자릿수 오류·granularity 불일치를 의심한다. (정수라 == 로 충분, float 이면 abs 오차허용.)",
+      "faq": [ { "q": "합계행이 없으면?", "a": "gesamt 가 None 이 되어 ok=False. '합계행 유무'는 R-OB-GES 규칙으로 별도 관리(있어야 하는 데이터셋인지 명시)." } ]
+    },
+    {
+      "id": "v4",
+      "level": "심화",
+      "prompt": "비율 합 검증(Anteilsrechnung): 전체를 나눈 비율(%) 리스트 shares 가 100%로 합쳐지는지 검사해 {'summe': 합(소수1자리), 'ok': |합−100|<0.1} 를 반환하는 solve(shares) 를 작성하라.",
+      "starter": "def solve(shares):\n    # 합을 소수1자리로, 100과의 차이가 0.1 미만이면 ok\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([50.0, 30.0, 20.0])", "expected": "{'summe': 100.0, 'ok': True}" },
+          { "call": "solve([50.0, 30.0, 25.0])", "expected": "{'summe': 105.0, 'ok': False}" }
+        ]
+      },
+      "hints": ["s = round(sum(shares), 1)", "ok = abs(s - 100) < 0.1", "dict 로 반환"],
+      "explanation": "구성비(Anteil)는 100%로 닫혀야 한다. 안 맞으면 항목 누락(합<100)이나 중복 계산(합>100)이다. 부동소수 반올림 때문에 정확히 100이 아닐 수 있어 허용오차(<0.1)로 판정한다 — 정확한 == 비교는 float 에서 위험.",
+      "faq": [ { "q": "왜 허용오차를 두나?", "a": "50+30+20 도 float 이면 99.99999… 가 될 수 있다. round + 허용오차로 판정해야 '멀쩡한데 실패'를 피한다." } ]
+    },
+    {
+      "id": "v5",
+      "level": "현업",
+      "prompt": "시계열 완전성(Zeitreihenkonsistenz): 존재하는 연도 리스트 present 와 기대 범위 start~end(양끝 포함)로, 기대 범위 중 present 에 빠진 연도를 오름차순 리스트로 반환하는 solve(present, start, end) 를 작성하라.",
+      "starter": "def solve(present, start, end):\n    # start~end 중 present 에 없는 연도\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([2020, 2022, 2023], 2020, 2023)", "expected": "[2021]" },
+          { "call": "solve([2020, 2021], 2020, 2021)", "expected": "[]" }
+        ]
+      },
+      "hints": ["기대 집합: set(range(start, end+1))", "존재 집합과의 차: 기대 - 존재", "sorted 로 정렬"],
+      "explanation": "시계열은 '구멍'이 없어야 추세·전년比가 왜곡되지 않는다. 기대 기간 대비 빠진 연도를 찾아 kennzeichnen(표시)하거나 zurückfragen. 결측 연도를 모르고 LAG·이동평균을 돌리면 조용히 틀린 추세가 나온다.",
+      "faq": [ { "q": "빠진 연도를 채워야 하나?", "a": "함부로 보간하지 말 것. 빠진 걸 '표시'하고, 보간할지는 별도 판단(방법·근거를 문서화). 없는 데이터를 만들어내면 신뢰를 잃는다." } ]
+    },
+    {
+      "id": "v6",
+      "level": "현업",
+      "prompt": "게이트 리포트(오케스트레이션): 규칙별 통과여부 dict checks(예: {'R-NA': True, 'R-FK': False})로, {'passed': 통과규칙(정렬), 'failed': 실패규칙(정렬), 'gate': 실패 하나라도 있으면 'fail' 없으면 'pass'} 를 반환하는 solve(checks) 를 작성하라.",
+      "starter": "def solve(checks):\n    # 통과/실패 규칙 분리 + 게이트 결정\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve({'R-NA': True, 'R-FK': False, 'R-SUM': True})", "expected": "{'passed': ['R-NA', 'R-SUM'], 'failed': ['R-FK'], 'gate': 'fail'}" },
+          { "call": "solve({'R-NA': True, 'R-SUM': True})", "expected": "{'passed': ['R-NA', 'R-SUM'], 'failed': [], 'gate': 'pass'}" }
+        ]
+      },
+      "hints": ["통과: [k for k,v in checks.items() if v], 실패: not v", "각각 sorted", "gate = 'fail' if 실패 있으면 else 'pass'"],
+      "explanation": "개별 Prüfroutine(v1~v5)을 모아 하나의 발행 게이트로 종합한다 — WAP 의 Audit 단계. 하나라도 FEHLER(실패)면 'fail' → 발행 차단(Quarantäne), 전부 통과면 'pass'. 이 오케스트레이션이 'veröffentlicht wird nur, was die Prüfung besteht' 를 코드로 구현한 것.",
+      "faq": [ { "q": "WARNUNG 과 FEHLER 를 구분하려면?", "a": "checks 값을 심각도로 확장('ok'/'warn'/'fehler')하고, gate 는 'fehler' 만 막고 'warn' 은 로그로 남긴다. 심각도 분류가 게이트의 지능이다(szenario-validierung 참고)." } ]
+    }
+  ]
+}

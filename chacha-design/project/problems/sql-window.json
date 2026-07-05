@@ -1,0 +1,63 @@
+{
+  "id": "sql-window",
+  "engine": "sql",
+  "title_de": "Fensterfunktionen",
+  "title_ko": "윈도우 함수",
+  "beschreibung_de": "RANK, LAG, kumulierte Summen — das Brot-und-Butter-Werkzeug der Amtsstatistik.",
+  "beschreibung_ko": "통계청 실무 핵심 도구: RANK · LAG · 누적합",
+  "theory_de": "Fensterfunktionen berechnen Werte über eine Zeilenmenge, ohne zu gruppieren: RANK() vergibt Ränge, LAG() holt den Vorgänger (erste Zeile je Partition = NULL), SUM() OVER (ORDER BY …) bildet laufende Summen. PARTITION BY startet die Berechnung je Gruppe neu.",
+  "theory_ko": "윈도우 함수는 GROUP BY 없이 행 집합 위에서 계산합니다. RANK는 순위, LAG는 이전 행(파티션 첫 행은 NULL), SUM OVER는 누적합. PARTITION BY는 그룹마다 계산을 새로 시작합니다.",
+  "setup": "CREATE TABLE bevoelkerung (stadtteil TEXT, jahr INTEGER, einwohner INTEGER);\nINSERT INTO bevoelkerung VALUES\n('Mitte',2021,22100),('Mitte',2022,22400),('Mitte',2023,22800),\n('Biebrich',2021,38900),('Biebrich',2022,39100),('Biebrich',2023,39400),\n('Dotzheim',2021,28000),('Dotzheim',2022,27900),('Dotzheim',2023,28200),\n('Klarenthal',2021,10200),('Klarenthal',2022,10150),('Klarenthal',2023,10100);",
+  "tasks": [
+    {
+      "id": "t1",
+      "q_de": "Rangliste 2023: Gib stadtteil, einwohner und rang aus (RANK() nach Einwohnern absteigend). Sortiere nach rang.",
+      "q_ko": "2023년 순위표: RANK()로 인구 내림차순 순위(rang)를 만들고 rang 순으로 정렬하세요.",
+      "hint_de": "RANK() OVER (ORDER BY einwohner DESC) — und WHERE jahr = 2023 nicht vergessen.",
+      "hint_ko": "RANK() OVER (ORDER BY einwohner DESC) + WHERE jahr = 2023 잊지 마세요.",
+      "starter": "SELECT stadtteil, einwohner\n  -- dein Fenster hier\nFROM bevoelkerung\nWHERE jahr = 2023;",
+      "solution": "SELECT stadtteil, einwohner, RANK() OVER (ORDER BY einwohner DESC) AS rang FROM bevoelkerung WHERE jahr = 2023 ORDER BY rang;",
+      "ordered": true
+    },
+    {
+      "id": "t2",
+      "q_de": "Zeige stadtteil, jahr, einwohner und vorjahr (LAG je Stadtteil, nach Jahr geordnet). Sortiere nach stadtteil, jahr.",
+      "q_ko": "구역별로 연도 순 LAG를 사용해 vorjahr(전년 인구) 컬럼을 추가하세요. stadtteil, jahr 순 정렬.",
+      "hint_de": "LAG(einwohner) OVER (PARTITION BY stadtteil ORDER BY jahr) — erste Zeile je Stadtteil bleibt NULL.",
+      "hint_ko": "LAG(einwohner) OVER (PARTITION BY stadtteil ORDER BY jahr) — 구역별 첫 행은 NULL입니다.",
+      "starter": "SELECT stadtteil, jahr, einwohner\n  -- LAG hier\nFROM bevoelkerung\nORDER BY stadtteil, jahr;",
+      "solution": "SELECT stadtteil, jahr, einwohner, LAG(einwohner) OVER (PARTITION BY stadtteil ORDER BY jahr) AS vorjahr FROM bevoelkerung ORDER BY stadtteil, jahr;",
+      "ordered": true
+    },
+    {
+      "id": "t3",
+      "q_de": "Jahresdifferenz: Berechne diff = einwohner − Vorjahreswert (LAG) je Stadtteil. Sortiere nach stadtteil, jahr.",
+      "q_ko": "전년 대비 증감: diff = einwohner − LAG 값. stadtteil, jahr 순 정렬.",
+      "hint_de": "einwohner - LAG(einwohner) OVER (PARTITION BY stadtteil ORDER BY jahr) AS diff",
+      "hint_ko": "einwohner - LAG(...) OVER (...) AS diff 형태로 계산하세요.",
+      "starter": "SELECT stadtteil, jahr, einwohner\n  -- diff hier\nFROM bevoelkerung\nORDER BY stadtteil, jahr;",
+      "solution": "SELECT stadtteil, jahr, einwohner, einwohner - LAG(einwohner) OVER (PARTITION BY stadtteil ORDER BY jahr) AS diff FROM bevoelkerung ORDER BY stadtteil, jahr;",
+      "ordered": true
+    },
+    {
+      "id": "t4",
+      "q_de": "Kumulierte Summe 2023: stadtteil, einwohner, kumulativ (laufende Summe in alphabetischer Reihenfolge der Stadtteile).",
+      "q_ko": "2023년 누적합: 구역명 알파벳 순서로 laufende Summe(kumulativ)를 구하세요.",
+      "hint_de": "SUM(einwohner) OVER (ORDER BY stadtteil) — WHERE jahr = 2023.",
+      "hint_ko": "SUM(einwohner) OVER (ORDER BY stadtteil), WHERE jahr = 2023.",
+      "starter": "SELECT stadtteil, einwohner\n  -- kumulativ hier\nFROM bevoelkerung\nWHERE jahr = 2023\nORDER BY stadtteil;",
+      "solution": "SELECT stadtteil, einwohner, SUM(einwohner) OVER (ORDER BY stadtteil) AS kumulativ FROM bevoelkerung WHERE jahr = 2023 ORDER BY stadtteil;",
+      "ordered": true
+    },
+    {
+      "id": "t5",
+      "q_de": "Gleitender 3-Jahres-Schnitt je Stadtteil: schnitt = ROUND(AVG über Fenster ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING, 1). Sortiere nach stadtteil, jahr.",
+      "q_ko": "구역별 3년 이동평균: ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING 프레임, ROUND(...,1).",
+      "hint_de": "ROUND(AVG(einwohner) OVER (PARTITION BY stadtteil ORDER BY jahr ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING), 1)",
+      "hint_ko": "AVG OVER + ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING 프레임을 쓰고 ROUND로 소수 1자리.",
+      "starter": "SELECT stadtteil, jahr\n  -- schnitt hier\nFROM bevoelkerung\nORDER BY stadtteil, jahr;",
+      "solution": "SELECT stadtteil, jahr, ROUND(AVG(einwohner) OVER (PARTITION BY stadtteil ORDER BY jahr ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING), 1) AS schnitt FROM bevoelkerung ORDER BY stadtteil, jahr;",
+      "ordered": true
+    }
+  ]
+}

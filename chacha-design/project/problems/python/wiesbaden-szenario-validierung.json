@@ -1,0 +1,126 @@
+{
+  "id": "wiesbaden-szenario-validierung",
+  "lang": "python",
+  "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish)",
+  "source": "Jin 큐레이션 — 실제 면접 제안 ②(nachvollziehbare Open-Data-Pipeline). 오픈데이터 239개를 발행 전에 검증하는 WAP(Write→Audit→Publish) 게이트를 6단계로 재현: 구분자/인코딩 → 숫자표준 → 이름/ID 감사 → 합계행 granularity → Prüfbericht 집계 → 발행 결정(FEHLER 있으면 rejected). Leitprinzip: 'veröffentlicht wird nur, was die Prüfung besteht'. 순수 파이썬.",
+  "schema_note": "하나의 실제 업무(검증 파이프라인)를 ①~⑥ 단계로 재현한다. 각 단계는 solve(...) 로 독립 채점. 규칙 코드: R-ENC(인코딩)·R-SEP(구분자)·R-NUM(천단위)·R-OB-NAME(이름/ID)·R-OB-GES(합계행). 심각도: FEHLER > WARNUNG > HINWEIS.",
+  "problems": [
+    {
+      "id": "p1",
+      "level": "기초",
+      "prompt": "① 형식 검사: CSV 첫 줄 header 와 선언 인코딩 encoding 이 주어질 때, 표준 위반 규칙 코드를 리스트로 반환하는 solve(header, encoding) 를 작성하라. 규칙: 구분자가 ';' 가 아니면 'R-SEP', header 가 BOM('\\ufeff')로 시작하면 'R-ENC'. 위반 없으면 빈 리스트. (순서: R-SEP 먼저, R-ENC 나중)",
+      "starter": "def solve(header, encoding):\n    # ';' 없으면 R-SEP, BOM 시작이면 R-ENC\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve('ortsbezirk_id,name', 'utf-8')", "expected": "['R-SEP']" },
+          { "call": "solve('\\ufeffortsbezirk_id;name', 'utf-8')", "expected": "['R-ENC']" },
+          { "call": "solve('ortsbezirk_id;name', 'utf-8')", "expected": "[]" },
+          { "call": "solve('\\ufeffa,b', 'utf-8')", "expected": "['R-SEP', 'R-ENC']" }
+        ]
+      },
+      "hints": ["구분자: ';' not in header → 'R-SEP' 추가", "BOM: header.startswith('\\ufeff') → 'R-ENC' 추가", "R-SEP 를 먼저 검사해 리스트에 순서대로 담는다"],
+      "explanation": "파이프라인의 입구 검사 — 표준은 세미콜론 구분자 + UTF-8(BOM 없음)이다. BOM은 엑셀 호환용으로 붙지만 표준 출력엔 금지(파서가 첫 컬럼명을 깨뜨림). 형식 위반을 가장 먼저 걸러 다운스트림을 보호한다.",
+      "faq": [
+        { "q": "왜 콤마가 아니라 세미콜론?", "a": "독일은 소수점이 콤마라, 필드 구분자로 콤마를 쓰면 '9,6'이 두 필드로 쪼개진다. 그래서 표준 구분자는 세미콜론." }
+      ]
+    },
+    {
+      "id": "p2",
+      "level": "기초",
+      "prompt": "② 숫자 표준(R-NUM): 셀 문자열 리스트 cells 에서 천단위 점 표기(예 '1.234', '12.000')를 쓴 셀의 개수를 반환하는 solve(cells) 를 작성하라. 천단위 패턴 = '숫자 1~3자리.숫자 3자리'(소수 콤마 '9,6' 는 위반 아님).",
+      "starter": "def solve(cells):\n    # 천단위 점 패턴을 쓴 셀 개수를 센다\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['1.234', '9,6', '12.000', '5'])", "expected": "2" },
+          { "call": "solve(['100', '9,6', ''])", "expected": "0" }
+        ]
+      },
+      "hints": ["이 문제는 '정규식으로 형식 위반 셀 세기' 패턴이다 — 각 셀이 특정 구조에 맞는지 정규식으로 판정하고 매치되는 개수를 합산한다.", "예: 우편번호처럼 'XX-YYYY' 형식(두 자리-네 자리)으로 쓰인 항목이 리스트에 몇 개인지 세려면, import re 후 각 항목에 정규식 매치를 적용해 매치된 것만 카운트한다 — 매치 여부는 True/False 로 나오니 합산하거나 반복문 카운터를 늘리면 된다.", "함정: 정규식에서 자릿수를 고정폭으로 강제할지({n}) 가변폭으로 허용할지({n,m})는 의미가 다르다. 이 문제의 프롬프트가 '숫자 몇 자리'라고 규정하는 조건을 다시 정확히 읽고, 소수 콤마 표기(9,6)가 실수로 매치되지 않도록 점(.) 앞뒤 구조를 정확히 반영하라."],
+      "explanation": "표준은 출력에서 천단위 구분자를 금지한다(1000 not 1.000). 이유: '1.234'가 1234인지 1.234인지 모호해지고, 파서가 잘못 읽는다. 입력에서 천단위 점을 탐지해 표준화 대상으로 표시한다(R-NUM).",
+      "faq": [
+        { "q": "'1.234'가 진짜 1.234(소수)일 수도 있잖아?", "a": "독일 표준에선 소수는 콤마('1,234')다. 점 3자리 묶음은 천단위로 해석한다. 모호하면 원 출처에 zurückfragen." }
+      ]
+    },
+    {
+      "id": "p3",
+      "level": "심화",
+      "prompt": "③ 이름/ID 감사(R-OB-NAME): 데이터셋 행 rows(각 {'ortsbezirk_id','ortsbezirk_name'})와 참조 referenz(id→공식명)로 이름이 깨진 행에 대해 finding 딕셔너리 리스트를 반환하는 solve(rows, referenz) 를 작성하라. 각 finding = {'id': id, 'regel': 'R-OB-NAME', 'schwere': 'FEHLER'}. id 오름차순.",
+      "starter": "def solve(rows, referenz):\n    # 이름 != referenz[id] 인 행 → finding dict\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'ortsbezirk_id': '06', 'ortsbezirk_name': 'Hollerborn'}, {'ortsbezirk_id': '01', 'ortsbezirk_name': 'Mitte'}], {'01': 'Mitte', '06': 'Rheingauviertel/Hollerborn'})", "expected": "[{'id': '06', 'regel': 'R-OB-NAME', 'schwere': 'FEHLER'}]" },
+          { "call": "solve([{'ortsbezirk_id': '01', 'ortsbezirk_name': 'Mitte'}], {'01': 'Mitte'})", "expected": "[]" }
+        ]
+      },
+      "hints": ["행 이름과 referenz[id] 비교 → 다르면 finding 생성", "finding dict 구조 고정: id/regel/schwere", "id 로 정렬"],
+      "explanation": "제안 ①에서 실제로 잡은 오류를 구조화된 finding 으로 만든다. 검증 결과를 '{규칙, 심각도, 위치}' 형태의 기계가독 레코드로 남겨야 집계·재현·자동화가 가능하다(Prüfbericht).",
+      "faq": [
+        { "q": "왜 FEHLER 인가?", "a": "이름/ID 불일치는 조인·표시를 깨뜨려 발행을 막아야 하는 오류(FEHLER)다. 인코딩 BOM 같은 건 보통 WARNUNG(고치되 발행은 가능)." }
+      ]
+    },
+    {
+      "id": "p4",
+      "level": "심화",
+      "prompt": "④ 합계행 검사(R-OB-GES): ortsbezirk_id 리스트 ids 에서 합계행 '00' 의 상태를 dict 로 반환하는 solve(ids) 를 작성하라. 반환: {'total_count': '00' 등장 횟수, 'duplicate': 2회 이상이면 True}.",
+      "starter": "def solve(ids):\n    # '00' 개수와 중복 여부\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['00', '01', '00'])", "expected": "{'total_count': 2, 'duplicate': True}" },
+          { "call": "solve(['00', '01', '02'])", "expected": "{'total_count': 1, 'duplicate': False}" },
+          { "call": "solve(['01', '02'])", "expected": "{'total_count': 0, 'duplicate': False}" }
+        ]
+      },
+      "hints": ["cnt = ids.count('00')", "duplicate = cnt > 1", "dict 로 묶어 반환"],
+      "explanation": "제안 ①에서 발견한 합계행 문제 — 공식 참조에 '00 Wiesbaden'이 두 번 든 진짜 중복. 합계행은 있어도(도시 전체) 유일해야 하고, 데이터셋마다 유무가 제각각이면 granularity 규칙으로 명시 관리한다.",
+      "faq": [
+        { "q": "합계행이 0번이면 문제인가?", "a": "데이터셋 성격에 따라 다르다. '구역별만' 이면 정상, '전체 포함' 이면 누락. 그래서 유무를 규칙으로 명시(있다/없다를 문서화)하는 게 핵심." }
+      ]
+    },
+    {
+      "id": "p5",
+      "level": "현업",
+      "prompt": "⑤ Prüfbericht 집계: finding 리스트 findings(각 {'regel','schwere'})와 검사한 데이터셋 수 geprueft 로 요약 리포트를 반환하는 solve(findings, geprueft) 를 작성하라. 반환: {'geprueft': geprueft, 'nach_regel': {규칙: 개수}, 'nach_schwere': {심각도: 개수}, 'mit_fehler': FEHLER 개수}.",
+      "starter": "def solve(findings, geprueft):\n    # 규칙별·심각도별 집계 + FEHLER 개수\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'regel': 'R-OB-NAME', 'schwere': 'FEHLER'}, {'regel': 'R-ENC', 'schwere': 'WARNUNG'}, {'regel': 'R-OB-NAME', 'schwere': 'FEHLER'}], 239)", "expected": "{'geprueft': 239, 'nach_regel': {'R-OB-NAME': 2, 'R-ENC': 1}, 'nach_schwere': {'FEHLER': 2, 'WARNUNG': 1}, 'mit_fehler': 2}" },
+          { "call": "solve([], 10)", "expected": "{'geprueft': 10, 'nach_regel': {}, 'nach_schwere': {}, 'mit_fehler': 0}" }
+        ]
+      },
+      "hints": ["collections.Counter 로 규칙·심각도 각각 집계 → dict() 로 변환", "mit_fehler = 심각도가 'FEHLER' 인 finding 수", "요약 dict 를 정해진 키로 구성"],
+      "explanation": "감사가능성(Nachvollziehbarkeit)의 핵심 산출물 — 기계가독 Prüfbericht. '무엇을, 어떤 규칙으로, 몇 건' 검사했는지 JSON 으로 남기면 재현·자동 알림·데이터 스튜어드 통지가 가능해진다. 실제 파이프라인은 239개 중 7 FEHLER 를 이렇게 집계했다.",
+      "faq": [
+        { "q": "왜 리포트를 JSON(dict) 으로?", "a": "사람이 읽는 표뿐 아니라 기계가 후속 처리(실패만 재검사, 알림)를 하려면 구조화된 형태여야 한다. 감사추적(audit trail)의 기본." }
+      ]
+    },
+    {
+      "id": "p6",
+      "level": "현업",
+      "prompt": "⑥ 발행 게이트: ⑤의 요약 bericht(키 'mit_fehler' 포함)를 받아 발행 결정을 반환하는 solve(bericht) 를 작성하라. FEHLER 가 1건이라도 있으면 'rejected', 없으면 'published'. (Leitprinzip: 검사를 통과한 것만 발행)",
+      "starter": "def solve(bericht):\n    # mit_fehler > 0 → 'rejected', 아니면 'published'\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve({'geprueft': 239, 'mit_fehler': 7})", "expected": "'rejected'" },
+          { "call": "solve({'geprueft': 239, 'mit_fehler': 0})", "expected": "'published'" }
+        ]
+      },
+      "hints": ["bericht['mit_fehler'] > 0 판정", "True → 'rejected', False → 'published'", "WARNUNG/HINWEIS 는 발행을 막지 않는다(FEHLER만 게이트)"],
+      "explanation": "WAP 의 핵심 — Audit 게이트. FEHLER 가 있으면 exit code 1 로 발행(publish)을 막는다. 이것이 '조용히 나쁜 데이터가 새는' 것을 구조적으로 차단한다. WARNUNG·HINWEIS 는 기록하되 발행은 허용 — 심각도 구분이 게이트의 지능이다.",
+      "faq": [
+        { "q": "WARNUNG도 막아야 하지 않나?", "a": "막으면 사소한 이슈로 발행이 멈춰 실용성이 떨어진다. FEHLER(치명)만 게이트, WARNUNG/HINWEIS 는 로그로 남겨 점진 개선. 심각도 분류가 그래서 중요하다." }
+      ]
+    }
+  ]
+}

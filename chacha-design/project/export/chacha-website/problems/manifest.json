@@ -1,0 +1,21 @@
+{
+  "_hinweis": "Eigene Website-Sets + Kategorien. Die große Repo-Bibliothek (40 Sets) kommt zusätzlich über data/config.json → repo. — 새 세트: problems/에 JSON 추가 후 여기 등록",
+  "categories": [
+    { "id": "sql", "label_de": "SQL / Postgres", "label_ko": "SQL · 포스트그레스", "color": "#8ab4ff" },
+    { "id": "python", "label_de": "Python", "label_ko": "파이썬", "color": "#6ee7a0" },
+    { "id": "viz", "label_de": "Visualisierung", "label_ko": "시각화", "color": "#f5a942" },
+    { "id": "geo", "label_de": "Geodaten", "label_ko": "지오데이터", "color": "#c792ea" },
+    { "id": "r", "label_de": "R", "label_ko": "R 통계", "color": "#7dd3fc" },
+    { "id": "hackathon", "label_de": "Hackathon", "label_ko": "해커톤", "color": "#ff8a80" }
+  ],
+  "sets": [
+    { "id": "sql-window", "category": "sql", "file": "problems/sql-window.json" },
+    { "id": "py-cleaning", "category": "python", "file": "problems/py-cleaning.json" },
+    { "id": "viz-prep", "category": "viz", "file": "problems/viz-prep.json" },
+    { "id": "sql-geo", "category": "geo", "file": "problems/sql-geo.json" },
+    { "id": "py-geo", "category": "geo", "file": "problems/py-geo.json" },
+    { "id": "hackathon-strategie", "category": "hackathon", "file": "problems/hackathon-strategie.json" },
+    { "id": "postgis-ortsbezirke", "category": "geo", "planned": true, "title_de": "PostGIS Ortsbezirke", "title_ko": "PostGIS 구역" },
+    { "id": "hackathon-demo-drill", "category": "hackathon", "planned": true, "title_de": "Demo-Drill 24h", "title_ko": "데모 드릴" }
+  ]
+}

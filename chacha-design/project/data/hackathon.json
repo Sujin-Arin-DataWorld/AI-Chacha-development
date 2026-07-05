@@ -1,0 +1,35 @@
+{
+  "_hinweis": "Hackathon-Zentrale Inhalte — VS Code에서 편집. Timebox 합계 = 300s",
+  "pitch_segmente": [
+    { "name_de": "Problem", "name_ko": "문제", "sek": 45 },
+    { "name_de": "Daten", "name_ko": "데이터", "sek": 40 },
+    { "name_de": "Demo", "name_ko": "데모", "sek": 90 },
+    { "name_de": "Vorschlag", "name_ko": "제안", "sek": 60 },
+    { "name_de": "Ehrlichkeit", "name_ko": "정직", "sek": 40 },
+    { "name_de": "Puffer", "name_ko": "버퍼", "sek": 25 }
+  ],
+  "checkliste": [
+    { "id": "wlan", "de": "Demo mit WLAN AUS komplett durchgespielt", "ko": "와이파이 끄고 데모 전체 리허설 완료" },
+    { "id": "fallback", "de": "Offline-Fallback bereit: lokale Daten + statisches HTML-Dashboard", "ko": "오프라인 폴백: 로컬 데이터 + 정적 HTML 대시보드" },
+    { "id": "hardware", "de": "HDMI-Adapter + Backup-PDF + USB-Stick eingepackt", "ko": "HDMI 어댑터 · 백업 PDF · USB 준비" },
+    { "id": "freeze", "de": "Code-Freeze 30 Min vor der Demo vereinbart", "ko": "데모 30분 전 코드 프리즈 합의" },
+    { "id": "pitch3x", "de": "Pitch 3× laut geprobt, unter 300 Sekunden", "ko": "피치 300초 이내로 3회 소리 내어 연습" },
+    { "id": "lizenz", "de": "Datenquelle + Lizenz auf der Folie genannt", "ko": "데이터 출처·라이선스 슬라이드에 명시" },
+    { "id": "ehrlich", "de": "Ehrlichkeits-Folie: Grenzen + „keine Kausalaussage“", "ko": "정직 슬라이드: 한계 + 인과 주장 아님" },
+    { "id": "rollen", "de": "Rollen klar: wer demo-t, wer spricht, wer Plan B fährt", "ko": "역할 분담: 데모·발표·플랜B 담당 확정" }
+  ],
+  "antipatterns": [
+    { "de": "Feature-Liste statt Problem-Story", "ko": "문제 스토리 대신 기능 나열" },
+    { "de": "Live-Coding während der Demo", "ko": "데모 중 라이브 코딩" },
+    { "de": "Buzzwords ohne funktionierenden Kern", "ko": "작동하는 핵심 없이 유행어만" },
+    { "de": "Letzte-Minute-Merge auf main", "ko": "마지막 순간의 main 머지" },
+    { "de": "Entschuldigungen statt Plan B", "ko": "플랜B 없이 사과만 반복" }
+  ],
+  "gitworkflow": [
+    { "de": "Feature-Branch je Aufgabe (feat/karte, feat/ingest)", "ko": "작업별 피처 브랜치" },
+    { "de": "Kleine PRs mit 1 Review — nie direkt auf main", "ko": "작은 PR + 리뷰 1회, main 직행 금지" },
+    { "de": "Rebase vor dem Merge — lineare Historie", "ko": "머지 전 rebase, 선형 히스토리 유지" },
+    { "de": "Demo-Stand 30 Min vorher einfrieren (Git-Tag)", "ko": "데모 30분 전 상태 동결(태그)" },
+    { "de": "README mit Run-Befehl aktuell — jede:r kann demo-en", "ko": "README 실행 명령 최신화 — 누구나 데모 가능" }
+  ]
+}

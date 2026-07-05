@@ -1,0 +1,128 @@
+{
+  "id": "python-data-cleaning",
+  "lang": "python",
+  "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션",
+  "source": "Jin 큐레이션 — 데이터품질 핵심 갭(정제): 독일식 숫자/결측 파싱, fillna/dropna 전략(컬럼 타입별), 중앙값·그룹별 평균 임퓨테이션, 방어적 try/except. 통계청 자동화(Datenaufbereitung)에서 매일 쓰는 손맛. 반환은 list/dict/숫자 등 순수 파이썬 값으로.",
+  "schema_note": "각 문제는 solve(...) 를 정의한다. pandas 문제는 pd 로 임포트되어 채점된다(setup). 반환은 list/dict/숫자로 맞춰라.",
+  "problems": [
+    {
+      "id": "c1",
+      "level": "기초",
+      "prompt": "독일식 소수 문자열 리스트 werte 를 float 리스트로 변환하되, 빈 문자열('')과 None 은 결측으로 보고 결과에서 빼라(드롭). 콤마는 소수점이다(예: '12,5' 처럼 콤마가 소수 구분자). 반환은 float 리스트. (테스트용 변수: werte)",
+      "starter": "def solve(werte):\n    # ''/None 은 드롭, '12,5'->12.5\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['12,5', '', '3,0', None])", "expected": "[12.5, 3.0]" },
+          { "call": "solve(['0,0'])", "expected": "[0.0]" },
+          { "call": "solve([])", "expected": "[]" },
+          { "call": "solve([None, ''])", "expected": "[]" }
+        ]
+      },
+      "hints": ["결측 판정: s is None or s == ''", "콤마→점 치환 후 float: float(s.replace(',', '.'))", "결측이면 append 하지 않고 건너뛴다(드롭)"],
+      "explanation": "정제의 두 결정 — (1)로캘 정규화(콤마 소수), (2)결측 처리 방식. 여기선 '드롭'을 택했다. 드롭은 가장 단순하지만 표본이 줄어드니, 결측이 많으면 임퓨테이션(c3/c6)을 고려해야 한다. 어느 쪽이든 '조용히' 하지 말고 기록하라.",
+      "faq": [
+        { "q": "드롭과 임퓨테이션 중 뭘?", "a": "결측이 드물고 무작위면 드롭이 무난하다. 결측이 많거나 특정 그룹에 몰리면(체계적 결측) 드롭은 편향을 부른다 → 중앙값/그룹평균 임퓨테이션 후 '추정값'으로 표시(kennzeichnen)." }
+      ]
+    },
+    {
+      "id": "c2",
+      "level": "기초",
+      "prompt": "구역명 문자열 리스트 namen 을 정제하라: 앞뒤 공백을 제거하고 각 단어 첫 글자만 대문자(Title Case)로 통일해 리스트로 반환. (테스트용 변수: namen)",
+      "starter": "def solve(namen):\n    # strip + title case\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['  Mitte ', 'BIEBRICH ', ' dotzheim'])", "expected": "['Mitte', 'Biebrich', 'Dotzheim']" },
+          { "call": "solve([])", "expected": "[]" },
+          { "call": "solve(['nordenstadt'])", "expected": "['Nordenstadt']" }
+        ]
+      },
+      "hints": ["공백 제거: s.strip()", "케이스 통일: .title() (각 단어 첫 글자 대문자)", "리스트 컴프리헨션으로 한 번에"],
+      "explanation": "범주형(텍스트) 정제의 기본 — 공백·대소문자 불일치는 GROUP BY/JOIN 을 조용히 망가뜨린다('Mitte'와 'mitte '가 다른 키로 집계됨). 표준화(Normalisierung)는 집계 전에 반드시 거쳐야 하는 단계다.",
+      "faq": [
+        { "q": "title() 의 한계는?", "a": "'mainz-kastel'→'Mainz-Kastel'은 잘 되지만, 'McDonald' 같은 내부 대문자나 약어는 깨질 수 있다. 고유명사 매핑 테이블이 필요한 경우도 많다 — title()은 1차 정규화일 뿐." }
+      ]
+    },
+    {
+      "id": "c3",
+      "level": "심화",
+      "prompt": "중앙값 임퓨테이션: DataFrame df(컬럼 anzahl, 일부 NaN)에서 결측을 그 컬럼의 중앙값(median)으로 채우고, 채운 결과를 정수 리스트로 반환하라. (테스트용 변수: df)",
+      "starter": "def solve(df):\n    # anzahl 의 median 으로 NaN 채우고 int 리스트로\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'anzahl': [10, None, 20, 30, None]}))", "expected": "[10, 20, 20, 30, 20]" },
+          { "call": "solve(pd.DataFrame({'anzahl': [5, 15]}))", "expected": "[5, 15]" }
+        ]
+      },
+      "hints": ["중앙값: df['anzahl'].median() (NaN 은 자동 제외)", "채우기: s.fillna(med)", "정수 리스트로: [int(x) for x in s.fillna(med).tolist()]"],
+      "explanation": "중앙값 임퓨테이션은 평균보다 이상치(Ausreißer)에 강해 인구·소득처럼 한쪽으로 치우친 데이터에 적합하다. 핵심은 '결측을 그럴듯한 값으로 메우되 추정임을 안다'는 것 — 보고 시 추정값은 kennzeichnen(표시)한다.",
+      "faq": [
+        { "q": "평균(mean) 대신 중앙값(median)을 쓰는 이유?", "a": "평균은 극단값에 끌려간다. 한 구역이 비정상적으로 크면 평균 임퓨테이션이 왜곡된다. 중앙값은 순위 기반이라 이상치에 둔감해 더 robust 하다." }
+      ]
+    },
+    {
+      "id": "c4",
+      "level": "심화",
+      "prompt": "키 결측은 드롭, 값 결측은 보존: DataFrame df(컬럼 ob_id, wert)에서 ob_id(키)가 결측(NaN)인 행만 제거하고, 살아남은 행의 ob_id 를 오름차순 정수 리스트로 반환하라(wert 결측은 건드리지 않는다). (테스트용 변수: df)",
+      "starter": "def solve(df):\n    # ob_id 가 NaN 인 행만 드롭, 남은 ob_id 를 정렬 리스트로\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'ob_id': [1, None, 3], 'wert': [10, 20, None]}))", "expected": "[1, 3]" },
+          { "call": "solve(pd.DataFrame({'ob_id': [2, 5], 'wert': [None, None]}))", "expected": "[2, 5]" }
+        ]
+      },
+      "hints": ["키 결측 행만 거른다: df[df['ob_id'].notna()]", "subset 을 정한 dropna(subset=['ob_id']) 도 같은 효과", "남은 ob_id 를 int 로 변환해 정렬"],
+      "explanation": "결측 처리의 핵심 판단 — '무엇을 드롭하고 무엇을 채울까'. 식별자(키)가 없으면 그 행은 어디에도 귀속시킬 수 없어 보통 드롭하지만, 측정값(wert) 결측은 임퓨테이션이나 '추정' 표시로 살린다. 일괄 dropna() 로 멀쩡한 행까지 버리는 게 흔한 실수다.",
+      "faq": [
+        { "q": "그냥 df.dropna() 하면?", "a": "모든 컬럼 기준으로 떨어뜨려 wert 만 결측인 멀쩡한 행까지 사라진다. 어떤 컬럼의 결측이 '치명적'인지 정하고 subset 을 지정해야 한다." }
+      ]
+    },
+    {
+      "id": "c5",
+      "level": "현업",
+      "prompt": "더러운 숫자열 방어적 파싱: 문자열 리스트 werte 에는 독일식 천단위 점·소수 콤마('1.234,5' 형태: 점=천단위, 콤마=소수), 빈 문자열, 'k.A.', None 이 섞여 있다. 유효값만 float 로 파싱해 {'valid_sum': 합계(소수2자리), 'invalid_count': 파싱불가 개수} 를 반환하라.",
+      "starter": "def solve(werte):\n    # '.' 제거(천단위) -> ',' 를 '.' 로(소수) -> float, 실패는 invalid 카운트\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['1.234,5', '12,5', '', 'k.A.', None, '900'])", "expected": "{'valid_sum': 2147.0, 'invalid_count': 3}" },
+          { "call": "solve(['', None])", "expected": "{'valid_sum': 0.0, 'invalid_count': 2}" },
+          { "call": "solve(['1.000', '2.000'])", "expected": "{'valid_sum': 3000.0, 'invalid_count': 0}" }
+        ]
+      },
+      "hints": ["이 문제는 '로캘 정규화 + 방어적 파싱'패턴이다 — 문자열의 자리 구분 기호를 표준 형식으로 바꾼 뒤 숫자로 변환하고, 변환 실패는 개별적으로 집계한다.", "다른 예시: 가격 문자열 '2 500€' 처럼 천단위가 공백으로 구분된 값을 다루려면, 공백을 지우고 통화 기호를 뗀 뒤 float() 로 바꾼다 — 이때도 '어떤 기호가 자리 구분인지, 어떤 기호가 소수 구분인지'를 먼저 정하는 게 순서다.", "함정: 자리 구분 기호와 소수 구분 기호를 처리하는 순서를 바꾸면 값 자체가 달라진다(자릿수가 어긋남). 또한 None 에 문자열 메서드를 호출하면 AttributeError, 빈 문자열이나 'k.A.' 같은 텍스트를 float() 하면 ValueError가 나므로 각각 안전하게 걸러야 한다."],
+      "explanation": "현업 정제의 표준형 — 로캘 파싱 + 방어적 try/except + 실패 집계. 파이프라인이 더러운 값 하나에 죽지 않게 하고(Automatisierung), '몇 개가 불량이었나'를 함께 보고해 투명성을 지킨다. 점/콤마 순서를 거꾸로 하면 1234.5 가 1.2345 가 되니 로캘을 항상 확인.",
+      "faq": [
+        { "q": "왜 invalid 를 그냥 0 으로 안 채우나?", "a": "0 으로 채우면 합계·평균이 조용히 왜곡된다. '파싱 불가'는 0 이 아니라 결측이다 — 따로 세어 보고하고, 채울지는 별도 판단(zurückfragen/kennzeichnen)이다." }
+      ]
+    },
+    {
+      "id": "c6",
+      "level": "현업",
+      "prompt": "그룹별 평균 임퓨테이션: DataFrame df(컬럼 bezirk, anzahl)에서 결측 anzahl 을 '같은 bezirk 의 평균'으로 채우고, 입력 순서를 유지한 정수 리스트로 반환하라. (테스트용 변수: df)",
+      "starter": "def solve(df):\n    # bezirk 별 평균으로 그 그룹의 NaN 을 채우고, 순서 유지 int 리스트\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'bezirk': ['M','M','M','B','B'], 'anzahl': [100, None, 200, 50, None]}))", "expected": "[100, 150, 200, 50, 50]" },
+          { "call": "solve(pd.DataFrame({'bezirk': ['X','X'], 'anzahl': [10, 30]}))", "expected": "[10, 30]" }
+        ]
+      },
+      "hints": ["그룹별 변환은 groupby(...).transform(...) — 행 수가 유지된다", "각 그룹에서 s.fillna(s.mean()) 적용: df.groupby('bezirk')['anzahl'].transform(lambda s: s.fillna(s.mean()))", "결과를 [int(round(x)) for x in ...] 로"],
+      "explanation": "전체 평균 대신 '같은 그룹의 평균'으로 채우면 지역 특성을 보존한 더 합리적인 추정이 된다. groupby().transform() 은 집계와 달리 원본 행 수를 유지해 결측만 그룹 맥락으로 메운다 — 통계청 인구·주택 데이터의 단골 임퓨테이션 패턴.",
+      "faq": [
+        { "q": "transform 과 apply/agg 차이?", "a": "agg/apply 는 그룹당 한 값으로 접지만, transform 은 입력과 같은 길이로 '브로드캐스트'해 돌려준다. 그래서 결측만 그룹 통계로 채우고 나머지 행은 그대로 둘 수 있다." },
+        { "q": "그룹 전체가 결측이면?", "a": "그 그룹 평균이 NaN 이라 채워지지 않는다. 그 땐 전체 평균으로 폴백하거나 '추정 불가'로 표시(zurückfragen)해야 한다." }
+      ]
+    }
+  ]
+}

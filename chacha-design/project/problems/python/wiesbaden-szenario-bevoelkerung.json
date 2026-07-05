@@ -1,0 +1,122 @@
+{
+  "id": "wiesbaden-szenario-bevoelkerung",
+  "lang": "python",
+  "title": "시나리오 · Bevölkerungsvorausberechnung 2040 (Python)",
+  "source": "모의 시나리오 (Amt 핵심 산출물). Wiesbaden 통계청은 2023–2040 인구추계를 발표한다. 방법은 Kohorten-Komponenten-Verfahren: 연령코호트를 매년 Geburtenhäufigkeit(출산)·Sterblichkeit(사망)·Wanderungssaldo(이동수지) 가정으로 전진시킨다(=Wenn-Dann 진술, 예측 아님). 너는 분석가로서 추계 엔진의 핵심 함수를 구현한다. ①~⑥는 지표 → 수지 → 1년 전진 → 사망 컴포넌트 → 다년 추계 → 임계분석으로 이어진다.",
+  "schema_note": "각 문제는 solve(...)를 정의. 반환은 dict/list/숫자. Altenquotient = 65+/20-64×100, Jugendquotient = <20/20-64×100 (둘 다 부양비). erwerbsfähig = 20–64세 가정.",
+  "problems": [
+    {
+      "id": "p1",
+      "level": "기초",
+      "prompt": "① 부양비: 연령 dict bev = {'u20', '20_64', '65plus'}(인구수)에서 Altenquotient(65+/20-64×100)와 Jugendquotient(<20/20-64×100)를 소수1로 구해 {'altenquotient':, 'jugendquotient':} dict로 반환하는 solve(bev)를 작성하라.",
+      "starter": "def solve(bev):\n    # Altenquotient = 65+/20-64*100, Jugendquotient = u20/20-64*100\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve({'u20': 3600, '20_64': 18000, '65plus': 4500})", "expected": "{'altenquotient': 25.0, 'jugendquotient': 20.0}" },
+          { "call": "solve({'u20': 5000, '20_64': 20000, '65plus': 8000})", "expected": "{'altenquotient': 40.0, 'jugendquotient': 25.0}" }
+        ]
+      },
+      "hints": ["부양비 = 비생산연령 / 생산연령(20-64) × 100", "round(..., 1)", "Altenquotient↑ = 고령화 부담↑"],
+      "explanation": "Alten-/Jugendquotient(노년·유년 부양비)는 인구구조와 부담을 한눈에 보여주는 핵심 지표다. Altenquotient 상승은 Babyboomer가 생산연령에서 빠져나가며 가속된다 — Wiesbaden 추계의 중심 메시지.",
+      "faq": [
+        { "q": "면접 멘트?", "a": "„Der Altenquotient setzt die Bevölkerung ab 65 ins Verhältnis zur erwerbsfähigen Bevölkerung (20–64).\" / 노년부양비는 65+를 생산연령(20-64)에 대비한 값." },
+        { "q": "왜 20-64인가?", "a": "기관마다 20-64 또는 20-66/67을 쓴다. 정의를 명시하는 게 중요. 여기선 20-64로 고정." }
+      ]
+    },
+    {
+      "id": "p2",
+      "level": "기초",
+      "prompt": "② 인구수지: 구역 리스트 bezirke(각 {'name','geburten','sterbefaelle','zuzuege','fortzuege'})에서 구역별 Gesamtsaldo = (Geburten−Sterbefälle) + (Zuzüge−Fortzüge)를 {name: saldo} dict로 반환하는 solve(bezirke)를 작성하라.",
+      "starter": "def solve(bezirke):\n    # natürlicher Saldo + Wanderungssaldo\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'name': 'Mitte', 'geburten': 300, 'sterbefaelle': 280, 'zuzuege': 1200, 'fortzuege': 1100}, {'name': 'Biebrich', 'geburten': 420, 'sterbefaelle': 400, 'zuzuege': 900, 'fortzuege': 950}])", "expected": "{'Mitte': 120, 'Biebrich': -30}" }
+        ]
+      },
+      "hints": ["natürlicher Saldo = Geburten − Sterbefälle", "Wanderungssaldo = Zuzüge − Fortzüge", "Gesamt = 둘의 합"],
+      "explanation": "인구 변화는 두 컴포넌트로 분해된다: 자연증감(출생−사망)과 이동수지(전입−전출). Wiesbaden의 성장은 주로 이동수지(Zuwanderung)가 견인한다. 음수 수지는 인구 감소 구역.",
+      "faq": [
+        { "q": "왜 분해하나?", "a": "정책 레버가 다르다. 자연증감은 장기·구조적, 이동수지는 주택·일자리에 민감해 단기 변동이 크다. 추계 가정도 따로 둔다." }
+      ]
+    },
+    {
+      "id": "p3",
+      "level": "심화",
+      "prompt": "③ 1년 전진(Fortschreibung): 현재 인구 bev, 한 해의 geburten, sterbefaelle, wanderungssaldo로 다음 해 인구 = bev − sterbefaelle + geburten + wanderungssaldo (정수)를 반환하는 solve(bev, geburten, sterbefaelle, wanderungssaldo)를 작성하라.",
+      "starter": "def solve(bev, geburten, sterbefaelle, wanderungssaldo):\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(290000, 2800, 2600, 1500)", "expected": "291700" },
+          { "call": "solve(50000, 500, 600, -200)", "expected": "49700" }
+        ]
+      },
+      "hints": ["다음해 = 현재 − 사망 + 출생 + 이동수지", "이동수지가 음수면 빼지는 효과", "이게 Fortschreibung의 1스텝"],
+      "explanation": "Bevölkerungsfortschreibung(인구 갱신)의 한 스텝: 사망을 빼고 출생·순이동을 더한다. 이걸 매년 반복하면 추계가 된다(다음 단계).",
+      "faq": [
+        { "q": "코호트별로 하면?", "a": "실제 추계는 연령·성별 코호트마다 이 식을 따로 적용하고, 연령을 한 칸씩 올린다(Alterung). 여기선 총량 버전." }
+      ]
+    },
+    {
+      "id": "p4",
+      "level": "심화",
+      "prompt": "④ 사망 컴포넌트(altersspezifische Sterbefälle): 연령군 인구 dict gruppen = {'u20','20_64','65plus'}와 연령별 사망률 dict raten(같은 키)로, 각 군의 예상 사망자수 = round(인구×사망률)를 {군: 사망자수} dict로 반환하는 solve(gruppen, raten)를 작성하라.",
+      "starter": "def solve(gruppen, raten):\n    # 각 연령군: round(인구 * 사망률)\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve({'u20': 4000, '20_64': 18000, '65plus': 4500}, {'u20': 0.0005, '20_64': 0.002, '65plus': 0.04})", "expected": "{'u20': 2, '20_64': 36, '65plus': 180}" }
+        ]
+      },
+      "hints": ["연령군마다 인구 × 사망률", "round로 정수화", "같은 키끼리 매칭(dict)"],
+      "explanation": "Sterblichkeit(사망률)은 연령에 강하게 의존한다 — 65+의 사망률이 압도적으로 높다. 코호트-컴포넌트는 이 altersspezifische Sterberaten를 군마다 적용해 사망자를 추정한다. 고령화 사회에서 총 사망자가 늘어나는 이유.",
+      "faq": [
+        { "q": "Lebenserwartung과 관계?", "a": "사망률 가정을 낮추면 기대수명이 길어지고 65+가 더 오래 누적된다. 추계의 핵심 Annahme 중 하나." }
+      ]
+    },
+    {
+      "id": "p5",
+      "level": "현업",
+      "prompt": "⑤ 다년 추계: 시작인구 start, 연 성장률 rate, 연수 jahre로, 매년 인구를 (1+rate)배 한 뒤 정수 반올림한 값을 1년차부터 jahre년차까지 list로 반환하는 solve(start, rate, jahre)를 작성하라.",
+      "starter": "def solve(start, rate, jahre):\n    # 매년 *(1+rate), 각 해 round, 길이 jahre 리스트\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(100000, 0.01, 3)", "expected": "[101000, 102010, 103030]" },
+          { "call": "solve(50000, 0.0, 2)", "expected": "[50000, 50000]" }
+        ]
+      },
+      "hints": ["누적 곱: 매 해 직전 값에 (1+rate)", "각 해 round해서 리스트에 append", "rate=0이면 그대로 유지"],
+      "explanation": "단순화된 다년 추계 — 매년 같은 성장률을 적용해 궤적을 만든다. 실제 추계는 컴포넌트별 가정으로 매년 ③④를 돌리지만, 시나리오·민감도 분석은 종종 이런 율 기반 궤적으로 시작한다.",
+      "faq": [
+        { "q": "왜 매년 반올림?", "a": "인구는 사람 수라 정수다. 다만 매 스텝 반올림하면 누적오차가 생길 수 있어, 실무는 실수로 계산하고 표시할 때만 반올림하기도 한다 — 둘의 차이를 아는 게 포인트." }
+      ]
+    },
+    {
+      "id": "p6",
+      "level": "현업",
+      "prompt": "⑥ 임계 분석: 구역별 Altenquotient 궤적 dict trajektorien = {bezirk: [aq1, aq2, ...]}와 임계 schwelle로, 마지막 해 값이 schwelle를 초과하는 구역명을 이름 오름차순 list로 반환하는 solve(trajektorien, schwelle)를 작성하라.",
+      "starter": "def solve(trajektorien, schwelle):\n    # 마지막 값 > schwelle 인 구역, 이름순\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve({'Mitte': [35, 38, 41], 'Biebrich': [30, 31, 33], 'Dotzheim': [39, 40, 42]}, 40)", "expected": "['Dotzheim', 'Mitte']" },
+          { "call": "solve({'A': [10, 20], 'B': [50, 60]}, 40)", "expected": "['B']" }
+        ]
+      },
+      "hints": ["각 구역 궤적의 마지막 값 traj[-1]", "schwelle 초과만 남긴다", "sorted로 이름순"],
+      "explanation": "추계 결과를 정책 신호로 바꾸는 단계 — '2040년에 노년부양비 40을 넘는 구역'은 노인 인프라(돌봄·의료·접근성) 수요가 급증한다. 추계의 실전 가치는 이런 임계 도달 구역을 미리 짚어내는 것.",
+      "faq": [
+        { "q": "'언제 넘는지'까지 보려면?", "a": "마지막 값 대신 enumerate로 처음 schwelle를 넘는 인덱스(=연차)를 찾으면 '도달 시점'이 된다. 계획엔 시점이 중요." }
+      ]
+    }
+  ]
+}

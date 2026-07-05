@@ -1,0 +1,48 @@
+{
+  "type": "pptx",
+  "title": "Hitzeinseln Wiesbaden",
+  "slides": [
+    {
+      "layout": "title",
+      "title": "Hitzeinseln in Wiesbaden",
+      "subtitle": "Datenlage & Maßnahmen · Amt 12 · Juli 2026"
+    },
+    {
+      "layout": "bullets",
+      "title": "Warum jetzt?",
+      "bullets": [
+        "Sommer 2025: 18 Hitzetage (+6 vs. langjähriges Mittel)",
+        "Innenstadt bis 4 °C wärmer als das Umland",
+        "Vulnerable Gruppen besonders betroffen",
+        "Open-Data-Sensornetz liefert erstmals Stadtteildaten"
+      ]
+    },
+    {
+      "layout": "two-col",
+      "title": "Maßnahmen",
+      "left": ["Kurzfristig", "Trinkbrunnen-Netz", "Verschattung Schulwege", "Hitze-Telefon"],
+      "right": ["Langfristig", "Entsiegelung Innenstadt", "Frischluftschneisen sichern", "Grünflächen-Offensive"]
+    },
+    {
+      "layout": "table",
+      "title": "Messwerte Juli 2026",
+      "table": {
+        "headers": ["Standort", "Δ Temperatur", "Trend"],
+        "rows": [
+          ["Luisenplatz", "+3,8 °C", "steigend"],
+          ["Kurpark", "+0,9 °C", "stabil"],
+          ["Biebrich Ufer", "+1,6 °C", "steigend"]
+        ]
+      }
+    },
+    {
+      "layout": "bullets",
+      "title": "Ehrlichkeit & Grenzen",
+      "bullets": [
+        "Sensordichte in Außenbezirken noch dünn",
+        "Ein Sommer = keine Kausalaussage",
+        "Nächster Schritt: 2 weitere Messjahre"
+      ]
+    }
+  ]
+}

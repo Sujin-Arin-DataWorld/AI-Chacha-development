@@ -1,0 +1,160 @@
+{
+  "id": "wiesbaden-r",
+  "lang": "r",
+  "title": "Wiesbaden 통계청 — R (base R)",
+  "source": "JD: 'Fundierte Programmierkenntnisse in Python oder R.' R로 면접 본다면 base R의 NA 처리·aggregate(GROUP BY)·merge(JOIN)·apply 계열·데이터 정제가 핵심. 실행은 WebR의 base R로 하며, dplyr/tidyverse 동등 표현은 각 문제 FAQ에 정리(면접에서 'dplyr로는?'을 자주 물음).",
+  "schema_note": "각 문제는 solve <- function(...) { ... } 형태로 정의한다. 실행 엔진은 WebR(base R). 반환은 숫자/벡터/data.frame 등. data.frame 비교는 행·열 순서와 rownames 에 둔감하게 채점된다.",
+  "problems": [
+    {
+      "id": "r1",
+      "level": "기초",
+      "prompt": "벡터 x 에 결측(NA)이 섞여 있다. NA 를 제외한 평균을 반환하는 solve <- function(x) 를 작성하라.",
+      "starter": "solve <- function(x) {\n  # NA 제외 평균\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(c(10, NA, 20, 30, NA))", "expected": "20" },
+          { "call": "solve(c(5, 15))", "expected": "10" }
+        ]
+      },
+      "hints": ["mean()에 na.rm=TRUE 옵션", "기본 mean(c(1,NA)) 은 NA 를 반환한다 — na.rm 으로 제거해야 한다"],
+      "explanation": "R의 집계 함수(mean, sum, sd 등)는 기본적으로 NA가 하나라도 있으면 NA를 낸다. na.rm=TRUE 는 R 데이터 처리에서 가장 자주 쓰는 옵션이자 면접 단골이다.",
+      "faq": [
+        { "q": "dplyr/tidyverse로는?", "a": "summarise(df, m = mean(x, na.rm = TRUE)). na.rm 개념은 base R과 동일하다." },
+        { "q": "왜 na.rm 없이는 NA가 나오나?", "a": "R은 '결측이 섞인 합/평균은 알 수 없다'를 명시적으로 NA로 표현한다. 무시하려면 개발자가 na.rm=TRUE로 의도를 밝혀야 한다." }
+      ]
+    },
+    {
+      "id": "r2",
+      "level": "기초",
+      "prompt": "숫자 벡터 werte 에서 0 보다 큰 값의 개수를 반환하는 solve <- function(werte) 를 작성하라.",
+      "starter": "solve <- function(werte) {\n  # 0 초과 값의 개수\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(c(-1, 3, 0, 8, -5, 2))", "expected": "3" },
+          { "call": "solve(c(-1, -2))", "expected": "0" }
+        ]
+      },
+      "hints": ["werte > 0 은 논리(TRUE/FALSE) 벡터", "논리 벡터의 sum() 은 TRUE 개수와 같다(TRUE=1)"],
+      "explanation": "R의 벡터화(vectorization) 핵심: 비교 연산이 벡터 전체에 적용돼 논리 벡터가 되고, sum()으로 조건 만족 개수를 센다. 루프 없이 sum(werte > 0) 한 줄이 R다운 방식이다.",
+      "faq": [
+        { "q": "length(which(werte > 0)) 과 차이는?", "a": "결과는 같다. which()는 인덱스를 반환하고 그 길이를 세는 방식. sum(werte > 0)이 더 간결하고 빠르다." }
+      ]
+    },
+    {
+      "id": "r3",
+      "level": "기초",
+      "prompt": "독일식 소수 표기 문자형 벡터 preise(예: '12,5')를 숫자(numeric) 벡터로 변환해 반환하는 solve <- function(preise) 를 작성하라. 독일은 소수점에 콤마(,)를 쓴다.",
+      "starter": "solve <- function(preise) {\n  # '12,5' -> 12.5\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(c('12,5', '0,0', '100,25'))", "expected": "c(12.5, 0.0, 100.25)" },
+          { "call": "solve(c('3,5'))", "expected": "3.5" }
+        ]
+      },
+      "hints": ["콤마를 점으로: gsub(',', '.', preise)", "그 뒤 as.numeric(...) 으로 변환", "gsub 은 벡터 전체에 적용된다"],
+      "explanation": "독일 공공데이터는 소수점이 콤마라 as.numeric을 바로 쓰면 NA가 된다. gsub로 콤마→점 치환 후 변환하는 게 로캘 정규화의 기본. gsub는 벡터화되어 한 번에 처리된다.",
+      "faq": [
+        { "q": "천단위 점까지 섞이면?", "a": "독일식 '1.234,5'는 먼저 점(천단위) 제거 후 콤마→점: as.numeric(gsub(',', '.', gsub('.', '', x, fixed=TRUE))). readr::parse_number(locale=...) 로도 가능." }
+      ]
+    },
+    {
+      "id": "r4",
+      "level": "심화",
+      "prompt": "data.frame df(컬럼 bezirk, jahr, anzahl)에서 jahr 가 2024인 행만 골라 bezirk별 anzahl 합계를 data.frame(컬럼 bezirk, anzahl)으로 반환하는 solve <- function(df) 를 작성하라.",
+      "starter": "solve <- function(df) {\n  # jahr==2024 필터 -> bezirk 별 anzahl 합\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(data.frame(bezirk = c('Mitte','Mitte','Biebrich'), jahr = c(2023,2024,2024), anzahl = c(100,120,80), stringsAsFactors = FALSE))", "expected": "data.frame(bezirk = c('Biebrich','Mitte'), anzahl = c(80,120), stringsAsFactors = FALSE)" }
+        ]
+      },
+      "hints": ["행 조건 필터 후 그룹별 합계를 구하는 문제 — R의 GROUP BY인 aggregate() 를 쓰기 전에 먼저 원하는 행만 골라내는 순서가 중요하다.", "예: 과일 판매 data.frame df(obst, jahreszeit, menge)에서 jahreszeit=='sommer' 인 행만 골라 obst별 menge 합계를 구하려면: df[df$jahreszeit == 'sommer', ] 로 먼저 필터한 뒤 aggregate(menge ~ obst, data = <필터결과>, FUN = sum). 결과는 obst 기준 정렬된 data.frame.", "aggregate 는 그룹 컬럼 기준으로 자동 정렬된 data.frame 을 반환한다 — 반환 컬럼명은 formula 좌변(합계 대상)과 우변(그룹)을 그대로 따른다."],
+      "explanation": "aggregate(value ~ group, data, FUN) 은 R의 GROUP BY다. 공식(formula) 표기로 '무엇을 무엇별로'를 선언한다. 먼저 행을 필터한 뒤 집계하는 순서가 SQL의 WHERE→GROUP BY와 같다.",
+      "faq": [
+        { "q": "dplyr로는?", "a": "df %>% filter(jahr == 2024) %>% group_by(bezirk) %>% summarise(anzahl = sum(anzahl)). aggregate의 formula보다 가독성이 좋아 실무에선 dplyr를 많이 쓴다." },
+        { "q": "tapply 와 차이는?", "a": "tapply(df$anzahl, df$bezirk, sum)은 named 벡터를 주고, aggregate은 data.frame을 준다. 표 형태가 필요하면 aggregate." }
+      ]
+    },
+    {
+      "id": "r5",
+      "level": "심화",
+      "prompt": "인구 bev(컬럼 bezirk_id, anzahl)와 지구 bezirke(컬럼 bezirk_id, name)를 bezirk_id 로 병합해, 각 행에 name 을 붙인 data.frame(컬럼 name, anzahl)을 반환하는 solve <- function(bev, bezirke) 를 작성하라.",
+      "starter": "solve <- function(bev, bezirke) {\n  # bezirk_id 로 merge 후 name, anzahl 컬럼만\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(data.frame(bezirk_id = c(1,1,2), anzahl = c(100,50,200)), data.frame(bezirk_id = c(1,2,3), name = c('Mitte','Biebrich','Dotzheim'), stringsAsFactors = FALSE))", "expected": "data.frame(name = c('Mitte','Mitte','Biebrich'), anzahl = c(100,50,200), stringsAsFactors = FALSE)" }
+        ]
+      },
+      "hints": ["merge(bev, bezirke, by = 'bezirk_id') 가 R의 JOIN", "필요 컬럼만: result[, c('name','anzahl')]", "매칭 안 되는 bezirk_id(3)는 기본 inner join 으로 빠진다"],
+      "explanation": "merge(x, y, by=) 는 R의 JOIN이다. 기본은 inner join(양쪽에 다 있는 키만). all.x=TRUE/all.y=TRUE/all=TRUE 로 left/right/full outer 가 된다. fact(bev)에 dimension(bezirke)의 이름을 붙이는 전형적 작업.",
+      "faq": [
+        { "q": "left join 은?", "a": "merge(bev, bezirke, by='bezirk_id', all.x = TRUE) — 왼쪽(bev) 행을 모두 유지하고 매칭 없으면 NA. dplyr는 left_join(bev, bezirke, by='bezirk_id')." }
+      ]
+    },
+    {
+      "id": "r6",
+      "level": "심화",
+      "prompt": "데이터 품질 점검: data.frame df(컬럼 anzahl)에서 anzahl 이 결측(NA)이거나 음수인 행의 개수를 반환하는 solve <- function(df) 를 작성하라.",
+      "starter": "solve <- function(df) {\n  # NA 또는 음수인 행 수\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(data.frame(anzahl = c(10, NA, -3, 5, NA)))", "expected": "3" },
+          { "call": "solve(data.frame(anzahl = c(1, 2, 3)))", "expected": "0" }
+        ]
+      },
+      "hints": ["결측: is.na(df$anzahl) 의 합", "음수: sum(df$anzahl < 0, na.rm = TRUE) — na.rm 없으면 NA 비교가 NA를 낳는다", "두 개수를 더한다"],
+      "explanation": "JD의 'Datenqualitätssicherung'을 R로. is.na()로 결측을, 비교 마스크로 음수를 센다. 핵심 함정: df$anzahl < 0 은 NA에서 NA를 내므로 sum에 na.rm=TRUE를 줘야 한다(안 그러면 결과가 NA).",
+      "faq": [
+        { "q": "complete.cases 와 관계는?", "a": "complete.cases(df)는 'NA가 하나도 없는 행'을 TRUE로 준다. 결측 행만 셀 땐 sum(!complete.cases(df))도 가능하지만, 여기선 음수 조건이 별도라 따로 센다." }
+      ]
+    },
+    {
+      "id": "r7",
+      "level": "현업",
+      "prompt": "시계열 증감: data.frame df(컬럼 bezirk, jahr, anzahl)에서 bezirk별 2023→2024 증감(differenz = 2024합 - 2023합)을 data.frame(컬럼 bezirk, differenz)으로 반환하는 solve <- function(df) 를 작성하라.",
+      "starter": "solve <- function(df) {\n  # 두 연도의 bezirk별 합계를 각각 구해 나란히 놓고 차이를 계산한다\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(data.frame(bezirk = c('Mitte','Mitte','Mitte','Biebrich','Biebrich'), jahr = c(2023,2023,2024,2023,2024), anzahl = c(60,40,120,80,80), stringsAsFactors = FALSE))", "expected": "data.frame(bezirk = c('Biebrich','Mitte'), differenz = c(0,20), stringsAsFactors = FALSE)" }
+        ]
+      },
+      "hints": ["기간별 증감을 구하는 문제 — 그룹별 두 시점의 집계를 각각 만든 뒤 같은 키로 옆으로 붙여(JOIN) 빼는 패턴이다. R의 self-join 유사 워크플로.", "예: 도시별 기온 data.frame df(stadt, monat, temp)에서 1월 대비 7월 기온차를 구하고 싶다고 하자. 한 시점의 집계만으로는 비교가 안 되니, 조건이 다른 두 부분집합 각각에 대해 같은 집계를 반복해서 만든 뒤, 도시라는 공통 키로 그 둘을 옆으로 붙여야 값을 나란히 놓고 뺄 수 있다. 이렇게 붙이면 이름이 같은 값 컬럼끼리는 구분을 위한 접미사가 자동으로 붙는다.", "함정: 접미사가 어느 시점을 가리키는지는 두 부분집합을 만든 순서에 의존한다 — 무작정 접미사만 보고 어느 게 어느 연도인지 가정하지 말고, 직접 만든 중간 결과를 찍어서 확인하라."],
+      "explanation": "연도별 집계를 따로 만들어 merge로 나란히 놓고 차이를 내는 base R 시계열 패턴. SQL의 조건부 집계(피벗)나 self-join과 같은 목표를 R 식으로 푼 것. 실무 인구 증감·전년대비 분석의 골격이다.",
+      "faq": [
+        { "q": "dplyr로는 더 짧나?", "a": "df %>% group_by(bezirk, jahr) %>% summarise(s = sum(anzahl)) %>% tidyr::pivot_wider(names_from = jahr, values_from = s) %>% mutate(differenz = `2024` - `2023`). reshape가 한 줄로 깔끔해진다." }
+      ]
+    },
+    {
+      "id": "r8",
+      "level": "현업",
+      "prompt": "현업 데이터 정제+집계: data.frame df(컬럼 bezirk, anzahl_str)에서 anzahl_str 은 독일식 천단위 점 표기 문자열(예 '1.234' = 1234)이거나 빈 문자열/NA 다. 정수로 변환(점 제거)하되 변환 불가는 0 으로 처리해, bezirk별 합계를 data.frame(컬럼 bezirk, summe)으로 반환하는 solve <- function(df) 를 작성하라.",
+      "starter": "solve <- function(df) {\n  # anzahl_str 을 정수로 정제(변환 불가는 0)한 뒤 bezirk 별 합계\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(data.frame(bezirk = c('Mitte','Mitte','Biebrich','Biebrich'), anzahl_str = c('1.234','','900', NA), stringsAsFactors = FALSE))", "expected": "data.frame(bezirk = c('Biebrich','Mitte'), summe = c(900,1234), stringsAsFactors = FALSE)" }
+        ]
+      },
+      "hints": ["문자열 정제 후 집계 패턴 — 로캘 표기(천단위 구분 기호 등)가 섞인 문자열을 숫자로 바꾸고, 변환 실패/결측은 안전한 기본값으로 채운 뒤에야 aggregate 로 그룹 집계한다.", "예: 가격 문자열 벡터 preise <- c('1.500', '', '2.000')(점이 천단위 구분)를 숫자로 바꾸려면 gsub 로 구분 기호를 제거한 뒤 as.integer 로 변환한다. 이때 gsub의 패턴 인자가 정규식으로 해석될지 리터럴 문자로 해석될지를 결정하는 옵션이 있다는 걸 기억할 것.", "변환 결과 벡터에 결측이 남아 있으면, R에서는 '조건을 만족하는 원소만 골라 새 값을 대입'하는 논리 인덱싱 대입 구문으로 일괄 치환할 수 있다(예: x[조건] <- 대체값). 이후 aggregate(값 ~ 그룹, data, FUN=sum) 결과의 컬럼명은 names(result) <- c(...) 로 원하는 이름으로 바꿀 수 있다."],
+      "explanation": "독일식 천단위 구분(점)과 결측이 섞인 문자열을 안전하게 정수화한 뒤 집계하는 현업형 ETL. 함정은 gsub의 fixed=TRUE — 빼먹으면 '.'이 정규식 메타문자(임의 1문자)로 해석돼 모든 글자가 지워진다. 자동화 파이프라인의 단골 버그.",
+      "faq": [
+        { "q": "왜 fixed=TRUE 가 중요한가?", "a": "gsub의 패턴은 기본이 정규식이다. '.'은 정규식에서 '아무 문자 1개'라 fixed=TRUE 없이는 문자열이 통째로 지워진다. 리터럴로 다루려면 fixed=TRUE(또는 '\\\\.')." },
+        { "q": "suppressWarnings 는 왜?", "a": "as.integer('')처럼 변환 실패 시 R이 경고를 낸다. 의도된 처리라면 suppressWarnings(...)로 감싸 로그를 깨끗이 유지한다." }
+      ]
+    }
+  ]
+}
