@@ -51,8 +51,24 @@ async function generateSql(question) {
 async function main() {
   const args = process.argv.slice(2);
   const config = dataConfig();
+
+  // dbs: 로컬 Postgres의 DB 목록 — AI_DATA_DB 설정 "전"에 이름을 찾는 용도라
+  // 유일하게 미설정 상태에서도 동작한다 (유지보수 DB 'postgres' 대상, 역시 읽기 전용).
+  if (args[0] === 'dbs') {
+    const result = runReadOnlyQuery({
+      db: 'postgres',
+      sql: 'SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY 1',
+      rowLimit: 100,
+    });
+    if (!result.ok) { console.error(result.error); process.exit(1); }
+    printRows(result);
+    console.log('\n→ 이 중 하나를 .env의 AI_DATA_DB에 넣는다 (이 저장소 프로젝트 기준: postgis_demo=지리데이터, dbadv=postgres-advanced).');
+    return;
+  }
+
   if (!config.db) {
     console.error('AI_DATA_DB가 설정되지 않았다 — .env에 조회할 로컬 DB 이름을 넣으면 켜진다 (조회 전용, 데이터 변경 불가).');
+    console.error('이름을 모르면: npm run chacha:data -- dbs');
     process.exit(1);
   }
 
@@ -78,7 +94,7 @@ async function main() {
 
   const question = args.join(' ').trim();
   if (!question) {
-    console.error('사용법: tables | describe <테이블> | --sql "SELECT ..." | "자연어 질문"');
+    console.error('사용법: dbs | tables | describe <테이블> | --sql "SELECT ..." | "자연어 질문"');
     process.exit(1);
   }
   const generated = await generateSql(question);
