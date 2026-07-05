@@ -21,6 +21,12 @@
    (왜 reportlab인지 — "docx2pdf는 Word 필수라 제외")만 남긴다.
 6. **크로스플랫폼을 처음부터.** 경로는 path.join, 파이썬은 venvPython(root) 헬퍼,
    /bin/sh 가정 금지 — 이 저장소는 맥에서 만들어 윈도우에서 돌린다.
+7. **성공은 즉시 저장한다.** 항목당 비용이 큰 루프(원격콜·로컬 모델콜)는 항목 성공 직후
+   디스크에 기록하고, 재실행 시 성공분을 건너뛰게 만든다 — 루프 끝의 일괄 저장은 "마지막
+   직전에 죽으면 전부 유실"이라는 뜻이다. 참조 구현: `session/fable-learning/`의
+   distill-sections.json(증류 캐시)·eval-partial.jsonl(채점 캐시), `session/finetune/`의
+   synthesis-cache.json(합성 캐시). 예외: 재실행이 사실상 공짜인 순수 계산 루프
+   (시드 고정 생성기)는 캐시가 오히려 복잡도다.
 
 ## 판단 기준
 

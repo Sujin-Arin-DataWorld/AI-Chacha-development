@@ -6,6 +6,7 @@
 //   node scripts/problemset/eval_model.js [--models qwen2.5-coder:3b,chacha-problemset] [--limit N]
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -137,7 +138,12 @@ async function main() {
         reply = '';
       }
       const result = checkReply(reply, c.level);
-      rows.push({ ...result, secs: (Date.now() - started) / 1000, req: c.req.split('\n')[0] });
+      const row = { ...result, secs: (Date.now() - started) / 1000, req: c.req.split('\n')[0] };
+      rows.push(row);
+      // 성공 즉시 저장: 판정 결과를 케이스마다 디스크에 남긴다 (콘솔 소실 방지).
+      const evalDir = path.join(ROOT, 'out', 'problemset', 'eval');
+      fs.mkdirSync(evalDir, { recursive: true });
+      fs.appendFileSync(path.join(evalDir, 'rows.jsonl'), `${JSON.stringify({ model, ...row })}\n`, 'utf-8');
       process.stdout.write(result.passed ? '✓' : '✗');
     }
     process.stdout.write('\n');

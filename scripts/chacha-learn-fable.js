@@ -44,6 +44,22 @@ const CHECKPOINT_FILE = path.join(ROOT, 'session', 'fable-learning', 'checkpoint
 // 섹션별 증류 성공분 캐시 — 실행이 중간에 죽어도(레이트리밋·파싱 실패) 성공한 섹션(각 ~90초)을
 // 다시 사지 않는다. 같은 명령을 재실행하면 캐시 히트분은 원격 호출 없이 재사용된다.
 const DISTILL_STORE = path.join(ROOT, 'session', 'fable-learning', 'distill-sections.json');
+// 평가 채점 완료분 캐시(JSONL append) — fixture 1건 = 로컬 생성 수십초 + judge 원격콜 1회.
+// 키 = 페르소나 해시 + 모델 + fixture: 페르소나가 바뀌면 캐시가 자동 무효화된다.
+const EVAL_PARTIAL = path.join(ROOT, 'session', 'fable-learning', 'eval-partial.jsonl');
+
+function loadEvalPartial(personaSha) {
+  const rows = new Map();
+  if (!fs.existsSync(EVAL_PARTIAL)) return rows;
+  for (const line of fs.readFileSync(EVAL_PARTIAL, 'utf-8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const row = JSON.parse(line);
+      if (row.personaSha === personaSha && row.ok && row.judge) rows.set(`${row.model}::${row.fixtureId}`, row);
+    } catch (e) { /* 손상 라인은 무시 — 다음 append가 정상 라인을 잇는다 */ }
+  }
+  return rows;
+}
 const FIXTURES_FILE = path.join(ROOT, 'eval', 'fable_behavior_fixtures.json');
 const OUT_BASE = path.join(ROOT, 'out', 'chacha', 'fable-learning');
 
@@ -450,6 +466,12 @@ const HEADING_SOURCES = [
     key: 'process-traces',
     label: '프로세스: 세션 실전 사고 트레이스 (상황→사고→행동→결과)',
     file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'traces.md'),
+    target: 'coding',
+  },
+  {
+    key: 'process-orchestrate',
+    label: '프로세스: 오케스트레이션 (분해→병렬 조사→적대적 검증→합성)',
+    file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'orchestrate.md'),
     target: 'coding',
   },
 ];
@@ -869,7 +891,25 @@ async function judgeAnswer(config, criteriaDefs, fixture, answer) {
 async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures, criteriaDefs, log) {
   const rows = [];
   const baseUrl = ollamaBaseUrl();
+  // 성공 즉시 저장: 채점 완료 fixture는 EVAL_PARTIAL에 append — 재실행 시 같은 페르소나면 건너뛴다.
+  const personaSha = sha256(String(persona.personaKo || '')).slice(0, 12);
+  const cachedRows = loadEvalPartial(personaSha);
+  const modelName = model.customName || config.model;
   log('evaluate', model.kind, 'start', `행동 fixture ${fixtures.length}개 평가 시작 (${model.label})`);
+  const pendingFixtures = fixtures.filter((fixture) => !cachedRows.has(`${modelName}::${fixture.id}`));
+  if (pendingFixtures.length < fixtures.length) {
+    log('evaluate', model.kind, 'ok', `채점 완료분 ${fixtures.length - pendingFixtures.length}건 캐시 재사용 (호출 생략) — 남은 ${pendingFixtures.length}건만 평가`);
+    for (const fixture of fixtures) {
+      const cached = cachedRows.get(`${modelName}::${fixture.id}`);
+      if (cached) rows.push(cached);
+    }
+  }
+  if (!pendingFixtures.length) {
+    const judgedCached = rows.filter((row) => row.judge && row.judge.avg != null);
+    const avgCached = judgedCached.length ? judgedCached.reduce((sum, row) => sum + row.judge.avg, 0) / judgedCached.length : null;
+    log('evaluate', model.kind, 'ok', `평가 완료(전량 캐시): ${judgedCached.length}/${fixtures.length}건 채점, 평균 ${avgCached == null ? '-' : avgCached.toFixed(2)}점`);
+    return rows;
+  }
   if (model.provider === 'ollama') {
     // 워밍업: 8GB Mac에서 콜드 로드(스왑 압박 시 수 분)를 여기서 흡수한다.
     // Node fetch(undici)는 헤더 타임아웃 ~300초라 로드가 그보다 길면 fetch failed로 끊기지만,
@@ -898,7 +938,7 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
     if (!warmed) throw new Error(`워밍업 3회 실패: ${warmError}`);
     log('evaluate', model.kind, 'ok', `${model.customName} 워밍업 완료`, { durationMs: Date.now() - warmStarted });
   }
-  for (const fixture of fixtures) {
+  for (const fixture of pendingFixtures) {
     const started = Date.now();
     let answer = '';
     let error = '';
@@ -942,6 +982,9 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
       try {
         row.judge = await judgeAnswer(judgeConfig, criteriaDefs, fixture, answer);
         log('evaluate', model.kind, 'ok', `${fixture.id}: 판정 ${row.judge.verdict} (평균 ${row.judge.avg ?? '-'}점)`, { durationMs: latencyMs });
+        // 성공 즉시 저장 — 채점까지 끝난 건만 캐시 (실패 건은 재실행 시 재시도).
+        ensureDir(path.dirname(EVAL_PARTIAL));
+        fs.appendFileSync(EVAL_PARTIAL, `${JSON.stringify({ ...row, personaSha })}\n`, 'utf-8');
       } catch (e) {
         row.judgeError = String((e && e.message) || e);
         log('evaluate', model.kind, 'fail', `${fixture.id}: 채점 실패 — ${row.judgeError}`, { durationMs: latencyMs, error: row.judgeError });
@@ -1199,6 +1242,10 @@ async function main() {
     }
   }
 
+  // 증류까지의 진행 상황을 즉시 체크포인트에 기록 (임베드/평가 도중 사망 대비).
+  checkpoint.stages = run.stages;
+  writeCheckpoint(checkpoint);
+
   // Stage 4+5: embed/evaluate per model
   for (const model of activeModels) {
     const perModel = run.perModel[model.kind];
@@ -1243,6 +1290,16 @@ async function main() {
     } catch (e) {
       perModel.evaluate = { status: 'failed', errorKo: String(e.message || e) };
       log('evaluate', model.kind, 'fail', String(e.message || e), { error: e.message });
+    }
+    // 성공 즉시 저장: 모델 하나가 끝날 때마다 체크포인트와 중간 평가 결과를 디스크에 반영.
+    checkpoint.stages = run.stages;
+    checkpoint.perModel = Object.fromEntries(
+      Object.entries(run.perModel).map(([kind, value]) => [kind, { embed: value.embed && value.embed.status, evaluate: value.evaluate && value.evaluate.status }])
+    );
+    writeCheckpoint(checkpoint);
+    if (run.evalRows.length) {
+      ensureDir(runDir);
+      fs.writeFileSync(path.join(runDir, 'eval-results.json'), `${JSON.stringify(run.evalRows, null, 2)}\n`, 'utf-8');
     }
   }
   if (run.evalRows.length) {

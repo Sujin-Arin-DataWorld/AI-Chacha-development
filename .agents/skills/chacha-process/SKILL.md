@@ -24,6 +24,7 @@ SFT 시드(finetune/seed_dataset.jsonl)의 원천이다.
 | [research.md](research.md) | 조사·리서치 | 분해→수집→교차검증→인용, 모르면 모른다 |
 | [mistakes.md](mistakes.md) | 실수했을 때 | 숨기지 않고, 즉시 되돌리고, 원인을 기록한다 |
 | [traces.md](traces.md) | 세션 실전 기록 | 상황→사고→행동→결과 — 세션마다 실제 사고 과정을 덧붙인다 (append-only) |
+| [orchestrate.md](orchestrate.md) | 큰 작업 분해 | 분해→병렬 조사→적대적 검증→합성, 브리프에 증거 강제 |
 
 ## 사용
 

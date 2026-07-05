@@ -22,6 +22,9 @@ const { pacedCallWithRetry } = require('./lib/remote-pace');
 const ROOT = path.resolve(__dirname, '..');
 const SEED_FILE = path.join(ROOT, 'finetune', 'seed_dataset.jsonl');
 const OUT_DIR = path.join(ROOT, 'out', 'finetune');
+// 합성 성공분 캐시 — 규칙/질문 1건 = 원격콜 1회. 도중 사망 시에도 완료분을 다시 사지 않고,
+// 재실행 시 캐시 히트는 원격콜을 생략한다 (증류의 distill-sections.json과 같은 패턴).
+const SYNTH_CACHE = path.join(ROOT, 'session', 'finetune', 'synthesis-cache.json');
 const FEEDBACK_FILE = path.join(ROOT, 'logs', 'router_feedback.jsonl');
 const PERSONA_FILES = [
   'coach_persona_fable.json',
@@ -216,41 +219,71 @@ async function main() {
       process.exit(1);
     }
     console.log(`합성 시작: Nemotron(${config.model}) · 규칙 ${rules.length}개 × ${args.perRule} + 질문 ${questions.length}개`);
+    // 성공 즉시 저장: 규칙/질문 단위로 캐시에 기록 — 중간 사망 시 완료분 보존, 재실행 시 원격콜 생략.
+    const cache = readJsonIfExists(SYNTH_CACHE, null) || { rules: {}, questions: {} };
+    if (!cache.rules) cache.rules = {};
+    if (!cache.questions) cache.questions = {};
+    const saveCache = () => {
+      ensureDir(path.dirname(SYNTH_CACHE));
+      fs.writeFileSync(SYNTH_CACHE, `${JSON.stringify(cache, null, 2)}\n`, 'utf-8');
+    };
     let done = 0;
+    let cacheHits = 0;
     for (const rule of rules) {
       if (records.length >= args.max) break;
-      try {
-        const examples = await synthesizeForRule(config, rule, args.perRule);
-        for (const ex of examples) {
-          if (ex.score < args.minScore) continue;
-          const key = sha1(ex.user);
-          if (seen.has(key)) continue;
-          const record = toRecord(ex.user, ex.assistant, { origin: 'nemotron-rule', ruleId: rule.id, target: rule.target, score: ex.score });
-          if (!validRecord(record)) continue;
-          seen.add(key);
-          records.push(record);
+      const ruleKey = `${rule.id}:${sha1(String(rule.ko || '')).slice(0, 10)}:${args.perRule}`;
+      let examples = null;
+      if (cache.rules[ruleKey] && Array.isArray(cache.rules[ruleKey].examples)) {
+        examples = cache.rules[ruleKey].examples;
+        cacheHits += 1;
+      } else {
+        try {
+          examples = await synthesizeForRule(config, rule, args.perRule);
+          cache.rules[ruleKey] = { at: new Date().toISOString(), model: config.model, examples };
+          saveCache();
+        } catch (e) {
+          console.warn(`  규칙 ${rule.id} 합성 실패 (건너뜀 — 재실행 시 이 규칙만 재시도): ${e.message}`);
+          continue;
         }
-        done += 1;
-        if (done % 10 === 0) console.log(`  규칙 ${done}/${rules.length} · 누적 ${records.length}건`);
-      } catch (e) {
-        console.warn(`  규칙 ${rule.id} 합성 실패 (건너뜀): ${e.message}`);
       }
-    }
-    for (const question of questions) {
-      if (records.length >= args.max) break;
-      try {
-        const ex = await synthesizeForQuestion(config, question);
-        if (!ex || ex.score < args.minScore) continue;
-        const key = sha1(`fb:${ex.user}`);
+      for (const ex of examples) {
+        if (ex.score < args.minScore) continue;
+        const key = sha1(ex.user);
         if (seen.has(key)) continue;
-        const record = toRecord(ex.user, ex.assistant, { origin: 'nemotron-feedback', score: ex.score });
+        const record = toRecord(ex.user, ex.assistant, { origin: 'nemotron-rule', ruleId: rule.id, target: rule.target, score: ex.score });
         if (!validRecord(record)) continue;
         seen.add(key);
         records.push(record);
-      } catch (e) {
-        console.warn(`  피드백 질문 합성 실패 (건너뜀): ${e.message}`);
       }
+      done += 1;
+      if (done % 10 === 0) console.log(`  규칙 ${done}/${rules.length} · 누적 ${records.length}건 (캐시 재사용 ${cacheHits})`);
     }
+    for (const question of questions) {
+      if (records.length >= args.max) break;
+      const qKey = sha1(`fb:${question}`);
+      let ex = null;
+      if (cache.questions[qKey] && cache.questions[qKey].ex) {
+        ex = cache.questions[qKey].ex;
+        cacheHits += 1;
+      } else {
+        try {
+          ex = await synthesizeForQuestion(config, question);
+          cache.questions[qKey] = { at: new Date().toISOString(), model: config.model, ex: ex || null };
+          saveCache();
+        } catch (e) {
+          console.warn(`  피드백 질문 합성 실패 (건너뜀 — 재실행 시 재시도): ${e.message}`);
+          continue;
+        }
+      }
+      if (!ex || ex.score < args.minScore) continue;
+      const key = sha1(`fb:${ex.user}`);
+      if (seen.has(key)) continue;
+      const record = toRecord(ex.user, ex.assistant, { origin: 'nemotron-feedback', score: ex.score });
+      if (!validRecord(record)) continue;
+      seen.add(key);
+      records.push(record);
+    }
+    if (cacheHits) console.log(`  캐시 재사용 총 ${cacheHits}건 (원격콜 그만큼 절약) — 캐시: ${path.relative(ROOT, SYNTH_CACHE)}`);
   }
 
   if (!records.length) {

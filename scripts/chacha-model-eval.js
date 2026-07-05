@@ -9,6 +9,7 @@ const {
   getAiConfig,
   timestampForFile,
 } = require('./lib/chacha-common');
+const { pacedCallWithRetry } = require('./lib/remote-pace');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'out/chacha/model-evals');
@@ -91,6 +92,8 @@ async function main() {
     return;
   }
 
+  // 성공 즉시 저장: 원격콜 1건이 끝날 때마다 JSONL로 append — 도중 사망 시에도 완료분 보존.
+  const partialFile = path.join(OUT, `eval-${stamp}.partial.jsonl`);
   for (const model of models) {
     for (const fixture of selected) {
       console.log(`${model} :: ${fixture.id}`);
@@ -98,15 +101,15 @@ async function main() {
       let answer = '';
       let error = '';
       try {
-        answer = await callChat(config, buildMessages(fixture), {
+        answer = await pacedCallWithRetry(() => callChat(config, buildMessages(fixture), {
           model,
           maxTokens: process.env.AI_EVAL_MAX_TOKENS || 900,
           temperature: 0.2,
-        });
+        }));
       } catch (e) {
         error = e.message || String(e);
       }
-      records.push({
+      const record = {
         model,
         fixture: fixture.id,
         prompt: fixture.prompt,
@@ -114,7 +117,9 @@ async function main() {
         ok: !error,
         answer,
         error,
-      });
+      };
+      records.push(record);
+      fs.appendFileSync(partialFile, `${JSON.stringify(record)}\n`, 'utf-8');
     }
   }
 

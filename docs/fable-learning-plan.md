@@ -94,7 +94,7 @@ AI_PERSONA_FILE=knowledge/coach_persona_fable.json
 - **소스 확장 (복합 학습)**: fable-5 추가 9섹션(파일생성·인용/검색·자기점검 등) +
   Claude Code 1~77행 + claude-design/word/excel/ppt + Perplexity 2종 + **GPT-5.5/Codex 4종**
   (`reference/openai-prompts/`) + **Claude 작업 프로세스 플레이북 7종**(`.agents/skills/chacha-process/`, traces 포함)
-  + **Google 캡처 3종**(ai-studio-build·antigravity·notebooklm) = 헤딩 소스 **22개** (코드 `HEADING_SOURCES` 실측; 초판 "18개"는 Google 3종·traces 추가 전 수치).
+  + **Google 캡처 3종**(ai-studio-build·antigravity·notebooklm) = 헤딩 소스 **23개** (코드 `HEADING_SOURCES` 실측; 초판 "18개"는 Google 3종·traces·orchestrate 추가 전 수치).
 - **페르소나 5종**: coach(보강)·coding(Continue systemMessage용)·office·design·research —
   `SECTION_TARGET`/`HEADING_SOURCES`가 타깃별로 합성. 로컬 SYSTEM 예산(≤2.4k자)은 coach 중심 유지.
 - **신세대 모델**: `--models=nvidia,qwen35,llama8` → `chacha-qwen35-fable`(qwen3.5:9b)·

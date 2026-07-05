@@ -59,7 +59,10 @@ async function evalModel(model, cases) {
       result = { ok: false, errors: [String(e.message || e)], attempts: 0 };
     }
     const secs = (Date.now() - started) / 1000;
-    rows.push({ case: i, type: c.type, ok: result.ok, attempts: result.attempts || 0, secs });
+    const row = { case: i, type: c.type, ok: result.ok, attempts: result.attempts || 0, secs };
+    rows.push(row);
+    // 성공 즉시 저장: 케이스별 지표를 바로 append — 39번째에서 죽어도 측정치가 남는다.
+    fs.appendFileSync(path.join(outDir, 'rows.jsonl'), `${JSON.stringify({ model, ...row })}\n`, 'utf-8');
     process.stdout.write(result.ok ? (result.attempts === 1 ? '✓' : 'r') : '✗');
   }
   process.stdout.write('\n');
