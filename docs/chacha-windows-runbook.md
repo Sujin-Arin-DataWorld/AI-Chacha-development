@@ -208,18 +208,31 @@ node scripts/chacha-learn-fable.js --models=qwen35 --skip-stage=prepare,skills,d
 | `knowledge/router_learning.json` | 갱신됨 (⑦) |
 | `out/chacha/learning-dashboard.html` | 모델×단계 타임라인·judge 점수표 (⑧) |
 
-## 6. .env 전환 — 학습된 모델을 실사용에 투입
+## 6. .env 전환 — 학습된 모델을 실사용에 투입 (단계식, 실측 게이트 통과분만)
 
-`.env`에서 (주석 예시가 이미 준비되어 있음):
+**1단계 — 지금 (라운드2 실측 근거 있음):**
+
+```ini
+AI_LLAMA_MODEL=chacha-llama8-fable            # 판정 3.75 (라운드1 3.08 대비 개선)
+AI_PERSONA_FILE=knowledge/coach_persona_fable.json
+AI_ROUTER_LEARNING=1                          # 라운드2 가중치 {nvidia:+2.53, qwen:-1.29, llama:+0.99}
+```
+
+**2단계 — qwen35 재평가(5절 `--fresh-eval`) 통과 후에만:**
 
 ```ini
 AI_OLLAMA_MODEL=chacha-qwen35-fable
-AI_LLAMA_MODEL=chacha-llama8-fable
-AI_PERSONA_FILE=knowledge/coach_persona_fable.json
-AI_ROUTER_LEARNING=1
+AI_OLLAMA_STRONG_MODEL=chacha-qwen35-fable
 ```
 
-> 파인튜닝(아래 8.5절)까지 마치면 `chacha-qwen35-fable-ft`/`chacha-llama8-fable-ft`로 다시 교체.
+> 1차 평가 1.57은 thinking 출력 결함의 오판정으로 진단·수정됨 — 그래도 숫자 확인 전 전환 금지.
+> 재평가 전까지 AI_OLLAMA_MODEL은 현재 값 유지 (베이스 `qwen3.5:9b`도 서버가 페르소나를
+> 요청 시 주입하므로 동작한다).
+
+**3단계 — Colab 파인튜닝 게이트 통과 후:** `chacha-*-fable-ft`로 교체 (finetune.md 5~6절).
+
+> 참고: 윈도우 Ollama에는 3B 모델이 없다(세션 D 실측 4종뿐). `AI_OFFICE_MODEL=qwen2.5-coder:3b`를
+> 쓰는 문서 생성 기능이 필요하면 먼저 `ollama pull qwen2.5-coder:3b`.
 
 서버 재시작 후 확인:
 
