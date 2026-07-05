@@ -175,6 +175,64 @@ function pythonRunCases(setup, cases, solution, starter) {
   return JSON.parse(res.stdout);
 }
 
+// ---- r: Rscript 워커 (base R — 브라우저 webR과 동일 계열). Rscript 없으면 SKIP ----
+function rscriptAvailable() {
+  const r = spawnSync('Rscript', ['--version'], { encoding: 'utf-8' });
+  return !r.error && (r.status === 0 || /Rscript/i.test(`${r.stdout}${r.stderr}`));
+}
+
+function rRunCases(setup, cases, code) {
+  // public/r-runner.js .smart_eq 근사: all.equal(속성 무시, 수치 허용오차)
+  const lines = [
+    '.smart_eq <- function(a, b) isTRUE(all.equal(a, b, tolerance = 1e-9, check.attributes = FALSE))',
+    setup || '',
+    code || '',
+  ];
+  for (const c of cases) {
+    lines.push(
+      `cat("CASE:", tryCatch({ isTRUE(.smart_eq({${c.call}}, {${c.expected}})) }, error = function(e) { cat("ERR:", conditionMessage(e), "\\n"); FALSE }), "\\n")`
+    );
+  }
+  const tmp = path.join(require('node:os').tmpdir(), `verify-r-${process.pid}-${Math.floor(Math.random() * 1e9)}.R`);
+  fs.writeFileSync(tmp, lines.join('\n'), 'utf-8');
+  try {
+    const res = spawnSync('Rscript', ['--vanilla', tmp], { encoding: 'utf-8', timeout: 60000 });
+    if (res.error) return { ok: false, error: String(res.error) };
+    const out = `${res.stdout || ''}`;
+    const results = [...out.matchAll(/CASE:\s*(TRUE|FALSE)/g)].map((m) => m[1] === 'TRUE');
+    if (res.status !== 0 && !results.length) return { ok: false, error: (res.stderr || out).slice(0, 200) };
+    return { ok: true, results, allPass: results.length === cases.length && results.every(Boolean) };
+  } finally {
+    fs.unlinkSync(tmp);
+  }
+}
+
+function verifyR(set, findings, warnings, counters) {
+  for (const p of set.problems) {
+    const where = `${set.id}/${p.id}`;
+    const grader = p.grader || {};
+    const cases = grader.cases || [];
+    if (!cases.length) {
+      findings.push(`${where}: cases 없음`);
+      continue;
+    }
+    counters.executed += 1;
+    if (p.solution_code != null) {
+      const sol = rRunCases(grader.setup || '', cases, p.solution_code);
+      if (!sol.ok) findings.push(`${where}: solution_code 실행 실패 — ${sol.error}`);
+      else if (!sol.allPass) findings.push(`${where}: solution_code가 케이스를 통과하지 못함`);
+    } else {
+      warnings.push(`${where}: solution_code 없음 — expected 평가 가능성만 검사`);
+      const evalOnly = rRunCases(grader.setup || '', cases.map((c) => ({ call: 'TRUE', expected: c.expected })), '');
+      if (!evalOnly.ok) findings.push(`${where}: expected 평가 실패 — ${evalOnly.error}`);
+    }
+    if (p.starter && p.starter.trim()) {
+      const st = rRunCases(grader.setup || '', cases, p.starter);
+      if (st.ok && st.allPass) findings.push(`${where}: starter가 그대로 채점 통과 — 정답 유출 (실행 결정판)`);
+    }
+  }
+}
+
 // ---- 세트 검증 ----
 async function verifySqlLike(set, findings, warnings, counters) {
   const isPg = set.lang === 'postgres';
@@ -278,6 +336,7 @@ async function verifySet(set, findings, warnings, skips, counters) {
   if (set.lang === 'sql') return verifySqlLike(set, findings, warnings, counters);
   if (set.lang === 'python') return verifyPython(set, findings, warnings, counters);
   if (set.lang === 'r') {
+    if (rscriptAvailable()) return verifyR(set, findings, warnings, counters);
     skips.push(`${set.id}: r 실행기 없음(Rscript 부재) — 정적 게이트(problems:audit)만 적용됨`);
     return undefined;
   }
