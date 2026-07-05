@@ -84,7 +84,7 @@ function judgeTable(run) {
   const rows = (run.evalRows || []).map((row) => {
     const scores = row.judge ? Object.entries(row.judge.scores || {}).map(([key, value]) => `${key}:${value == null ? '-' : value}`).join(' · ') : '';
     return `<tr>
-      <td>${esc(row.kind)}${row.selfJudged ? ' <span class="muted" title="Nemotron이 자기 답변을 채점 — 편향 주의">⚠ 자기 채점</span>' : ''}</td>
+      <td>${esc(row.kind)}${row.selfJudged ? ' <span class="muted" title="judge 모델이 자기 답변을 채점 — 편향 주의. AI_JUDGE_MODEL로 교차 심판 가능">⚠ 자기 채점</span>' : ''}</td>
       <td>${esc(row.model)}</td>
       <td>${esc(row.fixtureId)}</td>
       <td>${row.ok ? `${row.latencyMs}ms` : '-'}</td>

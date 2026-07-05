@@ -94,7 +94,27 @@ ollama list                       # 확인 (총 ≈16GB 디스크)
 3. 검증: `node server.js` 실행 → 브라우저 트레이너에서 Chacha 질문 1개 →
    `logs/router.jsonl` 마지막 줄에 401이 **없으면** 통과 (PowerShell: `Get-Content logs\router.jsonl -Tail 3`)
 
-## 4.5 ⏸ 보류 모드 (2026-07-05 결정 — 지금 ~ 8월 입사)
+## 4.5 ✅ 보류 해제 (2026-07-05 — 키 재발급으로 Nemotron 복귀)
+
+> **해제 경위**: 같은 날 키를 재발급하니 550B 실호출이 다시 성공했다. 한도는 **40 RPM**
+> (분당 요청 수 — 매분 리셋). 이전에 콘솔의 "40"을 크레딧 잔량으로 해석했던 것은 오판이었다
+> — 새 키로 호출이 성공한 것이 증거다 (정정 기록: `.agents/skills/chacha-process/traces.md`).
+> 사용자 결정: "일단 Nemotron으로 학습할 수 있을 때까지 학습시키자."
+>
+> **재개 절차**: `.env`에서 `AI_ALLOW_REMOTE=1` 복귀 → 아래 5절 재증류 실행.
+> 파이프라인에 **RPM 안전판이 내장**되어(호출 간 1.6초 자동 페이싱 + 429 지수 백오프
+> 15s→30s→60s, `AI_REMOTE_MIN_INTERVAL_MS`로 조절) 40 RPM 아래로 알아서 긴다 —
+> 노트북 라운드2가 12/43 섹션에서 레이트리밋으로 중단됐던 사고의 재발 방지.
+> 43섹션 증류는 페이싱 포함 ≈ 30~50분 예상.
+>
+> **판정 점수 주의**: 라운드2에서 Groq judge가 매긴 qwen35 3.23 / llama8 4.50은
+> **Groq 척도**다 — 라운드1의 Nemotron judge 점수(4.13/3.08)와 절대 비교 금지
+> (심판이 다르면 척도가 다르다). 주력 모델 교체는 같은 judge로 재평가한 뒤,
+> 1주 실사용 피드백(👍👎)까지 보고 결정한다.
+>
+> 아래 원문은 보류 당시 기록으로 보존한다 (크레딧 소진 시 대응 절차로 여전히 유효).
+
+<details><summary>⏸ 보류 모드 원문 (2026-07-05 오전, 키 재발급 전)</summary>
 
 **결정**: NVIDIA 무료 크레딧 소진(잔여 40으로는 라운드2 증류만 ~35콜이라 중간 고갈 — 반쯤 하다
 죽는 게 최악)으로, **라운드2 증류·평가는 8월 입사 후 업무 이메일로 NVIDIA 재가입하고 550B로 실행**한다.
@@ -117,6 +137,8 @@ Nemotron이 이미 만든 것(코치 페르소나·chacha-*-fable 모델·라우
 **8월 재개 절차**: 업무 이메일로 재가입(회사의 외부 서비스 정책 먼저 확인) → 키 발급 →
 저렴한 모델 1콜 실검증(위 4절 — 카탈로그 200 아님, chat 실호출) → `AI_ALLOW_REMOTE=1` → 아래 5절.
 
+</details>
+
 ## 5. 라운드 2 파이프라인 실행 — 신세대 모델에 행동+작업방식 전부 입히기
 
 맥에서 3B 라운드 1은 이미 **완주**됐다 (평가 nvidia 4.47 / qwen 4.13 / llama 3.08).
@@ -128,6 +150,26 @@ claude-design/word/excel/ppt + Perplexity + **GPT-5.5/Codex 캡처** — 복합 
 node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8
 ```
 
+### 재개 실행 순서 (2026-07-05, 40 RPM 키 기준 권장)
+
+```powershell
+# 0) 최신 코드 받기 — 페이싱·교차 심판이 여기 들어있다.
+#    NvidiaSkill 통합 세션(smarty-integration-analysis 브랜치)이 커밋을 더 올렸다면
+#    그 브랜치가 이 브랜치에 머지됐는지 확인하고 pull (새 스킬은 ② 스킬참고 단계가 자동 수집).
+git fetch origin; git pull origin claude/ai-model-progress-check-gj8z49
+
+# 1) (선택·권장) 교차 심판 — .env에 Gemini judge 3변수 설정 (.env.example 예시 참조).
+#    미설정이면 기존처럼 Nemotron 자기채점(⚠ 배지)으로 돌아간다.
+
+# 2) 증류만 먼저 완주 (43섹션 × 1.6초 페이싱 ≈ 30~50분, 끊기면 --resume)
+node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8 --skip-stage=embed,evaluate,feedback,learn
+
+# 3) 내장→평가→피드백→라우터학습→대시보드 (증류 재사용)
+node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8 --skip-stage=prepare,skills,distill
+```
+
+- 나눠 도는 이유: 증류(원격 의존)가 끝까지 성공했는지 먼저 확정하고, 로컬이 오래 걸리는
+  평가를 별도 세션으로 분리 — 중간에 죽어도 잃는 범위가 단계 하나로 준다.
 - `--source` 지정 불필요 — get_my_smarty를 저장소 옆에 클론했으면 자동으로 찾는다
   (다른 위치면 `.env`에 `CHACHA_GMS_DIR=경로`).
 - 증류(③)는 Nemotron 호출 ~20분(섹션이 늘었다), 로컬 평가는 9B 기준 CPU에서 수십 분.

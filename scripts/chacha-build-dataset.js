@@ -17,6 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { callChat, clip, ensureDir, getAiConfig, readJsonIfExists } = require('./lib/chacha-common');
+const { pacedCallWithRetry } = require('./lib/remote-pace');
 
 const ROOT = path.resolve(__dirname, '..');
 const SEED_FILE = path.join(ROOT, 'finetune', 'seed_dataset.jsonl');
@@ -122,7 +123,12 @@ function loadFeedbackQuestions(minScore) {
 }
 
 async function callChatJson(config, messages, options) {
-  const raw = await callChat(config, messages, options);
+  // 합성은 규칙 33개+ × 4건 = 140콜 안팎 — 페이싱 없이는 40RPM/TPM 한도에 걸린다.
+  const raw = await pacedCallWithRetry(() => callChat(config, messages, options), {
+    onWait: ({ kind, attempt, delayMs }) => {
+      if (kind === 'rate-limit') console.log(`  [레이트리밋] ${Math.round(delayMs / 1000)}초 대기 후 재시도 (${attempt}/3)`);
+    },
+  });
   const text = String(raw || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');

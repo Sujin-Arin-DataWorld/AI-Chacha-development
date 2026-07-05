@@ -13,6 +13,7 @@ const { spawnSync } = require('node:child_process');
 
 const { callChat, clip, ensureDir, getAiConfig, readJsonIfExists, timestampForFile } = require('./lib/chacha-common');
 const { callOllamaChat, createOllamaModel, ollamaAvailable, ollamaBaseUrl, unloadOllamaModel } = require('./lib/chacha-ollama');
+const { pacedCallWithRetry } = require('./lib/remote-pace');
 const { collectSkillReferences } = require('./lib/nvidia-skills-runtime');
 const { routeAiRequest } = require('./lib/chacha-router');
 
@@ -223,20 +224,28 @@ async function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// 원격(teacher/judge) 호출 공통 경로: RPM 페이싱 + 429 지수 백오프(15s→30s→60s).
+// 노트북 라운드2가 레이트리밋으로 12/43에서 중단된 사고의 재발 방지 — lib/remote-pace.js 참조.
 async function callChatWithRetry(config, messages, options = {}, retries = 2) {
-  let lastError = null;
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    try {
-      return await callChat(config, messages, options);
-    } catch (e) {
-      lastError = e;
-      const msg = String((e && e.message) || e);
-      if (attempt >= retries) break;
-      const delay = /429|rate/i.test(msg) ? 5000 : attempt === 0 ? 2000 : 4000;
-      await sleep(delay);
-    }
-  }
-  throw lastError;
+  return pacedCallWithRetry(() => callChat(config, messages, options), {
+    retries,
+    onWait: ({ kind, attempt, delayMs }) => {
+      if (kind === 'rate-limit') {
+        console.log(`  [레이트리밋] 한도 감지 — ${Math.round(delayMs / 1000)}초 대기 후 재시도 (${attempt}/3)`);
+      }
+    },
+  });
+}
+
+// 교차 심판 설정. AI_JUDGE_MODEL이 있으면 teacher와 다른 모델/엔드포인트로 채점한다
+// (예: teacher=Nemotron + judge=Gemini — 자기채점 편향 제거). 미설정이면 teacher 그대로.
+// 주의: judge도 원격 폐쇄 모델일 뿐이다 — "Gemini를 학습시키는" 것이 아니라 채점만 맡긴다.
+function getJudgeConfig(teacherConfig) {
+  const model = String(process.env.AI_JUDGE_MODEL || '').trim();
+  if (!model) return teacherConfig;
+  const baseUrl = String(process.env.AI_JUDGE_BASE_URL || teacherConfig.baseUrl).trim().replace(/\/+$/, '');
+  const apiKey = String(process.env.AI_JUDGE_API_KEY || teacherConfig.apiKey || '').trim();
+  return { ...teacherConfig, model, baseUrl, apiKey, providerLabel: `judge(${model})` };
 }
 
 async function callChatJson(config, messages, options = {}) {
@@ -816,7 +825,7 @@ async function judgeAnswer(config, criteriaDefs, fixture, answer) {
   };
 }
 
-async function stageEvaluateModel(model, config, persona, fixtures, criteriaDefs, log) {
+async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures, criteriaDefs, log) {
   const rows = [];
   const baseUrl = ollamaBaseUrl();
   log('evaluate', model.kind, 'start', `행동 fixture ${fixtures.length}개 평가 시작 (${model.label})`);
@@ -885,11 +894,12 @@ async function stageEvaluateModel(model, config, persona, fixtures, criteriaDefs
       answer: clip(answer, 6000),
       error,
       judge: null,
-      selfJudged: model.kind === 'nvidia',
+      // 자기채점 = 답변 모델과 judge 모델이 같은 원격 모델일 때만 (AI_JUDGE_MODEL로 분리 가능).
+      selfJudged: model.provider !== 'ollama' && judgeConfig.model === config.model,
     };
     if (!error) {
       try {
-        row.judge = await judgeAnswer(config, criteriaDefs, fixture, answer);
+        row.judge = await judgeAnswer(judgeConfig, criteriaDefs, fixture, answer);
         log('evaluate', model.kind, 'ok', `${fixture.id}: 판정 ${row.judge.verdict} (평균 ${row.judge.avg ?? '-'}점)`, { durationMs: latencyMs });
       } catch (e) {
         row.judgeError = String((e && e.message) || e);
@@ -1063,6 +1073,7 @@ async function main() {
   }
 
   const config = getAiConfig(ROOT);
+  const judgeConfig = getJudgeConfig(config);
   const run = {
     runId,
     startedAt: new Date().toISOString(),
@@ -1071,7 +1082,8 @@ async function main() {
     models: activeModels.map((m) => ({ kind: m.kind, label: m.label, embed: m.embed, customName: m.customName })),
     stages: {},
     perModel: Object.fromEntries(activeModels.map((m) => [m.kind, {}])),
-    judgeModel: config.model,
+    judgeModel: judgeConfig.model,
+    judgeCross: judgeConfig.model !== config.model,
     evalRows: [],
     skillSummary: [],
     envSuggestion: [],
@@ -1169,7 +1181,7 @@ async function main() {
       continue;
     }
     try {
-      const rows = await stageEvaluateModel(model, config, persona, fixtures, fixturesDoc.criteria, log);
+      const rows = await stageEvaluateModel(model, config, judgeConfig, persona, fixtures, fixturesDoc.criteria, log);
       run.evalRows.push(...rows);
       const judged = rows.filter((row) => row.judge && row.judge.avg != null);
       perModel.evaluate = {

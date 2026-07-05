@@ -85,9 +85,11 @@ AI_PERSONA_FILE=knowledge/coach_persona_fable.json
 
 ## 라운드 2 (2026-07-04 컨테이너 세션 — 코드 완성, 실행은 윈도우에서)
 
-> ⏸ **2026-07-05 사용자 결정**: 라운드2 실행(증류·평가)은 NVIDIA 크레딧 소진으로
-> **8월 입사(업무 이메일 재가입) 후 550B로 보류**. 보류 중 사용 모드는
-> [chacha-windows-runbook.md](chacha-windows-runbook.md) 4.5절 "보류 모드" 참조.
+> ✅ **2026-07-05 보류 해제**: 같은 날 키 재발급으로 Nemotron 복귀 (한도 40 RPM — "크레딧
+> 40 잔여"는 오판으로 판명, 정정 기록은 `.agents/skills/chacha-process/traces.md`).
+> 파이프라인에 RPM 페이싱+429 백오프 안전판 내장(`AI_REMOTE_MIN_INTERVAL_MS`),
+> `AI_JUDGE_MODEL`로 교차 심판(예: Gemini judge) 가능 — 자기채점 ⚠ 해소 경로.
+> 재개 실행 순서는 [chacha-windows-runbook.md](chacha-windows-runbook.md) 4.5절·5절 참조.
 
 - **소스 확장 (복합 학습)**: fable-5 추가 9섹션(파일생성·인용/검색·자기점검 등) +
   Claude Code 1~77행 + claude-design/word/excel/ppt + Perplexity 2종 + **GPT-5.5/Codex 4종**
