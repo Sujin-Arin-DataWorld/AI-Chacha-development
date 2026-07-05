@@ -191,6 +191,11 @@ function routeAiRequest(input = {}) {
     qwenScore += 3;
     qwenKeywords.push(`mode:${mode}`);
   }
+  // data(실데이터 읽기 전용 조회): SQL 생성은 로컬 qwen 강점 — 원격 불필요·무료·빠름.
+  if (/^data$/i.test(mode)) {
+    qwenScore += 3;
+    qwenKeywords.push(`mode:${mode}`);
+  }
   if (/^(translation|german|interview|summary)$/i.test(mode)) {
     llamaScore += 3;
     llamaKeywords.push(`mode:${mode}`);

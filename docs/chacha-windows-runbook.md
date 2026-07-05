@@ -255,7 +255,8 @@ Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
 | **RAG 코퍼스** | 원문은 커밋됨(공식 PDF 3종 추출+시드 문서). **pull 후 1회: `npm run chacha:corpus:index`** (인덱스는 파생 파일이라 미커밋 — 수 초). 확장: `npm run chacha:corpus -- add <공식문서 URL>` (화이트리스트만) — 시드 문서(corpus/seed-*.md)는 공식 원문으로 교체 권장. 검색 테스트: `npm run chacha:corpus -- search "질의"` |
 | **Actor-Critic 코드 검증** | `npm run chacha:critic -- <파일>` — 실제 검사(문법·린터)→Nemotron 비평→수정→재검사. 원본은 `--write` 없이 절대 안 건드림 |
 | **아키텍트 모드** | 파이프라인 설계·최적화 질문에 `mode:"architect"` — Big-O·인덱스 근거 설명 강제 |
-| 교차 심판(예정) | `.env`에 `AI_JUDGE_MODEL` 추가 후 평가 재실행 — 자기채점 ⚠ 제거 (다음 세션) |
+| **실데이터 조회 (read-only)** | `.env`에 `AI_DATA_DB=<로컬 DB이름>` → `npm run chacha:data -- tables` / `-- --sql "SELECT ..."` / `-- "자연어 질문"`(Ollama 필요) 또는 `POST /api/ai/data`. Chacha가 추측 대신 **방금 조회한 결과**로 답한다. 안전 2중: SELECT/WITH만 + DB층 read-only 강제(setval 우회 시도까지 거부 — 컨테이너 실측). 쓰기 영구 미지원 |
+| **교차 심판** | `.env`에 `AI_JUDGE_MODEL`(+BASE_URL/API_KEY — Gemini 권장) 추가 후 평가 재실행 — 자기채점 ⚠ 제거 |
 
 **폰트 메모:** PDF·PPT 생성은 맑은 고딕(`C:\Windows\Fonts\malgun.ttf`)을 임베드하도록 구현된다 —
 한국어와 독일어 움라우트(ä·ö·ü·ß)가 동시에 깨지지 않는 조합. 별도 설치 불필요.

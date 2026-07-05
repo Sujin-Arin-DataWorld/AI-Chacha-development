@@ -332,5 +332,16 @@
       "model": "nvidia/nemotron-3-ultra-550b-a55b",
       "hasScoreFields": true
     }
+  },
+  {
+    "id": "data_mode_routes_to_qwen",
+    "input": {
+      "text": "우리 ortsbezirke 테이블에 구역이 몇 개 들어있는지 실데이터에서 조회해줘.",
+      "mode": "data"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "qwen2.5-coder:3b"
+    }
   }
 ]

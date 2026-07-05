@@ -150,6 +150,7 @@ ${recent}
 - **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 \`chacha:self-update\` · 월간 재학습
 - 학습 계획·이력: docs/fable-learning-plan.md · 파인튜닝: docs/chacha-finetune.md
 - 결정 기록: docs/chacha-fable-import-plan.md · NvidiaSkill: docs/nvidia-skill-teaching.md
+- 실데이터 조회(read-only): \`chacha:data\` — 런북 9절 (AI_DATA_DB로 켬)
 - 작업 방식: .agents/skills/chacha-process/ (SKILL.md 색인, traces.md 세션 기록)
 - 세션 공통 규칙: CLAUDE.md
 

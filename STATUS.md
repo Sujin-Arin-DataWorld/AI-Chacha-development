@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T13:10:55.946Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `4f62a29 feat: 구독 제로 자가 개선 루프 — 운영 문서 + 주간 원커맨드 + 평가셋 오염 수정`
+- 생성: 2026-07-05T13:32:32.842Z · 브랜치 `claude/ai-model-progress-check-gj8z49` · HEAD `126b305 feat: 실데이터 읽기 전용 조회 모드 — Chacha가 로컬 PostGIS를 직접 조회해 답한다`
 - 동기화: `## claude/ai-model-progress-check-gj8z49...origin/claude/ai-model-progress-check-gj8z49 [ahead 1]`
 
 ## 최근 커밋
 
 ```
-4f62a29 feat: 구독 제로 자가 개선 루프 — 운영 문서 + 주간 원커맨드 + 평가셋 오염 수정
+126b305 feat: 실데이터 읽기 전용 조회 모드 — Chacha가 로컬 PostGIS를 직접 조회해 답한다
+40984c2 feat: QLoRA 4트랙 통합 노트북 v2 + exemplar 결정적 변환 + 라운드3 소스 배선 + finetune 플레이북
+59753b6 feat: 구독 제로 자가 개선 루프 — 운영 문서 + 주간 원커맨드 + 평가셋 오염 수정
 6f37597 fix(status): 설치 스킬 카운트 — skills-lock의 skills는 객체(18키)라 .length가 undefined
 0b56c5a feat: STATUS.md 자동 생성 진입점 — 어떤 세션이든 파일 1개로 전체 상태 파악
 15aa084 feat: '성공 즉시 저장' 원칙 전면 적용 + 오케스트레이션 플레이북 + CLAUDE.md 세션 규율
-d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운드2 1차 실패 3결함 수정
-3514e76 docs(traces): 세션 D 기록 — NVIDIA 403 해결·.env 키 정리·round2 정정의 정정
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -36,7 +36,7 @@ d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운
 | 자산 | 수치 |
 |---|---|
 | 행동 픽스처 | 14개 (eval/fable_behavior_fixtures.json) |
-| RAG 평가 케이스 | 10개 · 라우터 평가 23개 |
+| RAG 평가 케이스 | 10개 · 라우터 평가 24개 |
 | 로컬 힌트 | 13개 · exemplar 268건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
@@ -48,6 +48,7 @@ d54cecb fix(distill): 섹션별 격리+성공분 캐시+잘림 대응 — 라운
 - **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 `chacha:self-update` · 월간 재학습
 - 학습 계획·이력: docs/fable-learning-plan.md · 파인튜닝: docs/chacha-finetune.md
 - 결정 기록: docs/chacha-fable-import-plan.md · NvidiaSkill: docs/nvidia-skill-teaching.md
+- 실데이터 조회(read-only): `chacha:data` — 런북 9절 (AI_DATA_DB로 켬)
 - 작업 방식: .agents/skills/chacha-process/ (SKILL.md 색인, traces.md 세션 기록)
 - 세션 공통 규칙: CLAUDE.md
 

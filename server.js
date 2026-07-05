@@ -1564,6 +1564,35 @@ async function serveAiCritic(req, res) {
   }
 }
 
+async function serveAiData(req, res) {
+  // 실데이터 읽기 전용 조회: scripts/lib/chacha-data.js — 정적 검증 + read-only 트랜잭션 2중 안전판.
+  // AI_DATA_DB 미설정이면 기능 꺼짐(정직 고지). 쓰기는 영구 미지원.
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const { dataConfig, listTables, runReadOnlyQuery } = require('./scripts/lib/chacha-data');
+  if (!dataConfig().db) {
+    return sendJson(res, 501, { error: 'AI_DATA_DB 미설정 — .env에 로컬 DB 이름을 넣으면 실데이터 조회가 켜진다 (조회 전용).' });
+  }
+  try {
+    if (body.action === 'tables') return sendJson(res, 200, listTables());
+    const sql = String(body.sql || '').trim();
+    if (!sql) return sendJson(res, 400, { error: 'sql 필드가 필요합니다. 예: {"sql":"SELECT count(*) FROM ortsbezirke"} (SELECT/WITH만 허용)' });
+    const result = runReadOnlyQuery({ sql });
+    return sendJson(res, result.ok ? 200 : (result.rejected ? 422 : 502), result);
+  } catch (e) {
+    return sendJson(res, 502, { error: e.message || String(e) });
+  }
+}
+
 async function serveAiHelp(req, res) {
   if (req.method !== 'POST') {
     res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
@@ -1865,6 +1894,10 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/critic') {
     serveAiCritic(req, res);
+    return;
+  }
+  if (p === '/api/ai/data') {
+    serveAiData(req, res);
     return;
   }
   if (p === '/api/ai/office') {
