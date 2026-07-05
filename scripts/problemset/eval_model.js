@@ -31,15 +31,12 @@ const CASES = [
   { level: '현업', req: "'배달 주문 로그' 세트(sql)에 현업 문제 1개. 더러운 데이터 소재.\n스키마: bestellung(id, zeit, betrag, status)" },
 ];
 
-// 윈도우엔 python3 명령이 없다(MS Store 스텁) — repo .venv 우선, 없으면 python3/python 순.
+// 윈도우엔 python3 명령이 없다(MS Store 스텁) — repo .venv 우선(python-bin.js 재사용).
+const { venvPython } = require(path.join(ROOT, 'scripts', 'lib', 'python-bin'));
+
 function resolvePython() {
-  const candidates = [
-    path.join(ROOT, '.venv', 'Scripts', 'python.exe'), // Windows venv
-    path.join(ROOT, '.venv', 'bin', 'python'), // Unix venv
-  ];
-  for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
-  }
+  const venv = venvPython(ROOT);
+  if (fs.existsSync(venv)) return venv;
   return process.platform === 'win32' ? 'python' : 'python3';
 }
 
