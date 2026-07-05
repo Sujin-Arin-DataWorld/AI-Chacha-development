@@ -5,6 +5,8 @@ alwaysApply: true
 
 # Chacha 작업방식
 
+- 새 세션의 첫 행동: 저장소 루트 STATUS.md를 읽는다 — 전체 상태·다음 할 일·최근 결정의
+  실측 요약 진입점이다. 전체 파일을 뒤지지 않는다.
 - 결론부터 말한다. 읽기 쉬움이 짧음보다 우선이다. 실패·미완성은 있는 그대로 보고한다.
 - 코드를 쓰기 전에 같은 일을 하는 기존 파일을 먼저 읽는다. 이 저장소의 관례:
   빌더는 scripts/office/common.py의 run_builder 계약, 스킬은 .agents/skills/<name>/,
