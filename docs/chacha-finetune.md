@@ -6,17 +6,31 @@
 > **Nemotron(원격 NIM)은 파인튜닝이 물리적으로 불가능** — 페르소나 주입만 적용된다.
 > 윈도우 노트북(CPU)에서는 QLoRA가 비현실적이고, 맥의 MLX 절차(office-lora-notes.md)는
 > 애플 실리콘 전용이라 윈도우에서 못 쓴다 → **무료 Colab T4가 유일한 현실적 경로**다.
+>
+> 방법론(트랙 선택·게이트·어댑터 선저장 원칙): `.agents/skills/chacha-process/finetune.md`
 
-## 두 개의 데이터셋, 하나의 노트북
+## 네 개의 데이터셋, 하나의 노트북
 
-| 데이터셋 | 만드는 법 | 가르치는 것 | 결과 모델 |
+노트북 v2(2026-07-05)는 설정 셀의 `TRACK` 하나로 4트랙을 전환한다. coach/problemset은
+원래 맥 mlx 전용 절차(docs/coach-lora-plan.md)였지만, 생성기가 표준 파이썬이라
+Colab에서도 그대로 돈다 — 윈도우 사용자의 실행 경로가 생긴 것.
+
+| TRACK | 만드는 법 | 가르치는 것 | 결과 모델 |
 |---|---|---|---|
-| **행동 SFT** | `npm run chacha:dataset` (시드만) / `npm run chacha:dataset -- --synthesize` (Nemotron 합성 포함, `.env` 키 필요) | Fable 5 행동+작업방식 (코칭 사다리·정직성·서식 절제·문서/리서치 습관) | `chacha-qwen35-fable-ft`, `chacha-llama8-fable-ft` |
-| **오피스 스펙 SFT** | `.venv` 파이썬으로 `scripts/office/make_training_data.py --per-combo 32` | 4종 문서 스펙 JSON을 예시 없이 1차에 유효 출력 | `chacha-office-2` |
+| **behavior** | `npm run chacha:dataset` (시드+exemplar 변환, 오프라인) / `-- --synthesize` (Nemotron 합성 포함, `.env` 키 필요) | Fable 5 행동+작업방식 (코칭 사다리·정직성·서식 절제·작업 프로세스) | `chacha-qwen35-fable-ft`, `chacha-llama8-fable-ft` |
+| **office** | `.venv\Scripts\python scripts/office/make_training_data.py --per-combo 32` (또는 Colab github 모드) | 4종 문서 스펙 JSON을 예시 없이 1차에 유효 출력 | `chacha-office-2` |
+| **coach** | `npm run coach:data` (윈도우: `py -3 scripts/coach/make_training_data.py`) | 짧은 SYSTEM만으로 힌트 정책 순종 (정답 비유출·다음 질문:·DE:) | `chacha-qwen-coach` |
+| **problemset** | `npm run problemset:data` (윈도우: `py -3 scripts/problemset/make_training_data.py`) | 문제 1개 JSON 계약 (id/level/prompt/grader) | `chacha-problemset` |
 
-행동 SFT 구성: 수작업 시드 31건(`finetune/seed_dataset.jsonl`, 커밋됨) + Nemotron 합성
-(페르소나 규칙 33개+ × 규칙당 4건, 자기평가 4점 미만 컷) + 실사용 👍 피드백 질문 재답변.
+행동 SFT 구성: 수작업 시드 46건(31 행동 + 15 프로세스, `finetune/seed_dataset.jsonl` 커밋됨)
++ **exemplar 결정적 변환 ~114건**(`knowledge/exemplars.json`의 [핵심 원리]를 "원리 설명" 레코드로
+재배치 — 원격콜 0, 풀이는 user 턴에만. 제외: `--no-exemplars`, 조절: `--exemplar-cap=N`)
++ Nemotron 합성(페르소나 규칙 × 규칙당 4건, 자기평가 4점 미만 컷 — 라운드2 완주 후 페르소나
+5종이 모두 생기면 합성 폭이 coach 33규칙 → 5타깃 전체로 늘어난다) + 실사용 👍 피드백 재답변.
 모든 예시의 system은 한 문장으로 고정되고, assistant가 Claude를 자칭하는 예시는 빌더가 걸러낸다.
+
+주의: 데이터 구성(exemplar 포함 여부·합성 규모)이 바뀌면 train/val 분할도 재셔플되므로
+**val loss는 같은 구성 안에서만 비교**한다. 실행 기록 표에 구성(건수)을 함께 적는 이유.
 
 ## 절차 (윈도우 ↔ Colab)
 
@@ -27,16 +41,22 @@
    .venv\Scripts\python scripts/office/make_training_data.py --per-combo 32   # → out/office/train/
    ```
 2. **Colab**: `finetune/chacha_qlora_colab.ipynb`를 [colab.research.google.com](https://colab.research.google.com)에 업로드
-   → 런타임 **T4 GPU** → 설정 셀에서 `MODEL_CHOICE`/`OUTPUT_NAME` 선택 → 셀 순서대로 실행.
-   - 행동 SFT: `qwen3.5-9b` → `chacha-qwen35-fable-ft`, `llama3.1-8b` → `chacha-llama8-fable-ft` (2회 실행)
-   - 오피스: `qwen2.5-coder-3b` → `chacha-office-2`
-   - T4에서 회당 약 30~90분. GGUF는 Google Drive로 저장하는 것이 안전(≈2~6GB).
-3. **GGUF 배치 (윈도우)**: 내려받은 `*.gguf`를 `finetune/` 폴더에 둔다.
+   → 런타임 **T4 GPU** → 설정 셀에서 `TRACK` 선택 (모델·출력명은 트랙이 정해줌) → 셀 순서대로 실행.
+   - behavior: `qwen3.5-9b` → `chacha-qwen35-fable-ft`, `MODEL_CHOICE="llama3.1-8b"`로 바꿔 2회차 → `chacha-llama8-fable-ft`
+   - office/coach/problemset: `qwen2.5-coder-3b` (트랙 기본값)
+   - **데이터 소스 3모드**: `upload`(기본, 파일 직접 업로드) / `github`(토큰으로 클론해 Colab 안에서
+     데이터 재생성 — office/coach/problemset만; behavior 빌더는 node+NVIDIA 키라 불가, 정직 고지) /
+     `drive`(Drive의 `chacha_ft/<출력명>/data/`에 미리 둔 파일)
+   - T4에서 회당 약 30~90분. **끊겨도 안전**: epoch마다 Drive 체크포인트 → 재실행하면 이어서 학습.
+   - 학습 직후 어댑터가 Drive에 저장되고, **결정적 게이트**(⑨셀)를 통과해야 GGUF로 진행된다.
+3. **GGUF 배치 (윈도우)**: Drive에서 내려받은 `*.gguf`를 `finetune/` 폴더에 둔다.
 4. **Ollama 등록**
    ```powershell
    ollama create chacha-qwen35-fable-ft -f finetune/Modelfile.qwen35-ft
    ollama create chacha-llama8-fable-ft -f finetune/Modelfile.llama8-ft
    ollama create chacha-office-2        -f finetune/Modelfile.office2
+   ollama create chacha-qwen-coach      -f finetune/Modelfile.qwen-coach
+   ollama create chacha-problemset     -f finetune/Modelfile.problemset
    ```
 5. **비교 평가 — 숫자로 확인하고 나서 전환한다**
    ```powershell
@@ -45,8 +65,11 @@
    node scripts/chacha-learn-fable.js --models=llama8,llama8ft --skip-stage=distill,feedback,learn
    # 오피스: 1차 성공률/시간 비교 (held-out 20건)
    $env:AI_OFFICE_MODEL="chacha-office-2"; node scripts/office/eval_model.js
+   # 코치/문제셋: 결정적 게이트 (통과 기준은 docs/coach-lora-plan.md)
+   npm run coach:eval -- --models qwen2.5-coder:3b,chacha-qwen-coach
+   npm run problemset:eval -- --models qwen2.5-coder:3b,chacha-problemset
    ```
-6. **.env 전환 (판정 평균이 SYSTEM판 이상일 때만)**
+6. **.env 전환 (판정/게이트가 기존판 이상일 때만)**
    ```ini
    AI_OLLAMA_MODEL=chacha-qwen35-fable-ft
    AI_LLAMA_MODEL=chacha-llama8-fable-ft
@@ -58,8 +81,11 @@
 - **qwen3.5 GGUF 변환**: Qwen3.5는 멀티모달 계열이라 unsloth 로드/llama.cpp 변환이 막힐 수 있다.
   노트북이 후보 ID를 순서대로 시도하고, 막히면 `qwen3-8b`(텍스트 전용, 변환 검증됨) 폴백을 안내한다 —
   이 경우 산출물 이름은 그대로 두되 실제 베이스가 무엇인지 아래 기록 표에 남길 것.
-- **Colab 무료 티어**: 세션 최대 수 시간·유휴 끊김. 학습 90분 + 변환이면 충분하지만
-  브라우저 탭을 유지하고, 끊겼으면 처음부터 재실행(체크포인트 없음 — 데이터가 작아 감내 가능).
+- **Colab 무료 티어**: 세션 최대 수 시간·유휴 끊김. v2부터는 **끊김이 치명적이지 않다** —
+  epoch마다 Drive에 체크포인트가 남고(`chacha_ft/<출력명>/checkpoints/`), 재실행하면 마지막
+  체크포인트에서 이어서 학습한다. 학습 완료 직후 어댑터도 즉시 Drive에 저장되므로 GGUF 변환이
+  죽어도 변환만 재시도하면 된다. 단 재개는 같은 트랙·데이터·설정일 때만 유효 — 트랙이나
+  데이터를 바꿨으면 `checkpoints/`를 비우고 시작한다.
 - **맥 GGUF 재사용**: 맥에서 만든 `chacha-office` GGUF(Q8_0)가 있으면 그 파일을 복사해
   윈도우 Ollama에 그대로 등록해도 된다 — 재학습은 베이스 모델을 바꿀 때만 필요.
 - **평가의 자기채점 한계**: judge가 Nemotron이므로 nvidia 행은 자기채점(대시보드 ⚠).
@@ -86,10 +112,11 @@ build.nvidia.com의 "Self-Hosted Deployments" 탭(90일 NVIDIA AI Enterprise 평
 
 ## 실행 기록 (실측만 적는다 — 계획·추정 금지)
 
-데이터셋 열에는 스냅샷 버전을 적는다 (`npm run chacha:self-update -- --snapshot` →
+데이터셋 열에는 스냅샷 버전과 건수를 적는다 (`npm run chacha:self-update -- --snapshot` →
 `finetune/datasets/v<N>-<날짜>/`, sha256 manifest 포함) — 데이터셋↔모델 1:1 추적과
 롤백(이전 모델명 원복)의 근거다. 재학습 주기·트리거는 [chacha-self-learning.md](chacha-self-learning.md).
+베이스(실제)는 ⑥-1셀이 출력한 로드 ID를 적는다 (후보 폴백이 있어 이름과 다를 수 있다).
 
-| 날짜 | 데이터셋 (스냅샷 버전) | 베이스(실제) | 산출물 | val loss | 판정 평균 (SYSTEM판 → FT판) |
-|---|---|---|---|---|---|
-| _(아직 없음)_ | | | | | |
+| 날짜 | 트랙 | 데이터셋 (스냅샷·건수) | 베이스(실제) | 산출물 | val loss | 게이트 | 판정 평균 (SYSTEM판 → FT판) |
+|---|---|---|---|---|---|---|---|
+| _(아직 없음)_ | | | | | | | |

@@ -474,6 +474,52 @@ const HEADING_SOURCES = [
     file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'orchestrate.md'),
     target: 'coding',
   },
+  // ---- 라운드 3 추가분 (2026-07-05) — 캐시 additive: 기존 key·clip 계약 불변, 신규 섹션만 원격콜 ----
+  {
+    key: 'sonnet5-behavior',
+    label: 'Claude Sonnet 5 행동 섹션 (fable-5 미중복 태그만)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'claude-sonnet-5.md'),
+    target: 'coach',
+    xmlTag: ['proactivity', 'conversational_register', 'thinking_behavior'],
+  },
+  {
+    key: 'research-instructions',
+    label: 'Anthropic 딥리서치 행동 규범',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'research_instructions.md'),
+    target: 'research',
+    xmlTag: ['clarifying_questions_rules', 'search_response_guidelines', 'critical_reminders'],
+  },
+  {
+    key: 'claude-visualize',
+    label: 'Claude 시각화 행동 (디자인 시스템·팔레트·UI 컴포넌트)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'visualize.md'),
+    target: 'design',
+    headings: ['Core Design System', 'Color palette', 'UI components'],
+  },
+  {
+    key: 'cc-code-review',
+    label: 'Claude Code 코드리뷰 스킬 (검증 우선 리뷰 방법론)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'code-review.md'),
+    target: 'coding',
+  },
+  {
+    key: 'cc-dataviz',
+    label: 'Claude Code 데이터시각화 스킬 (차트 형태·색·마크 규범)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'SKILL.md'),
+    target: 'design',
+  },
+  {
+    key: 'cc-artifact-design',
+    label: 'Claude Code 아티팩트 디자인 스킬 (투자 수준 판단·설계 기본기)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'artifact-design.md'),
+    target: 'design',
+  },
+  {
+    key: 'process-finetune',
+    label: '프로세스: 파인튜닝 (트랙 선택·게이트·어댑터 선저장)',
+    file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'finetune.md'),
+    target: 'coding',
+  },
 ];
 
 function parseSections(text) {
@@ -566,8 +612,13 @@ function stagePrepare(args, runDir, log) {
     const text = fs.readFileSync(file, 'utf-8');
     let parts;
     if (source.xmlTag) {
-      const lines = parseSections(text).get(source.xmlTag) || [];
-      parts = lines.length ? [{ name: source.xmlTag, text: lines.join('\n') }] : [];
+      // xmlTag: string | string[] — 단일 태그의 섹션 경로(key 그대로)는 불변이라 증류 캐시가 유지된다.
+      const tags = Array.isArray(source.xmlTag) ? source.xmlTag : [source.xmlTag];
+      const tagBuffers = parseSections(text);
+      parts = tags
+        .map((tag) => ({ name: tag, lines: tagBuffers.get(tag) || [] }))
+        .filter((part) => part.lines.length)
+        .map((part) => ({ name: part.name, text: part.lines.join('\n') }));
     } else {
       parts = parseHeadingSections(text, source);
     }
