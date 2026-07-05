@@ -1182,6 +1182,9 @@ async function callOllamaAi(messages, maxTokens, temperature, model) {
         model,
         messages,
         stream: false,
+        // thinking 모델(qwen3.5 등)이 생각으로 토큰 예산을 소진해 빈/잘린 답을 내는 것 방지.
+        // think 파라미터를 모르는 구버전 Ollama는 이 필드를 무시한다.
+        think: false,
         options: {
           temperature,
           num_predict: maxTokens,
@@ -1206,7 +1209,9 @@ async function callOllamaAi(messages, maxTokens, temperature, model) {
     (data.message && typeof data.message.content === 'string' && data.message.content) ||
     (typeof data.response === 'string' && data.response) ||
     '';
-  return content.trim();
+  // content 안에 <think>가 섞여 오는 경우(구버전/일부 템플릿) 사용자 노출 전에 제거.
+  const { stripThinking } = require('./scripts/lib/chacha-ollama');
+  return stripThinking(content);
 }
 
 function withRemoteRetrievalContext(messages, body) {

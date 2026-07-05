@@ -178,6 +178,20 @@ npm run chacha:learn:round2:finish
 
 - 나눠 도는 이유: 증류(원격 의존)가 끝까지 성공했는지 먼저 확정하고, 로컬이 오래 걸리는
   평가를 별도 세션으로 분리 — 중간에 죽어도 잃는 범위가 단계 하나로 준다.
+
+### qwen35 재평가 (2026-07-05 라운드2 후속 — thinking 대응 반영판)
+
+라운드2 1차 평가에서 qwen35가 1.57점(13/14 fail, 균일 1점 + 균일 63~69초)을 받았다 —
+**모델 열화가 아니라 qwen3.5 thinking 출력이 250토큰 예산을 소진해 빈 답으로 채점된
+시스템 결함**으로 진단·수정됨(think:false + <think> 제거 + 한도 400). pull 후:
+
+```powershell
+node scripts/chacha-learn-fable.js --models=qwen35 --skip-stage=prepare,skills,distill --fresh-eval
+```
+
+- `--fresh-eval`이 없으면 채점 캐시가 1점짜리 이전 결과를 재사용한다 — 반드시 붙일 것.
+- ~15~20분 (qwen35 1모델 × 14 fixture). 판정 평균이 llama8(3.75) 수준 이상으로 회복되는지 확인.
+- `.env`의 `AI_OLLAMA_MODEL=chacha-qwen35-fable` 전환은 **재평가 숫자 확인 후에만**.
 - `--source` 지정 불필요 — get_my_smarty를 저장소 옆에 클론했으면 자동으로 찾는다
   (다른 위치면 `.env`에 `CHACHA_GMS_DIR=경로`).
 - 증류(③)는 Nemotron 호출 ~20분(섹션이 늘었다), 로컬 평가는 9B 기준 CPU에서 수십 분.

@@ -21,6 +21,18 @@ async function ollamaAvailable(baseUrl = ollamaBaseUrl()) {
   }
 }
 
+// thinking 모델(qwen3.5 등) 출력 정리 — 닫힌 <think>…</think> 블록은 제거하고,
+// 안 닫힌 블록(토큰 한도 잘림)은 가시 답변이 없는 것이므로 빈 문자열을 반환해
+// 상위가 실패로 처리하게 한다. 비-thinking 모델 출력에는 무해(매칭 없음).
+// 배경: 라운드2에서 qwen3.5:9b가 250토큰 예산을 생각으로 소진 → 일괄 1점 오판정.
+function stripThinking(text) {
+  let s = String(text || '');
+  s = s.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  const openIdx = s.search(/<think>/i);
+  if (openIdx >= 0) s = s.slice(0, openIdx); // 안 닫힌 think 시작 이후는 전부 생각 — 버린다
+  return s.trim();
+}
+
 async function callOllamaChat(baseUrl, messages, options = {}) {
   const model = options.model;
   if (!model) throw new Error('callOllamaChat: model 옵션이 필요합니다.');
@@ -39,16 +51,20 @@ async function callOllamaChat(baseUrl, messages, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const requestBody = {
+      model,
+      messages,
+      stream: true,
+      keep_alive: keepAlive,
+      options: modelOptions,
+    };
+    // thinking 모델 비활성화 (qwen3.5 등). 명시적으로 지정한 경우에만 필드를 보낸다 —
+    // think 파라미터를 모르는 구버전 Ollama는 이 필드를 무시한다.
+    if (options.think === false) requestBody.think = false;
     const res = await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        messages,
-        stream: true,
-        keep_alive: keepAlive,
-        options: modelOptions,
-      }),
+      body: JSON.stringify(requestBody),
       signal: controller.signal,
     });
     if (!res.ok) {
@@ -78,11 +94,13 @@ async function callOllamaChat(baseUrl, messages, options = {}) {
           continue;
         }
         if (data.error) throw new Error(String(data.error));
+        // 신버전 Ollama는 생각을 message.thinking으로 분리해 보낸다 — content에 합치지 않는다.
         if (data.message && typeof data.message.content === 'string') content += data.message.content;
         else if (typeof data.response === 'string') content += data.response;
       }
     }
-    return content;
+    // 구버전/일부 모델은 생각을 content 안에 <think>로 내보낸다 — 항상 정리해서 반환.
+    return stripThinking(content);
   } catch (e) {
     if (e && e.name === 'AbortError') {
       throw new Error(`Ollama 응답 시간 초과 (${timeoutMs}ms, model=${model})`);
@@ -131,5 +149,6 @@ module.exports = {
   createOllamaModel,
   ollamaAvailable,
   ollamaBaseUrl,
+  stripThinking,
   unloadOllamaModel,
 };

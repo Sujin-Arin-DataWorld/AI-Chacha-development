@@ -186,10 +186,11 @@ const MODELS = [
 // ---------- CLI ----------
 
 function parseArgs(argv) {
-  const args = { source: DEFAULT_SOURCE, source2: null, dryRun: false, skipStages: [], models: ['nvidia', 'qwen', 'llama'], limit: 0, resume: false, minSamples: 3 };
+  const args = { source: DEFAULT_SOURCE, source2: null, dryRun: false, skipStages: [], models: ['nvidia', 'qwen', 'llama'], limit: 0, resume: false, minSamples: 3, freshEval: false };
   for (const raw of argv) {
     if (raw === '--dry-run') args.dryRun = true;
     else if (raw === '--resume') args.resume = true;
+    else if (raw === '--fresh-eval') args.freshEval = true;
     else if (raw.startsWith('--source2=')) args.source2 = raw.slice(10);
     else if (raw.startsWith('--source=')) args.source = raw.slice(9);
     else if (raw.startsWith('--skip-stage=')) args.skipStages = raw.slice(13).split(',').map((s) => s.trim()).filter(Boolean);
@@ -939,12 +940,14 @@ async function judgeAnswer(config, criteriaDefs, fixture, answer) {
   };
 }
 
-async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures, criteriaDefs, log) {
+async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures, criteriaDefs, log, freshEval = false) {
   const rows = [];
   const baseUrl = ollamaBaseUrl();
   // 성공 즉시 저장: 채점 완료 fixture는 EVAL_PARTIAL에 append — 재실행 시 같은 페르소나면 건너뛴다.
+  // --fresh-eval: 캐시 무시 — 평가 경로 자체를 고친 뒤(예: thinking 대응) 나쁜 캐시를 덮을 때 사용.
   const personaSha = sha256(String(persona.personaKo || '')).slice(0, 12);
-  const cachedRows = loadEvalPartial(personaSha);
+  const cachedRows = freshEval ? new Map() : loadEvalPartial(personaSha);
+  if (freshEval) log('evaluate', model.kind, 'start', '--fresh-eval: 채점 캐시 무시, 전체 재평가');
   const modelName = model.customName || config.model;
   log('evaluate', model.kind, 'start', `행동 fixture ${fixtures.length}개 평가 시작 (${model.label})`);
   const pendingFixtures = fixtures.filter((fixture) => !cachedRows.has(`${modelName}::${fixture.id}`));
@@ -978,6 +981,7 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
           keepAlive: '10m',
           numCtx: 2048,
           timeoutMs: 290000,
+          think: false,
         });
         warmed = true;
       } catch (e) {
@@ -998,13 +1002,16 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
         // system 메시지 없이 호출해야 Modelfile에 내장된 SYSTEM 페르소나가 실제로 검증된다.
         // 매 호출 언로드(keep_alive 0)는 콜드 로드를 반복해 8GB Mac에서 타임아웃을 유발했다.
         // → 모델별 평가 동안 로드를 유지하고(10m), 루프가 끝나면 명시적으로 언로드한다.
+        // think: false — qwen3.5 등 thinking 모델이 예산을 생각으로 소진해 빈 답을 내는
+        // 라운드2 사고(qwen35 일괄 1점) 재발 방지. 한도도 250→400으로 여유.
         answer = await callOllamaChat(baseUrl, [{ role: 'user', content: fixtureUserMessage(fixture) }], {
           model: model.customName,
-          maxTokens: 250,
+          maxTokens: 400,
           temperature: 0.25,
           keepAlive: '10m',
           numCtx: 2048,
           timeoutMs: 900000,
+          think: false,
         });
       } else {
         // 서버(/api/ai/help)가 쓸 요청 시 주입 경로 그대로 검증.
@@ -1328,7 +1335,7 @@ async function main() {
       continue;
     }
     try {
-      const rows = await stageEvaluateModel(model, config, judgeConfig, persona, fixtures, fixturesDoc.criteria, log);
+      const rows = await stageEvaluateModel(model, config, judgeConfig, persona, fixtures, fixturesDoc.criteria, log, args.freshEval);
       run.evalRows.push(...rows);
       const judged = rows.filter((row) => row.judge && row.judge.avg != null);
       perModel.evaluate = {
