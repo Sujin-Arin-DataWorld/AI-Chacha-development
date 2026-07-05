@@ -23,6 +23,8 @@
     "chacha:learn:fable:dry": "node scripts/chacha-learn-fable.js --dry-run",
     "chacha:learn:round2:distill": "node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8 --skip-stage=embed,evaluate,feedback,learn",
     "chacha:learn:round2:finish": "node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8 --skip-stage=prepare,skills,distill",
+    "chacha:learn:round3:distill": "node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8 --skip-stage=embed,evaluate,feedback,learn",
+    "chacha:learn:round3:finish": "node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8 --skip-stage=prepare,skills,distill",
     "chacha:learn:dashboard": "node scripts/chacha-learning-dashboard.js",
     "chacha:status": "node scripts/chacha-status.js",
     "chacha:self-update": "node scripts/chacha-self-update.js",

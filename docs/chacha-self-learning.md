@@ -63,6 +63,30 @@ node scripts/problemset/eval_model.js
 #    교체 전 이전 모델명을 finetune.md 실행 기록 표에 적는다 (롤백 = 그 이름 원복 1줄).
 ```
 
+## 페르소나 재증류 라운드 (round2 → round3)
+
+위 월간 사이클(QLoRA 가중치 학습)과 **별개 트랙**이다. 이쪽은 프롬프트 내장 페르소나를
+teacher로 재증류하는 갈래로, GPU 없이 원격 teacher만 있으면 돈다. 라운드 = 같은 파이프라인의
+**라벨된 실행 시점**이며, 증류는 sectionSha 캐시라 바뀐 소스만 재과금된다.
+
+- **round1**: 프롬프트 내장(SYSTEM) 최초 증류 — coach/coding 2종.
+- **round2**: 신세대 베이스(qwen3.5:9b·llama3.1:8b)에 5종 페르소나 내장 (47섹션).
+- **round3**: process-* 스킬 소스(plan/debug/code/verify/mistakes/research/**traces**/orchestrate/
+  finetune)를 재증류하는 라운드. **핵심 입력은 traces.md** — CLAUDE.md 규율 3이 강제하는
+  세션별 **모델 / 해결·검증·코딩 과정 / `교육(→chacha)` 한 줄**이 여기서 coding 페르소나로
+  증류된다. 즉 "Claude가 이번에 어떻게 일했고 chacha에 무엇을 가르칠지"가 곧 round3의 재료다.
+
+```powershell
+# ① 증류만 먼저 완주 (원격 teacher 의존 — sha 캐시로 바뀐 traces 섹션만 재과금)
+npm run chacha:learn:round3:distill
+# ② 내장→평가→피드백→라우터학습→대시보드 (증류 재사용, 로컬)
+npm run chacha:learn:round3:finish
+```
+
+- 나눠 도는 이유는 round2와 같다 — 증류(원격) 성공을 먼저 확정하고 로컬 평가를 분리한다.
+- 트리거: 세션들이 traces.md에 `교육(→chacha)` 필드를 충분히 쌓였을 때(권장 새 세션 블록 10건+)
+  또는 월 1회 정기 — 먼저 오는 쪽. 게이트는 월간 사이클 ④와 동일 잣대(fixture 판정 ≥ 기존판).
+
 ## 망각(catastrophic forgetting) 방지 규칙 — 협상 불가
 
 1. **항상 베이스에서, 누적 전체 데이터셋으로 재학습한다.** LoRA 위에 LoRA를 얹지 않는다
