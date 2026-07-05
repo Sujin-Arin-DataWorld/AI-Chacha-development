@@ -24,6 +24,9 @@
    `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry`. 실행 스크립트는
    require 금지 — `node --check`와 `--dry-run`으로만 검증.
 5. **실수는 기록으로**: 오판이 판명되면 숨기지 않고 traces.md에 정정 기록.
+6. **브랜치는 작업 단위별 새 이름** (사용자 지시 2026-07-05): 머지된 브랜치 이름을 재사용하지
+   않는다 — `claude/<무엇을-하는지>` 형식의 짧은 설명형 이름으로 매번 새로 만든다.
+   (예: claude/fix-data-think-false). 세션 기본 지정 브랜치가 있어도 이 규칙이 이긴다.
 
 ## 작업 방식 플레이북
 
