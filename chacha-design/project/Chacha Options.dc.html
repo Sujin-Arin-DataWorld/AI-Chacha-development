@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0c101a;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+@keyframes ccblink{0%,55%{opacity:1}56%,100%{opacity:0}}
+.dv-turn{padding:40px 44px 32px;border-bottom:1px solid rgba(255,255,255,.07);scroll-margin-top:16px}
+.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}
+.dv-tid{font:600 10px 'JetBrains Mono',monospace;padding:3px 7px;background:#eab060;color:#221604;border-radius:4px;text-decoration:none}
+.dv-tname{font:600 13px/1.2 'JetBrains Mono',monospace;color:#dde6f4}
+.dv-note{margin:0 0 22px;font:400 11px/1.6 'JetBrains Mono',monospace;color:#64748f}
+.dv-opts{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.dv-opt{flex:none;display:flex;flex-direction:column;gap:9px;scroll-margin-top:16px}
+.dv-oid{font:600 10.5px 'JetBrains Mono',monospace;padding:3px 7px;background:rgba(255,255,255,.12);color:#dde6f4;border-radius:5px;text-decoration:none}
+.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 11px/1.3 'JetBrains Mono',monospace;color:#93a3c0}
+.dv-card{max-width:100%;background:#0f1626;border:1px solid rgba(255,255,255,.08);border-radius:10px;box-shadow:0 2px 14px rgba(0,0,0,.4);overflow:hidden}
+.dv-opt:target .dv-oid{background:#eab060;color:#221604}
+.dv-next{margin:24px 0 0;font:11px/1.6 'JetBrains Mono',monospace;color:#64748f}
+.dv-next a{color:#93a3c0}
+</style>
+</helmet>
+
+<section class="dv-turn" id="t1">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">Drei Richtungen für den Hub · 허브 화면 세 가지 방향</span></div>
+<p class="dv-note">Palette fix: Deep Navy + Warm Amber · Mono: JetBrains Mono · Zahlen 40 Sets/260 Aufgaben = echt (manifest) · Fortschritt/Streak = illustrativ 진행률·스트릭 수치는 예시 · D-Day wird live berechnet</p>
+<div class="dv-opts">
+
+<!-- ============ 1a TERMINAL SESSION ============ -->
+<div class="dv-opt" id="1a" data-screen-label="1a Terminal-Session">
+<div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>Terminal-Session — CLI 감성 그대로, 세션 로그처럼 읽히는 허브</div>
+<div class="dv-card" style="width:920px;background:#0e1523">
+  <div style="display:flex;align-items:center;gap:8px;padding:11px 16px;background:#0a0f1b;border-bottom:1px solid rgba(146,168,209,0.12)">
+    <span style="width:11px;height:11px;border-radius:50%;background:#3a4763;display:inline-block"></span>
+    <span style="width:11px;height:11px;border-radius:50%;background:#3a4763;display:inline-block"></span>
+    <span style="width:11px;height:11px;border-radius:50%;background:#3a4763;display:inline-block"></span>
+    <span style="flex:1;text-align:center;font-size:11px;color:#64748f">chacha — ~/wiesbaden-trainer — zsh</span>
+    <span style="font-size:10px;color:#3f4c68">UTF-8</span>
+  </div>
+  <div style="padding:26px 30px 28px;font-size:13px;line-height:1.75;color:#dde6f4">
+    <div><span style="color:#eab060">$</span> chacha start</div>
+    <div style="color:#93a3c0;font-size:12px">engines&nbsp;&nbsp;&nbsp;sql.js <span style="color:#7cc48c">✓</span> · PGlite <span style="color:#7cc48c">✓</span> · Pyodide <span style="color:#7cc48c">✓</span> · WebR <span style="color:#7cc48c">✓</span></div>
+    <div style="color:#93a3c0;font-size:12px">manifest&nbsp;&nbsp;40 Sets · 260 Aufgaben geladen</div>
+    <div style="color:#93a3c0;font-size:12px">profil&nbsp;&nbsp;&nbsp;&nbsp;Streak 23 Tage · Lv 7 · 2.840 XP</div>
+
+    <div style="margin:26px 0 4px;font-size:46px;font-weight:800;letter-spacing:8px;color:#f2f5fb">CHACHA<span style="display:inline-block;width:22px;height:40px;background:#eab060;margin-left:6px;vertical-align:-4px;animation:ccblink 1.1s steps(1) infinite"></span></div>
+    <div style="font-size:13px;color:#dde6f4">Dein Daten-Trainer für Amt 12 — Wiesbaden</div>
+    <div style="font-size:11px;color:#64748f;margin-top:2px">암트 12를 향한 나의 데이터 트레이너 — 비스바덴</div>
+
+    <div style="margin-top:26px"><span style="color:#eab060">&gt;</span> countdown</div>
+    <div style="display:flex;gap:44px;margin:8px 0 0 18px">
+      <div>
+        <div style="font-size:30px;font-weight:700;color:#eab060">{{ dDec }}</div>
+        <div style="font-size:11.5px;color:#dde6f4;margin-top:2px">Bewerbung · Dez 2026</div>
+        <div style="font-size:10.5px;color:#64748f">지원까지</div>
+      </div>
+      <div>
+        <div style="font-size:30px;font-weight:700;color:#6fbfa0">{{ dOct }}</div>
+        <div style="font-size:11.5px;color:#dde6f4;margin-top:2px">Hackathon · Mitte Okt</div>
+        <div style="font-size:10.5px;color:#64748f">해커톤까지</div>
+      </div>
+    </div>
+
+    <div style="margin-top:24px"><span style="color:#eab060">&gt;</span> missions --heute <span style="color:#64748f;font-size:11px">오늘의 미션</span></div>
+    <div style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:12px;align-items:baseline">
+        <span style="color:#7cc48c">[✓]</span>
+        <div style="flex:1">
+          <div>pg-window-functions — LAG/LEAD (YoY) · 3 Aufgaben</div>
+          <div style="font-size:10.5px;color:#64748f">윈도우 함수 · 전년 대비</div>
+        </div>
+        <span style="color:#7cc48c;font-size:11px">+40 XP</span>
+      </div>
+      <div style="display:flex;gap:12px;align-items:baseline">
+        <span style="color:#3f4c68">[&nbsp;]</span>
+        <div style="flex:1">
+          <div>python-data-cleaning — Dezimalkomma 12,5 → 12.5</div>
+          <div style="font-size:10.5px;color:#64748f">독일 로캘 정제 · 소수 콤마</div>
+        </div>
+        <span style="color:#93a3c0;font-size:11px">+35 XP</span>
+      </div>
+      <div style="display:flex;gap:12px;align-items:baseline">
+        <span style="color:#3f4c68">[&nbsp;]</span>
+        <div style="flex:1">
+          <div>hackathon/pitch_template — 300s-Timebox lesen</div>
+          <div style="font-size:10.5px;color:#64748f">해커톤 피치 구조 복습</div>
+        </div>
+        <span style="color:#93a3c0;font-size:11px">+25 XP</span>
+      </div>
+    </div>
+
+    <div style="margin-top:24px"><span style="color:#eab060">&gt;</span> tracks</div>
+    <div style="margin:8px 0 0 18px;font-size:12.5px;line-height:2;white-space:pre;color:#dde6f4">postgresql   <span style="color:#6fbfa0">PGlite </span>  <span style="color:#eab060">█████</span><span style="color:#2a3550">░░░░░░░</span>   5/13 Sets
+python       <span style="color:#6fbfa0">Pyodide</span>  <span style="color:#eab060">████</span><span style="color:#2a3550">░░░░░░░░</span>   7/19 Sets
+sqlite       <span style="color:#6fbfa0">sql.js </span>  <span style="color:#eab060">██████████</span><span style="color:#2a3550">░░</span>   4/5&nbsp; Sets
+r            <span style="color:#6fbfa0">WebR   </span>  <span style="color:#eab060">████</span><span style="color:#2a3550">░░░░░░░░</span>   1/3&nbsp; Sets</div>
+
+    <div style="margin-top:24px"><span style="color:#eab060">&gt;</span> streak --graph <span style="color:#64748f;font-size:11px">최근 26주</span></div>
+    <div style="display:grid;grid-template-rows:repeat(7,9px);grid-auto-flow:column;gap:3px;margin:10px 0 0 18px;width:fit-content">
+      <sc-for list="{{ heat }}" as="cell" hint-placeholder-count="182">
+        <div style="width:9px;height:9px;border-radius:2px;background:{{ cell.c }}"></div>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;gap:14px;margin-top:28px">
+      <div style="display:inline-flex;align-items:center;gap:8px;background:#eab060;color:#221604;font-weight:700;font-size:13px;padding:11px 20px;border-radius:7px;cursor:pointer">▶ weiter lernen <span style="font-weight:500;font-size:11px;opacity:.75">이어서 공부</span></div>
+      <div style="display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(146,168,209,0.3);color:#93a3c0;font-size:13px;padding:11px 20px;border-radius:7px;cursor:pointer">chacha fragen — AI <span style="font-size:11px;color:#64748f">질문하기</span></div>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:space-between;padding:9px 16px;background:#0a0f1b;border-top:1px solid rgba(146,168,209,0.12);font-size:10.5px;color:#64748f">
+    <span>geo: PostGIS · MapLibre bereit</span>
+    <span>problems.json → in VS Code editierbar</span>
+  </div>
+</div>
+</div>
+
+<!-- ============ 1b MISSION CONTROL ============ -->
+<div class="dv-opt" id="1b" data-screen-label="1b Mission Control">
+<div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>Mission Control — 해커톤 상황판 스타일, 패널 그리드</div>
+<div class="dv-card" style="width:1080px;background:#0e1522">
+  <div style="display:flex;align-items:center;gap:14px;padding:16px 24px;border-bottom:1px solid rgba(146,168,209,0.12)">
+    <div style="width:30px;height:30px;border-radius:7px;background:#eab060;color:#221604;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px">C</div>
+    <div>
+      <div style="font-size:14px;font-weight:700;letter-spacing:2px;color:#f2f5fb">CHACHA <span style="color:#eab060">MISSION CONTROL</span></div>
+      <div style="font-size:10.5px;color:#64748f">Amt 12 · Wiesbaden — Statistik &amp; Stadtforschung · 비스바덴 통계청 준비</div>
+    </div>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#dde6f4;background:#131e33;border:1px solid rgba(146,168,209,0.16);padding:6px 12px;border-radius:999px"><span style="width:7px;height:7px;border-radius:50%;background:#7cc48c;display:inline-block"></span>4/4 Engines bereit</div>
+    <div style="font-size:11.5px;color:#eab060;background:rgba(234,176,96,0.12);padding:6px 12px;border-radius:999px;font-weight:600">Lv 7 · 2.840 XP</div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:18px 24px 0">
+    <div style="background:#131e33;border:1px solid rgba(234,176,96,0.35);border-radius:10px;padding:16px 18px">
+      <div style="font-size:10.5px;color:#93a3c0;letter-spacing:1px">BEWERBUNG DEZ <span style="color:#64748f">지원</span></div>
+      <div style="font-size:34px;font-weight:800;color:#eab060;margin-top:6px">{{ dDec }}</div>
+      <div style="font-size:10.5px;color:#64748f;margin-top:2px">Kurs Juli → Dezember</div>
+    </div>
+    <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:16px 18px">
+      <div style="font-size:10.5px;color:#93a3c0;letter-spacing:1px">HACKATHON OKT <span style="color:#64748f">해커톤</span></div>
+      <div style="font-size:34px;font-weight:800;color:#6fbfa0;margin-top:6px">{{ dOct }}</div>
+      <div style="font-size:10.5px;color:#64748f;margin-top:2px">Civic-Tech · Open Data</div>
+    </div>
+    <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:16px 18px">
+      <div style="font-size:10.5px;color:#93a3c0;letter-spacing:1px">STREAK <span style="color:#64748f">연속</span></div>
+      <div style="font-size:34px;font-weight:800;color:#f2f5fb;margin-top:6px">23<span style="font-size:15px;font-weight:600;color:#93a3c0"> Tage</span></div>
+      <div style="font-size:10.5px;color:#64748f;margin-top:2px">Rekord: 31 Tage</div>
+    </div>
+    <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:16px 18px">
+      <div style="font-size:10.5px;color:#93a3c0;letter-spacing:1px">AUFGABEN <span style="color:#64748f">문제</span></div>
+      <div style="font-size:34px;font-weight:800;color:#f2f5fb;margin-top:6px">92<span style="font-size:15px;font-weight:600;color:#93a3c0"> / 260</span></div>
+      <div style="font-size:10.5px;color:#64748f;margin-top:2px">17 / 40 Sets begonnen</div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:14px;padding:14px 24px 0">
+    <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:18px 20px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px">
+        <div style="font-size:13px;font-weight:700;color:#f2f5fb">Heutige Missionen <span style="font-size:10.5px;font-weight:400;color:#64748f">오늘의 미션</span></div>
+        <div style="font-size:10.5px;color:#93a3c0">1 / 3</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:12px;padding:11px 14px;background:#0e1523;border:1px solid rgba(124,196,140,0.3);border-radius:8px">
+          <div style="width:17px;height:17px;border-radius:5px;background:rgba(124,196,140,0.2);border:1.5px solid #7cc48c;color:#7cc48c;font-size:11px;display:flex;align-items:center;justify-content:center">✓</div>
+          <div style="flex:1">
+            <div style="font-size:12.5px;color:#8fa0bb;text-decoration:line-through">pg-window-functions — LAG/LEAD (YoY)</div>
+            <div style="font-size:10px;color:#4a5875">윈도우 함수 · 전년 대비 · 3 Aufgaben</div>
+          </div>
+          <div style="font-size:10.5px;color:#7cc48c">+40 XP</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;padding:11px 14px;background:#0e1523;border:1px solid rgba(146,168,209,0.16);border-radius:8px">
+          <div style="width:17px;height:17px;border-radius:5px;border:1.5px solid #3f4c68"></div>
+          <div style="flex:1">
+            <div style="font-size:12.5px;color:#dde6f4">python-data-cleaning — Dezimalkomma 12,5 → 12.5</div>
+            <div style="font-size:10px;color:#64748f">독일 로캘 정제 · 소수 콤마 · k.A. 결측</div>
+          </div>
+          <div style="font-size:10.5px;color:#eab060">+35 XP</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;padding:11px 14px;background:#0e1523;border:1px solid rgba(146,168,209,0.16);border-radius:8px">
+          <div style="width:17px;height:17px;border-radius:5px;border:1.5px solid #3f4c68"></div>
+          <div style="flex:1">
+            <div style="font-size:12.5px;color:#dde6f4">pitch_template — 300s-Timebox lesen</div>
+            <div style="font-size:10px;color:#64748f">해커톤 피치 구조 복습 · 5-min-Pitch</div>
+          </div>
+          <div style="font-size:10.5px;color:#eab060">+25 XP</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:14px;background:#eab060;color:#221604;font-weight:700;font-size:13px;padding:11px 18px;border-radius:8px;justify-content:center;cursor:pointer">▶ Trainer starten <span style="font-weight:500;font-size:11px;opacity:.75">트레이너 시작</span></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:14px 16px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:700;color:#f2f5fb">PostgreSQL</span><span style="font-size:9.5px;color:#6fbfa0;border:1px solid rgba(111,191,160,0.4);padding:2px 6px;border-radius:4px">PGlite</span></div>
+        <div style="font-size:10px;color:#64748f;margin-top:3px">Fenster · JSONB · rekursiv</div>
+        <div style="height:5px;background:#0e1523;border-radius:99px;margin-top:12px;overflow:hidden"><div style="width:38%;height:100%;background:#eab060;border-radius:99px"></div></div>
+        <div style="font-size:10px;color:#93a3c0;margin-top:6px">5 / 13 Sets</div>
+      </div>
+      <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:14px 16px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:700;color:#f2f5fb">Python</span><span style="font-size:9.5px;color:#6fbfa0;border:1px solid rgba(111,191,160,0.4);padding:2px 6px;border-radius:4px">Pyodide</span></div>
+        <div style="font-size:10px;color:#64748f;margin-top:3px">pandas · Statistik · Geo</div>
+        <div style="height:5px;background:#0e1523;border-radius:99px;margin-top:12px;overflow:hidden"><div style="width:37%;height:100%;background:#eab060;border-radius:99px"></div></div>
+        <div style="font-size:10px;color:#93a3c0;margin-top:6px">7 / 19 Sets</div>
+      </div>
+      <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:14px 16px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:700;color:#f2f5fb">SQL</span><span style="font-size:9.5px;color:#6fbfa0;border:1px solid rgba(111,191,160,0.4);padding:2px 6px;border-radius:4px">sql.js</span></div>
+        <div style="font-size:10px;color:#64748f;margin-top:3px">Joins · CTE · Fenster</div>
+        <div style="height:5px;background:#0e1523;border-radius:99px;margin-top:12px;overflow:hidden"><div style="width:80%;height:100%;background:#eab060;border-radius:99px"></div></div>
+        <div style="font-size:10px;color:#93a3c0;margin-top:6px">4 / 5 Sets</div>
+      </div>
+      <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:14px 16px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:700;color:#f2f5fb">R</span><span style="font-size:9.5px;color:#6fbfa0;border:1px solid rgba(111,191,160,0.4);padding:2px 6px;border-radius:4px">WebR</span></div>
+        <div style="font-size:10px;color:#64748f;margin-top:3px">base R · Sozialindex</div>
+        <div style="height:5px;background:#0e1523;border-radius:99px;margin-top:12px;overflow:hidden"><div style="width:33%;height:100%;background:#eab060;border-radius:99px"></div></div>
+        <div style="font-size:10px;color:#93a3c0;margin-top:6px">1 / 3 Sets</div>
+      </div>
+      <div style="grid-column:1 / -1;background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:14px 16px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:700;color:#f2f5fb">Geo-Track <span style="font-size:10px;font-weight:400;color:#64748f">공간 데이터</span></span><span style="font-size:9.5px;color:#93a3c0">wiesbaden-geo · python-geodaten</span></div>
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+          <span style="font-size:9.5px;color:#93a3c0;background:#0e1523;border:1px solid rgba(146,168,209,0.16);padding:3px 8px;border-radius:4px">PostGIS</span>
+          <span style="font-size:9.5px;color:#93a3c0;background:#0e1523;border:1px solid rgba(146,168,209,0.16);padding:3px 8px;border-radius:4px">MapLibre</span>
+          <span style="font-size:9.5px;color:#93a3c0;background:#0e1523;border:1px solid rgba(146,168,209,0.16);padding:3px 8px;border-radius:4px">GeoJSON</span>
+          <span style="font-size:9.5px;color:#93a3c0;background:#0e1523;border:1px solid rgba(146,168,209,0.16);padding:3px 8px;border-radius:4px">Haversine</span>
+          <span style="font-size:9.5px;color:#93a3c0;background:#0e1523;border:1px solid rgba(146,168,209,0.16);padding:3px 8px;border-radius:4px">Overpass</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:14px;padding:14px 24px 22px">
+    <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:16px 20px">
+      <div style="font-size:12px;font-weight:700;color:#f2f5fb;margin-bottom:12px">Aktivität <span style="font-size:10px;font-weight:400;color:#64748f">최근 26주 잔디</span></div>
+      <div style="display:grid;grid-template-rows:repeat(7,9px);grid-auto-flow:column;gap:3px;width:fit-content">
+        <sc-for list="{{ heat }}" as="cell" hint-placeholder-count="182">
+          <div style="width:9px;height:9px;border-radius:2px;background:{{ cell.c }}"></div>
+        </sc-for>
+      </div>
+    </div>
+    <div style="background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:10px;padding:16px 20px">
+      <div style="font-size:12px;font-weight:700;color:#f2f5fb;margin-bottom:12px">Hackathon-Fahrplan <span style="font-size:10px;font-weight:400;color:#64748f">우승 전략 로드맵</span></div>
+      <div style="display:flex;flex-direction:column;gap:9px;font-size:11px">
+        <div style="display:flex;gap:10px;align-items:baseline"><span style="color:#7cc48c">●</span><span style="color:#8fa0bb;text-decoration:line-through">Juli — hackathon-kit meistern</span><span style="color:#4a5875;font-size:9.5px">킷 숙달</span></div>
+        <div style="display:flex;gap:10px;align-items:baseline"><span style="color:#eab060">●</span><span style="color:#dde6f4">August — Onboarding halten · Pipeline-Drills</span><span style="color:#64748f;font-size:9.5px">유지</span></div>
+        <div style="display:flex;gap:10px;align-items:baseline"><span style="color:#3f4c68">●</span><span style="color:#93a3c0">September — Team-Sprints · Solo-24h-Mini</span><span style="color:#64748f;font-size:9.5px">팀·솔로</span></div>
+        <div style="display:flex;gap:10px;align-items:baseline"><span style="color:#3f4c68">●</span><span style="color:#93a3c0">Oktober — Generalprobe · Pitch 300s offline</span><span style="color:#64748f;font-size:9.5px">리허설</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ============ 1c IDE WORKBENCH ============ -->
+<div class="dv-opt" id="1c" data-screen-label="1c IDE Workbench">
+<div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>IDE Workbench — VS Code 메타포: 파일트리 + 에디터 + AI 패널이 한 화면에</div>
+<div class="dv-card" style="width:1150px;background:#0d1322">
+  <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;background:#0a0f1b;border-bottom:1px solid rgba(146,168,209,0.12)">
+    <span style="width:11px;height:11px;border-radius:50%;background:#3a4763;display:inline-block"></span>
+    <span style="width:11px;height:11px;border-radius:50%;background:#3a4763;display:inline-block"></span>
+    <span style="width:11px;height:11px;border-radius:50%;background:#3a4763;display:inline-block"></span>
+    <span style="flex:1;text-align:center;font-size:11px;color:#64748f">chacha — Arbeitsbereich · wiesbaden-trainer</span>
+    <span style="font-size:10px;color:#eab060">{{ dDec }} Dez</span>
+  </div>
+  <div style="display:flex;align-items:stretch">
+    <div style="width:46px;background:#0a0f1b;border-right:1px solid rgba(146,168,209,0.1);display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 0;font-size:16px">
+      <div style="width:100%;text-align:center;padding:8px 0;color:#eab060;border-left:2px solid #eab060">▤</div>
+      <div style="width:100%;text-align:center;padding:8px 0;color:#3f4c68;border-left:2px solid transparent">⌕</div>
+      <div style="width:100%;text-align:center;padding:8px 0;color:#3f4c68;border-left:2px solid transparent">▷</div>
+      <div style="width:100%;text-align:center;padding:8px 0;color:#3f4c68;border-left:2px solid transparent">✦</div>
+      <div style="flex:1"></div>
+      <div style="width:100%;text-align:center;padding:8px 0;color:#3f4c68">⚙</div>
+    </div>
+    <div style="width:236px;background:#0e1424;border-right:1px solid rgba(146,168,209,0.1);padding:14px 0;font-size:11.5px;line-height:1.9">
+      <div style="padding:0 16px 8px;font-size:10px;letter-spacing:1.5px;color:#64748f">EXPLORER · 탐색기</div>
+      <div style="padding:0 16px;color:#dde6f4;font-weight:600">▾ wiesbaden-trainer</div>
+      <div style="padding:0 16px 0 28px;color:#93a3c0">▾ problems/</div>
+      <div style="display:flex;justify-content:space-between;padding:0 14px 0 42px;color:#eab060;background:rgba(234,176,96,0.08)"><span>manifest.json</span><span style="font-size:9.5px;color:#93a3c0">40</span></div>
+      <div style="padding:0 16px 0 42px;color:#93a3c0">pg-window-functions.json</div>
+      <div style="padding:0 16px 0 42px;color:#93a3c0">python-data-cleaning.json</div>
+      <div style="padding:0 16px 0 42px;color:#93a3c0">wiesbaden-geo.json</div>
+      <div style="padding:0 16px 0 42px;color:#4a5875">… 37 weitere Sets</div>
+      <div style="padding:0 16px 0 28px;color:#93a3c0">▾ config/</div>
+      <div style="padding:0 16px 0 42px;color:#93a3c0">settings.json</div>
+      <div style="padding:0 16px 0 42px;color:#93a3c0">curriculum.json</div>
+      <div style="padding:0 16px 0 28px;color:#93a3c0">▾ ai/</div>
+      <div style="padding:0 16px 0 42px;color:#93a3c0">chacha-prompt.md</div>
+      <div style="margin:14px 14px 0;padding:10px 12px;background:#131e33;border:1px solid rgba(146,168,209,0.16);border-radius:7px;font-size:10px;line-height:1.6;color:#64748f">Alles reine JSON/MD-Dateien —<br>direkt in VS Code editierbar.<br><span style="color:#4a5875">전부 VS Code에서 바로 편집</span></div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+      <div style="display:flex;background:#0a0f1b;border-bottom:1px solid rgba(146,168,209,0.1);font-size:11.5px">
+        <div style="padding:9px 18px;background:#0d1322;color:#dde6f4;border-top:2px solid #eab060;border-right:1px solid rgba(146,168,209,0.1)">heute.md</div>
+        <div style="padding:9px 18px;color:#64748f;border-right:1px solid rgba(146,168,209,0.1)">pg-window.sql</div>
+        <div style="padding:9px 18px;color:#64748f;border-right:1px solid rgba(146,168,209,0.1)">clean.py</div>
+      </div>
+      <div style="flex:1;padding:18px 0;font-size:12.5px;line-height:2.05">
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">1</span><span style="color:#eab060;font-weight:700"># Heute · 오늘 — {{ dDec }} bis zur Bewerbung</span></div>
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">2</span><span></span></div>
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">3</span><span style="color:#dde6f4">- [<span style="color:#7cc48c">x</span>] pg-window-functions — LAG/LEAD (YoY) <span style="color:#4a5875">· 윈도우 함수</span></span></div>
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">4</span><span style="color:#dde6f4">- [ ] python-data-cleaning — 12,5 → 12.5 <span style="color:#4a5875">· 로캘 정제</span></span></div>
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">5</span><span style="color:#dde6f4">- [ ] pitch_template — 300s-Timebox <span style="color:#4a5875">· 피치 복습</span></span></div>
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">6</span><span></span></div>
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">7</span><span style="color:#eab060;font-weight:700">## Tracks</span></div>
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">8</span><span style="color:#93a3c0">postgresql 5/13 · python 7/19 · sqlite 4/5 · r 1/3</span></div>
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">9</span><span></span></div>
+        <div style="display:flex"><span style="width:44px;text-align:right;padding-right:16px;color:#2e3a54">10</span><span style="color:#6fbfa0">&gt; streak 23 Tage · Lv 7 · 2.840 XP · 92/260 Aufgaben</span></div>
+      </div>
+      <div style="padding:0 18px 18px">
+        <div style="display:grid;grid-template-rows:repeat(7,8px);grid-auto-flow:column;gap:2.5px;width:fit-content;opacity:.9">
+          <sc-for list="{{ heat }}" as="cell" hint-placeholder-count="182">
+            <div style="width:8px;height:8px;border-radius:2px;background:{{ cell.c }}"></div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+    <div style="width:284px;background:#0e1424;border-left:1px solid rgba(146,168,209,0.1);display:flex;flex-direction:column">
+      <div style="padding:12px 16px;border-bottom:1px solid rgba(146,168,209,0.1)">
+        <div style="font-size:12px;font-weight:700;color:#f2f5fb">CHACHA AI <span style="font-size:9.5px;font-weight:400;color:#64748f">로컬</span></div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:#7cc48c;margin-top:4px"><span style="width:6px;height:6px;border-radius:50%;background:#7cc48c;display:inline-block"></span>qwen2.5-coder:3b · localhost:11434</div>
+      </div>
+      <div style="flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:11px;line-height:1.65">
+        <div style="align-self:flex-end;max-width:88%;background:rgba(234,176,96,0.13);border:1px solid rgba(234,176,96,0.25);color:#dde6f4;padding:8px 11px;border-radius:9px 9px 2px 9px">LAG vs LEAD — kurz? <span style="color:#64748f">짧게!</span></div>
+        <div style="align-self:flex-start;max-width:92%;background:#131e33;border:1px solid rgba(146,168,209,0.16);color:#dde6f4;padding:8px 11px;border-radius:9px 9px 9px 2px">LAG(x) liest die <span style="color:#eab060">Vorzeile</span>, LEAD(x) die <span style="color:#eab060">Folgezeile</span>. Für YoY: LAG(umsatz, 12) über Monate.<div style="color:#64748f;margin-top:4px">LAG=이전 행, LEAD=다음 행. 전년 대비엔 LAG.</div></div>
+        <div style="align-self:flex-start;font-size:9.5px;color:#4a5875">offline? → Hinweiskarten-Fallback · 오프라인이면 힌트 카드</div>
+      </div>
+      <div style="margin:0 14px 14px;display:flex;align-items:center;gap:8px;background:#0a0f1b;border:1px solid rgba(146,168,209,0.2);border-radius:7px;padding:9px 12px;font-size:11px;color:#4a5875">Frage an Chacha… <span style="margin-left:auto;color:#eab060">⏎</span></div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:18px;padding:7px 16px;background:#eab060;font-size:10.5px;color:#221604;font-weight:600">
+    <span>⬢ engines 4/4</span>
+    <span>streak 23 · Lv 7</span>
+    <span style="margin-left:auto">{{ dDec }} Dez · {{ dOct }} Okt</span>
+    <span>problems.json</span>
+    <span>UTF-8</span>
+  </div>
+</div>
+</div>
+
+</div>
+<p class="dv-next">Weiter · 다음: <a class="dv-oid" href="#1b">1b</a>로 풀 플로우 빌드해줘 · <a class="dv-oid" href="#1a">1a</a> 헤더 + <a class="dv-oid" href="#1c">1c</a> AI 패널 섞어줘 · 새로운 방향 더 보여줘</p>
+</section>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const now = new Date();
+    const days = (t) => Math.max(0, Math.ceil((t.getTime() - now.getTime()) / 86400000));
+    const dDec = days(new Date(2026, 11, 1));
+    const dOct = days(new Date(2026, 9, 16));
+    const levels = ['rgba(148,170,210,0.10)', 'rgba(234,176,96,0.22)', 'rgba(234,176,96,0.42)', 'rgba(234,176,96,0.65)', '#f2c078'];
+    const heat = [];
+    for (let w = 0; w < 26; w++) {
+      for (let d = 0; d < 7; d++) {
+        const i = w * 7 + d;
+        let v = Math.sin(i * 12.9898) * 43758.5453;
+        v = v - Math.floor(v);
+        let lvl = v < 0.35 ? 0 : v < 0.6 ? 1 : v < 0.8 ? 2 : v < 0.93 ? 3 : 4;
+        if (w > 22) lvl = Math.max(lvl, 1 + (i % 3));
+        heat.push({ c: levels[lvl] });
+      }
+    }
+    return { dDec: 'D−' + dDec, dOct: 'D−' + dOct, heat };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+{
+  "id": "wiesbaden-viz",
+  "lang": "python",
+  "title": "Wiesbaden 통계청 — 시각화 / 대시보드 데이터 준비",
+  "source": "JD: 'Visualisieren von Daten und technisches Umsetzen von Dashboards und interaktiven Publikationsformaten.' 차트 자체는 채점할 수 없으므로, 차트가 요구하는 '데이터 모양'으로 가공하는 능력을 다룬다(Top-N·비율·비닝·long↔wide·정규화·이동평균·KPI). 어떤 차트를 언제 쓰는지·접근성·대시보드 도구 지식은 각 문제 FAQ에.",
+  "schema_note": "각 문제는 solve(...)를 정의한다. pandas 문제는 pd 로 임포트된다. 반환은 list/dict/숫자 등 순수 파이썬 값으로.",
+  "problems": [
+    {
+      "id": "v1",
+      "level": "기초",
+      "prompt": "막대그래프용 Top-N: DataFrame df(컬럼 bezirk, einwohner)에서 인구 상위 3개 Bezirk를 [(bezirk, einwohner), ...] 내림차순 리스트로 반환하는 solve(df) 를 작성하라(3개 미만이면 있는 만큼).",
+      "starter": "def solve(df):\n    # einwohner 내림차순 상위 3 -> [(bezirk, einwohner), ...]\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'bezirk': ['Mitte', 'Biebrich', 'Dotzheim', 'Sonstige'], 'einwohner': [26450, 38500, 24450, 5000]}))", "expected": "[('Biebrich', 38500), ('Mitte', 26450), ('Dotzheim', 24450)]" },
+          { "call": "solve(pd.DataFrame({'bezirk': ['A', 'B'], 'einwohner': [1, 2]}))", "expected": "[('B', 2), ('A', 1)]" }
+        ]
+      },
+      "hints": ["df.sort_values('einwohner', ascending=False).head(3)", "또는 df.nlargest(3, 'einwohner')", "zip 으로 [(b, int(e)) ...] 변환"],
+      "explanation": "막대그래프는 보통 값 내림차순으로 정렬해야 읽힌다(알파벳순 막대는 비교가 어렵다). Top-N 추출은 '가장 큰 N개만 보여주고 나머지는 Sonstige로 묶기'의 기본.",
+      "faq": [
+        { "q": "막대를 언제 정렬하나?", "a": "순위 비교가 목적이면 값 기준 정렬. 단, 시간/순서가 의미 있는 범주(월, 연령대)는 그 자연 순서를 유지한다." },
+        { "q": "범주가 너무 많으면?", "a": "Top-N만 보여주고 나머지를 'Sonstige(기타)'로 합치거나, 가로 막대(긴 라벨에 유리)로 바꾼다." }
+      ]
+    },
+    {
+      "id": "v2",
+      "level": "기초",
+      "prompt": "비율 차트용: DataFrame df(컬럼 altersgruppe, anzahl)에서 각 altersgruppe가 전체에서 차지하는 비율(%)을 {altersgruppe: 비율(소수1)} 딕셔너리로 반환하는 solve(df) 를 작성하라.",
+      "starter": "def solve(df):\n    # 각 altersgruppe 비율(%) -> dict\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'altersgruppe': ['0-17', '18-64', '65+'], 'anzahl': [20, 60, 20]}))", "expected": "{'0-17': 20.0, '18-64': 60.0, '65+': 20.0}" },
+          { "call": "solve(pd.DataFrame({'altersgruppe': ['0-17', '18-64', '65+'], 'anzahl': [1, 1, 2]}))", "expected": "{'0-17': 25.0, '18-64': 25.0, '65+': 50.0}" }
+        ]
+      },
+      "hints": ["전체 합 total = df['anzahl'].sum()", "각 비율 = anzahl / total * 100, round(..., 1)", "행을 돌며 dict 구성(zip 또는 iterrows)"],
+      "explanation": "100%-누적막대나 파이차트는 '비율'이 입력이다. 절대값을 비율로 정규화하는 게 첫 단계. 비율은 합이 100이 되도록 같은 기준으로 계산한다.",
+      "faq": [
+        { "q": "파이 vs 100% 누적막대?", "a": "범주가 2~3개면 파이도 무난하지만, 그 이상이거나 여러 그룹을 비교하려면 100% 누적막대가 훨씬 읽기 쉽다. 파이 조각 5개 이상은 피한다." }
+      ]
+    },
+    {
+      "id": "v3",
+      "level": "기초",
+      "prompt": "히스토그램용 비닝: 숫자 리스트 werte 를 구간 [0~999], [1000~1999], [2000 이상]으로 나눠 각 구간의 개수를 {'0-999':n, '1000-1999':n, '2000+':n} 딕셔너리로 반환하는 solve(werte) 를 작성하라.",
+      "starter": "def solve(werte):\n    # 세 구간별 개수\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([500, 1500, 2500, 999, 1000, 3000])", "expected": "{'0-999': 2, '1000-1999': 2, '2000+': 2}" },
+          { "call": "solve([])", "expected": "{'0-999': 0, '1000-1999': 0, '2000+': 0}" }
+        ]
+      },
+      "hints": ["세 카운터를 0으로 초기화하고 값마다 구간 판정", "경계 주의: 999는 첫 구간, 1000은 둘째 구간", "pandas라면 pd.cut(bins=[...]) 으로도 가능"],
+      "explanation": "히스토그램/도수분포는 연속값을 구간(bin)으로 묶는 데서 시작한다. 경계 처리('이상/미만')를 명확히 하는 게 버그를 막는 핵심. 빈 입력에도 모든 구간 키가 0으로 나와야 차트 축이 안정적이다.",
+      "faq": [
+        { "q": "구간 폭은 어떻게 정하나?", "a": "등간격이 기본이지만 분포가 치우치면 분위수(quantile) 기반 구간이 낫다. 너무 잘게 나누면 노이즈, 너무 넓으면 패턴이 사라진다." }
+      ]
+    },
+    {
+      "id": "v4",
+      "level": "심화",
+      "prompt": "그룹막대용 long→wide: DataFrame df(컬럼 bezirk, jahr, anzahl)를 {bezirk: {jahr: anzahl}} 중첩 딕셔너리로 변환하는 solve(df) 를 작성하라(존재하는 조합만).",
+      "starter": "def solve(df):\n    # {bezirk: {jahr: anzahl}}\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'bezirk': ['Mitte', 'Mitte', 'Biebrich'], 'jahr': [2023, 2024, 2024], 'anzahl': [100, 120, 80]}))", "expected": "{'Mitte': {2023: 100, 2024: 120}, 'Biebrich': {2024: 80}}" }
+        ]
+      },
+      "hints": ["행을 돌며 out.setdefault(bezirk, {})[jahr] = anzahl", "pivot_table 도 가능하지만 없는 조합은 NaN 으로 채워진다 — 중첩 dict 가 더 깔끔", "jahr 키는 정수 그대로"],
+      "explanation": "연도별 그룹막대/꺾은선은 'bezirk × jahr' 행렬(wide) 형태를 입력으로 받는다. long 데이터를 wide로 재구성하는 reshape의 기본. pivot_table은 빠르지만 결측 조합을 NaN으로 채우니 의도에 맞게 선택한다.",
+      "faq": [
+        { "q": "pivot_table 과 중첩 dict 중 뭐가 맞나?", "a": "플로팅 라이브러리에 바로 넘길 거면 pivot한 DataFrame이 편하다. 결측 조합을 0/NaN 중 무엇으로 둘지(차트에서 빈 막대 vs 0 막대)를 의식적으로 정해야 한다." }
+      ]
+    },
+    {
+      "id": "v5",
+      "level": "심화",
+      "prompt": "tidy 변환 wide→long: wide DataFrame df(컬럼 bezirk, jahr_2023, jahr_2024)를 [(bezirk, jahr, anzahl), ...] long 리스트로 변환하는 solve(df) 를 작성하라. jahr 는 정수(2023/2024). 정렬: bezirk, jahr 순.",
+      "starter": "def solve(df):\n    # wide -> long, jahr_2023 -> (bezirk, 2023, 값), 정렬 bezirk,jahr\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'bezirk': ['Mitte', 'Biebrich'], 'jahr_2023': [100, 80], 'jahr_2024': [120, 85]}))", "expected": "[('Biebrich', 2023, 80), ('Biebrich', 2024, 85), ('Mitte', 2023, 100), ('Mitte', 2024, 120)]" }
+        ]
+      },
+      "hints": ["df.melt(id_vars='bezirk') 로 펼친 뒤 'jahr_2023' 에서 연도 숫자만 추출", "int(col.split('_')[1]) 로 연도 파싱", "정렬: sorted(..., key=lambda t: (t[0], t[1]))"],
+      "explanation": "tidy data(long 포맷)는 seaborn/ggplot/plotly의 표준 입력이다. 색/그룹(hue)을 한 컬럼에 매핑하려면 wide를 long으로 녹여야(melt) 한다. JD의 시각화 라이브러리 작업에서 가장 자주 쓰는 reshape.",
+      "faq": [
+        { "q": "왜 long 포맷이 플로팅에 좋나?", "a": "'한 변수=한 컬럼' 구조라 색·면(facet)·크기 등 시각 채널에 컬럼을 직접 매핑할 수 있다. wide는 사람 눈엔 편하지만 플로팅 API엔 long이 맞는 경우가 많다." }
+      ]
+    },
+    {
+      "id": "v6",
+      "level": "심화",
+      "prompt": "코로플레스용 정규화: DataFrame df(컬럼 bezirk_id, anzahl)와 면적 딕셔너리 flaeche(bezirk_id→km²)로, 인구밀도(anzahl/면적, 소수1)를 {bezirk_id: dichte} 딕셔너리로 반환하는 solve(df, flaeche) 를 작성하라.",
+      "starter": "def solve(df, flaeche):\n    # 밀도 = anzahl / flaeche[bezirk_id], round 1, dict\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'bezirk_id': [1, 2], 'anzahl': [26450, 38500]}), {1: 2.1, 2: 12.5})", "expected": "{1: 12595.2, 2: 3080.0}" }
+        ]
+      },
+      "hints": ["각 행의 bezirk_id 로 flaeche 에서 면적을 찾는다", "밀도 = anzahl / 면적, round(..., 1)", "dict 컴프리헨션으로 {bezirk_id: dichte}"],
+      "explanation": "코로플레스(지도 색칠)는 절대 개수를 칠하면 큰 구역이 과대표현된다. 면적/인구로 나눈 비율·밀도를 칠해야 공정하다. 정규화는 지도 시각화 정확성의 핵심.",
+      "faq": [
+        { "q": "코로플레스에서 흔한 실수는?", "a": "① 정규화 없이 절대값 칠하기(면적 큰 곳이 무조건 진하게), ② MAUP(구역 경계 방식에 따라 패턴이 바뀜) 무시, ③ 발산형(diverging) 색을 순차 데이터에 쓰기." }
+      ]
+    },
+    {
+      "id": "v7",
+      "level": "현업",
+      "prompt": "추세선용 이동평균: 월별 값 리스트 werte 의 3개월 단순이동평균 리스트를 반환하는 solve(werte) 를 작성하라. 윈도우가 부족한 앞 2개 자리는 None 으로 둔다.",
+      "starter": "def solve(werte):\n    # 3개월 이동평균, 앞 2칸은 None\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([10, 20, 30, 40, 50])", "expected": "[None, None, 20.0, 30.0, 40.0]" },
+          { "call": "solve([1, 2])", "expected": "[None, None]" }
+        ]
+      },
+      "hints": ["i번째(>=2) 값 = (werte[i-2] + werte[i-1] + werte[i]) / 3", "앞 두 칸은 윈도우가 안 차므로 None", "pandas라면 pd.Series(werte).rolling(3).mean()"],
+      "explanation": "노이즈가 많은 시계열에 추세선을 그릴 때 이동평균으로 평활(smoothing)한다. 윈도우 시작부의 결측 처리(None)는 차트 라이브러리가 선을 끊어 그리게 해 준다. 윈도우 크기는 평활 강도와 반응속도의 트레이드오프.",
+      "faq": [
+        { "q": "이동평균 윈도우는 어떻게 고르나?", "a": "월 데이터의 계절성을 누르려면 12, 단기 추세는 3 정도. 클수록 부드럽지만 변화에 둔감해지고 시작/끝 결측이 늘어난다." }
+      ]
+    },
+    {
+      "id": "v8",
+      "level": "현업",
+      "prompt": "대시보드 KPI 집계: DataFrame df(컬럼 bezirk, jahr, anzahl)에서 대시보드 헤더용 지표를 반환하는 solve(df) 를 작성하라. 반환 dict: {'gesamt': 2024년 총합(int), 'top_bezirk': 2024년 최다 Bezirk명, 'veraenderung_pct': 2023→2024 총합 증감률(%, 소수1)}.",
+      "starter": "def solve(df):\n    # 2024 총합, 2024 최다 bezirk, 2023->2024 총합 증감률\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'bezirk': ['Mitte', 'Biebrich', 'Mitte', 'Biebrich'], 'jahr': [2023, 2023, 2024, 2024], 'anzahl': [100, 200, 120, 210]}))", "expected": "{'gesamt': 330, 'top_bezirk': 'Biebrich', 'veraenderung_pct': 10.0}" }
+        ]
+      },
+      "hints": ["2024·2023 행을 각각 필터", "2024 bezirk별 합 g24 = groupby('bezirk')['anzahl'].sum() → gesamt=int(g24.sum()), top=g24.idxmax()", "증감률 = (2024합 - 2023합) / 2023합 * 100, round 1"],
+      "explanation": "대시보드 상단 KPI 카드(총인구·최다 구역·전년대비 증감)는 여러 집계를 한 번에 묶어 낸다. idxmax로 '최댓값의 라벨'을 뽑고, 증감률은 기준연도 대비 변화로 계산하는 게 핵심. 한 함수가 여러 지표를 반환하는 현업 패턴.",
+      "faq": [
+        { "q": "대시보드 헤더엔 뭘 올리나?", "a": "한눈에 볼 핵심 KPI 3~5개(총량·대표값·전년대비)와 그 추세 화살표. 세부 분해는 아래 차트로 내린다. 헤더에 차트를 빽빽이 넣지 않는다(chartjunk)." },
+        { "q": "idxmax 가 동점이면?", "a": "처음 등장한 라벨을 반환한다. 동점 처리가 중요하면 명시적으로 정렬·타이브레이크 규칙을 정해야 한다." }
+      ]
+    }
+  ]
+}

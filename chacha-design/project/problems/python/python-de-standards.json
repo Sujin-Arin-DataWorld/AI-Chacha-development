@@ -1,0 +1,129 @@
+{
+  "id": "python-de-standards",
+  "lang": "python",
+  "title": "Python — 독일 오픈데이터 표준·숫자 파싱 (엔지니어)",
+  "source": "Jin 큐레이션 — Wiesbaden OpenData-Leitfaden Datenstandards + DATENSTANDARDS_REGELN: 세미콜론 구분자·소수 콤마·UTF-8(no BOM)·snake_case·천단위 점 금지·선행 0 유지(텍스트)·빈칸은 공란(NA/n.v. 금지)·null≠0. 독일식 숫자 파싱(parse_de_number: '33.373,5'→33373.5, '-'/'x'→None)이 핵심. 반환은 순수 파이썬 값으로.",
+  "schema_note": "각 문제는 solve(...) 를 정의한다(순수 파이썬). 독일 CSV 규약: 구분자 ';', 소수점 ',', 천단위 '.'(입력엔 있으나 표준 출력엔 금지), 결측은 공란.",
+  "problems": [
+    {
+      "id": "s1",
+      "level": "기초",
+      "prompt": "독일식 숫자 파싱: 문자열을 float 로 바꾸는 solve(s) 를 작성하라. 규칙: 천단위 점 제거 + 소수 콤마→점. 결측 표시('-','x','.','','n.v.')는 None 을 반환한다.",
+      "starter": "def solve(s):\n    # 결측이면 None, 아니면 '.' 제거 후 ',' → '.' → float\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve('33.373,5')", "expected": "33373.5" },
+          { "call": "solve('1.234')", "expected": "1234.0" },
+          { "call": "solve('9,6')", "expected": "9.6" },
+          { "call": "solve('-')", "expected": "None" },
+          { "call": "solve('n.v.')", "expected": "None" },
+          { "call": "solve('')", "expected": "None" }
+        ]
+      },
+      "hints": ["결측 집합 먼저 처리: s.strip() in {'-','x','.','','n.v.'} → None", "천단위 점 제거: replace('.', '')", "소수 콤마: replace(',', '.') 후 float"],
+      "explanation": "독일 로캘의 핵심 함정 — 점은 천단위, 콤마는 소수. '1.234'는 1234(천234 아님), '9,6'은 9.6. 그리고 '-'·'x'·'n.v.'는 0이 아니라 결측(None)이다. 이 parse_de_number 하나가 독일 공공데이터 인제스트의 관문이다.",
+      "faq": [
+        { "q": "'-'를 0으로 처리하면?", "a": "합계·평균이 조용히 왜곡된다. 결측은 0이 아니라 '모름'이다 — None 으로 두고 집계에서 제외하거나 별도 표시해야 한다(null≠zero)." }
+      ]
+    },
+    {
+      "id": "s2",
+      "level": "기초",
+      "prompt": "컬럼명 표준 검사(snake_case): 컬럼명 리스트에서 표준을 위반하는 이름만 입력 순서대로 반환하는 solve(cols) 를 작성하라. 표준 = 소문자 + 숫자 + 밑줄만, 공백·대문자·움라우트(ä,ö,ü,ß) 금지. 반환은 위반 컬럼명 리스트(입력 순서 유지).",
+      "starter": "def solve(cols):\n    # 표준 위반 컬럼명만 반환\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['ortsbezirk_id', 'Ortsbezirk Name', 'flaeche_qm', 'fläche'])", "expected": "['Ortsbezirk Name', 'fläche']" },
+          { "call": "solve(['jahr', 'wert_2024'])", "expected": "[]" }
+        ]
+      },
+      "hints": ["정규식: re.fullmatch(r'[a-z0-9_]+', name) 이면 표준", "매치 안 되는(대문자·공백·움라우트 포함) 것만 수집", "움라우트는 [a-z0-9_] 에 안 걸려 자동으로 위반 처리됨"],
+      "explanation": "표준 컬럼명은 소문자 snake_case + ASCII 만(움라우트 ä→ae). 이유: 도구·언어 간 호환(공백·움라우트는 파서·URL·조인을 깬다). 입구에서 컬럼명을 검사하면 다운스트림 사고를 예방한다.",
+      "faq": [
+        { "q": "왜 움라우트를 금지하나?", "a": "인코딩·URL·SQL 식별자에서 깨지기 쉽다. 'fläche'→'flaeche_qm' 처럼 전개하고 단위를 이름에 넣는 게 표준(Leitfaden)." }
+      ]
+    },
+    {
+      "id": "s3",
+      "level": "심화",
+      "prompt": "표준 출력 포맷(독일식, 천단위 금지): float/None 을 표준 CSV 셀 문자열로 바꾸는 solve(x) 를 작성하라. 규칙: 소수점은 콤마, 천단위 구분자 없음, 정수로 떨어지면 소수부 생략, None 은 공란('').",
+      "starter": "def solve(x):\n    # None→'', 정수면 소수부 생략, 소수점은 콤마, 천단위 없음\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(1234.5)", "expected": "'1234,5'" },
+          { "call": "solve(1000.0)", "expected": "'1000'" },
+          { "call": "solve(9.6)", "expected": "'9,6'" },
+          { "call": "solve(None)", "expected": "''" }
+        ]
+      },
+      "hints": ["None → '' 먼저", "정수 여부: x == int(x) 이면 str(int(x))", "아니면 str(x).replace('.', ',') (천단위는 애초에 안 넣음)"],
+      "explanation": "입력은 관대하게(천단위 점 허용), 출력은 엄격하게(표준). 표준 CSV 는 천단위 구분자 없이 소수 콤마만. 결측은 'NA'/'null' 이 아니라 진짜 공란이어야 한다(파싱 도구가 결측으로 인식). '읽기 관대·쓰기 엄격'이 표준 준수의 원칙.",
+      "faq": [
+        { "q": "pandas to_csv 로 하면?", "a": "df.to_csv(sep=';', decimal=',', na_rep='') — 구분자·소수점·결측표시를 명시. na_rep='NA' 는 표준 위반(빈칸이어야 함)." }
+      ]
+    },
+    {
+      "id": "s4",
+      "level": "심화",
+      "prompt": "null ≠ zero: 값 리스트(숫자·None 혼합)를 표준 CSV 셀 리스트로 바꾸는 solve(werte) 를 작성하라. None → 공란(''), 0 → '0'(유효한 0은 유지), 정수/소수는 s3 규칙(소수점 콤마, 정수는 소수부 생략).",
+      "starter": "def solve(werte):\n    # None→'', 0은 '0' 유지, 나머지는 독일식 포맷\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([0, None, 12.5, 100.0])", "expected": "['0', '', '12,5', '100']" },
+          { "call": "solve([None, None])", "expected": "['', '']" }
+        ]
+      },
+      "hints": ["None 판정은 is None (0과 헷갈리면 안 됨: 0 is None 은 False)", "각 값에 s3 포맷 규칙 적용", "if v is None → '' / elif v == int(v) → str(int(v)) / else 콤마"],
+      "explanation": "가장 흔한 데이터 사고 — 결측(None)과 진짜 0을 뭉뚱그리는 것. 실업률 0%(유효)와 '측정 안 됨'(결측)은 완전히 다르다. `if v is None` 은 0을 걸러내지 않지만 `if not v` 는 0도 걸러내 버린다(버그). is None 을 써야 한다.",
+      "faq": [
+        { "q": "if not v: 로 결측을 판정하면?", "a": "0·0.0·''도 falsy 라 결측으로 오판한다. 결측은 반드시 v is None 으로 판정. 이 한 줄 차이가 통계를 조용히 망친다." }
+      ]
+    },
+    {
+      "id": "s5",
+      "level": "현업",
+      "prompt": "표준 행 정제: 원시 행 dict(문자열 값)를 표준 타입으로 정제하는 solve(row) 를 작성하라. row = {'ortsbezirk_id': '01', 'kaufkraft': '35.775', 'quote': '9,6', 'wert': '-'}. 반환: ortsbezirk_id 는 선행 0 유지 문자열, 숫자 컬럼(kaufkraft·quote·wert)은 parse_de_number 로 float/None. 반환 형식은 입력과 같은 키를 가진 dict.",
+      "starter": "def solve(row):\n    # ortsbezirk_id 는 문자열 그대로(선행 0 유지), 나머지는 독일식 파싱\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve({'ortsbezirk_id': '01', 'kaufkraft': '35.775', 'quote': '9,6', 'wert': '-'})", "expected": "{'ortsbezirk_id': '01', 'kaufkraft': 35775.0, 'quote': 9.6, 'wert': None}" },
+          { "call": "solve({'ortsbezirk_id': '14', 'kaufkraft': '30.000', 'quote': '10,2', 'wert': '5'})", "expected": "{'ortsbezirk_id': '14', 'kaufkraft': 30000.0, 'quote': 10.2, 'wert': 5.0}" }
+        ]
+      },
+      "hints": ["ortsbezirk_id 는 절대 int() 하지 말 것 — '01'→1 이 되면 선행 0 손실", "숫자 3컬럼은 s1 의 parse_de_number 적용(내부 재정의 가능)", "dict 를 새로 구성해 반환"],
+      "explanation": "실무 인제스트의 축소판 — 컬럼마다 타입 규약이 다르다. ID는 텍스트(선행 0은 의미가 있다: '01'≠1), 측정값은 독일식 파싱. int() 로 ID를 읽으면 '01'이 1로 뭉개져 조인이 깨진다 — 표준이 'ID는 텍스트'라고 못박은 이유다.",
+      "faq": [
+        { "q": "왜 ID를 숫자로 안 읽나?", "a": "선행 0('01'..'08')이 사라지고, '51/52/53'(Mainz 삼구) 같은 코드 체계도 깨진다. ID는 계산 대상이 아니라 식별자라 텍스트로 다룬다." }
+      ]
+    },
+    {
+      "id": "s6",
+      "level": "현업",
+      "prompt": "선행 0 복원: 정수/문자열이 섞인 id 리스트를 2자리 zero-padding 문자열로 통일하는 solve(ids) 를 작성하라(엑셀이 '01'을 1로 읽어버린 경우 복원). 입력 형식 예: [1, '2', 14, '08'] 처럼 int·str 이 섞여 있다.",
+      "starter": "def solve(ids):\n    # 각 원소를 2자리 zero-pad 문자열로\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([1, '2', 14, '08'])", "expected": "['01', '02', '14', '08']" },
+          { "call": "solve([])", "expected": "[]" }
+        ]
+      },
+      "hints": ["각 원소를 int 로 본 뒤 2자리 zero-pad: f'{int(x):02d}'", "이미 '08' 같은 문자열도 int('08')=8 → '08' 로 복원", "리스트 컴프리헨션"],
+      "explanation": "엑셀·순진한 CSV 읽기가 '01'을 정수 1로 만들어 선행 0을 날리는 건 독일 공공데이터의 고질병이다. int 로 정규화한 뒤 f'{n:02d}' 로 2자리 zero-pad 하면 '01' 형태를 안정적으로 복원한다. 근본 예방책은 처음부터 dtype=str 로 읽는 것.",
+      "faq": [
+        { "q": "애초에 왜 깨지나?", "a": "pandas.read_csv 가 숫자처럼 보이는 컬럼을 int 로 추론해서다. 예방: read_csv(..., dtype={'ortsbezirk_id': str}). 이미 깨졌으면 이 zero-pad 로 복원." }
+      ]
+    }
+  ]
+}

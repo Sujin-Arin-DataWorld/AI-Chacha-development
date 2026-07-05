@@ -1,0 +1,111 @@
+{
+  "id": "wiesbaden-r-statistik",
+  "lang": "r",
+  "title": "Wiesbaden 통계청 — R 통계 (회귀·상관·집계, base R)",
+  "source": "Jin 큐레이션 — R 트랙 심화: base R 로 통계(전년比·중앙값·상관 cor·선형회귀 lm·그룹평균 tapply·추계 predict). python-statistik 의 R 판. 엔진 WebR(base R, stats 패키지 기본 포함). dplyr 미설치 — base R 로.",
+  "schema_note": "각 문제는 solve <- function(...) { ... } 로 정의한다. 채점은 isTRUE(all.equal(solve(...), 기대값)). base R 만 사용(lm·cor·predict·tapply·median 은 기본 제공). 반환은 숫자/벡터로.",
+  "problems": [
+    {
+      "id": "r1",
+      "level": "기초",
+      "prompt": "전년比 변화율: 연도별 값 벡터 werte 에서 각 해의 전년 대비 변화율(%)을 소수1자리 벡터로 반환하는 solve <- function(werte) 를 작성하라. 길이 n 입력이면 결과 길이는 n-1.",
+      "starter": "solve <- function(werte) {\n  # 전년比 변화율(%) 벡터(길이 n-1), 소수1자리\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(c(100, 110, 121))", "expected": "c(10, 10)" },
+          { "call": "solve(c(200, 300))", "expected": "c(50)" }
+        ]
+      },
+      "hints": ["diff(werte) 는 연속 차이(길이 n-1)", "head(werte, -1) 는 마지막 뺀 앞부분(=전년값)", "차이/전년*100, round(..., 1)"],
+      "explanation": "R 의 벡터 연산으로 전년比를 한 줄에. diff 가 차분, head(x,-1) 이 전년값 벡터라 요소별 나눗셈으로 변화율이 나온다. SQL 의 LAG·Python 의 리스트 순회와 같은 계산을 R 벡터화로.",
+      "faq": [ { "q": "diff 는 뭘 하나?", "a": "diff(c(100,110,121)) = c(10,11) (연속 차이). 여기에 전년값으로 나눠 %로 만든다. R 은 벡터 연산이 기본이라 루프가 거의 필요 없다." } ]
+    },
+    {
+      "id": "r2",
+      "level": "기초",
+      "prompt": "중앙값: 숫자 벡터 werte 의 중앙값(median)을 반환하는 solve <- function(werte) 를 작성하라. 원소 개수가 짝수면 가운데 두 값의 평균이다.",
+      "starter": "solve <- function(werte) {\n  # 중앙값\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(c(1, 2, 3, 4, 5))", "expected": "3" },
+          { "call": "solve(c(10, 20, 30, 40))", "expected": "25" }
+        ]
+      },
+      "hints": ["median(werte) 한 줄", "짝수개면 가운데 두 값 평균(20,30 → 25)"],
+      "explanation": "median 은 이상치에 강한 대표값(평균보다 robust). 인구·소득처럼 한쪽으로 치우친 데이터의 '전형적 값'을 낼 때 쓴다. base R 에 기본 내장. 짝수 개수면 중앙 두 값의 평균.",
+      "faq": [ { "q": "분위수는?", "a": "quantile(werte, 0.25) 처럼. median = quantile(x, 0.5). 사분위·백분위를 한 함수로." } ]
+    },
+    {
+      "id": "r3",
+      "level": "심화",
+      "prompt": "상관계수: 두 수치 벡터 x, y 의 피어슨 상관계수를 소수3자리로 반환하는 solve <- function(x, y) 를 작성하라.",
+      "starter": "solve <- function(x, y) {\n  # 피어슨 상관계수, 소수3자리\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(c(1, 2, 3, 4), c(2, 4, 6, 8))", "expected": "1" },
+          { "call": "solve(c(1, 2, 3), c(3, 2, 1))", "expected": "-1" }
+        ]
+      },
+      "hints": ["cor(x, y) 가 피어슨 상관", "round(..., 3)", "완전 양=1, 완전 음=-1"],
+      "explanation": "cor() 로 두 변수의 선형 동행 정도(−1~1). 주의는 Python 판과 같다: 상관≠인과, 소표본 주의. R 은 통계가 언어에 내장돼 cor·lm 이 한 함수. base R 의 강점.",
+      "faq": [ { "q": "cor 의 method?", "a": "기본은 pearson(선형). cor(x,y, method='spearman') 은 순위 상관(비선형·이상치에 강함). 분포를 보고 고른다." } ]
+    },
+    {
+      "id": "r4",
+      "level": "심화",
+      "prompt": "선형회귀 계수: x, y 에 선형회귀를 적합해 (절편, 기울기) 순서의 소수2자리 수치 벡터로 반환하는 solve <- function(x, y) 를 작성하라(이름 없이).",
+      "starter": "solve <- function(x, y) {\n  # 선형회귀 (절편, 기울기) 이름 없는 수치 벡터, 소수2자리\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(c(1, 2, 3, 4), c(2, 4, 6, 8))", "expected": "c(0, 2)" },
+          { "call": "solve(c(0, 1, 2), c(1, 3, 5))", "expected": "c(1, 2)" }
+        ]
+      },
+      "hints": ["lm(y ~ x) 로 모델 적합", "coef(...) 로 계수 (Intercept, x)", "as.numeric() 으로 이름 제거, round(..., 2)"],
+      "explanation": "lm() 은 R 통계의 심장 — 공식(y ~ x)으로 최소제곱 회귀를 적합한다. coef 로 (절편, 기울기)를 꺼낸다. Python 의 np.polyfit 과 같은 결과지만, R 은 회귀·검정·예측이 언어에 통합돼 있어 통계 작업에 강하다.",
+      "faq": [ { "q": "다중회귀는?", "a": "lm(y ~ x1 + x2). 공식 문법으로 변수를 더한다. summary(model) 로 계수·유의성·R²까지 한 번에 — R 통계의 강점." } ]
+    },
+    {
+      "id": "r5",
+      "level": "현업",
+      "prompt": "그룹별 평균: 값 벡터 werte 와 그룹 벡터 gruppe 로 그룹별 평균을 (그룹명 알파벳순) 수치 벡터로 반환하는 solve <- function(werte, gruppe) 를 작성하라(이름 없이).",
+      "starter": "solve <- function(werte, gruppe) {\n  # 그룹별 평균(그룹명 알파벳순) 이름 없는 수치 벡터\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(c(10, 20, 30, 40), c('A', 'A', 'B', 'B'))", "expected": "c(15, 35)" },
+          { "call": "solve(c(5, 15), c('X', 'X'))", "expected": "c(10)" }
+        ]
+      },
+      "hints": ["tapply(값, 그룹, 함수) = 그룹별 적용(=GROUP BY)", "mean 을 함수로", "as.numeric() 으로 이름(그룹명) 제거"],
+      "explanation": "tapply 는 base R 의 GROUP BY — 값을 그룹으로 쪼개 함수(mean)를 적용한다. 결과는 그룹명이 이름인 벡터(factor level 순). SQL 의 GROUP BY AVG, pandas 의 groupby().mean() 과 같은 일을 base R 로.",
+      "faq": [ { "q": "aggregate 와 차이?", "a": "aggregate(werte ~ gruppe, FUN=mean) 은 data.frame 반환, tapply 는 벡터 반환. 여러 그룹변수·여러 값이면 aggregate 가 편하다." } ]
+    },
+    {
+      "id": "r6",
+      "level": "현업",
+      "prompt": "선형 추계(예측): 연도 벡터 jahre 와 값 벡터 werte 에 회귀를 적합해 목표연도 ziel 의 값을 소수1자리로 예측하는 solve <- function(jahre, werte, ziel) 를 작성하라.",
+      "starter": "solve <- function(jahre, werte, ziel) {\n  # 목표연도 ziel 의 선형 추계값, 소수1자리\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(c(2020, 2021, 2022), c(100, 110, 120), 2025)", "expected": "150" },
+          { "call": "solve(c(2019, 2020, 2021, 2022), c(50, 60, 70, 80), 2024)", "expected": "100" }
+        ]
+      },
+      "hints": ["lm(werte ~ jahre) 로 추세 적합", "predict(m, newdata=data.frame(jahre=ziel)) 로 목표연도 예측", "as.numeric + round(..., 1)"],
+      "explanation": "lm + predict = 추계(Vorausberechnung)의 R 표준. 과거 추세를 미래로 연장한다. predict 에 newdata 로 목표연도를 넣는다. python-statistik 의 추계와 같지만, R 은 predict 에 신뢰구간(interval='confidence')도 한 번에 줘서 '점 예측이 아닌 범위'로 전달하기 좋다.",
+      "faq": [ { "q": "신뢰구간까지?", "a": "predict(m, newdata, interval='prediction') 이 하한·상한을 준다. 추계는 '가정 하 시나리오'라 구간과 함께 제시해야 belastbar 하다." } ]
+    }
+  ]
+}

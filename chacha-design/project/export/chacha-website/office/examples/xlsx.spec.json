@@ -1,0 +1,25 @@
+{
+  "type": "xlsx",
+  "title": "Budget Hackathon-Team Q3",
+  "sheets": [
+    {
+      "name": "Budget",
+      "columns": ["Posten", "Menge", "Einzelpreis", "Summe"],
+      "rows": [
+        ["USB-C-Adapter", 3, 24.9],
+        ["Backup-Monitor", 1, 189.0],
+        ["Snacks 24h-Sprint", 4, 15.5],
+        ["Druck Backup-PDF", 2, 6.8]
+      ],
+      "formulas": [
+        { "cell": "D2", "formula": "=B2*C2" },
+        { "cell": "D3", "formula": "=B3*C3" },
+        { "cell": "D4", "formula": "=B4*C4" },
+        { "cell": "D5", "formula": "=B5*C5" },
+        { "cell": "D7", "formula": "=SUM(D2:D5)", "label": "Gesamt" },
+        { "cell": "D8", "formula": "=D7*0.19", "label": "MwSt 19%" },
+        { "cell": "D9", "formula": "=D7+D8", "label": "Brutto" }
+      ]
+    }
+  ]
+}

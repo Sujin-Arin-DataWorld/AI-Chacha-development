@@ -1,0 +1,140 @@
+{
+  "id": "wiesbaden-statistik-python",
+  "lang": "python",
+  "title": "Wiesbaden 통계청 Datenanalyst — Python",
+  "source": "채용공고: Landeshauptstadt Wiesbaden, Amt für Statistik und Stadtforschung — Datenanalyst/-in (EG 11 / A 12). 요구: Python 데이터처리·자동화·Datenqualitätssicherung, pandas 집계/병합, Open-Data 준비. → 인구 데이터 정제·집계·품질점검·독일식 숫자 파싱을 기초→심화→현업으로 구성.",
+  "schema_note": "각 문제는 solve(...) 함수를 정의한다. pandas 문제는 pd 로 임포트되어 채점된다. 반환은 list/dict/숫자 등 순수 파이썬 값으로 맞춰라(채점 안정성).",
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "인구 수 리스트 werte 에는 정수와 None(결측)이 섞여 있다. None 을 제외한 합계를 반환하는 solve(werte) 를 작성하라.",
+      "starter": "def solve(werte):\n    # None 을 빼고 합산\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([100, None, 250, None, 50])", "expected": "400" },
+          { "call": "solve([None])", "expected": "0" },
+          { "call": "solve([])", "expected": "0" }
+        ]
+      },
+      "hints": ["if v is not None 로 결측을 거른다", "sum(v for v in werte if v is not None) 한 줄로 가능"],
+      "explanation": "현실 통계 데이터엔 결측(None)이 흔하다. 합산 전에 None 을 걸러내는 방어적 처리가 데이터 품질의 기본. None 비교는 == 대신 is 를 쓴다.",
+      "faq": [
+        { "q": "v != None 으로 걸러도 되나?", "a": "동작은 하지만 파이썬 관례상 None 비교는 is / is not 를 쓴다. 더 명확하고 안전하다." }
+      ]
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "레코드 리스트 records 의 각 원소는 {'bezirk': 지구명, 'anzahl': 정수} 형태다. bezirk별 anzahl 합계를 {지구명: 합계} 딕셔너리로 반환하는 solve(records) 를 작성하라.",
+      "starter": "def solve(records):\n    # bezirk 별 anzahl 누적 합을 dict 로\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve([{'bezirk': 'Mitte', 'anzahl': 10}, {'bezirk': 'Biebrich', 'anzahl': 5}, {'bezirk': 'Mitte', 'anzahl': 7}])", "expected": "{'Mitte': 17, 'Biebrich': 5}" },
+          { "call": "solve([])", "expected": "{}" }
+        ]
+      },
+      "hints": ["out.get(key, 0) + value 패턴으로 누적", "또는 collections.defaultdict(int) 활용"],
+      "explanation": "SQL의 GROUP BY를 순수 파이썬으로 구현한 형태. dict 누적은 데이터 집계의 가장 기본적인 손맛이다. pandas 없이도 이 로직이 머리에 있어야 한다.",
+      "faq": []
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "독일식 소수 표기 문자열 리스트 werte(예: '12,5')를 float 로 변환해 리스트로 반환하는 solve(werte) 를 작성하라. 독일은 소수점에 콤마(,)를 쓴다.",
+      "starter": "def solve(werte):\n    # '12,5' -> 12.5\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          { "call": "solve(['12,5', '0,0', '100,25'])", "expected": "[12.5, 0.0, 100.25]" },
+          { "call": "solve([])", "expected": "[]" }
+        ]
+      },
+      "hints": ["콤마를 점으로: s.replace(',', '.')", "그 뒤 float(...) 로 변환", "리스트 컴프리헨션으로 한 번에"],
+      "explanation": "독일 데이터는 소수점이 콤마라 그대로 float()하면 ValueError가 난다. 로캘 차이를 정규화하는 건 독일 공공데이터 처리에서 매일 마주치는 작업이다.",
+      "faq": [
+        { "q": "float('12,5') 는 왜 에러인가?", "a": "파이썬 float() 는 점(.)만 소수점으로 인식한다. 독일식 콤마는 먼저 점으로 치환해야 한다." }
+      ]
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "DataFrame df(컬럼 bezirk, jahr, anzahl)에서 jahr 가 2024인 행만 골라 bezirk별 anzahl 합계를 {bezirk: 합계} 딕셔너리로 반환하는 solve(df) 를 작성하라.",
+      "starter": "def solve(df):\n    # jahr==2024 필터 -> bezirk 별 anzahl 합 -> dict\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'bezirk': ['Mitte', 'Mitte', 'Biebrich'], 'jahr': [2023, 2024, 2024], 'anzahl': [100, 120, 80]}))", "expected": "{'Mitte': 120, 'Biebrich': 80}" },
+          { "call": "solve(pd.DataFrame({'bezirk': ['Mitte'], 'jahr': [2023], 'anzahl': [50]}))", "expected": "{}" }
+        ]
+      },
+      "hints": ["불리언 마스크로 필터: df[df['jahr'] == 2024]", "groupby('bezirk')['anzahl'].sum()", "Series 를 .to_dict() 로 변환"],
+      "explanation": "필터 → groupby → 집계 → dict 변환. SQL의 WHERE+GROUP BY와 1:1로 대응한다. 결과가 비면 빈 dict가 되도록 to_dict()가 자연히 처리한다.",
+      "faq": [
+        { "q": "Series 그대로 반환하면?", "a": "채점이 인덱스 이름·dtype까지 비교해 까다로워진다. .to_dict() 로 순수 dict 를 반환하는 습관이 안전하다." }
+      ]
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "데이터 품질 점검: DataFrame df(컬럼 anzahl)에서 anzahl 이 결측(NaN)이거나 음수인 행의 개수를 정수로 반환하는 solve(df) 를 작성하라.",
+      "starter": "def solve(df):\n    # NaN 또는 음수인 행 수\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'anzahl': [10, None, -3, 5, None]}))", "expected": "3" },
+          { "call": "solve(pd.DataFrame({'anzahl': [1, 2, 3]}))", "expected": "0" }
+        ]
+      },
+      "hints": ["결측은 df['anzahl'].isna()", "음수는 df['anzahl'] < 0 (NaN 과의 비교는 False 가 되어 중복 집계되지 않음)", "두 불리언 마스크의 .sum() 을 더하고 int() 로 감싼다"],
+      "explanation": "JD의 'Datenqualitätssicherung'을 pandas로 옮긴 형태. isna()와 비교 마스크의 sum()으로 불량 행을 센다. NaN 은 어떤 비교에도 False라 음수 조건과 겹치지 않는 점이 포인트.",
+      "faq": [
+        { "q": "df['anzahl'] < 0 만으로 NaN 도 잡히나?", "a": "아니다. NaN < 0 은 False다. 결측은 isna() 로 따로 세어 더해야 한다." }
+      ]
+    },
+    {
+      "id": "q6",
+      "level": "현업",
+      "prompt": "인구 bev(컬럼 bezirk_id, jahr, anzahl)와 지구 bezirke(컬럼 bezirk_id, name)를 병합해, 2024년 name별 총 anzahl 을 인구 많은 순 [(name, summe), ...] 리스트로 반환하는 solve(bev, bezirke) 를 작성하라.",
+      "starter": "def solve(bev, bezirke):\n    # jahr==2024 필터 -> bezirk_id 로 merge -> name 별 합 -> 내림차순 [(name, summe), ...]\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'bezirk_id': [1, 1, 2, 3], 'jahr': [2024, 2024, 2024, 2023], 'anzahl': [100, 50, 200, 90]}), pd.DataFrame({'bezirk_id': [1, 2, 3], 'name': ['Mitte', 'Biebrich', 'Dotzheim']}))", "expected": "[('Biebrich', 200), ('Mitte', 150)]" }
+        ]
+      },
+      "hints": ["이 문제는 fact 테이블과 dimension 테이블을 조인해 집계·정렬하는 패턴 — SQL의 WHERE + JOIN + GROUP BY + ORDER BY DESC 를 pandas로 그대로 옮기는 것과 같다.", "다른 예시로 보자. 주문 orders(컬럼 store_id, monat, umsatz)와 매장 stores(컬럼 store_id, stadt)가 있을 때, 1월 매출을 도시별로 합산해 매출 많은 순으로 보고 싶다면: 먼저 monat==1 조건으로 orders 를 걸러내고, store_id 키로 두 표를 이은 뒤, stadt 별로 groupby 해 umsatz 를 합산하고, 그 결과를 내림차순 정렬한다. 마지막엔 (도시, 합계) 튜플들의 리스트로 바꿔 반환한다.", "함정: groupby.sum() 의 결과는 Series다. 채점기가 원하는 자료형(list of tuple)으로 명시적으로 바꾸지 않으면 타입이 안 맞을 수 있다."],
+      "explanation": "fact(bev)와 dimension(bezirke)을 키로 병합해 집계하는 SQL JOIN+GROUP BY의 pandas판. 필터→merge→groupby→정렬→순수 파이썬 변환은 통계청 데이터 파이프라인의 축소판이다. 2023년 행은 필터에서 빠져 결과에 없다.",
+      "faq": [
+        { "q": "merge 의 on 은?", "a": "두 표를 어떤 키로 이을지 지정. on='bezirk_id' 는 SQL의 JOIN ... ON bev.bezirk_id = bezirke.bezirk_id 와 같다." }
+      ]
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "현업 데이터 정제: DataFrame df(컬럼 bezirk, anzahl_str)에서 anzahl_str 은 독일식 천단위 점 표기 문자열(예 '1.234')이거나 빈 문자열/None 이다. 정수로 변환(점 제거)하되 변환 불가한 값은 0 으로 처리해, bezirk별 합계를 {bezirk: 합계} 딕셔너리로 반환하는 solve(df) 를 작성하라.",
+      "starter": "def solve(df):\n    # '1.234' -> 1234, '' 나 None -> 0, bezirk 별 합을 dict 로\n    ...",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          { "call": "solve(pd.DataFrame({'bezirk': ['Mitte', 'Mitte', 'Biebrich', 'Biebrich'], 'anzahl_str': ['1.234', '', '900', None]}))", "expected": "{'Mitte': 1234, 'Biebrich': 900}" },
+          { "call": "solve(pd.DataFrame({'bezirk': ['Dotzheim'], 'anzahl_str': [None]}))", "expected": "{'Dotzheim': 0}" }
+        ]
+      },
+      "hints": ["이 문제는 '방어적 파싱(defensive parsing)' 패턴 — 형식이 들쭉날쭉한 원본 문자열을 숫자로 바꾸되, 깨진 값 때문에 파이프라인 전체가 죽지 않게 막는 것이 핵심이다.", "다른 예시로 감이 잡힐 것이다. 가격 문자열 리스트 preise = ['3.500', '', None, '2.000'] 를 정수로 바꾼다고 하자. 정상 값은 구분자를 제거한 뒤 정수 변환 함수를 적용하면 되지만, 빈 문자열이나 None 처럼 그 변환이 아예 실패할 수 있는 값이 섞여 있다 — 이럴 땐 '일단 시도해보고, 실패하면 정해둔 대체값을 쓴다'는 제어 흐름으로 감싸는 게 핵심이다. 이 패턴을 리스트에 순회 적용하면 [3500, 0, 0, 2000] 이 나온다.", "함정: 실패를 잡아내는 범위를 너무 좁게 잡으면(예: 특정 예외 클래스 하나만) None 에서 나는 예외 타입을 놓칠 수 있다. None 과 빈 문자열이 각각 어떤 예외를 던지는지 먼저 직접 확인해보라."],
+      "explanation": "독일식 천단위 구분(점)과 결측이 섞인 더러운 문자열을 안전하게 정수로 바꾸는 방어적 파싱. '실패는 0으로'를 try/except로 처리해 파이프라인이 중간에 죽지 않게 하는 게 자동화(Automatisierung)의 핵심이다. (참고: 콤마 천단위면 ','를, 점 천단위면 '.'를 제거 — 로캘을 항상 확인하라.)",
+      "faq": [
+        { "q": "None.replace 에서 에러가 난다", "a": "맞다. None 과 '' 는 서로 다른 이유로 예외를 던질 수 있다(둘 다 시도해서 어떤 예외 클래스인지 직접 확인해보라). 두 경우를 모두 포괄하도록 except 절의 예외 타입 범위를 잡고, 잡히면 0으로 처리하면 된다." }
+      ]
+    }
+  ]
+}

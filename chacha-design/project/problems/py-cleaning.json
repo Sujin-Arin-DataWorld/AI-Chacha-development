@@ -1,0 +1,49 @@
+{
+  "id": "py-cleaning",
+  "engine": "python",
+  "title_de": "Deutsche Daten säubern",
+  "title_ko": "독일식 데이터 정제",
+  "beschreibung_de": "Dezimalkomma, Tausenderpunkt, k.A./n.v. — der Alltag mit deutschen Verwaltungsdaten.",
+  "beschreibung_ko": "소수 콤마, 천단위 점, k.A./n.v. 결측 — 독일 행정데이터 일상",
+  "theory_de": "Deutsche Zahlen: Komma = Dezimaltrenner, Punkt = Tausendertrenner. Reihenfolge beim Parsen: erst Punkte entfernen, dann Komma durch Punkt ersetzen, dann float(). Fehlend-Marker wie k.A. (keine Angabe) und n.v. (nicht verfügbar) werden zu None. Imputation: fehlende Werte z. B. mit dem Median ersetzen.",
+  "theory_ko": "독일 숫자: 콤마=소수점, 점=천단위. 파싱 순서: 점 제거 → 콤마를 점으로 → float(). k.A./n.v.는 None으로. 임퓨테이션은 중앙값 등으로 결측 대체.",
+  "setup": "rohdaten = [\"12,5\", \"9,25\", \"k.A.\", \"1.204,0\", \"n.v.\", \"15,75\"]",
+  "tasks": [
+    {
+      "id": "t1",
+      "q_de": "Parse rohdaten zu einer Liste werte: k.A./n.v. → None, deutsche Zahlen → float. Am Ende: print(werte)",
+      "q_ko": "rohdaten를 werte 리스트로 파싱: k.A./n.v.는 None, 독일식 숫자는 float. 마지막에 print(werte)",
+      "hint_de": "s.replace(\".\", \"\").replace(\",\", \".\") — Reihenfolge ist wichtig! Erst Tausenderpunkt weg.",
+      "hint_ko": "replace 순서 중요: 먼저 점 제거, 그다음 콤마→점.",
+      "starter": "werte = []\nfor s in rohdaten:\n    pass  # dein Code: None oder float anhängen\nprint(werte)",
+      "solution": "werte = []\nfor s in rohdaten:\n    if s in (\"k.A.\", \"n.v.\"):\n        werte.append(None)\n    else:\n        werte.append(float(s.replace(\".\", \"\").replace(\",\", \".\")))\nprint(werte)"
+    },
+    {
+      "id": "t2",
+      "q_de": "Wie viele Rohwerte sind fehlend (k.A. oder n.v.)? Gib die Zahl mit print() aus.",
+      "q_ko": "결측(k.A. 또는 n.v.) 원시값이 몇 개인지 print()로 출력하세요.",
+      "hint_de": "sum(1 for s in rohdaten if s in (…)) oder eine Zählschleife.",
+      "hint_ko": "제너레이터 sum() 또는 카운트 루프를 쓰세요.",
+      "starter": "fehlend = 0\n# dein Code\nprint(fehlend)",
+      "solution": "fehlend = sum(1 for s in rohdaten if s in (\"k.A.\", \"n.v.\"))\nprint(fehlend)"
+    },
+    {
+      "id": "t3",
+      "q_de": "Median der gültigen (geparsten) Werte — nutze statistics.median und print().",
+      "q_ko": "유효값들의 중앙값을 statistics.median으로 구해 print() 하세요.",
+      "hint_de": "Erst parsen wie in t1, fehlende überspringen, dann statistics.median(zahlen).",
+      "hint_ko": "t1처럼 파싱하되 결측은 건너뛰고 median 계산.",
+      "starter": "import statistics\nzahlen = []\n# dein Code: nur gültige Werte parsen\nprint(statistics.median(zahlen))",
+      "solution": "import statistics\nzahlen = [float(s.replace(\".\", \"\").replace(\",\", \".\")) for s in rohdaten if s not in (\"k.A.\", \"n.v.\")]\nprint(statistics.median(zahlen))"
+    },
+    {
+      "id": "t4",
+      "q_de": "Median-Imputation: Ersetze None durch den Median der gültigen Werte und gib die volle Liste aus.",
+      "q_ko": "중앙값 임퓨테이션: None을 유효값 중앙값으로 대체한 전체 리스트를 출력.",
+      "hint_de": "Erst werte-Liste mit None bauen, Median über die Nicht-None-Werte, dann Listen-Comprehension zum Ersetzen.",
+      "hint_ko": "None 포함 리스트 → 중앙값 계산 → 컴프리헨션으로 대체.",
+      "starter": "import statistics\ndef parse(s):\n    return None if s in (\"k.A.\", \"n.v.\") else float(s.replace(\".\", \"\").replace(\",\", \".\"))\nwerte = [parse(s) for s in rohdaten]\n# dein Code: med berechnen, None ersetzen\n",
+      "solution": "import statistics\ndef parse(s):\n    return None if s in (\"k.A.\", \"n.v.\") else float(s.replace(\".\", \"\").replace(\",\", \".\"))\nwerte = [parse(s) for s in rohdaten]\nmed = statistics.median([w for w in werte if w is not None])\nprint([w if w is not None else med for w in werte])"
+    }
+  ]
+}

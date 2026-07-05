@@ -1,0 +1,88 @@
+{
+  "id": "wiesbaden-szenario-opendata",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "시나리오 · Open Data & statistische Geheimhaltung (PostgreSQL)",
+  "source": "모의 시나리오 (직무 핵심). Wiesbaden은 Open-Data-Plattform(Piveau + DKSR Civora, 2026-02 베타)에 구역 통계를 공개한다. 너는 Amt 분석가로서 구역별 Geburten 데이터를 '공개 가능한 형태'로 만든다: 출처 조인 → statistische Geheimhaltung(소수 사례 차단, §16 BStatG, Rule of 3) → 2차 차단 → 정합성 검증 → 누락 점검 → 머신리더블 출판표. 실제 데이터엔 Heßloch(인구 약 673명, Wiesbaden 최소 구역)처럼 사례수 1~2가 나와 그대로 공개하면 개인 식별 위험이 있다.",
+  "seed_sql": "CREATE TABLE bezirke (id int PRIMARY KEY, name text); CREATE TABLE melde (bezirk_id int, jahr int, merkmal text, anzahl int); CREATE TABLE kontrolle (jahr int, gesamt int); INSERT INTO bezirke VALUES (1,'Mitte'),(2,'Biebrich'),(3,'Heßloch'),(4,'Dotzheim'); INSERT INTO melde VALUES (1,2023,'Geburten',180),(1,2024,'Geburten',195),(2,2023,'Geburten',210),(2,2024,'Geburten',205),(3,2023,'Geburten',2),(3,2024,'Geburten',1),(4,2023,'Geburten',95); INSERT INTO kontrolle VALUES (2023,487),(2024,405);",
+  "schema_note": "bezirke(id, name)\nmelde(bezirk_id, jahr, merkmal, anzahl)  — 구역·연도·특성별 사례수. 일부 anzahl < 3 (Geheimhaltung 대상). Dotzheim 2024는 데이터 없음(누락).\nkontrolle(jahr, gesamt)  — 연도별 도시 전체 통제합계\n엔진: PostgreSQL(PGlite). Rule of 3: anzahl < 3 이면 공개 차단.",
+  "problems": [
+    {
+      "id": "o1",
+      "level": "기초",
+      "prompt": "① 출처 조인: melde(merkmal='Geburten')에 구역 이름을 붙여라. 컬럼: name, jahr, anzahl. name, jahr 오름차순.",
+      "starter": "SELECT b.name, m.jahr, m.anzahl\nFROM melde m\nJOIN bezirke b ON /* ??? */  -- TODO: bezirk_id 와 id 로 조인\nWHERE /* ??? */  -- TODO: Geburten 만\nORDER BY b.name, m.jahr;",
+      "solution_sql": "SELECT b.name, m.jahr, m.anzahl FROM melde m JOIN bezirke b ON m.bezirk_id = b.id WHERE m.merkmal = 'Geburten' ORDER BY b.name, m.jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["bezirk_id = id 로 JOIN", "merkmal 필터", "정렬 name, jahr"],
+      "explanation": "공개 파이프라인의 첫 단계 — 코드(bezirk_id)를 사람이 읽을 이름으로 풀어 원천 데이터를 정리한다.",
+      "faq": []
+    },
+    {
+      "id": "o2",
+      "level": "심화",
+      "prompt": "② 1차 비밀보호(Primärsperrung): anzahl이 3 미만인 셀은 공개를 차단(NULL)하고, 그 외는 그대로 두어라. 컬럼: name, jahr, anzahl_frei. name, jahr 오름차순.",
+      "starter": "SELECT b.name, m.jahr,\n  /* ??? */ AS anzahl_frei  -- TODO: Rule of 3 — 3 미만이면 NULL, 아니면 anzahl (CASE)\nFROM melde m\nJOIN bezirke b ON m.bezirk_id = b.id\nWHERE m.merkmal = 'Geburten'\nORDER BY b.name, m.jahr;",
+      "solution_sql": "SELECT b.name, m.jahr, CASE WHEN m.anzahl < 3 THEN NULL ELSE m.anzahl END AS anzahl_frei FROM melde m JOIN bezirke b ON m.bezirk_id = b.id WHERE m.merkmal = 'Geburten' ORDER BY b.name, m.jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["Rule of 3: anzahl < 3 → 공개 불가", "CASE 식으로 조건에 따라 NULL과 원값을 분기", "Heßloch의 1·2가 NULL이 되어야 한다"],
+      "explanation": "statistische Geheimhaltung(통계 비밀보호, §16 BStatG): 사례수가 너무 적으면(보통 < 3) 개인이 역으로 식별될 수 있어 셀을 차단(Zellsperrung)한다. Open Data 공개 전 필수 단계.",
+      "faq": [
+        { "q": "면접 멘트?", "a": "„Werte mit Fallzahlen unter 3 werden nach der Geheimhaltungsregel gesperrt, da sonst Rückschlüsse auf Einzelpersonen möglich wären (§16 BStatG).\" / 사례수 3 미만은 개인 식별 위험으로 차단." },
+        { "q": "현대적 방법은?", "a": "Cell-Key-Method — 셀마다 난수 키로 미세 교란을 줘 차단 없이도 역추정을 막는다. 표가 덜 비어 보이는 장점." }
+      ]
+    },
+    {
+      "id": "o3",
+      "level": "심화",
+      "prompt": "③ 2차 차단 필요(Sekundärsperrung): 연도별로 차단된 셀(anzahl<3)이 정확히 1개면, 합계로 역산이 가능해 2차 차단이 필요하다. 그런 연도를 찾아라. 컬럼: jahr, gesperrt. jahr 오름차순.",
+      "starter": "SELECT jahr, /* ??? */ AS gesperrt  -- TODO: 차단 셀(anzahl<3) 수를 세는 조건부 집계 (FILTER)\nFROM melde\nWHERE merkmal = 'Geburten'\nGROUP BY jahr\nHAVING /* ??? */  -- TODO: 차단 셀이 정확히 1개인 연도만\nORDER BY jahr;",
+      "solution_sql": "SELECT jahr, COUNT(*) FILTER (WHERE anzahl < 3) AS gesperrt FROM melde WHERE merkmal = 'Geburten' GROUP BY jahr HAVING COUNT(*) FILTER (WHERE anzahl < 3) = 1 ORDER BY jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["COUNT(*) FILTER (WHERE 조건) = 조건 만족 행만 카운트(Postgres)", "연도별 차단 셀 수를 세고 HAVING = 1", "차단이 1개뿐이면 (전체합 − 보이는 값들)로 역산됨"],
+      "explanation": "1차 차단만으로는 부족하다. 한 행에서 셀이 하나만 가려졌고 합계가 공개되면, 가려진 값 = 합계 − 나머지로 역산된다. 그래서 두 번째 셀도 가리는 Sekundärsperrung이 필요하다. FILTER로 조건부 집계를 우아하게 표현.",
+      "faq": [
+        { "q": "왜 1개일 때만 위험?", "a": "2개 이상 가려지면 하나의 식으로 풀리지 않아 안전하다. 정확히 1개 가려졌을 때만 합계로 유일하게 복원된다." }
+      ]
+    },
+    {
+      "id": "o4",
+      "level": "심화",
+      "prompt": "④ 정합성 검증(Plausibilität): 연도별 구역 합계와 통제합계(kontrolle.gesamt)를 비교해 차이를 구하라. 컬럼: jahr, gesamt, summe_bezirke, differenz(=gesamt−summe). jahr 오름차순.",
+      "starter": "SELECT k.jahr, k.gesamt,\n  /* ??? */ AS summe_bezirke,  -- TODO: 연도별 구역 합계 (집계)\n  /* ??? */ AS differenz  -- TODO: 통제합계 − 구역합\nFROM kontrolle k\nJOIN melde m ON /* ??? */  -- TODO: 같은 연도로 조인 + Geburten 만\nGROUP BY k.jahr, k.gesamt\nORDER BY k.jahr;",
+      "solution_sql": "SELECT k.jahr, k.gesamt, SUM(m.anzahl) AS summe_bezirke, k.gesamt - SUM(m.anzahl) AS differenz FROM kontrolle k JOIN melde m ON m.jahr = k.jahr AND m.merkmal = 'Geburten' GROUP BY k.jahr, k.gesamt ORDER BY k.jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["연도별 구역 합 SUM(anzahl)", "통제합계와의 차 = gesamt − 합", "차이가 0이 아니면 데이터 결손/오류 신호"],
+      "explanation": "공개 전 Plausibilitätsprüfung(타당성 점검): 부분합(구역)이 통제총계(도시 전체)와 맞는지 대조한다. 2024년 차이는 Dotzheim 누락 때문 — 다음 단계에서 그 누락을 찾는다.",
+      "faq": [
+        { "q": "차이가 나면?", "a": "보통 ① 일부 구역 데이터 누락, ② 분류 불일치, ③ 차단·반올림 효과. 원인을 추적해 공개 전에 메모하거나 보정한다." }
+      ]
+    },
+    {
+      "id": "o5",
+      "level": "현업",
+      "prompt": "⑤ 누락 점검: 모든 Bezirk × Jahr(2023, 2024) 조합 중 melde(Geburten)에 데이터가 없는 조합을 찾아라. 컬럼: name, jahr. name, jahr 오름차순.",
+      "starter": "SELECT b.name, j.jahr\nFROM bezirke b\nCROSS JOIN (/* ??? */) j  -- TODO: 기대 축 — 2023,2024 연도 생성 (generate_series), 별칭 jahr\nLEFT JOIN melde m\n  ON /* ??? */  -- TODO: 구역·연도 일치 + Geburten 만\nWHERE /* ??? */  -- TODO: 매칭 안 된 행만 (anti-join, IS NULL)\nORDER BY b.name, j.jahr;",
+      "solution_sql": "SELECT b.name, j.jahr FROM bezirke b CROSS JOIN (SELECT generate_series(2023, 2024) AS jahr) j LEFT JOIN melde m ON m.bezirk_id = b.id AND m.jahr = j.jahr AND m.merkmal = 'Geburten' WHERE m.bezirk_id IS NULL ORDER BY b.name, j.jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["기대 축 생성: bezirke × generate_series(2023,2024)", "LEFT JOIN melde 후 매칭 안 된 행(m IS NULL) = 누락", "이게 anti-join 패턴"],
+      "explanation": "완전성(Vollständigkeit) 점검 — '있어야 할' 모든 조합을 generate_series로 만들어 실제 데이터와 LEFT JOIN, 빈 곳(anti-join)이 누락이다. Dotzheim 2024가 잡혀 ④의 차이를 설명한다.",
+      "faq": [
+        { "q": "NOT IN으로는?", "a": "복합키(구역×연도)라 NOT IN이 까다롭다. 기대 축 생성 + LEFT JOIN ... IS NULL이 깔끔하고 NULL 함정도 없다." }
+      ]
+    },
+    {
+      "id": "o6",
+      "level": "현업",
+      "prompt": "⑥ 출판표(머신리더블): 구역을 행, 연도를 열로 피벗하되 차단(anzahl<3)은 NULL로 둔 공개표를 만들어라. 컬럼: name, j2023, j2024. name 오름차순.",
+      "starter": "SELECT b.name,\n  /* ??? */ AS j2023,  -- TODO: 2023 열로 피벗(조건부 집계) + 차단(anzahl<3→NULL) 중첩\n  /* ??? */ AS j2024  -- TODO: 2024 열로 피벗(조건부 집계) + 차단 중첩\nFROM bezirke b\nLEFT JOIN melde m ON /* ??? */  -- TODO: 구역 일치 + Geburten 만 (누락 구역도 행 유지)\nGROUP BY b.name\nORDER BY b.name;",
+      "solution_sql": "SELECT b.name, MAX(CASE WHEN m.jahr = 2023 THEN (CASE WHEN m.anzahl < 3 THEN NULL ELSE m.anzahl END) END) AS j2023, MAX(CASE WHEN m.jahr = 2024 THEN (CASE WHEN m.anzahl < 3 THEN NULL ELSE m.anzahl END) END) AS j2024 FROM bezirke b LEFT JOIN melde m ON m.bezirk_id = b.id AND m.merkmal = 'Geburten' GROUP BY b.name ORDER BY b.name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": ["연도를 열로 펼치는 조건부 집계 MAX(CASE WHEN jahr=YYYY THEN ... END)", "차단 로직(anzahl<3→NULL)을 안쪽 CASE로 중첩", "LEFT JOIN으로 누락 구역도 행 유지(NULL)"],
+      "explanation": "공개용 wide 표 — 피벗(②의 차단 포함)으로 사람이 읽기 좋은 동시에 CSV/Open-Data로 바로 쓸 수 있는 형태를 만든다. 차단·누락이 모두 NULL로 일관 표기되어 안전하게 공개 가능.",
+      "faq": [
+        { "q": "JSON으로 내보내려면?", "a": "jsonb_object_agg(jahr, anzahl) 또는 jsonb_agg로 구역별 JSON을 만들면 API/Piveau에 바로 싣기 좋다. 차단값은 null로." }
+      ]
+    }
+  ]
+}

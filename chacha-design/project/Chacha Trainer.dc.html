@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d1524}
+@keyframes hbPulse{0%{transform:scale(1)}50%{transform:scale(1.09)}100%{transform:scale(1)}}
+@keyframes blinkC{50%{opacity:.15}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+::-webkit-scrollbar{width:10px;height:10px;background:#0a1120}
+::-webkit-scrollbar-thumb{background:#1c2a44;border-radius:5px}
+</style>
+</helmet>
+
+<div style="height:100vh;display:flex;background:#0d1524;color:#c8d4e6;font-family:'JetBrains Mono','IBM Plex Sans KR',ui-monospace,Menlo,monospace;overflow:hidden">
+
+  <!-- ============================== MAIN COLUMN ============================== -->
+  <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+
+    <!-- top bar -->
+    <div style="display:flex;align-items:center;gap:4px;row-gap:6px;flex-wrap:wrap;padding:9px 16px;background:#0a1120;border-bottom:1px solid rgba(255,255,255,.07);flex:none">
+      <div style="font-weight:800;font-size:13px;color:#eef3fb;margin-right:4px">◈ CHACHA<span style="color:#f5a942">_</span>TRAINER</div>
+      <div style="font-size:9.5px;color:#4a5a78;margin-right:14px;letter-spacing:.12em">WIESBADEN · AMT 12</div>
+      <div onClick="{{ goHub }}" style="{{ tabHubS }}">HUB <span style="font-size:9.5px;opacity:.75">허브</span></div>
+      <div onClick="{{ goTrainer }}" style="{{ tabTrainerS }}">TRAINER <span style="font-size:9.5px;opacity:.75">훈련</span></div>
+      <div onClick="{{ goOverview }}" style="{{ tabOverS }}">ÜBERSICHT <span style="font-size:9.5px;opacity:.75">한눈에</span></div>
+      <div onClick="{{ goRoadmap }}" style="{{ tabRoadS }}">ROADMAP <span style="font-size:9.5px;opacity:.75">노선도</span></div>
+      <div onClick="{{ goHack }}" style="{{ tabHackS }}">HACKATHON <span style="font-size:9.5px;opacity:.75">작전실</span></div>
+      <div onClick="{{ goWissen }}" style="{{ tabWissenS }}">WISSEN <span style="font-size:9.5px;opacity:.75">지식</span></div>
+      <div onClick="{{ goOffice }}" style="{{ tabOfficeS }}">OFFICE <span style="font-size:9.5px;opacity:.75">오피스</span></div>
+      <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
+        <div onClick="{{ clickSql }}" style="{{ sqlChipS }}">{{ sqlChipT }}</div>
+        <div onClick="{{ clickPy }}" style="{{ pyChipS }}">{{ pyChipT }}</div>
+        <div onClick="{{ clickPg }}" style="{{ pgChipS }}">{{ pgChipT }}</div>
+        <div onClick="{{ clickR }}" style="{{ rChipS }}">{{ rChipT }}</div>
+        <div onClick="{{ clickOl }}" style="{{ olChipS }}">{{ olChipT }}</div>
+        <div title="Tage bis zum Ziel" style="padding:4px 11px;background:#f5a942;color:#0a101e;font-weight:800;border-radius:5px;font-size:11.5px;margin-left:6px">D−{{ dday }}</div>
+      </div>
+    </div>
+
+    <!-- scroll area -->
+    <div style="flex:1;overflow:auto">
+
+      <sc-if value="{{ notReady }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:70px 30px;text-align:center;color:#5b6b88;font-size:13px">
+          <div style="font-size:15px;color:#7b8ba8">⏳ Lade Inhalte… problems/manifest.json</div>
+          <div style="margin-top:8px;font-size:11px">콘텐츠 로딩 중 · {{ loadError }}</div>
+        </div>
+      </sc-if>
+
+      <!-- ============================== HUB ============================== -->
+      <sc-if value="{{ showHub }}" hint-placeholder-val="{{ true }}">
+      <div data-screen-label="Hub" style="max-width:1240px;margin:0 auto;padding:26px 26px 40px;display:flex;flex-direction:column;gap:16px">
+
+        <!-- hero -->
+        <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;position:relative;overflow:hidden;padding:18px 4px 8px">
+          <div style="position:absolute;inset:0;background:radial-gradient(560px 220px at 85% 0%,rgba(245,169,66,.09),transparent);pointer-events:none"></div>
+          <div style="position:relative">
+            <div style="font-size:10.5px;letter-spacing:.25em;color:#f5a942;margin-bottom:9px">{{ heroKicker }}</div>
+            <div style="font-size:37px;font-weight:800;line-height:1.06;color:#eef3fb">LERNEN. BAUEN. <span style="color:#f5a942">GEWINNEN.</span></div>
+            <div style="font-size:12.5px;color:#7b8ba8;margin-top:7px">배우고, 만들고, 이긴다 · {{ statLine }}</div>
+          </div>
+          <div style="position:relative;text-align:right;flex:none">
+            <div style="font-size:52px;font-weight:800;color:#f5a942;line-height:1">{{ streak }}<span style="font-size:14px;color:#7b8ba8;font-weight:600"> Tage Serie</span></div>
+            <div style="font-size:10.5px;color:#5b6b88;margin-top:3px">연속 {{ streak }}일 · {{ xpText }} XP · Lv {{ levelNum }}</div>
+          </div>
+        </div>
+
+        <!-- quest log -->
+        <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px 18px">
+          <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:13px">
+            <div style="font-size:12px;font-weight:800;color:#eef3fb;letter-spacing:.08em">⚔ TAGESQUESTS</div>
+            <div style="font-size:10.5px;color:#4a5a78">오늘의 퀘스트 · kein Zeitplan, nur Fortschritt</div>
+            <div style="margin-left:auto;font-size:11px;color:#f5a942;font-weight:700">{{ questDone }}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+            <sc-for list="{{ quests }}" as="q" hint-placeholder-count="3">
+              <div onClick="{{ q.go }}" style="{{ q.cardS }}">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span style="{{ q.badgeS }}">{{ q.badge }}</span>
+                  <span style="margin-left:auto;font-size:10.5px;color:#f5a942;font-weight:700">{{ q.reward }}</span>
+                </div>
+                <div style="font-size:12.5px;color:#eef3fb;font-weight:600;margin-top:9px;line-height:1.4">{{ q.title }}</div>
+                <div style="font-size:10.5px;color:#5b6b88;margin-top:2px">{{ q.ko }}</div>
+                <div style="display:flex;align-items:center;gap:9px;margin-top:11px">
+                  <div style="flex:1;height:5px;background:#1c2a44;border-radius:3px;overflow:hidden"><div style="{{ q.barS }}"></div></div>
+                  <span style="font-size:10.5px;color:#7b8ba8">{{ q.prog }}</span>
+                </div>
+                <div style="{{ q.stateS }}">{{ q.state }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+
+        <!-- stat row -->
+        <div style="display:grid;grid-template-columns:300px 1fr 280px;gap:14px">
+          <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:15px 17px">
+            <div style="font-size:10.5px;letter-spacing:.08em;color:#7b8ba8">LEVEL {{ levelNum }} · {{ levelName }} <span style="color:#4a5a78">{{ levelKo }}</span></div>
+            <div style="font-size:32px;font-weight:800;color:#eef3fb;margin-top:5px">{{ xpText }}<span style="font-size:14px;color:#7b8ba8"> XP</span></div>
+            <div style="height:6px;background:#1c2a44;border-radius:3px;margin-top:10px;overflow:hidden"><div style="{{ xpBarS }}"></div></div>
+            <div style="font-size:10.5px;color:#5b6b88;margin-top:6px">{{ xpNext }}</div>
+          </div>
+          <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:15px 17px">
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.08em;color:#7b8ba8;margin-bottom:11px"><span>AKTIVITÄT · 26 WOCHEN</span><span style="color:#4a5a78">잔디</span></div>
+            <div style="display:grid;grid-template-rows:repeat(7,9px);grid-auto-flow:column;grid-auto-columns:9px;gap:3px">
+              <sc-for list="{{ heat }}" as="c" hint-placeholder-count="182"><div style="width:9px;height:9px;border-radius:2px;background:{{ c }}"></div></sc-for>
+            </div>
+            <div style="font-size:10px;color:#4a5a78;margin-top:9px">jede Zelle = 1 Tag · gelöste Aufgaben färben sie bernstein</div>
+          </div>
+          <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:15px 17px">
+            <div style="font-size:10.5px;letter-spacing:.08em;color:#7b8ba8;margin-bottom:10px">MEILENSTEINE <span style="color:#4a5a78">마일스톤</span></div>
+            <div style="display:flex;flex-direction:column;gap:7px;font-size:11.5px">
+              <sc-for list="{{ ms }}" as="m" hint-placeholder-count="5">
+                <div style="display:flex;gap:9px;align-items:baseline"><span style="{{ m.iconS }}">{{ m.icon }}</span><span style="{{ m.txtS }}">{{ m.text }}</span><span style="font-size:9.5px;color:#4a5a78">{{ m.ko }}</span></div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+
+        <!-- feed -->
+        <div style="background:#0a1120;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:13px 17px">
+          <div style="font-size:10.5px;letter-spacing:.08em;color:#7b8ba8;margin-bottom:8px">LIVE FEED <span style="color:#4a5a78">활동 로그</span></div>
+          <div style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;line-height:1.6">
+            <sc-for list="{{ feed }}" as="f" hint-placeholder-count="3">
+              <div style="display:flex;gap:10px;align-items:baseline"><span style="color:#4a5a78;flex:none">{{ f.time }}</span><span style="{{ f.iconS }}">{{ f.icon }}</span><span style="color:#c8d4e6">{{ f.text }}</span><span style="margin-left:auto;color:#6ee7a0;flex:none">{{ f.xp }}</span></div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- ============================== TRAINER ============================== -->
+      <sc-if value="{{ showTrainer }}" hint-placeholder-val="{{ false }}">
+      <div data-screen-label="Trainer" style="display:flex;gap:0;min-height:100%">
+
+        <!-- rail -->
+        <div style="width:264px;flex:none;background:#0c1322;border-right:1px solid rgba(255,255,255,.07);padding:16px 14px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <sc-for list="{{ catChips }}" as="cc" hint-placeholder-count="6">
+              <div onClick="{{ cc.go }}" style="{{ cc.s }}">{{ cc.label }}</div>
+            </sc-for>
+          </div>
+          <div onClick="{{ openGen }}" style="padding:8px 12px;border:1px solid rgba(245,169,66,.45);border-radius:8px;font-size:11px;color:#f5a942;cursor:pointer;font-weight:700;text-align:center">⚗ Neues Set von Chacha · 문제 생성</div>
+          <div style="display:flex;flex-direction:column;gap:8px;overflow:auto">
+            <sc-for list="{{ setList }}" as="sl" hint-placeholder-count="6">
+              <div onClick="{{ sl.go }}" style="{{ sl.s }}">
+                <div style="display:flex;align-items:baseline;gap:7px"><span style="{{ sl.titleS }}">{{ sl.title }}</span><span style="margin-left:auto;font-size:9.5px;color:#4a5a78">{{ sl.eng }}</span></div>
+                <div style="font-size:10px;color:#5b6b88;margin-top:2px">{{ sl.ko }}</div>
+                <div style="font-size:10px;color:#7b8ba8;margin-top:5px">{{ sl.sub }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="margin-top:auto;padding:10px 12px;background:#111c30;border:1px dashed #2a3a5c;border-radius:7px;font-size:10px;color:#5b6b88;line-height:1.55">Neue Sets: <span style="color:#8ab4ff">problems/*.json</span> anlegen + im Manifest registrieren → Reload.<br>새 세트는 VS Code에서 JSON 추가<br><span style="color:#c792ea">↻ fällige Wiederholungen: {{ dueCount }}</span></div>
+        </div>
+
+        <!-- main -->
+        <div style="flex:1;min-width:0;padding:22px 26px 40px;display:flex;flex-direction:column;gap:14px;max-width:960px">
+          <sc-if value="{{ genOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="background:linear-gradient(160deg,#16213c,#111c30);border:1px solid rgba(245,169,66,.4);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+              <div style="display:flex;align-items:baseline;gap:10px">
+                <div style="font-size:15px;font-weight:800;color:#f5a942">⚗ Set-Generator</div>
+                <div style="font-size:10.5px;color:#5b6b88">Chacha(Ollama)가 카테고리별 새 세트 출제 → 검증 통과 시 자동 저장</div>
+                <div onClick="{{ closeGen }}" style="margin-left:auto;cursor:pointer;padding:3px 9px;border:1px solid #2a3a5c;border-radius:5px;color:#7b8ba8;font-size:11px">✕</div>
+              </div>
+              <sc-if value="{{ genOffline }}" hint-placeholder-val="{{ false }}">
+                <div style="padding:8px 12px;background:rgba(255,138,128,.07);border:1px solid rgba(255,138,128,.3);border-radius:7px;font-size:10.5px;color:#ff8a80;line-height:1.5">Ollama nicht erreichbar — Terminal: OLLAMA_ORIGINS="*" ollama serve · 실행 후 상단 ● ollama 클릭</div>
+              </sc-if>
+              <div style="display:flex;gap:7px;flex-wrap:wrap">
+                <sc-for list="{{ genCats }}" as="gc" hint-placeholder-count="5">
+                  <div onClick="{{ gc.go }}" style="{{ gc.s }}">{{ gc.label }}</div>
+                </sc-for>
+              </div>
+              <div style="display:flex;gap:9px">
+                <input value="{{ genTopic }}" onChange="{{ onGenTopic }}" placeholder="Thema (optional) — z. B. JOINs, fehlende Werte, DCAT, Haversine…" style="flex:1;background:#0a1120;border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:9px 12px;font-size:12px;color:#e6edf7;font-family:inherit;outline:none;caret-color:#f5a942">
+                <div onClick="{{ genGo }}" style="padding:9px 18px;background:#f5a942;color:#0a101e;border-radius:7px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">{{ genGoLabel }}</div>
+              </div>
+              <sc-if value="{{ genHasLog }}" hint-placeholder-val="{{ false }}">
+                <div style="background:#050a14;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:11px 14px;font-size:11px;line-height:1.7;color:#c8d4e6;max-height:170px;overflow:auto">
+                  <sc-for list="{{ genLog }}" as="gl" hint-placeholder-count="2"><div>{{ gl }}</div></sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{ hasCustom }}" hint-placeholder-val="{{ false }}">
+                <div style="border-top:1px dashed #2a3a5c;padding-top:11px">
+                  <div style="font-size:10px;letter-spacing:.1em;color:#7b8ba8;margin-bottom:8px">★ EIGENE SETS <span style="color:#4a5a78">생성된 세트 (Browser 저장)</span></div>
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    <sc-for list="{{ customList }}" as="cu" hint-placeholder-count="1">
+                      <div style="display:flex;gap:10px;align-items:center;font-size:11.5px">
+                        <span onClick="{{ cu.open }}" style="color:#f5a942;font-weight:700;cursor:pointer">{{ cu.title }}</span>
+                        <span style="color:#5b6b88;font-size:10px">{{ cu.sub }}</span>
+                        <span onClick="{{ cu.dl }}" style="margin-left:auto;cursor:pointer;color:#8ab4ff;font-size:10.5px;flex:none">⇩ JSON</span>
+                        <span onClick="{{ cu.del }}" style="cursor:pointer;color:#ff8a80;font-size:10.5px;flex:none">✕</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="font-size:9.5px;color:#4a5a78;margin-top:8px">JSON을 problems/에 저장 + manifest 등록하면 영구 보존 (README)</div>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{ noSet }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:60px 20px;text-align:center;color:#5b6b88;font-size:13px">← Wähle links ein Set <div style="margin-top:6px;font-size:11px">왼쪽에서 세트를 선택하세요</div></div>
+          </sc-if>
+          <sc-if value="{{ hasSet }}" hint-placeholder-val="{{ false }}">
+            <div>
+              <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+                <div style="font-size:22px;font-weight:800;color:#eef3fb">{{ curTitle }}</div>
+                <div style="font-size:12px;color:#5b6b88">{{ curKo }}</div>
+                <span style="{{ engBadgeS }}">{{ engBadge }}</span>
+                <div style="margin-left:auto;display:flex;gap:8px">
+                  <div onClick="{{ toggleSetup }}" style="padding:5px 11px;border:1px solid #2a3a5c;border-radius:6px;font-size:10.5px;color:#7b8ba8;cursor:pointer">{{ setupBtnLabel }}</div>
+                  <sc-if value="{{ isGeo }}" hint-placeholder-val="{{ false }}">
+                    <div onClick="{{ toggleMap }}" style="padding:5px 11px;border:1px solid rgba(199,146,234,.45);border-radius:6px;font-size:10.5px;color:#c792ea;cursor:pointer">{{ mapBtnLabel }}</div>
+                  </sc-if>
+                </div>
+              </div>
+              <div style="font-size:11.5px;color:#7b8ba8;margin-top:5px">{{ curDesc }}</div>
+              <div style="font-size:10.5px;color:#4a5a78;margin-top:1px">{{ curDescKo }}</div>
+            </div>
+
+            <sc-if value="{{ showSetup }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#050a14;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:13px 15px;font-size:11.5px;line-height:1.6;white-space:pre-wrap;color:#8ab4ff;max-height:220px;overflow:auto">{{ setupText }}</div>
+            </sc-if>
+
+            <sc-if value="{{ mapOn }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <div ref="{{ mapRef }}" style="height:300px;border-radius:9px;overflow:hidden;border:1px solid rgba(199,146,234,.35);background:#0a1120"></div>
+                <div style="font-size:10px;color:#5b6b88">{{ mapNote }}</div>
+              </div>
+            </sc-if>
+
+            <div style="display:flex;gap:7px;flex-wrap:wrap">
+              <sc-for list="{{ taskChips }}" as="tc" hint-placeholder-count="5">
+                <div onClick="{{ tc.go }}" style="{{ tc.s }}">{{ tc.label }}</div>
+              </sc-for>
+            </div>
+
+            <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px 18px">
+              <sc-if value="{{ hasLv }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center"><span style="{{ lvS }}">{{ lv }}</span></div>
+              </sc-if>
+              <div style="font-size:14.5px;color:#eef3fb;line-height:1.55;font-weight:600;white-space:pre-wrap">{{ qDe }}</div>
+              <div style="font-size:11.5px;color:#7b8ba8;margin-top:7px;line-height:1.55">{{ qKo }}</div>
+            </div>
+
+            <sc-if value="{{ isCode }}" hint-placeholder-val="{{ false }}">
+              <textarea value="{{ editorVal }}" onChange="{{ onEditor }}" onKeyDown="{{ onEdKey }}" style="width:100%;box-sizing:border-box;height:200px;background:#0a1120;border:1px solid rgba(255,255,255,.12);border-radius:9px;color:#e6edf7;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13px;line-height:1.65;padding:14px 16px;resize:vertical;outline:none;caret-color:#f5a942"></textarea>
+              <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
+                <div onClick="{{ runCode }}" style="padding:9px 16px;border:1px solid #2a3a5c;border-radius:7px;font-size:12px;color:#c8d4e6;cursor:pointer;font-weight:600">▶ Ausführen</div>
+                <div onClick="{{ checkCode }}" style="padding:9px 18px;background:#f5a942;color:#0a101e;border-radius:7px;font-size:12px;font-weight:800;cursor:pointer">{{ checkLabel }}</div>
+                <span style="font-size:9.5px;color:#4a5a78">⌘/Ctrl + ↵</span>
+                <div onClick="{{ askHint }}" style="padding:9px 14px;border:1px solid rgba(245,169,66,.4);border-radius:7px;font-size:12px;color:#f5a942;cursor:pointer">◈ Hinweis · 힌트</div>
+                <sc-if value="{{ canReveal }}" hint-placeholder-val="{{ false }}">
+                  <div onClick="{{ revealSol }}" style="padding:9px 14px;border:1px solid #2a3a5c;border-radius:7px;font-size:12px;color:#7b8ba8;cursor:pointer">Lösung zeigen</div>
+                </sc-if>
+              </div>
+              <sc-if value="{{ gradeOn }}" hint-placeholder-val="{{ false }}">
+                <div style="{{ gradeS }}">{{ gradeText }} <span style="opacity:.75;font-size:11px">{{ gradeKo }}</span></div>
+              </sc-if>
+              <sc-if value="{{ solvedExplain }}" hint-placeholder-val="{{ false }}">
+                <div style="background:#111c30;border:1px solid rgba(110,231,160,.25);border-radius:9px;padding:12px 16px;font-size:12px;line-height:1.65;color:#c8d4e6"><div style="font-size:10px;letter-spacing:.1em;color:#6ee7a0;margin-bottom:6px">WARUM · 해설</div>{{ explainText }}</div>
+              </sc-if>
+              <sc-if value="{{ revealed }}" hint-placeholder-val="{{ false }}">
+                <div style="background:#0d2818;border:1px solid rgba(110,231,160,.3);border-radius:8px;padding:12px 15px;font-size:12px;line-height:1.6;white-space:pre-wrap;color:#9fe8bd"><div style="font-size:10px;letter-spacing:.1em;color:#6ee7a0;margin-bottom:6px">LÖSUNG (nur 10 XP bei Abschluss) · 해답</div>{{ solutionText }}</div>
+              </sc-if>
+              <div style="background:#050a14;border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:13px 16px;font-size:12px;line-height:1.6;white-space:pre;overflow:auto;max-height:300px;min-height:56px;color:#c8d4e6">{{ outText }}</div>
+            </sc-if>
+
+            <sc-if value="{{ isQuiz }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-direction:column;gap:9px">
+                <sc-for list="{{ quizOpts }}" as="o" hint-placeholder-count="3">
+                  <div onClick="{{ o.pick }}" style="{{ o.s }}">
+                    <span style="color:#f5a942;font-weight:800;margin-right:9px">{{ o.key }}</span>{{ o.de }}
+                    <div style="font-size:10.5px;color:#5b6b88;margin-top:4px;margin-left:23px">{{ o.ko }}</div>
+                  </div>
+                </sc-for>
+              </div>
+              <sc-if value="{{ gradeOn }}" hint-placeholder-val="{{ false }}">
+                <div style="{{ gradeS }}">{{ gradeText }} <span style="opacity:.75;font-size:11px">{{ gradeKo }}</span></div>
+              </sc-if>
+              <sc-if value="{{ quizDone }}" hint-placeholder-val="{{ false }}">
+                <div style="background:#111c30;border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:13px 16px;font-size:12px;line-height:1.6">
+                  <div style="font-size:10px;letter-spacing:.1em;color:#7b8ba8;margin-bottom:6px">WARUM · 해설</div>
+                  <div style="color:#c8d4e6">{{ quizExpDe }}</div>
+                  <div style="color:#5b6b88;margin-top:5px;font-size:11px">{{ quizExpKo }}</div>
+                </div>
+              </sc-if>
+            </sc-if>
+          </sc-if>
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- ============================== ÜBERSICHT ============================== -->
+      <sc-if value="{{ showOverview }}" hint-placeholder-val="{{ false }}">
+      <div data-screen-label="Übersicht" style="max-width:1240px;margin:0 auto;padding:24px 26px 40px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:baseline;gap:12px">
+          <div style="font-size:20px;font-weight:800;color:#eef3fb">Übersicht</div>
+          <div style="font-size:11px;color:#5b6b88">카테고리별: 공부한 것 · 공부할 것 · 복습할 것</div>
+          <div style="margin-left:auto;font-size:11px;color:#7b8ba8">{{ ovSummary }}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:160px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:10px;font-size:10px;letter-spacing:.12em;color:#4a5a78;padding:0 4px">
+          <span>KATEGORIE</span><span style="color:#6ee7a0">✓ GELERNT · 공부한 것</span><span style="color:#f5a942">○ OFFEN · 공부할 것</span><span style="color:#c792ea">↻ WIEDERHOLEN · 복습</span>
+        </div>
+        <sc-for list="{{ ovCats }}" as="oc" hint-placeholder-count="5">
+          <div style="display:grid;grid-template-columns:160px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:10px;background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:14px 16px;align-items:start">
+            <div>
+              <div style="display:flex;align-items:flex-start;gap:8px"><span style="{{ oc.dotS }}"></span><span style="font-size:12.5px;font-weight:700;color:#eef3fb;line-height:1.35;min-width:0">{{ oc.name }}</span></div>
+              <div style="font-size:10px;color:#5b6b88;margin-top:3px;margin-left:18px">{{ oc.ko }}</div>
+              <div style="font-size:10.5px;color:#7b8ba8;margin-top:7px;margin-left:18px">{{ oc.stat }}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <sc-for list="{{ oc.learned }}" as="ch" hint-placeholder-count="1"><div onClick="{{ ch.go }}" style="{{ ch.s }}">{{ ch.label }} <span style="opacity:.65;font-size:9.5px">{{ ch.sub }}</span></div></sc-for>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <sc-for list="{{ oc.open }}" as="ch" hint-placeholder-count="2"><div onClick="{{ ch.go }}" style="{{ ch.s }}">{{ ch.label }} <span style="opacity:.65;font-size:9.5px">{{ ch.sub }}</span></div></sc-for>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <sc-for list="{{ oc.review }}" as="ch" hint-placeholder-count="1"><div onClick="{{ ch.go }}" style="{{ ch.s }}">{{ ch.label }} <span style="opacity:.65;font-size:9.5px">{{ ch.sub }}</span></div></sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <div style="font-size:10.5px;color:#4a5a78;padding:0 4px">↻ Wiederholen = falsch beantwortet oder Spaced-Review fällig (richtig gelöst → in 3 Tagen wieder fällig, dann 7). · 복습 = 오답 또는 간격 반복 도래</div>
+        <div style="display:flex;gap:10px;padding:0 4px;margin-top:2px">
+          <div onClick="{{ exportProg }}" style="padding:7px 13px;border:1px solid #2a3a5c;border-radius:6px;font-size:10.5px;color:#7b8ba8;cursor:pointer">⇩ Fortschritt exportieren · 내보내기</div>
+          <div onClick="{{ resetProg }}" style="padding:7px 13px;border:1px solid rgba(255,138,128,.35);border-radius:6px;font-size:10.5px;color:#ff8a80;cursor:pointer">⟲ Zurücksetzen · 초기화</div>
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- ============================== ROADMAP ============================== -->
+      <sc-if value="{{ showRoadmap }}" hint-placeholder-val="{{ false }}">
+      <div data-screen-label="Roadmap" style="max-width:1240px;margin:0 auto;padding:24px 26px 40px;display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:10px">
+          <div style="font-size:20px;font-weight:800;color:#eef3fb">Streckennetz <span style="color:#f5a942">JUL → DEZ</span></div>
+          <div style="font-size:11px;color:#5b6b88">역 = Set · 클릭하면 트레이너로 · gefüllt = fertig, Ring = angefangen, gestrichelt = geplant</div>
+        </div>
+        <div style="display:flex;gap:22px;align-items:stretch">
+          <div style="flex:1;display:flex;flex-direction:column">
+            <sc-for list="{{ roadRows }}" as="r" hint-placeholder-count="5">
+              <div style="display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px dashed rgba(255,255,255,.05)">
+                <div style="width:120px;flex:none;display:flex;align-items:center;gap:8px"><span style="{{ r.badgeS }}">{{ r.badge }}</span><span style="font-size:10.5px;color:#7b8ba8">{{ r.name }}</span></div>
+                <div style="flex:1;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-start;padding:2px 0">
+                  <sc-for list="{{ r.stations }}" as="stn" hint-placeholder-count="3">
+                    <div onClick="{{ stn.go }}" style="cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;width:88px">
+                      <div style="{{ stn.dotS }}"></div>
+                      <div style="font-size:8.5px;color:#7b8ba8;text-align:center;line-height:1.3;max-width:88px;overflow:hidden">{{ stn.label }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+                <span style="{{ r.chevS }}">»</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="width:210px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-left:1px dashed rgba(255,255,255,.08);padding-left:22px">
+            <div style="width:56px;height:56px;border-radius:50%;border:4px solid #f5a942;background:#0d1524;display:grid;place-items:center"><div style="width:18px;height:18px;border-radius:50%;background:#f5a942"></div></div>
+            <div style="font-size:12px;font-weight:800;color:#f5a942;margin-top:9px">HACKATHON</div>
+            <div style="font-size:10px;color:#7b8ba8">OKT · D−{{ ddayHack }} · 환승역</div>
+            <div style="width:4px;height:52px;background:linear-gradient(#f5a942,#eef3fb);border-radius:2px;margin:13px 0"></div>
+            <div style="width:40px;height:40px;border-radius:50%;border:4px solid #eef3fb;background:#0d1524"></div>
+            <div style="font-size:11.5px;font-weight:800;color:#eef3fb;margin-top:8px">{{ goalDe }}</div>
+            <div style="font-size:10px;color:#7b8ba8">DEZ · D−{{ dday }} · 종착역 {{ goalKo }}</div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- ============================== CHACHA OFFICE ============================== -->
+      <sc-if value="{{ showOffice }}" hint-placeholder-val="{{ false }}">
+      <div data-screen-label="Chacha Office" style="max-width:1240px;margin:0 auto;padding:24px 26px 40px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:baseline;gap:12px">
+          <div style="font-size:20px;font-weight:800;color:#eef3fb">Chacha Office</div>
+          <div style="font-size:11px;color:#5b6b88">모델은 JSON 스펙만 — 파일은 결정적 빌더가 · Word · Excel · PowerPoint · Design</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:14px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:11px">
+              <div style="font-size:10.5px;letter-spacing:.08em;color:#7b8ba8">ANFRAGE <span style="color:#4a5a78">요청 (DE/KO/EN)</span></div>
+              <textarea value="{{ ofReq }}" onChange="{{ onOfReq }}" placeholder="z. B. 3분기 팀 예산 엑셀 만들어줘 — 항목·수량·단가, 합계는 수식으로" style="width:100%;box-sizing:border-box;height:74px;background:#0a1120;border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#e6edf7;font-family:inherit;font-size:12.5px;line-height:1.6;padding:11px 13px;resize:vertical;outline:none;caret-color:#f5a942"></textarea>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
+                <sc-for list="{{ ofTypes }}" as="ot" hint-placeholder-count="5">
+                  <div onClick="{{ ot.go }}" style="{{ ot.s }}">{{ ot.label }}</div>
+                </sc-for>
+                <span style="font-size:9.5px;color:#4a5a78">AUTO = Typ aus Stichwörtern (kein Modell-Call)</span>
+              </div>
+              <div style="display:flex;gap:9px;flex-wrap:wrap">
+                <div onClick="{{ ofGo }}" style="padding:9px 18px;background:#f5a942;color:#0a101e;border-radius:7px;font-size:12px;font-weight:800;cursor:pointer">{{ ofGoLabel }}</div>
+                <div onClick="{{ ofSample }}" style="padding:9px 15px;border:1px solid #2a3a5c;border-radius:7px;font-size:12px;color:#c8d4e6;cursor:pointer">▦ Beispiel bauen (ohne KI)</div>
+              </div>
+            </div>
+            <sc-if value="{{ ofHasSpec }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+                  <span style="font-size:10.5px;letter-spacing:.08em;color:#7b8ba8">SPEC · EDITIERBAR <span style="color:#4a5a78">모델 산출물 검수·수정</span></span>
+                  <span style="{{ ofSpecBadgeS }}">{{ ofSpecBadge }}</span>
+                  <div style="margin-left:auto;display:flex;gap:7px">
+                    <div onClick="{{ ofTogglePrompt }}" style="padding:5px 11px;border:1px solid #2a3a5c;border-radius:6px;font-size:10.5px;color:#7b8ba8;cursor:pointer">⌗ Prompt</div>
+                    <div onClick="{{ ofValidate }}" style="padding:5px 11px;border:1px solid #2a3a5c;border-radius:6px;font-size:10.5px;color:#c8d4e6;cursor:pointer">✓ Prüfen</div>
+                    <div onClick="{{ ofBuildEdited }}" style="padding:5px 13px;background:#f5a942;color:#0a101e;border-radius:6px;font-size:10.5px;font-weight:800;cursor:pointer">▶ Bauen · 빌드</div>
+                  </div>
+                </div>
+                <textarea value="{{ ofSpecText }}" onChange="{{ onOfSpec }}" style="width:100%;box-sizing:border-box;height:230px;background:#0a1120;border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#e6edf7;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;line-height:1.6;padding:11px 13px;resize:vertical;outline:none;caret-color:#f5a942"></textarea>
+              </div>
+            </sc-if>
+            <sc-if value="{{ ofShowPrompt }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#050a14;border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:12px 15px;font-size:10.5px;line-height:1.7;color:#8ab4ff;white-space:pre-wrap;max-height:180px;overflow:auto">{{ ofPromptText }}</div>
+            </sc-if>
+            <sc-if value="{{ ofHasLog }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#050a14;border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:12px 15px;font-size:11px;line-height:1.75;color:#c8d4e6;max-height:200px;overflow:auto">
+                <sc-for list="{{ ofLog }}" as="olx" hint-placeholder-count="3"><div>{{ olx }}</div></sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{ ofOut }}" hint-placeholder-val="{{ false }}">
+              <div style="background:linear-gradient(160deg,#16213c,#111c30);border:1px solid rgba(110,231,160,.4);border-radius:10px;padding:15px 18px">
+                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                  <span style="font-size:13px;font-weight:800;color:#6ee7a0">✓ {{ ofFile }}</span>
+                  <div onClick="{{ ofDl }}" style="padding:7px 14px;background:#6ee7a0;color:#0a101e;border-radius:6px;font-size:11.5px;font-weight:800;cursor:pointer">⇩ Datei</div>
+                  <div onClick="{{ ofSpecDl }}" style="padding:7px 14px;border:1px solid #2a3a5c;border-radius:6px;font-size:11.5px;color:#8ab4ff;cursor:pointer">⇩ Spec (JSON)</div>
+                </div>
+                <sc-if value="{{ ofHasWarn }}" hint-placeholder-val="{{ false }}">
+                  <div style="margin-top:10px;font-size:10.5px;color:#f5a942;line-height:1.6">
+                    <sc-for list="{{ ofWarn }}" as="w" hint-placeholder-count="1"><div>⚠ {{ w }}</div></sc-for>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-if>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <sc-if value="{{ ofHasSpec }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+                <div style="font-size:10px;letter-spacing:.1em;color:#7b8ba8">VORSCHAU · 미리보기 <span style="color:#f5a942">{{ ofPrevType }}</span></div>
+                <iframe srcDoc="{{ ofPreview }}" sandbox="" style="width:100%;height:330px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:#ffffff"></iframe>
+              </div>
+            </sc-if>
+            <div style="background:#0a1120;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:14px 16px;font-size:11px;line-height:1.8;color:#7b8ba8">
+              <div style="font-size:10px;letter-spacing:.1em;margin-bottom:7px">PIPELINE <span style="color:#4a5a78">원리 — Modell klein, Builder deterministisch</span></div>
+              <div><span style="color:#f5a942">①</span> Typ-Erkennung per Stichwort (kein Modell)</div>
+              <div><span style="color:#f5a942">②</span> Chacha liefert NUR die JSON-Spec</div>
+              <div><span style="color:#f5a942">③</span> Validierung + max. 1 Reparatur-Runde</div>
+              <div><span style="color:#f5a942">④</span> Builder: python-docx · openpyxl · python-pptx (Pyodide) · HTML</div>
+              <div><span style="color:#f5a942">⑤</span> Echte Datei ⇩ — Excel-Formeln rechnen beim Öffnen</div>
+            </div>
+            <sc-if value="{{ ofHasHist }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:14px 16px">
+                <div style="font-size:10px;letter-spacing:.1em;color:#7b8ba8;margin-bottom:9px">VERLAUF <span style="color:#4a5a78">(요청, 스펙) 쌍 저장 — 미래 LoRA 학습 데이터</span></div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <sc-for list="{{ ofHist }}" as="oh" hint-placeholder-count="2">
+                    <div style="display:flex;gap:9px;align-items:baseline;font-size:11px">
+                      <span style="{{ oh.tagS }}">{{ oh.tag }}</span>
+                      <span style="color:#c8d4e6;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">{{ oh.req }}</span>
+                      <span onClick="{{ oh.rebuild }}" style="cursor:pointer;color:#6ee7a0;flex:none">▶ bauen</span>
+                      <span onClick="{{ oh.dl }}" style="cursor:pointer;color:#8ab4ff;flex:none">⇩ Spec</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- ============================== HACKATHON-ZENTRALE ============================== -->
+      <sc-if value="{{ showHack }}" hint-placeholder-val="{{ false }}">
+      <div data-screen-label="Hackathon-Zentrale" style="max-width:1240px;margin:0 auto;padding:24px 26px 40px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:baseline;gap:12px">
+          <div style="font-size:20px;font-weight:800;color:#eef3fb">Hackathon-Zentrale</div>
+          <div style="font-size:11px;color:#5b6b88">해커톤 작전실 · Gewinnen ist Vorbereitung</div>
+          <div style="margin-left:auto;text-align:right">
+            <span style="font-size:24px;font-weight:800;color:#f5a942">D−{{ ddayHack }}</span>
+            <span style="font-size:10.5px;color:#5b6b88;margin-left:8px">{{ hackDate }}</span>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:14px">
+          <!-- pitch timer -->
+          <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:18px 20px">
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.08em;color:#7b8ba8"><span>⏱ PITCH-TIMER · 300s TIMEBOX</span><span style="color:#4a5a78">피치 타이머</span></div>
+            <div style="display:flex;align-items:baseline;gap:16px;margin-top:10px">
+              <div style="font-size:56px;font-weight:800;color:#eef3fb;line-height:1">{{ ptTime }}</div>
+              <div>
+                <div style="font-size:15px;font-weight:800;color:#f5a942">{{ ptSegName }} <span style="font-weight:400;color:#5b6b88;font-size:11px">{{ ptSegKo }}</span></div>
+                <div style="font-size:10.5px;color:#7b8ba8;margin-top:2px">{{ ptSegRest }}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:3px;margin-top:16px">
+              <sc-for list="{{ ptSegs }}" as="sg" hint-placeholder-count="6">
+                <div style="{{ sg.wS }}">
+                  <div style="height:12px;background:#1c2a44;border-radius:4px;overflow:hidden"><div style="{{ sg.fillS }}"></div></div>
+                  <div style="{{ sg.labS }}">{{ sg.label }} <span style="opacity:.55">{{ sg.sek }}</span></div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;margin-top:18px">
+              <div onClick="{{ ptStart }}" style="padding:9px 20px;background:#f5a942;color:#0a101e;border-radius:7px;font-size:12.5px;font-weight:800;cursor:pointer">{{ ptStartLabel }}</div>
+              <div onClick="{{ ptReset }}" style="padding:9px 15px;border:1px solid #2a3a5c;border-radius:7px;font-size:12px;color:#7b8ba8;cursor:pointer">⟲ Reset</div>
+              <div style="font-size:10px;color:#4a5a78;margin-left:auto">Regel: mit WLAN AUS proben · 와이파이 끄고 연습</div>
+            </div>
+          </div>
+          <!-- checklist -->
+          <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px 18px">
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.08em;color:#7b8ba8;margin-bottom:11px"><span>DEMO-CHECKLISTE <span style="color:#4a5a78">체크리스트</span></span><span style="color:#f5a942;font-weight:700">{{ clProg }}</span></div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <sc-for list="{{ cl }}" as="c" hint-placeholder-count="8">
+                <div onClick="{{ c.go }}" style="display:flex;gap:9px;cursor:pointer;align-items:baseline">
+                  <span style="{{ c.iconS }}">{{ c.icon }}</span>
+                  <div><div style="{{ c.txtS }}">{{ c.de }}</div><div style="font-size:9.5px;color:#4a5a78;margin-top:1px">{{ c.ko }}</div></div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div style="background:#0a1120;border:1px solid rgba(255,138,128,.2);border-radius:10px;padding:15px 18px">
+            <div style="font-size:10.5px;letter-spacing:.08em;color:#ff8a80;margin-bottom:10px">✗ PITCH-ANTIPATTERNS <span style="color:#4a5a78">피해야 할 것</span></div>
+            <div style="display:flex;flex-direction:column;gap:7px">
+              <sc-for list="{{ ap }}" as="a" hint-placeholder-count="5">
+                <div style="display:flex;gap:9px;align-items:baseline;font-size:12px"><span style="color:#ff8a80;flex:none">✗</span><span style="color:#c8d4e6">{{ a.de }}</span><span style="font-size:9.5px;color:#4a5a78">{{ a.ko }}</span></div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="background:#0a1120;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:15px 18px">
+            <div style="font-size:10.5px;letter-spacing:.08em;color:#7b8ba8;margin-bottom:10px">⎇ TEAM-GIT-WORKFLOW <span style="color:#4a5a78">팀 깃 규칙</span></div>
+            <div style="display:flex;flex-direction:column;gap:7px">
+              <sc-for list="{{ gw }}" as="g" hint-placeholder-count="5">
+                <div style="display:flex;gap:9px;align-items:baseline;font-size:12px"><span style="color:#f5a942;font-weight:700;flex:none">{{ g.n }}</span><span style="color:#c8d4e6">{{ g.de }}</span><span style="font-size:9.5px;color:#4a5a78">{{ g.ko }}</span></div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- ============================== WISSEN ============================== -->
+      <sc-if value="{{ showWissen }}" hint-placeholder-val="{{ false }}">
+      <div data-screen-label="Wissen" style="max-width:1240px;margin:0 auto;padding:24px 26px 40px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:baseline;gap:12px">
+          <div style="font-size:20px;font-weight:800;color:#eef3fb">Wissenskarten</div>
+          <div style="font-size:11px;color:#5b6b88">지식 카드 · automatisch aus problems/*.json (theory_de/ko)</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px">
+          <sc-for list="{{ wCards }}" as="w" hint-placeholder-count="6">
+            <div style="background:#111c30;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:16px 18px">
+              <div style="display:flex;align-items:baseline;gap:9px">
+                <span style="{{ w.chipS }}">{{ w.cat }}</span>
+                <span style="font-size:13.5px;font-weight:800;color:#eef3fb;min-width:0">{{ w.title }}</span>
+                <span style="font-size:10px;color:#5b6b88;white-space:nowrap;flex:none">{{ w.ko }}</span>
+                <span onClick="{{ w.go }}" style="margin-left:auto;font-size:10.5px;color:#f5a942;cursor:pointer;font-weight:700;flex:none;white-space:nowrap">→ Set</span>
+              </div>
+              <div style="font-size:12px;color:#c8d4e6;line-height:1.65;margin-top:10px">{{ w.theory }}</div>
+              <div style="font-size:10.5px;color:#5b6b88;line-height:1.6;margin-top:7px">{{ w.theoryKo }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      </sc-if>
+
+    </div>
+  </div>
+
+  <!-- ============================== CHACHA DOCK ============================== -->
+  <sc-if value="{{ chachaOpen }}" hint-placeholder-val="{{ true }}">
+  <div data-screen-label="Chacha AI" style="width:330px;flex:none;background:#0c1322;border-left:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.08);flex:none">
+      <span style="color:#f5a942;font-weight:800;font-size:12px">◈ CHACHA_AI</span>
+      <span style="{{ chachaDotS }}">●</span>
+      <span style="font-size:10px;color:#7b8ba8">{{ chachaStatus }}</span>
+      <span style="margin-left:auto;font-size:9.5px;color:#4a5a78">{{ modelName }}</span>
+      <div onClick="{{ closeChacha }}" title="In Herz minimieren · 하트로 접기" style="cursor:pointer;padding:3px 8px;border:1px solid #2a3a5c;border-radius:5px;color:#f5a942;font-size:11px">♥ →</div>
+    </div>
+    <sc-if value="{{ chachaOffline }}" hint-placeholder-val="{{ false }}">
+      <div style="padding:8px 14px;background:rgba(245,169,66,.08);border-bottom:1px solid rgba(245,169,66,.25);font-size:10px;color:#f5a942;line-height:1.5;flex:none">Offline-Coach aktiv — Ollama nicht erreichbar. Start: OLLAMA_ORIGINS="*" ollama serve <span style="color:#7b8ba8">· 오프라인 코치 작동 중</span></div>
+    </sc-if>
+    <div ref="{{ msgsRef }}" style="flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{ msgs }}" as="m" hint-placeholder-count="1">
+        <div style="{{ m.rowS }}">
+          <div style="{{ m.bubS }}">{{ m.text }}<sc-if value="{{ m.hasKo }}" hint-placeholder-val="{{ false }}"><div style="color:#5b6b88;margin-top:5px;font-size:11px">{{ m.ko }}</div></sc-if></div>
+        </div>
+      </sc-for>
+      <sc-if value="{{ chachaBusy }}" hint-placeholder-val="{{ false }}">
+        <div style="font-size:11px;color:#5b6b88">Chacha tippt <span style="animation:blinkC 1s infinite;color:#f5a942">▋</span></div>
+      </sc-if>
+    </div>
+    <div style="display:flex;gap:6px;padding:0 14px 10px;flex-wrap:wrap;flex:none">
+      <div onClick="{{ chipHint }}" style="padding:5px 10px;border:1px solid #2a3a5c;border-radius:20px;color:#7b8ba8;font-size:10px;cursor:pointer">Hinweis 힌트</div>
+      <div onClick="{{ chipTheory }}" style="padding:5px 10px;border:1px solid #2a3a5c;border-radius:20px;color:#7b8ba8;font-size:10px;cursor:pointer">Thema erklären 설명</div>
+      <div onClick="{{ chipMot }}" style="padding:5px 10px;border:1px solid #2a3a5c;border-radius:20px;color:#7b8ba8;font-size:10px;cursor:pointer">Motivation 동기</div>
+    </div>
+    <div style="display:flex;gap:8px;padding:11px 14px;border-top:1px solid rgba(255,255,255,.08);flex:none">
+      <input value="{{ chInput }}" onChange="{{ onChInput }}" onKeyDown="{{ onChKey }}" placeholder="Frag Chacha… · 질문하기" style="flex:1;background:#0a1120;border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:9px 12px;font-size:12px;color:#e6edf7;font-family:inherit;outline:none;caret-color:#f5a942">
+      <div onClick="{{ sendClick }}" style="padding:9px 15px;background:#f5a942;color:#0a101e;font-weight:800;border-radius:7px;font-size:12px;cursor:pointer">↵</div>
+    </div>
+  </div>
+  </sc-if>
+
+  <!-- heart FAB -->
+  <sc-if value="{{ heartOn }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ openChacha }}" title="Chacha öffnen · 차차 열기" style="position:fixed;right:24px;bottom:24px;width:60px;height:60px;cursor:pointer;z-index:60;animation:hbPulse 2.6s ease-in-out infinite;filter:drop-shadow(0 8px 18px rgba(245,169,66,.35))">
+      <svg viewBox="0 0 32 32" style="width:100%;height:100%;display:block">
+        <path d="M23.6 3.2c-3.2 0-6.1 2.3-7.6 5C14.5 5.5 11.6 3.2 8.4 3.2 4 3.2.6 6.6.6 11c0 8.6 15.4 17.8 15.4 17.8S31.4 19.6 31.4 11c0-4.4-3.4-7.8-7.8-7.8z" fill="#f5a942"></path>
+        <text x="16" y="13.5" text-anchor="middle" dominant-baseline="central" font-family="JetBrains Mono, monospace" font-size="6.5" font-weight="800" fill="#0a101e">Cha</text>
+      </svg>
+      <sc-if value="{{ chachaUnread }}" hint-placeholder-val="{{ false }}">
+        <div style="position:absolute;top:2px;right:4px;width:13px;height:13px;border-radius:50%;background:#ff8a80;border:2px solid #0d1524"></div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <!-- toast -->
+  <sc-if value="{{ toastOn }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:70;background:#16213c;border:1px solid rgba(245,169,66,.55);color:#f5a942;font-weight:700;font-size:12.5px;padding:10px 18px;border-radius:8px;animation:fadeUp .25s ease;font-family:'JetBrains Mono',monospace;box-shadow:0 10px 30px rgba(0,0,0,.5)">{{ toastText }}</div>
+  </sc-if>
+
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{
+  &quot;chachaMode&quot;: { &quot;editor&quot;: &quot;enum&quot;, &quot;default&quot;: &quot;dock&quot;, &quot;options&quot;: [&quot;dock&quot;, &quot;heart&quot;], &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Chacha AI&quot; },
+  &quot;intensitaet&quot;: { &quot;editor&quot;: &quot;enum&quot;, &quot;default&quot;: &quot;normal&quot;, &quot;options&quot;: [&quot;locker&quot;, &quot;normal&quot;, &quot;hart&quot;], &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Quests&quot; },
+  &quot;showPlanned&quot;: { &quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Inhalt&quot; }
+}">
+class Component extends DCLogic {
+  mapRef = React.createRef();
+  msgsRef = React.createRef();
+  C = { amber:'#f5a942', blue:'#8ab4ff', green:'#6ee7a0', purple:'#c792ea', red:'#ff8a80', text:'#eef3fb', body:'#c8d4e6', mut:'#7b8ba8', faint:'#5b6b88', dim:'#4a5a78', panel:'#111c30', panel2:'#0a1120', bar:'#1c2a44' };
+
+  state = this.initState();
+
+  initState() {
+    const persist = this.loadPersist();
+    const mode = (this.props && this.props.chachaMode) || 'dock';
+    return {
+      tab: 'hub', ready: false, loadError: '', config: null, manifest: null, sets: {},
+      persist,
+      chachaOpen: persist.dockOpen == null ? mode !== 'heart' : (!!persist.dockOpen && true),
+      msgs: [{ role: 'a', text: 'Hallo! Ich bin Chacha — dein Coach auf dem Weg zu Amt 12. Frag mich nach Hinweisen, Erklärungen oder einem Motivationsschub.', ko: '안녕! 나는 차차 — 힌트·설명·동기부여 담당 코치야.' }],
+      chachaBusy: false, ollamaOnline: null, chachaUnread: false, chInput: '',
+      curSetId: null, curTaskIdx: 0, editor: '', runOut: 'Bereit. ▶ Ausführen testet, ✓ Prüfen bewertet gegen die Lösung.\n준비 완료 — 실행은 테스트, 검사는 채점.', grade: null, busy: false,
+      engineStatus: { sql: 'idle', py: 'idle', pg: 'idle', r: 'idle' },
+      showSetup: false, mapOn: false, mapNote: '', quizPick: {}, sessionRevealed: {},
+      toast: null, catFilter: 'all', pt: { running: false, elapsed: 0 }, hack: null,
+      genOpen: false, genCat: 'sql', genTopic: '', genBusy: false, genLog: [],
+      office: { req: '', type: 'auto', busy: false, log: [], out: null, specText: '', specOk: true, showPrompt: false, prevType: '', preview: '' }, officeCfg: null
+    };
+  }
+
+  // ---------- persistence ----------
+  defaultPersist() { return { xp: 0, solved: {}, attempts: {}, revealed: {}, review: {}, activity: {}, feed: [], quests: null, drafts: {}, checklist: {}, customSets: {}, officeHistory: [], dockOpen: null }; }
+  loadPersist() {
+    try { const raw = localStorage.getItem('chachaTrainer.v1'); if (raw) return Object.assign(this.defaultPersist(), JSON.parse(raw)); } catch (e) {}
+    return this.defaultPersist();
+  }
+  save(p) { this.setState({ persist: p }); try { localStorage.setItem('chachaTrainer.v1', JSON.stringify(p)); } catch (e) {} }
+  mut(fn) { const p = JSON.parse(JSON.stringify(this.state.persist)); fn(p); this.save(p); return p; }
+
+  // ---------- dates ----------
+  dk(off) { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  todayKey() { return this.dk(0); }
+  nowHM() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  diffDays(iso) { const t = new Date(); t.setHours(0, 0, 0, 0); const g = new Date(iso + 'T00:00:00'); return Math.max(0, Math.round((g - t) / 86400000)); }
+
+  // ---------- lifecycle ----------
+  async componentDidMount() {
+    this._ptI = setInterval(() => {
+      const pt = this.state.pt;
+      if (pt && pt.running) {
+        const total = this.ptSegments().reduce((a, s) => a + s.sek, 0) * 1000;
+        const e = Math.min(total, pt.elapsed + 250);
+        this.setState({ pt: { running: e < total, elapsed: e } });
+      }
+    }, 250);
+    try {
+      const [config, manifest] = await Promise.all([
+        fetch('data/config.json').then(r => r.json()),
+        fetch('problems/manifest.json').then(r => r.json())
+      ]);
+      const sets = {};
+      await Promise.all(manifest.sets.filter(s => s.file).map(s => fetch(s.file).then(r => r.json()).then(j => { sets[s.id] = j; }).catch(() => {})));
+      let hack = null;
+      try { hack = await fetch('data/hackathon.json').then(r => r.json()); } catch (e) {}
+      // Chacha Office: Skill-Karten + Beispiel-Specs
+      let officeCfg = null;
+      try {
+        const [prompts, exD, exX, exP, exG] = await Promise.all([
+          fetch('office/prompts.json').then(r => r.json()),
+          fetch('office/examples/docx.spec.json').then(r => r.json()),
+          fetch('office/examples/xlsx.spec.json').then(r => r.json()),
+          fetch('office/examples/pptx.spec.json').then(r => r.json()),
+          fetch('office/examples/design.spec.json').then(r => r.json())
+        ]);
+        officeCfg = { prompts, examples: { docx: exD, xlsx: exX, pptx: exP, design: exG } };
+      } catch (e) {}
+      // Repo-Bibliothek (Uebung-macht-Meister) anbinden
+      try {
+        const rcfg = config.repo || {};
+        if (rcfg.manifest) {
+          const rm = await fetch(rcfg.manifest).then(r => r.json());
+          const base = rcfg.base || '';
+          await Promise.all((rm.sets || []).map(async en => {
+            try {
+              const j = await fetch(base + en.file).then(r => r.json());
+              const ad = this.adaptRepoSet(j);
+              if (ad && !sets[ad.id]) { sets[ad.id] = ad; manifest.sets.push({ id: ad.id, category: this.mapRepoCat(j), repo: true }); }
+            } catch (e) {}
+          }));
+        }
+      } catch (e) {}
+      this._coreManifest = manifest; this._coreSets = sets;
+      const merged = this.withCustom(manifest, sets, this.state.persist);
+      this.setState({ config, manifest: merged.manifest, sets: merged.sets, hack, officeCfg, ready: true }, () => { this.ensureQuests(); this.pingOllama(); });
+    } catch (e) { this.setState({ loadError: String(e && e.message || e) }); }
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps && prevProps.chachaMode !== this.props.chachaMode) {
+      this.setState({ chachaOpen: (this.props.chachaMode || 'dock') !== 'heart' });
+    }
+    if (prevProps && prevProps.intensitaet !== this.props.intensitaet && this.state.ready) this.ensureQuests();
+    const el = this.msgsRef.current;
+    if (el && this._lastMsgN !== this.state.msgs.length) { this._lastMsgN = this.state.msgs.length; el.scrollTop = el.scrollHeight; }
+  }
+
+  componentWillUnmount() {
+    clearInterval(this._ptI); clearTimeout(this._toastT);
+    if (this._map) { try { this._map.remove(); } catch (e) {} }
+    (this._officeUrls || []).forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+  }
+
+  // ---------- quests ----------
+  ensureQuests() {
+    const p = this.state.persist, t = this.todayKey(), intensity = this.props.intensitaet || 'normal';
+    if (p.quests && p.quests.date === t && p.quests.intensity === intensity) return;
+    const items = this.generateQuests(intensity);
+    this.mut(pp => { pp.quests = { date: t, intensity, items }; });
+  }
+  generateQuests(intensity) {
+    const need = intensity === 'locker' ? 1 : intensity === 'hart' ? 3 : 2;
+    const m = this.state.manifest, sets = this.state.sets, p = this.state.persist;
+    if (!m) return [];
+    const prog = m.categories.map(c => {
+      const ss = m.sets.filter(s => s.category === c.id && !s.planned);
+      let tot = 0, sol = 0, firstOpen = null;
+      ss.forEach(s => { const set = sets[s.id]; if (!set) return; set.tasks.forEach(tk => { tot++; if (p.solved[s.id + '::' + tk.id]) sol++; else if (!firstOpen) firstOpen = s.id; }); });
+      return { cat: c, tot, sol, firstOpen };
+    }).filter(x => x.tot > 0 && x.sol < x.tot);
+    prog.sort((a, b) => (a.sol / a.tot) - (b.sol / b.tot));
+    const items = [];
+    if (prog[0]) items.push({ type: 'HAUPTQUEST', cat: prog[0].cat.id, setId: prog[0].firstOpen, need, done: 0, claimed: false, reward: 60, title: 'Löse ' + need + ' Aufgabe' + (need > 1 ? 'n' : '') + ' in „' + prog[0].cat.label_de + '“', ko: prog[0].cat.label_ko + ' 과제 ' + need + '개 풀기' });
+    if (prog[1]) items.push({ type: 'NEBENQUEST', cat: prog[1].cat.id, setId: prog[1].firstOpen, need: 1, done: 0, claimed: false, reward: 40, title: 'Löse 1 Aufgabe in „' + prog[1].cat.label_de + '“', ko: prog[1].cat.label_ko + ' 과제 1개' });
+    const due = this.dueList().length;
+    if (due > 0) { const n = Math.min(2, due); items.push({ type: 'WIEDERHOLUNG', cat: null, setId: null, need: n, done: 0, claimed: false, reward: 50, title: 'Wiederhole ' + n + ' fällige Aufgabe' + (n > 1 ? 'n' : ''), ko: '밀린 복습 ' + n + '개' }); }
+    else if (prog[2]) items.push({ type: 'NEBENQUEST', cat: prog[2].cat.id, setId: prog[2].firstOpen, need: 1, done: 0, claimed: false, reward: 50, title: 'Löse 1 Aufgabe in „' + prog[2].cat.label_de + '“', ko: prog[2].cat.label_ko + ' 과제 1개' });
+    return items;
+  }
+  dueList() { const p = this.state.persist, t = this.todayKey(), out = []; Object.keys(p.review || {}).forEach(k => { const r = p.review[k]; if (r && r.due <= t) out.push(k); }); return out; }
+
+  // ---------- navigation ----------
+  goTab(t) {
+    if (this._map && t !== 'trainer') { try { this._map.remove(); } catch (e) {} this._map = null; this.setState({ mapOn: false }); }
+    this.setState({ tab: t });
+  }
+  catIdOf(setId) { const s = (this.state.manifest && this.state.manifest.sets.find(x => x.id === setId)); return s ? s.category : null; }
+  curSet() { return this.state.curSetId ? this.state.sets[this.state.curSetId] : null; }
+  curTask() { const s = this.curSet(); return s ? s.tasks[this.state.curTaskIdx] : null; }
+  selectSet(id) {
+    const meta = this.state.manifest.sets.find(s => s.id === id);
+    if (meta && meta.planned) { this.showToast('Geplant — lege problems/' + id + '.json an (README) · 예정된 세트'); return; }
+    if (!this.state.sets[id]) return;
+    if (this._map) { try { this._map.remove(); } catch (e) {} this._map = null; }
+    this.setState({ tab: 'trainer', curSetId: id, curTaskIdx: 0, runOut: '', grade: null, showSetup: false, mapOn: false, mapNote: '' }, () => this.loadDraft());
+  }
+  selectTask(i) { this.persistDraft(); this.setState({ curTaskIdx: i, runOut: '', grade: null }, () => this.loadDraft()); }
+  openReview(sid, tid) {
+    const set = this.state.sets[sid]; if (!set) return;
+    if (this._map) { try { this._map.remove(); } catch (e) {} this._map = null; }
+    const idx = Math.max(0, set.tasks.findIndex(t => t.id === tid));
+    this.setState({ tab: 'trainer', curSetId: sid, curTaskIdx: idx, runOut: '', grade: null, mapOn: false }, () => this.loadDraft());
+  }
+  loadDraft() { const set = this.curSet(), task = this.curTask(); if (!set || !task) return; const d = this.state.persist.drafts[set.id + '::' + task.id]; this.setState({ editor: d != null ? d : (task.starter || '') }); }
+  persistDraft() { const set = this.curSet(), task = this.curTask(); if (!set || !task) return; const key = set.id + '::' + task.id; const v = this.state.editor; this.mut(p => { p.drafts[key] = v; }); }
+
+  // ---------- repo adapter (Uebung-macht-Meister Schema) ----------
+  mapRepoCat(j) {
+    const id = (j.id || '').toLowerCase();
+    if (j.lang === 'r') return 'r';
+    if (id.includes('geo') || id.includes('ortsbezirke')) return 'geo';
+    if (id.includes('viz') || id.includes('lagebild')) return 'viz';
+    if (j.lang === 'sql' || j.lang === 'postgres') return 'sql';
+    return 'python';
+  }
+  adaptRepoSet(j) {
+    if (!j || !j.id || !Array.isArray(j.problems)) return null;
+    const eng = { sql: 'sql', postgres: 'pg', python: 'python', r: 'r' }[j.lang];
+    if (!eng) return null;
+    return {
+      id: j.id, engine: eng, repo: true,
+      title_de: j.title || j.id, title_ko: '',
+      beschreibung_de: String(j.source || '').slice(0, 260), beschreibung_ko: '',
+      theory_de: j.schema_note || String(j.source || '').slice(0, 300), theory_ko: '',
+      setup: j.seed_sql || '',
+      tasks: j.problems.map(p => ({
+        id: p.id, level: p.level || '', q_de: p.prompt || '',
+        q_ko: [p.de_phrase || '', (p.de_terms || []).join(' · ')].filter(Boolean).join('  —  '),
+        hint_de: (p.hints || [])[0] || '', hint_ko: '', hints: p.hints || [],
+        starter: p.starter || '', solution: p.solution_sql || '',
+        grader: p.grader || null, explanation: p.explanation || '',
+        ordered: !!(p.grader && p.grader.order_matters)
+      }))
+    };
+  }
+  withCustom(manifest, sets, persist) {
+    const cs = ((persist || this.state.persist) || {}).customSets || {};
+    const m2 = { ...manifest, sets: manifest.sets.filter(s => !s.custom) };
+    const s2 = { ...sets };
+    Object.keys(cs).forEach(id => {
+      const j = cs[id]; if (!j) return;
+      s2[id] = j;
+      m2.sets = [...m2.sets, { id, category: j._cat || 'python', custom: true }];
+    });
+    return { manifest: m2, sets: s2 };
+  }
+  applyCustom(persist) {
+    if (!this._coreManifest) return;
+    const merged = this.withCustom(this._coreManifest, this._coreSets, persist);
+    this.setState({ manifest: merged.manifest, sets: merged.sets });
+  }
+
+  // ---------- set generator (Chacha erzeugt neue Sets) ----------
+  glog(t) { this.setState(s => ({ genLog: [...s.genLog, t] })); }
+  genPrompt(cat, engine) {
+    let base = 'Du erzeugst GENAU EIN JSON-Objekt für ein Lern-Set — kein Text davor/danach, keine Markdown-Zäune. Deutsch primär, title_ko/q_ko/hint_ko auf Koreanisch. Themenwelt: Amt für Statistik Wiesbaden, offene Daten. GENAU 3 Aufgaben, ansteigende Schwierigkeit.';
+    if (cat === 'viz') base += ' Fokus: Daten für Diagramme aufbereiten (Top-N, Anteile, Binning, gleitende Mittel).';
+    if (cat === 'geo') base += ' Fokus: Koordinaten, Distanzen, Bounding-Box, Point-in-Polygon.';
+    if (engine === 'quiz') return base + ' Schema: {"engine":"quiz","title_de":"…","title_ko":"…","beschreibung_de":"…","beschreibung_ko":"…","theory_de":"…","theory_ko":"…","tasks":[{"id":"t1","q_de":"…","q_ko":"…","hint_de":"…","hint_ko":"…","options":[{"de":"…","ko":"…"},{"de":"…","ko":"…"},{"de":"…","ko":"…"}],"correct":0,"explain_de":"…","explain_ko":"…"}]}';
+    if (engine === 'sql') return base + ' Schema: {"engine":"sql","title_de":"…","title_ko":"…","beschreibung_de":"…","beschreibung_ko":"…","theory_de":"…","theory_ko":"…","setup":"CREATE TABLE …; INSERT INTO … VALUES …;","tasks":[{"id":"t1","q_de":"…","q_ko":"…","hint_de":"…","hint_ko":"…","starter":"SELECT …","solution":"SELECT …;","ordered":true}]} Regeln: SQLite-Dialekt. setup = EINE Tabelle mit 8-12 realistischen Zeilen. Jede solution muss auf setup lauffähig sein und Zeilen liefern. In q_de erwartete Spalten + Sortierung nennen.';
+    return base + ' Schema: {"engine":"python","title_de":"…","title_ko":"…","beschreibung_de":"…","beschreibung_ko":"…","theory_de":"…","theory_ko":"…","setup":"daten = […]","tasks":[{"id":"t1","q_de":"…","q_ko":"…","hint_de":"…","hint_ko":"…","starter":"# dein Code","solution":"…\\nprint(…)"}]} Regeln: NUR Python-Standardbibliothek. setup definiert kleine Beispieldaten. Jede Aufgabe verlangt print(...); die solution druckt die exakte erwartete Ausgabe.';
+  }
+  parseGenSet(raw, cat, engine) {
+    const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+    if (a < 0 || b <= a) throw new Error('kein JSON in der Antwort');
+    const j = JSON.parse(raw.slice(a, b + 1));
+    if (!Array.isArray(j.tasks) || !j.tasks.length) throw new Error('tasks fehlen');
+    const id = 'custom-' + this.slug(j.title_de || cat) + '-' + Date.now().toString(36).slice(-4);
+    const set = {
+      id, engine: engine === 'quiz' ? 'quiz' : engine, custom: true, _cat: cat,
+      title_de: '★ ' + (j.title_de || 'Chacha-Set'), title_ko: j.title_ko || '',
+      beschreibung_de: j.beschreibung_de || 'Von Chacha generiert', beschreibung_ko: j.beschreibung_ko || '',
+      theory_de: j.theory_de || '', theory_ko: j.theory_ko || '',
+      setup: j.setup || '',
+      tasks: j.tasks.slice(0, 5).map((t, i) => ({
+        id: t.id || 't' + (i + 1), q_de: t.q_de || '', q_ko: t.q_ko || '',
+        hint_de: t.hint_de || '', hint_ko: t.hint_ko || '',
+        starter: t.starter || '', solution: t.solution || '',
+        options: t.options, correct: t.correct,
+        explain_de: t.explain_de || '', explain_ko: t.explain_ko || '',
+        ordered: t.ordered !== false, explanation: ''
+      }))
+    };
+    set.tasks.forEach(t => { if (!t.q_de) throw new Error('Aufgabe ohne q_de'); });
+    return set;
+  }
+  async verifyGenSet(set) {
+    if (set.engine === 'quiz') {
+      set.tasks.forEach(t => {
+        if (!Array.isArray(t.options) || t.options.length < 2 || typeof t.correct !== 'number' || t.correct < 0 || t.correct >= t.options.length) throw new Error('Quiz-Optionen ungültig');
+        t.options = t.options.map(o => (typeof o === 'string' ? { de: o, ko: '' } : o));
+      });
+      return;
+    }
+    if (set.engine === 'sql') {
+      const SQL = await this.ensureSql();
+      set.tasks.forEach(t => {
+        if (!t.solution) throw new Error('solution fehlt');
+        const r = this.execSql(SQL, set.setup, t.solution);
+        if (!r.columns.length) throw new Error('Lösung liefert keine Spalten (' + t.id + ')');
+      });
+      return;
+    }
+    const py = await this.ensurePy();
+    for (const t of set.tasks) {
+      if (!t.solution) throw new Error('solution fehlt');
+      const out = this.runPy(py, set.setup, t.solution);
+      if (!this.normOut(out)) throw new Error('Lösung druckt nichts (' + t.id + ')');
+    }
+  }
+  async genRun() {
+    if (this.state.genBusy) return;
+    const cat = this.state.genCat, topic = (this.state.genTopic || '').trim();
+    const { url, model } = this.ollamaCfg();
+    if (!this.state.ollamaOnline) { this.showToast('Ollama offline — OLLAMA_ORIGINS="*" ollama serve'); return; }
+    const engine = cat === 'sql' ? 'sql' : cat === 'hackathon' ? 'quiz' : 'python';
+    const sys = this.genPrompt(cat, engine);
+    this.setState({ genBusy: true, genLog: ['◈ Chacha erzeugt ein Set… (' + model + ' · ' + cat + '/' + engine + ')'] });
+    let lastErr = '';
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const msgs = [{ role: 'system', content: sys }, { role: 'user', content: 'Kategorie: ' + cat + (topic ? '. Thema: ' + topic : '') + '. Erzeuge jetzt das JSON.' + (lastErr ? ' Vorheriger Fehler: ' + lastErr.slice(0, 220) + ' — korrigiere und gib das VOLLSTÄNDIGE JSON.' : '') }];
+        const r = await this.fetchT(url + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, stream: false, options: { num_ctx: 4096, temperature: 0.4 }, messages: msgs }) }, 180000);
+        const j = await r.json();
+        const raw = (j.message && j.message.content) || '';
+        this.glog('… Antwort (' + raw.length + ' Zeichen), prüfe + verifiziere Lösungen');
+        const set = this.parseGenSet(raw, cat, engine);
+        await this.verifyGenSet(set);
+        this.glog('✓ validiert: „' + set.title_de + '“ · ' + set.tasks.length + ' Aufgaben — gespeichert');
+        const p2 = this.mut(p => { p.customSets = p.customSets || {}; p.customSets[set.id] = set; });
+        this.applyCustom(p2);
+        this.setState({ genBusy: false });
+        this.showToast('★ Neues Set gespeichert · 새 세트 저장됨');
+        return;
+      } catch (e) {
+        lastErr = String(e.message || e);
+        this.glog('✗ Versuch ' + attempt + ': ' + lastErr.slice(0, 240));
+      }
+    }
+    this.glog('✗ Abbruch — 3B-Modelle brauchen manchmal 2-3 Anläufe. Einfach nochmal versuchen.');
+    this.setState({ genBusy: false });
+  }
+  downloadSet(id) {
+    const j = (this.state.persist.customSets || {})[id]; if (!j) return;
+    const out = { ...j }; delete out._cat; delete out.custom;
+    this.dlBlob(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }), id + '.json');
+  }
+  dlBlob(blob, filename) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  slug(s) { return String(s || 'datei').toLowerCase().replace(/[^a-z0-9가-힣äöüß]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'datei'; }
+
+  // ---------- chacha office ----------
+  olog(t) { this.setState(s => ({ office: { ...s.office, log: [...s.office.log, t] } })); }
+  detectOfficeType(req) {
+    const cfgOff = this.state.officeCfg; if (!cfgOff) return null;
+    const low = (req || '').toLowerCase();
+    let best = null, bestN = 0;
+    ['docx', 'xlsx', 'pptx', 'design'].forEach(t => {
+      const n = (cfgOff.prompts[t].keywords || []).filter(k => low.includes(k)).length;
+      if (n > bestN) { best = t; bestN = n; }
+    });
+    return best;
+  }
+  officeValidate(type, spec) {
+    const e = [];
+    if (!spec || typeof spec !== 'object') return ['Spec ist kein Objekt'];
+    if (!spec.title) e.push('title: fehlt');
+    if (type === 'docx') {
+      const ss = spec.sections;
+      if (!Array.isArray(ss) || !ss.length) e.push('sections: leer');
+      else ss.forEach((s, i) => { if (!s.heading && !(s.paragraphs || []).length && !(s.bullets || []).length && !s.table) e.push('sections[' + i + ']: leer'); });
+    } else if (type === 'xlsx') {
+      const sh = spec.sheets;
+      if (!Array.isArray(sh) || !sh.length) e.push('sheets: leer');
+      else sh.forEach((s, i) => {
+        if (!(s.columns || []).length && !(s.rows || []).length) e.push('sheets[' + i + ']: keine Daten');
+        (s.formulas || []).forEach((f, j) => { if (!String(f.formula || '').startsWith('=')) e.push('sheets[' + i + '].formulas[' + j + ']: muss mit = beginnen'); });
+      });
+    } else if (type === 'pptx') {
+      const sl = spec.slides;
+      if (!Array.isArray(sl) || !sl.length) e.push('slides: leer');
+      else sl.forEach((s, i) => { if (['title', 'bullets', 'two-col', 'table'].indexOf(s.layout) < 0) e.push('slides[' + i + '].layout: ungültig'); });
+    } else if (type === 'design') {
+      const bl = spec.blocks;
+      if (!Array.isArray(bl) || !bl.length) e.push('blocks: leer');
+      else bl.forEach((b, i) => { if (['hero', 'stats', 'bars', 'table', 'text'].indexOf(b.kind) < 0) e.push('blocks[' + i + '].kind: ungültig'); });
+    } else e.push('type: unbekannt (' + type + ')');
+    return e.slice(0, 5);
+  }
+  async officeSpecFromModel(type, req, cfgOff) {
+    const { url, model } = this.ollamaCfg();
+    const sysP = cfgOff.prompts[type].system + '\nBeispiel:\n' + JSON.stringify(cfgOff.examples[type]);
+    const ask = async messages => {
+      const r = await this.fetchT(url + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, stream: false, options: { num_ctx: 4096, temperature: 0.2 }, messages }) }, 180000);
+      const j = await r.json();
+      return (j.message && j.message.content) || '';
+    };
+    const parse = raw => { const a = raw.indexOf('{'), b = raw.lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('kein JSON in der Antwort'); return JSON.parse(raw.slice(a, b + 1)); };
+    let raw = await ask([{ role: 'system', content: sysP }, { role: 'user', content: req }]);
+    let spec = null, errs;
+    try { spec = parse(raw); errs = this.officeValidate(type, spec); } catch (e) { errs = [String(e.message || e)]; }
+    if (errs.length) {
+      this.olog('③ Validierung ✗ (' + errs.join(' | ').slice(0, 160) + ') → 1 Reparatur-Runde');
+      raw = await ask([{ role: 'system', content: sysP }, { role: 'user', content: req }, { role: 'assistant', content: raw.slice(0, 2400) }, { role: 'user', content: 'Fehler: ' + errs.join(' | ') + ' — gib das KORRIGIERTE VOLLSTÄNDIGE JSON aus, nichts anderes.' }]);
+      spec = parse(raw);
+      errs = this.officeValidate(type, spec);
+      if (errs.length) throw new Error('Reparatur fehlgeschlagen: ' + errs.join(' | '));
+    }
+    return spec;
+  }
+  async officeRun(useExample) {
+    const o = this.state.office; if (o.busy) return;
+    const req = (o.req || '').trim();
+    const cfgOff = this.state.officeCfg;
+    if (!cfgOff) { this.showToast('office/-Dateien fehlen'); return; }
+    let type = o.type !== 'auto' ? o.type : this.detectOfficeType(req);
+    if (useExample && !type) type = 'xlsx';
+    this.setState({ office: { ...o, busy: true, log: [], out: null } });
+    if (!useExample && !req) { this.olog('✗ Beschreibe zuerst das Dokument · 요청을 입력하세요'); this.setState(s => ({ office: { ...s.office, busy: false } })); return; }
+    if (!type) { this.olog('✗ Typ nicht erkannt — wähle DOCX/XLSX/PPTX/DESIGN als Chip'); this.setState(s => ({ office: { ...s.office, busy: false } })); return; }
+    this.olog('① Typ: ' + type);
+    try {
+      let spec;
+      if (useExample || !this.state.ollamaOnline) {
+        if (!useExample) this.olog('Ollama offline → Beispiel-Spec (Demo-Modus)');
+        spec = cfgOff.examples[type];
+        this.olog('② Spec: Beispiel geladen');
+      } else {
+        this.olog('② Chacha erzeugt die Spec… (' + this.ollamaCfg().model + ')');
+        spec = await this.officeSpecFromModel(type, req, cfgOff);
+        this.olog('② Spec erhalten ✓');
+      }
+      const errs = this.officeValidate(type, spec);
+      if (errs.length) throw new Error('Spec ungültig: ' + errs.join(' | '));
+      this.olog('③ Validierung ✓');
+      this.officeSetSpec(type, spec);
+      await this.officeBuild(type, spec, useExample ? '(Beispiel: ' + type + ')' : req, false);
+    } catch (e) {
+      this.olog('✗ ' + String(e.message || e).slice(0, 400));
+      this.setState(s => ({ office: { ...s.office, busy: false } }));
+    }
+  }
+  async officeRebuild(h) {
+    const o = this.state.office; if (o.busy) return;
+    this.setState({ office: { ...o, busy: true, log: ['▶ Neu bauen: ' + h.type], out: null } });
+    try { this.officeSetSpec(h.type, h.spec); await this.officeBuild(h.type, h.spec, h.request, true); }
+    catch (e) { this.olog('✗ ' + String(e.message || e).slice(0, 300)); this.setState(s => ({ office: { ...s.office, busy: false } })); }
+  }
+  officeSetSpec(type, spec) {
+    this.setState(s => ({ office: { ...s.office, specText: JSON.stringify(spec, null, 2), specOk: true, prevType: type, preview: this.officePreview(type, spec) } }));
+  }
+  officeValidateEditor() {
+    const o = this.state.office;
+    let spec; try { spec = JSON.parse(o.specText); } catch (e) { this.showToast('JSON ✗ — Syntaxfehler'); return; }
+    const type = ['docx', 'xlsx', 'pptx', 'design'].indexOf(spec.type) >= 0 ? spec.type : (o.prevType || 'docx');
+    const errs = this.officeValidate(type, spec);
+    if (errs.length) { this.setState(s => ({ office: { ...s.office, log: [...s.office.log, '✗ Prüfung: ' + errs.join(' | ')] } })); this.showToast('Spec: ' + errs.length + ' Fehler — siehe Log'); }
+    else this.showToast('Spec gültig ✓ · 검증 통과');
+  }
+  async officeBuildFromEditor() {
+    const o = this.state.office; if (o.busy) return;
+    let spec; try { spec = JSON.parse(o.specText); } catch (e) { this.showToast('JSON ✗ — Syntaxfehler'); return; }
+    const type = ['docx', 'xlsx', 'pptx', 'design'].indexOf(spec.type) >= 0 ? spec.type : (o.prevType || 'docx');
+    const errs = this.officeValidate(type, spec);
+    this.setState({ office: { ...o, busy: true, log: ['▶ Build aus Editor: ' + type], out: null, preview: this.officePreview(type, spec), prevType: type } });
+    if (errs.length) { this.olog('✗ ' + errs.join(' | ')); this.setState(s => ({ office: { ...s.office, busy: false } })); return; }
+    try { await this.officeBuild(type, spec, '(Editor) ' + String(spec.title || '').slice(0, 100), false); }
+    catch (e) { this.olog('✗ ' + String(e.message || e).slice(0, 300)); this.setState(s => ({ office: { ...s.office, busy: false } })); }
+  }
+  officePreview(type, spec) {
+    const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const head = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:16px;font-family:ui-sans-serif,system-ui,sans-serif;color:#1c222b;background:#fff;font-size:13px;line-height:1.5">';
+    const tail = '</body></html>';
+    if (type === 'design') return this.buildDesignHtml(spec);
+    if (type === 'docx') {
+      let h = '<div style="max-width:640px;margin:0 auto;border:1px solid #e3e7ee;padding:32px 36px;box-shadow:0 2px 10px rgba(0,0,0,.06)">';
+      h += '<h1 style="font-size:22px;margin:0 0 14px">' + esc(spec.title) + '</h1>';
+      (spec.sections || []).forEach(s => {
+        const hl = Math.min(3, (parseInt(s.level, 10) || 1) + 1);
+        if (s.heading) h += '<h' + hl + ' style="margin:14px 0 6px">' + esc(s.heading) + '</h' + hl + '>';
+        (s.paragraphs || []).forEach(p => { h += '<p style="margin:6px 0">' + esc(p) + '</p>'; });
+        if ((s.bullets || []).length) h += '<ul style="margin:6px 0 6px 18px;padding:0">' + s.bullets.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>';
+        const t = s.table;
+        if (t && t.headers) h += '<table style="border-collapse:collapse;margin:8px 0;font-size:12px"><tr>' + t.headers.map(x => '<th style="border:1px solid #cdd4de;padding:4px 8px;background:#f0f2f6;text-align:left">' + esc(x) + '</th>').join('') + '</tr>' + (t.rows || []).map(r => '<tr>' + r.map(c => '<td style="border:1px solid #cdd4de;padding:4px 8px">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
+      });
+      return head + h + '</div>' + tail;
+    }
+    if (type === 'xlsx') {
+      let h = '<h2 style="font-size:15px;margin:0 0 10px">' + esc(spec.title) + '</h2>';
+      (spec.sheets || []).forEach(sh => {
+        h += '<div style="font-weight:700;font-size:12px;margin:10px 0 5px">▦ ' + esc(sh.name) + '</div>';
+        const cols = (sh.columns || []).map(c => (c && typeof c === 'object') ? c.name : c);
+        h += '<table style="border-collapse:collapse;font-size:12px">';
+        if (cols.length) h += '<tr>' + cols.map(c => '<th style="border:1px solid #cdd4de;padding:4px 9px;background:#eef1f6;text-align:left">' + esc(c) + '</th>').join('') + '</tr>';
+        (sh.rows || []).forEach(r => { h += '<tr>' + (Array.isArray(r) ? r : [r]).map(c => '<td style="border:1px solid #cdd4de;padding:4px 9px">' + esc(c) + '</td>').join('') + '</tr>'; });
+        h += '</table>';
+        if ((sh.formulas || []).length) h += '<div style="margin:7px 0 0;font-size:11px">' + sh.formulas.map(f => '<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;background:#fff4e2;border:1px solid #f0c987;border-radius:4px;font-family:ui-monospace,monospace">' + esc(f.cell) + ' ' + esc(f.formula) + (f.label ? ' · ' + esc(f.label) : '') + '</span>').join('') + '</div>';
+      });
+      return head + h + tail;
+    }
+    if (type === 'pptx') {
+      let h = '<h2 style="font-size:15px;margin:0 0 10px">' + esc(spec.title) + '</h2><div style="display:flex;flex-wrap:wrap;gap:10px">';
+      (spec.slides || []).forEach((sl, i) => {
+        let inner = '<div style="font-weight:700;font-size:10.5px;margin-bottom:4px">' + esc(sl.title) + '</div>';
+        if (sl.layout === 'title') inner += '<div style="font-size:9px;color:#5c6672">' + esc(sl.subtitle) + '</div>';
+        else if (sl.layout === 'two-col') inner += '<div style="display:flex;gap:6px;font-size:8.5px"><div style="flex:1">' + (sl.left || []).map(esc).join('<br>') + '</div><div style="flex:1">' + (sl.right || []).map(esc).join('<br>') + '</div></div>';
+        else if (sl.layout === 'table' && sl.table) inner += '<table style="border-collapse:collapse;font-size:8px"><tr>' + ((sl.table.headers || []).map(x => '<th style="border:1px solid #cdd4de;padding:1px 4px;background:#eef1f6">' + esc(x) + '</th>').join('')) + '</tr>' + (sl.table.rows || []).slice(0, 3).map(r => '<tr>' + r.map(c => '<td style="border:1px solid #cdd4de;padding:1px 4px">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
+        else inner += '<ul style="margin:0 0 0 12px;padding:0;font-size:8.5px">' + (sl.bullets || []).map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>';
+        h += '<div style="width:210px;height:120px;border:1px solid #cdd4de;border-radius:6px;padding:8px 10px;overflow:hidden;position:relative;background:#fff"><div style="position:absolute;right:6px;bottom:3px;font-size:8px;color:#8a93a0">' + (i + 1) + ' · ' + esc(sl.layout) + '</div>' + inner + '</div>';
+      });
+      return head + h + '</div>' + tail;
+    }
+    return head + '<pre style="font-size:11px">' + esc(JSON.stringify(spec, null, 2)) + '</pre>' + tail;
+  }
+  async ensureOfficePy(type) {
+    const py = await this.ensurePy();
+    this._officePkgs = this._officePkgs || {};
+    const pkg = { docx: 'python-docx', xlsx: 'openpyxl', pptx: 'python-pptx' }[type];
+    if (pkg && !this._officePkgs[pkg]) {
+      await py.loadPackage('micropip');
+      const mp = py.pyimport('micropip');
+      await mp.install(pkg);
+      this._officePkgs[pkg] = true;
+    }
+    return py;
+  }
+  async officeBuild(type, spec, req, skipHist) {
+    let blob, filename, warnings = [];
+    if (type === 'design') {
+      const html = this.buildDesignHtml(spec);
+      filename = this.slug(spec.title) + '.html';
+      blob = new Blob([html], { type: 'text/html' });
+      this.olog('④ Build: HTML (festes Layout-System — Inhalt vom Modell, Form vom Code)');
+    } else {
+      this.olog('④ Builder lädt: Pyodide + ' + ({ docx: 'python-docx', xlsx: 'openpyxl', pptx: 'python-pptx' })[type] + ' (einmalig)…');
+      const py = await this.ensureOfficePy(type);
+      if (!this._buildersPy) this._buildersPy = await fetch('office/builders.py').then(r => r.text());
+      py.globals.set('SPEC_JSON', JSON.stringify(spec));
+      py.globals.set('DOC_TYPE', type);
+      const res = JSON.parse(await py.runPythonAsync(this._buildersPy));
+      if (!res.ok) throw new Error(res.error);
+      warnings = res.warnings || [];
+      filename = res.filename;
+      const bin = atob(res.b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const MIME = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+      blob = new Blob([arr], { type: MIME[type] });
+      this.olog('④ Build ✓' + (warnings.length ? ' · ' + warnings.length + ' Hinweis(e)' : ''));
+    }
+    const url = URL.createObjectURL(blob);
+    this._officeUrls = this._officeUrls || []; this._officeUrls.push(url);
+    if (!skipHist) {
+      this.mut(p => {
+        p.officeHistory = p.officeHistory || [];
+        p.officeHistory.unshift({ ts: Date.now(), type, request: String(req || '').slice(0, 140), spec });
+        p.officeHistory = p.officeHistory.slice(0, 10);
+      });
+    }
+    this.olog('⑤ Fertig: ' + filename + ' — Download gestartet ⇩');
+    this.setState(s => ({ office: { ...s.office, busy: false, out: { type, filename, url, warnings, spec } } }));
+    const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+  }
+  buildDesignHtml(spec) {
+    const acc = (spec.theme && /^#[0-9a-fA-F]{3,8}$/.test(spec.theme.accent || '') && spec.theme.accent) || '#f5a942';
+    const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const blocks = (spec.blocks || []).map(b => {
+      if (b.kind === 'hero') return '<header style="padding:56px 0 30px"><div style="font-size:12px;letter-spacing:.22em;color:' + acc + ';font-weight:700">REPORT</div><h1 style="font-size:44px;line-height:1.12;margin:10px 0 8px">' + esc(b.title) + '</h1><p style="font-size:16px;color:#5c6672;margin:0">' + esc(b.subtitle) + '</p></header>';
+      if (b.kind === 'stats') { const its = b.items || []; return '<section style="display:grid;grid-template-columns:repeat(' + Math.min(4, Math.max(1, its.length)) + ',1fr);gap:14px;margin:22px 0">' + its.map(it => '<div style="border:1px solid #e3e7ee;border-radius:10px;padding:16px 18px;background:#fff"><div style="font-size:28px;font-weight:800">' + esc(it.value) + '</div><div style="font-size:12px;color:#5c6672;margin-top:2px">' + esc(it.label) + '</div></div>').join('') + '</section>'; }
+      if (b.kind === 'bars') { const its = b.items || []; const mx = Math.max(1, ...its.map(i => +i.value || 0)); return '<section style="margin:28px 0"><h2 style="font-size:18px;margin:0 0 12px">' + esc(b.title) + '</h2>' + its.map(it => '<div style="display:grid;grid-template-columns:150px 1fr 54px;gap:10px;align-items:center;margin:7px 0;font-size:13px"><span>' + esc(it.label) + '</span><div style="height:10px;background:#e9edf3;border-radius:5px"><div style="width:' + Math.round((+it.value || 0) / mx * 100) + '%;height:100%;background:' + acc + ';border-radius:5px"></div></div><span style="text-align:right;color:#5c6672">' + esc(it.value) + '</span></div>').join('') + '</section>'; }
+      if (b.kind === 'table') return '<section style="margin:28px 0"><h2 style="font-size:18px;margin:0 0 12px">' + esc(b.title) + '</h2><table style="width:100%;border-collapse:collapse;font-size:13px;background:#fff">' + (b.headers ? '<tr>' + b.headers.map(h => '<th style="text-align:left;padding:9px 11px;border-bottom:2px solid ' + acc + '">' + esc(h) + '</th>').join('') + '</tr>' : '') + (b.rows || []).map(r => '<tr>' + r.map(c => '<td style="padding:9px 11px;border-bottom:1px solid #e3e7ee">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table></section>';
+      return '<section style="margin:28px 0"><h2 style="font-size:18px;margin:0 0 8px">' + esc(b.title) + '</h2><p style="font-size:14.5px;line-height:1.7;color:#333a44;margin:0">' + esc(b.body) + '</p></section>';
+    }).join('\n');
+    return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(spec.title) + '</title></head><body style="margin:0;background:#f6f7f9;color:#1c222b;font-family:ui-sans-serif,system-ui,\'Segoe UI\',sans-serif"><main style="max-width:920px;margin:0 auto;padding:0 28px 64px">' + blocks + '<footer style="margin-top:40px;padding-top:14px;border-top:1px solid #e3e7ee;font-size:11px;color:#8a93a0">Erzeugt von Chacha Office — Inhalt: Modell · Form: deterministischer Builder</footer></main></body></html>';
+  }
+
+  // ---------- result registration ----------
+  registerResult(ok) {
+    const set = this.curSet(), task = this.curTask(); if (!set || !task) return;
+    const key = set.id + '::' + task.id, t = this.todayKey(), C = this.C;
+    if (ok) {
+      const p = this.state.persist;
+      const first = !p.solved[key];
+      const wasDue = p.review[key] && p.review[key].due <= t;
+      const revealed = this.state.sessionRevealed[key] || (p.revealed && p.revealed[key]);
+      const gain = first ? (revealed ? 10 : 30) : (wasDue ? 15 : 5);
+      const catId = this.catIdOf(set.id);
+      this.mut(pp => {
+        pp.solved[key] = (pp.solved[key] || 0) + 1;
+        pp.activity[t] = (pp.activity[t] || 0) + 1;
+        pp.xp += gain;
+        if (wasDue) { const st = (pp.review[key].stage || 0) + 1; if (st >= 2) delete pp.review[key]; else pp.review[key] = { due: this.dk(7), stage: st }; }
+        else if (first) { pp.review[key] = { due: this.dk(3), stage: 1 }; }
+        pp.feed.unshift({ time: this.nowHM(), icon: '✓', color: C.green, text: set.title_de + ' · ' + task.id.toUpperCase() + ' gelöst', xp: '+' + gain + ' XP' });
+        if (pp.quests && pp.quests.date === t) {
+          pp.quests.items.forEach(q => {
+            if (q.claimed) return;
+            const hit = q.type === 'WIEDERHOLUNG' ? wasDue : (first && q.cat === catId);
+            if (hit) { q.done++; if (q.done >= q.need) { q.claimed = true; pp.xp += q.reward; pp.feed.unshift({ time: this.nowHM(), icon: '◆', color: C.amber, text: 'Quest abgeschlossen: ' + q.title, xp: '+' + q.reward + ' XP' }); } }
+          });
+        }
+        pp.feed = pp.feed.slice(0, 14);
+      });
+      this.showToast('+' + gain + ' XP · Richtig! 정답 ✓');
+      this.setState({ grade: { ok: true, de: 'Richtig — sauber gelöst!', ko: '정답 — 깔끔합니다!' } });
+    } else {
+      this.mut(pp => {
+        pp.attempts[key] = (pp.attempts[key] || 0) + 1;
+        pp.review[key] = { due: this.dk(1), stage: 0 };
+        pp.feed.unshift({ time: this.nowHM(), icon: '✗', color: C.red, text: set.title_de + ' · ' + task.id.toUpperCase() + ' — nochmal', xp: '' });
+        pp.feed = pp.feed.slice(0, 14);
+      });
+      this.setState({ grade: { ok: false, de: 'Noch nicht — vergleiche deine Ausgabe mit der Aufgabenstellung.', ko: '아직! 출력을 다시 비교해보세요.' } });
+    }
+  }
+
+  // ---------- engines ----------
+  loadScript(src) { return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = () => res(); el.onerror = () => rej(new Error('Laden fehlgeschlagen: ' + src)); document.head.appendChild(el); }); }
+  loadCss(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
+  setEng(k, v) { this.setState(s => ({ engineStatus: { ...s.engineStatus, [k]: v } })); }
+
+  ensureSql() {
+    if (this._sql) return Promise.resolve(this._sql);
+    if (!this._sqlP) {
+      this.setEng('sql', 'loading');
+      this._sqlP = (async () => {
+        await this.loadScript('https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.min.js');
+        const SQL = await window.initSqlJs({ locateFile: f => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/' + f });
+        this._sql = SQL; this.setEng('sql', 'ready'); return SQL;
+      })().catch(e => { this.setEng('sql', 'error'); this._sqlP = null; throw e; });
+    }
+    return this._sqlP;
+  }
+  execSql(SQL, setup, sql) {
+    const db = new SQL.Database();
+    try {
+      db.run(setup);
+      try { db.exec('SELECT acos(0.5), radians(90)'); }
+      catch (e) {
+        db.create_function('acos', Math.acos); db.create_function('asin', Math.asin);
+        db.create_function('cos', Math.cos); db.create_function('sin', Math.sin);
+        db.create_function('radians', d => d * Math.PI / 180); db.create_function('degrees', r => r * 180 / Math.PI);
+        db.create_function('sqrt', Math.sqrt); db.create_function('pow', Math.pow);
+      }
+      const res = db.exec(sql);
+      return res.length ? res[res.length - 1] : { columns: [], values: [] };
+    } finally { db.close(); }
+  }
+  fmtNum(v) { return Number.isInteger(v) ? String(v) : String(Math.round(v * 1e6) / 1e6); }
+  formatTable(r) {
+    if (!r || !r.columns || !r.columns.length) return '(leer — keine Zeilen · 결과 없음)';
+    const cols = r.columns;
+    const rows = r.values.map(row => row.map(v => v === null ? 'NULL' : (typeof v === 'number' ? this.fmtNum(v) : String(v))));
+    const w = cols.map((c, i) => Math.max(c.length, 1, ...rows.map(rw => rw[i].length)));
+    const line = cells => cells.map((c, i) => String(c).padEnd(w[i])).join('  │ ');
+    let out = line(cols) + '\n' + w.map(x => '─'.repeat(x)).join('──┼─') + '\n';
+    out += rows.slice(0, 40).map(rw => line(rw)).join('\n');
+    if (rows.length > 40) out += '\n… (' + (rows.length - 40) + ' weitere)';
+    return out + '\n\n' + rows.length + ' Zeile' + (rows.length === 1 ? '' : 'n');
+  }
+  normRes(r, ordered) {
+    const rows = (r.values || []).map(row => row.map(v => v === null ? '∅' : (typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : String(v))).join('|'));
+    if (!ordered) rows.sort();
+    return JSON.stringify(rows);
+  }
+  async checkSql(gradeIt) {
+    const set = this.curSet(), task = this.curTask();
+    this.setState({ busy: true, grade: null, runOut: this._sql ? '⏳ Abfrage läuft…' : '⏳ sql.js lädt (einmalig)…' });
+    try {
+      const SQL = await this.ensureSql();
+      let ur;
+      try { ur = this.execSql(SQL, set.setup, this.state.editor); }
+      catch (e) { this.setState({ runOut: '✗ SQL-Fehler:\n' + (e.message || e), busy: false }); if (gradeIt) this.registerResult(false); return; }
+      const txt = this.formatTable(ur);
+      if (!gradeIt) { this.setState({ runOut: txt, busy: false }); return; }
+      const sr = this.execSql(SQL, set.setup, task.solution);
+      const ok = this.normRes(ur, task.ordered) === this.normRes(sr, task.ordered) && (ur.columns || []).length === (sr.columns || []).length;
+      this.setState({ runOut: txt, busy: false });
+      this.registerResult(ok);
+    } catch (e) { this.setState({ runOut: '✗ Engine-Fehler: ' + (e.message || e) + '\n(CDN — Internet nötig · 인터넷 필요)', busy: false }); }
+  }
+
+  ensurePy() {
+    if (this._py) return Promise.resolve(this._py);
+    if (!this._pyP) {
+      this.setEng('py', 'loading');
+      this._pyP = (async () => {
+        await this.loadScript('https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js');
+        const py = await window.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/' });
+        this._py = py; this.setEng('py', 'ready'); return py;
+      })().catch(e => { this.setEng('py', 'error'); this._pyP = null; throw e; });
+    }
+    return this._pyP;
+  }
+  runPy(py, setup, code) {
+    this._pyOut = [];
+    py.setStdout({ batched: s => this._pyOut.push(s) });
+    py.setStderr({ batched: s => this._pyOut.push(s) });
+    const g = py.globals.get('dict')();
+    try { py.runPython((setup ? setup + '\n' : '') + code, { globals: g }); }
+    finally { try { g.destroy(); } catch (e) {} py.setStdout(); py.setStderr(); }
+    return this._pyOut.join('\n');
+  }
+  normOut(s) { return String(s).replace(/\r/g, '').split('\n').map(l => l.replace(/\s+$/, '')).join('\n').trim(); }
+  async checkPy(gradeIt) {
+    const set = this.curSet(), task = this.curTask();
+    this.setState({ busy: true, grade: null, runOut: this._py ? '⏳ läuft…' : '⏳ Pyodide lädt (~8 MB, einmalig pro Sitzung)…' });
+    try {
+      const py = await this.ensurePy();
+      let uo;
+      try { uo = this.runPy(py, set.setup, this.state.editor); }
+      catch (e) { const tail = String(e.message || e).split('\n').slice(-9).join('\n'); this.setState({ runOut: '✗ Python-Fehler:\n' + tail, busy: false }); if (gradeIt) this.registerResult(false); return; }
+      const outTxt = uo.trim() ? uo : '(keine Ausgabe — nutze print() · 출력이 없어요)';
+      if (!gradeIt) { this.setState({ runOut: outTxt, busy: false }); return; }
+      let so = ''; try { so = this.runPy(py, set.setup, task.solution); } catch (e) {}
+      const ok = this.normOut(uo) !== '' && this.normOut(uo) === this.normOut(so);
+      this.setState({ runOut: outTxt, busy: false });
+      this.registerResult(ok);
+    } catch (e) { this.setState({ runOut: '✗ Engine-Fehler: ' + (e.message || e) + '\n(CDN — Internet nötig · 인터넷 필요)', busy: false }); }
+  }
+
+  // ---------- PGlite (echtes PostgreSQL, Muster aus public/pg-runner.js) ----------
+  ensurePg() {
+    if (this._pgdb) return Promise.resolve(this._pgdb);
+    if (!this._pgP) {
+      this.setEng('pg', 'loading');
+      this._pgP = (async () => {
+        const mod = await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js');
+        const db = new mod.PGlite();
+        await db.query('SELECT 1');
+        this._pgdb = db; this.setEng('pg', 'ready'); return db;
+      })().catch(e => { this.setEng('pg', 'error'); this._pgP = null; throw e; });
+    }
+    return this._pgP;
+  }
+  async runPgFresh(db, seed, query) {
+    await db.exec('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
+    if (seed) await db.exec(seed);
+    const r = await db.query(query, [], { rowMode: 'array' });
+    return { columns: (r.fields || []).map(f => f.name), values: r.rows || [] };
+  }
+  async checkPg(gradeIt) {
+    const set = this.curSet(), task = this.curTask();
+    this.setState({ busy: true, grade: null, runOut: this._pgdb ? '⏳ PostgreSQL läuft…' : '⏳ PGlite lädt (echtes PostgreSQL im Browser, einmalig)…' });
+    try {
+      const db = await this.ensurePg();
+      let ur;
+      try { ur = await this.runPgFresh(db, set.setup, this.state.editor); }
+      catch (e) { this.setState({ runOut: '✗ PostgreSQL-Fehler:\n' + (e.message || e), busy: false }); if (gradeIt) this.registerResult(false); return; }
+      const txt = this.formatTable(ur);
+      if (!gradeIt) { this.setState({ runOut: txt, busy: false }); return; }
+      const sr = await this.runPgFresh(db, set.setup, task.solution);
+      const ok = this.normRes(ur, task.ordered) === this.normRes(sr, task.ordered);
+      this.setState({ runOut: txt, busy: false });
+      this.registerResult(ok);
+    } catch (e) { this.setState({ runOut: '✗ Engine-Fehler: ' + (e.message || e) + '\n(CDN — Internet nötig)', busy: false }); }
+  }
+
+  // ---------- Python io_cases (Muster aus public/python-runner.js) ----------
+  needsPandas(task) {
+    const g = (task && task.grader) || {};
+    const s = (g.setup || '') + JSON.stringify(g.cases || []);
+    return s.indexOf('pandas') >= 0 || s.indexOf('pd.') >= 0;
+  }
+  async ensurePandas() {
+    const py = await this.ensurePy();
+    if (!this._pandas) { await py.loadPackage('pandas'); this._pandas = true; }
+    return py;
+  }
+  pyRunHarness() {
+    return '\nimport json, io, contextlib, traceback\ndef __run():\n    res = {"ok": True, "stdout": "", "error": None}\n    ns = {}\n    buf = io.StringIO()\n    try:\n        with contextlib.redirect_stdout(buf):\n            exec(SETUP_CODE, ns)\n            exec(USER_CODE, ns)\n    except Exception:\n        res["ok"] = False\n        res["error"] = traceback.format_exc()\n    res["stdout"] = buf.getvalue()\n    return json.dumps(res)\n__run()\n';
+  }
+  pyGradeHarness() {
+    return '\nimport json, traceback\n\ndef __safe_repr(x):\n    try:\n        return repr(x)\n    except Exception:\n        return "<repr n/a>"\n\ndef __smart_eq(a, b):\n    try:\n        import pandas as _pd\n        if isinstance(a, _pd.Series) and isinstance(b, _pd.Series):\n            return a.sort_index().to_dict() == b.sort_index().to_dict()\n        if isinstance(a, _pd.DataFrame) and isinstance(b, _pd.DataFrame):\n            try:\n                return a.reset_index(drop=True).equals(b.reset_index(drop=True))\n            except Exception:\n                return False\n    except Exception:\n        pass\n    try:\n        import numpy as _np\n        if isinstance(a, _np.ndarray) or isinstance(b, _np.ndarray):\n            return bool(_np.array_equal(a, b))\n    except Exception:\n        pass\n    try:\n        return bool(a == b)\n    except Exception:\n        return __safe_repr(a) == __safe_repr(b)\n\ndef __grade():\n    result = {"ok": False, "cases": [], "error": None}\n    ns = {}\n    try:\n        exec(SETUP_CODE, ns)\n        exec(USER_CODE, ns)\n    except Exception:\n        result["error"] = traceback.format_exc()\n        return json.dumps(result)\n    try:\n        cases = json.loads(CASES_JSON)\n    except Exception:\n        result["error"] = "Case-Parsing fehlgeschlagen"\n        return json.dumps(result)\n    all_ok = len(cases) > 0\n    for c in cases:\n        entry = {"pass": False, "call": c.get("call", ""), "got": None, "want": None, "error": None}\n        try:\n            got = eval(c["call"], ns)\n            want = eval(c["expected"], ns)\n            entry["got"] = __safe_repr(got)\n            entry["want"] = __safe_repr(want)\n            ok = __smart_eq(got, want)\n            entry["pass"] = bool(ok)\n            if not ok:\n                all_ok = False\n        except Exception:\n            entry["error"] = traceback.format_exc()\n            all_ok = False\n        result["cases"].append(entry)\n    result["ok"] = all_ok\n    return json.dumps(result)\n__grade()\n';
+  }
+  formatCases(res) {
+    if (res.error) return '✗ Fehler:\n' + String(res.error).split('\n').slice(-10).join('\n');
+    const cs = res.cases || [];
+    const lines = cs.map((c, i) => {
+      let l = (c.pass ? '✓' : '✗') + ' CASE ' + (i + 1) + '   ' + c.call;
+      if (!c.pass) {
+        if (c.error) l += '\n    Fehler: ' + String(c.error).split('\n').slice(-2).join(' · ');
+        else l += '\n    got:  ' + c.got + '\n    want: ' + c.want;
+      }
+      return l;
+    });
+    return lines.join('\n') + '\n\n' + cs.filter(c => c.pass).length + '/' + cs.length + ' Fälle bestanden · 케이스 통과';
+  }
+  async checkPyCases(gradeIt) {
+    const set = this.curSet(), task = this.curTask();
+    const g = (task && task.grader) || {};
+    this.setState({ busy: true, grade: null, runOut: this._py ? '⏳ läuft…' : '⏳ Pyodide lädt (~8 MB, einmalig)…' });
+    try {
+      const py = this.needsPandas(task) ? (this.setState({ runOut: '⏳ pandas lädt (einmalig)…' }), await this.ensurePandas()) : await this.ensurePy();
+      py.globals.set('USER_CODE', this.state.editor || '');
+      py.globals.set('SETUP_CODE', g.setup || set.setup || '');
+      if (!gradeIt) {
+        const out = JSON.parse(await py.runPythonAsync(this.pyRunHarness()));
+        this.setState({ runOut: out.ok ? ((out.stdout || '').trim() || '(keine Ausgabe — Funktion definiert ✓? „Prüfen“ testet die Fälle)') : '✗ Python-Fehler:\n' + String(out.error || '').split('\n').slice(-9).join('\n'), busy: false });
+        return;
+      }
+      py.globals.set('CASES_JSON', JSON.stringify(g.cases || []));
+      const res = JSON.parse(await py.runPythonAsync(this.pyGradeHarness()));
+      this.setState({ runOut: this.formatCases(res), busy: false });
+      this.registerResult(!!res.ok);
+    } catch (e) { this.setState({ runOut: '✗ Engine-Fehler: ' + (e.message || e) + '\n(CDN — Internet nötig)', busy: false }); }
+  }
+
+  // ---------- WebR (Muster aus public/r-runner.js) ----------
+  smartEqR() {
+    return ".smart_eq <- function(a, b) {" +
+      "  norm <- function(x) {" +
+      "    if (is.data.frame(x)) {" +
+      "      x <- x[, order(names(x)), drop = FALSE];" +
+      "      x <- x[do.call(order, lapply(x, as.character)), , drop = FALSE];" +
+      "      rownames(x) <- NULL" +
+      "    };" +
+      "    x" +
+      "  };" +
+      "  tryCatch(isTRUE(all.equal(norm(a), norm(b))), error = function(e) FALSE)" +
+      "}; 'ok'";
+  }
+  ensureR() {
+    if (this._webr) return Promise.resolve(this._webr);
+    if (!this._webrP) {
+      this.setEng('r', 'loading');
+      this._webrP = (async () => {
+        const mod = await import('https://webr.r-wasm.org/latest/webr.mjs');
+        const webR = new mod.WebR();
+        await webR.init();
+        await webR.evalRString(this.smartEqR());
+        this._webr = webR; this.setEng('r', 'ready'); return webR;
+      })().catch(e => { this.setEng('r', 'error'); this._webrP = null; throw e; });
+    }
+    return this._webrP;
+  }
+  async checkR(gradeIt) {
+    const set = this.curSet(), task = this.curTask();
+    const g = (task && task.grader) || {};
+    this.setState({ busy: true, grade: null, runOut: this._webr ? '⏳ R läuft…' : '⏳ WebR lädt (R-Runtime, einmalig)…' });
+    try {
+      const webR = await this.ensureR();
+      await webR.objs.globalEnv.bind('SETUP_CODE', g.setup || set.setup || '');
+      await webR.objs.globalEnv.bind('USER_CODE', this.state.editor || '');
+      if (!gradeIt) {
+        try {
+          const out = await webR.evalRString("paste(capture.output({ eval(parse(text = SETUP_CODE), envir = globalenv()); eval(parse(text = USER_CODE), envir = globalenv()) }), collapse = '\\n')");
+          this.setState({ runOut: (out && out.trim()) || '(keine Ausgabe — solve definiert ✓? „Prüfen“ testet die Fälle)', busy: false });
+        } catch (e) { this.setState({ runOut: '✗ R-Fehler:\n' + (e.message || e), busy: false }); }
+        return;
+      }
+      try {
+        await webR.evalRString("{ eval(parse(text = SETUP_CODE), envir = globalenv()); eval(parse(text = USER_CODE), envir = globalenv()); 'ok' }");
+      } catch (e) { this.setState({ runOut: '✗ R-Fehler:\n' + (e.message || e), busy: false }); this.registerResult(false); return; }
+      const cases = g.cases || [];
+      const results = []; let allOk = cases.length > 0;
+      for (const c of cases) {
+        const entry = { pass: false, call: c.call, got: null, want: null, error: null };
+        try {
+          entry.pass = !!(await webR.evalRBoolean('.smart_eq(' + c.call + ', ' + c.expected + ')'));
+          if (!entry.pass) {
+            entry.got = await webR.evalRString("paste(capture.output(print(" + c.call + ")), collapse = '\\n')");
+            entry.want = await webR.evalRString("paste(capture.output(print(" + c.expected + ")), collapse = '\\n')");
+            allOk = false;
+          }
+        } catch (e) { entry.error = String(e.message || e); allOk = false; }
+        results.push(entry);
+      }
+      this.setState({ runOut: this.formatCases({ cases: results }), busy: false });
+      this.registerResult(allOk);
+    } catch (e) { this.setState({ runOut: '✗ Engine-Fehler: ' + (e.message || e) + '\n(CDN — Internet nötig)', busy: false }); }
+  }
+
+  // ---------- run/check dispatch ----------
+  dispatchRun(gradeIt) {
+    const set = this.curSet(), task = this.curTask(); if (!set || !task) return;
+    if (set.engine === 'sql') return this.checkSql(gradeIt);
+    if (set.engine === 'pg') return this.checkPg(gradeIt);
+    if (set.engine === 'r') return this.checkR(gradeIt);
+    if (task.grader && task.grader.type === 'io_cases') return this.checkPyCases(gradeIt);
+    return this.checkPy(gradeIt);
+  }
+  runCode() { if (this.state.busy) return; this.persistDraft(); this.dispatchRun(false); }
+  checkCode() { if (this.state.busy) return; this.persistDraft(); this.dispatchRun(true); }
+
+  pickQuiz(i) {
+    const set = this.curSet(), task = this.curTask(); if (!set || !task) return;
+    const key = set.id + '::' + task.id;
+    if (this.state.quizPick[key] === task.correct) return;
+    this.setState(s => ({ quizPick: { ...s.quizPick, [key]: i } }));
+    this.registerResult(i === task.correct);
+  }
+
+  // ---------- map ----------
+  async toggleMap() {
+    if (this.state.mapOn) { this.setState({ mapOn: false }); if (this._map) { try { this._map.remove(); } catch (e) {} this._map = null; } return; }
+    this.setState({ mapOn: true, mapNote: '⏳ Karte lädt… (MapLibre + OSM)' });
+    try {
+      if (!window.maplibregl) {
+        this.loadCss('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css');
+        await this.loadScript('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js');
+      }
+      await new Promise(r => setTimeout(r, 60));
+      const el = this.mapRef.current; if (!el) throw new Error('Container fehlt');
+      const set = this.curSet();
+      const map = new window.maplibregl.Map({
+        container: el, center: [8.24, 50.08], zoom: 11.5,
+        style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '© OpenStreetMap' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] }
+      });
+      this._map = map;
+      const b = new window.maplibregl.LngLatBounds();
+      (set.pois || []).forEach(p => {
+        new window.maplibregl.Marker({ color: '#f5a942' }).setLngLat([p.lon, p.lat]).setPopup(new window.maplibregl.Popup({ offset: 18 }).setText(p.name)).addTo(map);
+        b.extend([p.lon, p.lat]);
+      });
+      if (set.pois && set.pois.length > 1) map.fitBounds(b, { padding: 48, maxZoom: 13 });
+      this.setState({ mapNote: 'POIs der Aufgabe · Marker anklicken · © OpenStreetMap' });
+    } catch (e) { this.setState({ mapNote: '✗ Karte nicht verfügbar: ' + (e.message || e) }); }
+  }
+
+  // ---------- chacha ----------
+  fetchT(url, opts, ms) { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); return fetch(url, { ...(opts || {}), signal: c.signal }).finally(() => clearTimeout(t)); }
+  ollamaCfg() { const cfg = this.state.config || {}; const o = cfg.ollama || {}; return { url: o.url || 'http://localhost:11434', model: o.model || 'qwen2.5-coder:3b' }; }
+  async pingOllama() {
+    const { url } = this.ollamaCfg();
+    try { const r = await this.fetchT(url + '/api/version', {}, 2500); this.setState({ ollamaOnline: !!r.ok }); }
+    catch (e) { this.setState({ ollamaOnline: false }); }
+  }
+  chachaSystem() {
+    const set = this.curSet(), task = this.curTask();
+    let ctx = '';
+    if (set && task) ctx = '\nAktuelles Set: ' + set.title_de + ' (' + set.engine + ')\nAufgabe: ' + task.q_de + '\nCode der lernenden Person:\n' + String(this.state.editor || '(leer)').slice(0, 600);
+    return 'Du bist „Chacha“, ein knapper, warmherziger Trainings-Coach für Datenanalyse (Ziel: Datenanalyst:in im Amt für Statistik Wiesbaden). Antworte auf Deutsch, maximal 120 Wörter, konkret und motivierend. Beende jede Antwort mit genau einem koreanischen Zusammenfassungssatz. Verrate NIE die komplette Lösung — gib gezielte Hinweise.' + ctx;
+  }
+  async chachaSend(text, intent) {
+    const t = String(text || '').trim(); if (!t) return;
+    this.setState(s => ({ msgs: [...s.msgs, { role: 'u', text: t }], chInput: '', chachaBusy: true }));
+    const { url, model } = this.ollamaCfg();
+    let reply = null;
+    if (this.state.ollamaOnline) {
+      try {
+        const hist = this.state.msgs.slice(-6).map(m => ({ role: m.role === 'u' ? 'user' : 'assistant', content: m.text }));
+        const r = await this.fetchT(url + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, stream: false, messages: [{ role: 'system', content: this.chachaSystem() }, ...hist, { role: 'user', content: t }] }) }, 45000);
+        const j = await r.json();
+        reply = { role: 'a', text: (j.message && j.message.content) || '(leere Antwort)' };
+      } catch (e) { this.setState({ ollamaOnline: false }); }
+    }
+    if (!reply) reply = this.offlineReply(intent, t);
+    this.setState(s => ({ msgs: [...s.msgs, reply], chachaBusy: false, chachaUnread: !s.chachaOpen }));
+  }
+  offlineReply(intent, text) {
+    const set = this.curSet(), task = this.curTask(), low = (text || '').toLowerCase();
+    if (intent === 'hint' || low.includes('hinweis') || low.includes('tipp') || low.includes('힌트')) {
+      if (task) {
+        const key = (set ? set.id : '') + '::' + task.id;
+        const hs = (task.hints && task.hints.length ? task.hints : [task.hint_de]).filter(Boolean);
+        const n = Math.min(this.state.persist.attempts[key] || 0, Math.max(0, hs.length - 1));
+        return { role: 'a', text: 'Hinweis ' + (n + 1) + '/' + hs.length + ': ' + (hs[n] || 'Schau dir Setup und geforderte Spalten genau an.'), ko: task.hint_ko || '힌트를 순서대로 제공합니다 — 시도할수록 더 구체적으로.' };
+      }
+      return { role: 'a', text: 'Öffne zuerst eine Aufgabe im Trainer, dann gebe ich dir einen gezielten Hinweis.', ko: '먼저 트레이너에서 과제를 열어주세요.' };
+    }
+    if (intent === 'theory' || low.includes('erklär') || low.includes('thema') || low.includes('설명')) {
+      if (set) return { role: 'a', text: set.theory_de, ko: set.theory_ko };
+      return { role: 'a', text: 'Wähle ein Set — dann erkläre ich dir die Theorie dahinter.', ko: '세트를 선택하면 이론을 설명해드려요.' };
+    }
+    if (intent === 'mot' || low.includes('motivier') || low.includes('동기') || low.includes('힘들')) {
+      const M = [
+        ['Jede gelöste Aufgabe ist eine Zeile in deiner Bewerbung. Weiter!', '풀어낸 문제 하나하나가 지원서의 한 줄이 됩니다.'],
+        ['Die 90-Sekunden-Demo im Oktober wird aus Tagen wie heute gebaut.', '10월의 90초 데모는 오늘 같은 하루로 만들어져요.'],
+        ['Serie halten schlägt Perfektion. Eine Aufgabe reicht für heute.', '완벽보다 연속! 오늘 한 문제면 충분합니다.'],
+        ['Amt 12 sucht Menschen, die deutsche Daten zähmen. Genau das übst du gerade.', '암트12가 찾는 사람은 독일 데이터를 다루는 사람 — 지금 훈련 중!']
+      ];
+      const m = M[Math.floor(Math.random() * M.length)];
+      return { role: 'a', text: m[0], ko: m[1] };
+    }
+    return { role: 'a', text: 'Ich bin im Offline-Modus (Ollama unter localhost:11434 nicht erreichbar — Start: OLLAMA_ORIGINS="*" ollama serve). Trotzdem für dich da: Frag nach „Hinweis“, „Thema erklären“ oder „Motivation“.', ko: '지금은 오프라인 모드 — 힌트·설명·동기부여는 가능해요.' };
+  }
+
+  // ---------- hackathon zentrale ----------
+  ptSegments() {
+    const h = this.state.hack;
+    return (h && h.pitch_segmente) || [
+      { name_de: 'Problem', name_ko: '문제', sek: 45 }, { name_de: 'Daten', name_ko: '데이터', sek: 40 },
+      { name_de: 'Demo', name_ko: '데모', sek: 90 }, { name_de: 'Vorschlag', name_ko: '제안', sek: 60 },
+      { name_de: 'Ehrlichkeit', name_ko: '정직', sek: 40 }, { name_de: 'Puffer', name_ko: '버퍼', sek: 25 }
+    ];
+  }
+  ptReset() { this.setState({ pt: { running: false, elapsed: 0 } }); }
+  toggleCheck(id) { this.mut(p => { p.checklist = p.checklist || {}; p.checklist[id] = !p.checklist[id]; }); }
+  exportProgress() {
+    try {
+      const b = new Blob([JSON.stringify(this.state.persist, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'chacha-progress.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      this.showToast('Fortschritt exportiert ⇩ · 내보내기 완료');
+    } catch (e) { this.showToast('Export fehlgeschlagen'); }
+  }
+  resetProgress() {
+    if (window.confirm('Wirklich ALLEN Fortschritt zurücksetzen? · 정말 모든 진행상황을 초기화할까요?')) {
+      try { localStorage.removeItem('chachaTrainer.v1'); } catch (e) {}
+      location.reload();
+    }
+  }
+
+  // ---------- ui helpers ----------
+  showToast(t) { clearTimeout(this._toastT); this.setState({ toast: t }); this._toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+  trunc(s) { s = String(s || ''); return s.length > 26 ? s.slice(0, 25) + '…' : s; }
+  streakN() {
+    const a = this.state.persist.activity || {};
+    let d = a[this.dk(0)] > 0 ? 0 : -1, s = 0;
+    if (!(a[this.dk(d)] > 0)) return 0;
+    while (a[this.dk(d)] > 0) { s++; d--; }
+    return s;
+  }
+  countSet(setId) { const set = this.state.sets[setId]; if (!set) return { sol: 0, tot: 0 }; let sol = 0; set.tasks.forEach(t => { if (this.state.persist.solved[setId + '::' + t.id]) sol++; }); return { sol, tot: set.tasks.length }; }
+
+  // ---------- renderVals ----------
+  renderVals() {
+    const st = this.state, p = st.persist, C = this.C;
+    const ready = st.ready && !!st.manifest;
+    const cfg = st.config || {};
+    const showPlanned = this.props.showPlanned == null ? true : !!this.props.showPlanned;
+    const noop = () => {};
+
+    // tabs
+    const tabS = a => ({ padding: '7px 12px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 700, color: a ? '#0a101e' : C.mut, background: a ? C.amber : 'transparent', display: 'flex', alignItems: 'baseline', gap: '5px', userSelect: 'none', whiteSpace: 'nowrap' });
+    // engine chips
+    const engC = s => s === 'ready' ? C.green : s === 'loading' ? C.amber : s === 'error' ? C.red : C.faint;
+    const chipS = col => ({ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', padding: '4px 8px', borderRadius: '5px', cursor: 'pointer', border: '1px solid rgba(255,255,255,.08)', color: col, whiteSpace: 'nowrap' });
+    const olCol = st.ollamaOnline === true ? C.green : st.ollamaOnline === false ? C.amber : C.faint;
+
+    // hub numbers
+    let taskTotal = 0, solvedTotal = 0;
+    if (ready) st.manifest.sets.filter(s => !s.planned).forEach(s => { const c = this.countSet(s.id); taskTotal += c.tot; solvedTotal += c.sol; });
+    const due = ready ? this.dueList() : [];
+    const xp = p.xp || 0, perLvl = 350;
+    const levelNum = Math.floor(xp / perLvl) + 1;
+    const NAMES = [['Neuling', '새싹'], ['Praktikant:in', '인턴'], ['Werkstudent:in', '워킹 스튜던트'], ['Daten-Azubi', '견습 분석가'], ['Junior-Analyst:in', '주니어 분석가'], ['Analyst:in', '애널리스트'], ['Senior-Analyst:in', '시니어 분석가'], ['Statistik-Profi', '통계 프로'], ['Amt-12-Material', '암트12 재목'], ['Datenzauber:in', '데이터 마법사']];
+    const nm = NAMES[Math.min(levelNum - 1, NAMES.length - 1)];
+    const heat = [];
+    { const a = p.activity || {}; for (let i = 181; i >= 0; i--) { const n = a[this.dk(-i)] || 0; heat.push(n === 0 ? '#161f33' : n === 1 ? '#4a3417' : n === 2 ? '#7a5620' : n <= 4 ? '#b97f2c' : '#f5a942'); } }
+
+    const qItems = (p.quests && p.quests.items) || [];
+    const qCol = { HAUPTQUEST: C.amber, NEBENQUEST: C.blue, WIEDERHOLUNG: C.purple };
+    const quests = qItems.map(q => ({
+      badge: q.type, badgeS: { background: qCol[q.type] || C.blue, color: '#0a101e', fontWeight: 800, fontSize: '9px', padding: '3px 7px', borderRadius: '4px', letterSpacing: '.06em' },
+      title: q.title, ko: q.ko, prog: Math.min(q.done, q.need) + '/' + q.need, reward: '+' + q.reward + ' XP',
+      barS: { width: Math.min(100, Math.round(q.done / q.need * 100)) + '%', height: '100%', background: qCol[q.type] || C.blue, borderRadius: '3px' },
+      state: q.claimed ? '✓ ABGESCHLOSSEN · 완료' : '▸ OFFEN · 진행',
+      stateS: { fontSize: '9.5px', marginTop: '9px', fontWeight: 700, letterSpacing: '.08em', color: q.claimed ? C.green : C.faint },
+      cardS: { background: q.claimed ? 'rgba(110,231,160,.05)' : '#0d1729', border: '1px solid ' + (q.claimed ? 'rgba(110,231,160,.35)' : 'rgba(255,255,255,.08)'), borderRadius: '9px', padding: '13px 14px', cursor: 'pointer', opacity: q.claimed ? .75 : 1 },
+      go: () => { if (q.setId) this.selectSet(q.setId); else { const d = this.dueList(); if (d.length) { const [sid, tid] = d[0].split('::'); this.openReview(sid, tid); } else this.goTab('overview'); } }
+    }));
+    const questDone = qItems.filter(q => q.claimed).length + '/' + (qItems.length || 3) + ' heute · 오늘';
+
+    const feedArr = (p.feed && p.feed.length ? p.feed : [{ time: '--:--', icon: '○', color: C.faint, text: 'Noch keine Aktivität — nimm eine Quest an!', xp: '' }]).map(f => ({ time: f.time, icon: f.icon, iconS: { color: f.color || C.mut, flex: 'none' }, text: f.text, xp: f.xp || '' }));
+
+    const cm = new Date().getMonth() + 1;
+    const ms = ((cfg.meilensteine) || []).map(m => {
+      const done = m.m < cm, active = m.m === cm;
+      return {
+        icon: m.highlight ? '◆' : done ? '✓' : active ? '▸' : '○',
+        iconS: { color: m.highlight ? C.amber : done ? C.green : active ? C.amber : C.dim, flex: 'none' },
+        text: m.monat + ' — ' + m.label_de, ko: m.label_ko,
+        txtS: { color: m.highlight ? C.amber : done ? C.faint : active ? C.text : C.mut, fontWeight: (m.highlight || active) ? 700 : 400 }
+      };
+    });
+
+    const dday = cfg.ziel ? this.diffDays(cfg.ziel.datum) : 0;
+    const ddayHack = cfg.hackathon ? this.diffDays(cfg.hackathon.datum) : 0;
+
+    // trainer rail
+    const cats = ready ? st.manifest.categories : [];
+    const catColor = id => { const c = cats.find(x => x.id === id); return c ? c.color : C.mut; };
+    const catChips = [{ id: 'all', label: 'ALLE' }, ...cats.map(c => ({ id: c.id, label: c.label_de.split(' ')[0].toUpperCase() }))].map(c => ({
+      label: c.label,
+      s: { padding: '4px 9px', borderRadius: '5px', fontSize: '9.5px', fontWeight: 700, cursor: 'pointer', letterSpacing: '.05em', background: st.catFilter === c.id ? C.amber : '#111c30', color: st.catFilter === c.id ? '#0a101e' : C.mut, border: '1px solid rgba(255,255,255,.07)' },
+      go: () => this.setState({ catFilter: c.id })
+    }));
+    const engLabel = e => e === 'sql' ? 'SQLite' : e === 'pg' ? 'PGlite' : e === 'python' ? 'Pyodide' : e === 'r' ? 'WebR' : 'Quiz';
+    const setList = ready ? st.manifest.sets.filter(s => (st.catFilter === 'all' || s.category === st.catFilter) && (showPlanned || !s.planned)).map(meta => {
+      const col = catColor(meta.category);
+      if (meta.planned) return {
+        title: meta.title_de, ko: meta.title_ko || '', sub: 'geplant — JSON fehlt · 예정', eng: '···',
+        titleS: { color: C.faint, fontWeight: 700, fontSize: '12px' },
+        s: { padding: '10px 12px', borderRadius: '8px', border: '1px dashed #2a3a5c', cursor: 'pointer', opacity: .65 },
+        go: () => this.selectSet(meta.id)
+      };
+      const set = st.sets[meta.id]; const c = this.countSet(meta.id);
+      const active = st.curSetId === meta.id;
+      return {
+        title: set ? set.title_de : meta.id, ko: set ? set.title_ko : '', sub: c.sol + '/' + c.tot + ' gelöst' + (meta.repo ? ' · repo' : meta.custom ? ' · eigen' : ''), eng: set ? engLabel(set.engine) : '',
+        titleS: { color: col, fontWeight: 700, fontSize: '12px' },
+        s: { padding: '10px 12px', borderRadius: '8px', border: active ? '1px solid ' + C.amber : '1px solid rgba(255,255,255,.07)', background: active ? '#16213c' : '#111c30', cursor: 'pointer' },
+        go: () => this.selectSet(meta.id)
+      };
+    }) : [];
+
+    // trainer main
+    const set = this.curSet(), task = this.curTask();
+    const key = set && task ? set.id + '::' + task.id : '';
+    const isQuiz = !!(set && set.engine === 'quiz');
+    const taskChips = set ? set.tasks.map((tk, i) => {
+      const k2 = set.id + '::' + tk.id;
+      const solved = !!p.solved[k2];
+      const isDue = p.review[k2] && p.review[k2].due <= this.todayKey();
+      const cur = i === st.curTaskIdx;
+      return {
+        label: (solved ? '✓ ' : isDue ? '↻ ' : '') + 'T' + (i + 1),
+        s: { padding: '5px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', background: cur ? C.amber : '#111c30', color: cur ? '#0a101e' : solved ? C.green : isDue ? C.purple : C.mut, border: '1px solid ' + (cur ? C.amber : 'rgba(255,255,255,.09)') },
+        go: () => this.selectTask(i)
+      };
+    }) : [];
+    const attempts = key ? (p.attempts[key] || 0) : 0;
+    const revealedFlag = key ? !!(st.sessionRevealed[key] || (p.revealed && p.revealed[key])) : false;
+    const ENGB = { sql: { t: '⚡ SQLite · echt ausgeführt', c: C.blue }, pg: { t: '⚡ PGlite · echtes PostgreSQL', c: '#7dd3fc' }, python: { t: '⚡ Pyodide · Python im Browser', c: C.green }, r: { t: '⚡ WebR · R im Browser', c: '#7dd3fc' }, quiz: { t: '◉ Quiz · Strategie', c: C.red } };
+    const engB = set ? (ENGB[set.engine] || { t: '', c: C.mut }) : { t: '', c: C.mut };
+
+    const pick = key ? st.quizPick[key] : undefined;
+    const quizSolvedBefore = key ? !!p.solved[key] : false;
+    const quizOpts = (isQuiz && task) ? task.options.map((o, i) => {
+      const isC = i === task.correct;
+      const chosen = pick === i;
+      let border = 'rgba(255,255,255,.1)', bg = '#111c30';
+      if (pick != null || quizSolvedBefore) {
+        if (isC && (pick != null || quizSolvedBefore)) { border = 'rgba(110,231,160,.55)'; bg = 'rgba(110,231,160,.07)'; }
+        if (chosen && !isC) { border = 'rgba(255,138,128,.55)'; bg = 'rgba(255,138,128,.06)'; }
+      }
+      return { key: String.fromCharCode(65 + i), de: o.de, ko: o.ko, s: { border: '1px solid ' + border, background: bg, borderRadius: '9px', padding: '12px 15px', fontSize: '12.5px', lineHeight: 1.5, cursor: 'pointer', color: C.body }, pick: () => this.pickQuiz(i) };
+    }) : [];
+
+    // overview
+    const ovCats = ready ? cats.map(c => {
+      const metas = st.manifest.sets.filter(s => s.category === c.id && (showPlanned || !s.planned));
+      const learned = [], open = [], review = [];
+      let sol = 0, tot = 0;
+      metas.forEach(meta => {
+        if (meta.planned) { open.push({ label: meta.title_de, sub: 'geplant · 예정', s: { padding: '7px 10px', borderRadius: '6px', border: '1px dashed #2a3a5c', fontSize: '10.5px', color: C.faint, cursor: 'pointer' }, go: () => this.selectSet(meta.id) }); return; }
+        const setJ = st.sets[meta.id]; if (!setJ) return;
+        const cc = this.countSet(meta.id); sol += cc.sol; tot += cc.tot;
+        const chip = (bcol, tcol, bg) => ({ label: setJ.title_de, sub: cc.sol + '/' + cc.tot, s: { padding: '7px 10px', borderRadius: '6px', border: '1px solid ' + bcol, background: bg, fontSize: '10.5px', color: tcol, cursor: 'pointer', fontWeight: 600 }, go: () => this.selectSet(meta.id) });
+        if (cc.sol === cc.tot && cc.tot > 0) learned.push(chip('rgba(110,231,160,.4)', C.green, 'rgba(110,231,160,.05)'));
+        else open.push(chip(cc.sol > 0 ? 'rgba(245,169,66,.4)' : 'rgba(255,255,255,.1)', cc.sol > 0 ? C.amber : C.mut, cc.sol > 0 ? 'rgba(245,169,66,.05)' : '#0d1729'));
+      });
+      due.forEach(k => {
+        const [sid, tid] = k.split('::');
+        if (this.catIdOf(sid) !== c.id) return;
+        const setJ = st.sets[sid]; if (!setJ) return;
+        review.push({ label: setJ.title_de + ' · ' + tid.toUpperCase(), sub: 'fällig · 복습', s: { padding: '7px 10px', borderRadius: '6px', border: '1px solid rgba(199,146,234,.45)', background: 'rgba(199,146,234,.06)', fontSize: '10.5px', color: C.purple, cursor: 'pointer', fontWeight: 600 }, go: () => this.openReview(sid, tid) });
+      });
+      const empty = { label: '—', sub: '', s: { padding: '7px 10px', fontSize: '10.5px', color: '#33415e', cursor: 'default' }, go: noop };
+      return {
+        name: c.label_de, ko: c.label_ko, dotS: { width: '10px', height: '10px', borderRadius: '3px', background: c.color, flex: 'none' },
+        stat: sol + '/' + tot + ' Aufgaben', learned: learned.length ? learned : [empty], open: open.length ? open : [empty], review: review.length ? review : [empty]
+      };
+    }) : [];
+    const plannedN = ready ? st.manifest.sets.filter(s => s.planned).length : 0;
+    const ovSummary = solvedTotal + '/' + taskTotal + ' gelöst · ' + due.length + ' fällig · ' + plannedN + ' geplant';
+
+    // roadmap
+    const roadRows = ready ? cats.map((c, ci) => {
+      const metas = st.manifest.sets.filter(s => s.category === c.id && (showPlanned || !s.planned));
+      return {
+        badge: 'S' + (ci + 1), badgeS: { background: c.color, color: '#0a101e', fontWeight: 800, fontSize: '10px', padding: '3px 8px', borderRadius: '4px' },
+        name: c.label_de, chevS: { color: c.color, fontSize: '18px', fontWeight: 800, opacity: .7 },
+        lineS: { position: 'absolute', left: 0, right: 0, top: '17px', height: '4px', borderRadius: '2px', background: c.color, opacity: .25 },
+        stations: metas.map(meta => {
+          if (meta.planned) return { label: this.trunc(meta.title_de), dotS: { width: '13px', height: '13px', borderRadius: '50%', border: '2px dashed #3a4a68', background: 'transparent' }, go: () => this.selectSet(meta.id) };
+          const setJ = st.sets[meta.id]; const cc = this.countSet(meta.id);
+          const done = cc.tot > 0 && cc.sol === cc.tot, started = cc.sol > 0;
+          return {
+            label: this.trunc(setJ ? setJ.title_de : meta.id),
+            dotS: done ? { width: '15px', height: '15px', borderRadius: '50%', background: c.color, boxShadow: '0 0 0 3px rgba(255,255,255,.1)' } : { width: '13px', height: '13px', borderRadius: '50%', background: '#0d1524', border: '3px solid ' + c.color, opacity: started ? 1 : .5 },
+            go: () => this.selectSet(meta.id)
+          };
+        })
+      };
+    }) : [];
+
+    // hackathon zentrale
+    const hk = st.hack || {};
+    const pt = st.pt || { running: false, elapsed: 0 };
+    const segs = this.ptSegments();
+    const totalS = segs.reduce((a, s) => a + s.sek, 0);
+    const elS = Math.min(pt.elapsed / 1000, totalS);
+    const ptDone = elS >= totalS;
+    const cums = []; { let a2 = 0; segs.forEach(s => { cums.push(a2); a2 += s.sek; }); }
+    let segIdx = segs.length - 1;
+    for (let i = 0; i < segs.length; i++) { if (elS < cums[i] + segs[i].sek) { segIdx = i; break; } }
+    const segCols = [C.amber, C.blue, C.green, C.purple, C.red, C.faint];
+    const ptSegs = segs.map((s, i) => {
+      const col = segCols[i % segCols.length];
+      const fill = elS <= cums[i] ? 0 : elS >= cums[i] + s.sek ? 100 : (elS - cums[i]) / s.sek * 100;
+      const act = i === segIdx && !ptDone && (elS > 0 || pt.running);
+      return {
+        label: s.name_de, sek: s.sek + 's',
+        wS: { width: (s.sek / totalS * 100) + '%', minWidth: '52px' },
+        fillS: { width: fill + '%', height: '100%', background: col },
+        labS: { fontSize: '9px', marginTop: '5px', color: act ? '#eef3fb' : C.faint, fontWeight: act ? 700 : 400, whiteSpace: 'nowrap' }
+      };
+    });
+    const fmtS = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+    const curSeg = segs[segIdx];
+    const ptIdle = elS === 0 && !pt.running;
+    const cl = ((hk.checkliste) || []).map(it => {
+      const on = !!(p.checklist && p.checklist[it.id]);
+      return {
+        icon: on ? '[✓]' : '[ ]', iconS: { color: on ? C.green : C.amber, flex: 'none', fontWeight: 700, fontSize: '11px' },
+        de: it.de, ko: it.ko,
+        txtS: { color: on ? C.faint : C.body, textDecoration: on ? 'line-through' : 'none', fontSize: '12px', lineHeight: 1.45 },
+        go: () => this.toggleCheck(it.id)
+      };
+    });
+    const clN = cl.filter(c => c.icon === '[✓]').length;
+
+    // wissen
+    const wCards = ready ? st.manifest.sets.filter(s => !s.planned && st.sets[s.id] && st.sets[s.id].theory_de).map(meta => {
+      const s2 = st.sets[meta.id]; const col = catColor(meta.category);
+      const c2 = cats.find(x => x.id === meta.category);
+      return {
+        cat: c2 ? c2.label_de : '', chipS: { background: col, color: '#0a101e', fontWeight: 800, fontSize: '9px', padding: '3px 8px', borderRadius: '4px', flex: 'none', whiteSpace: 'nowrap' },
+        title: s2.title_de, ko: s2.title_ko, theory: s2.theory_de || '', theoryKo: s2.theory_ko || '',
+        go: () => this.selectSet(meta.id)
+      };
+    }) : [];
+
+    // chacha
+    const msgs = st.msgs.map(m => ({
+      rowS: { display: 'flex', justifyContent: m.role === 'u' ? 'flex-end' : 'flex-start' },
+      bubS: { maxWidth: '88%', padding: '9px 12px', borderRadius: m.role === 'u' ? '10px 10px 3px 10px' : '10px 10px 10px 3px', background: m.role === 'u' ? '#1c2a44' : '#0a1120', border: '1px solid rgba(255,255,255,.07)', fontSize: '12px', lineHeight: 1.55, color: C.body, whiteSpace: 'pre-wrap' },
+      text: m.text, hasKo: !!m.ko, ko: m.ko || ''
+    }));
+
+    return {
+      // shell
+      notReady: !ready, loadError: st.loadError || '', dday, ddayHack,
+      showHub: ready && st.tab === 'hub', showTrainer: ready && st.tab === 'trainer', showOverview: ready && st.tab === 'overview', showRoadmap: ready && st.tab === 'roadmap',
+      showHack: ready && st.tab === 'hack', showWissen: ready && st.tab === 'wissen', showOffice: ready && st.tab === 'office',
+      goHub: () => this.goTab('hub'), goTrainer: () => this.goTab('trainer'), goOverview: () => this.goTab('overview'), goRoadmap: () => this.goTab('roadmap'),
+      goHack: () => this.goTab('hack'), goWissen: () => this.goTab('wissen'), goOffice: () => this.goTab('office'),
+      tabHubS: tabS(st.tab === 'hub'), tabTrainerS: tabS(st.tab === 'trainer'), tabOverS: tabS(st.tab === 'overview'), tabRoadS: tabS(st.tab === 'roadmap'),
+      tabHackS: tabS(st.tab === 'hack'), tabWissenS: tabS(st.tab === 'wissen'), tabOfficeS: tabS(st.tab === 'office'),
+      sqlChipS: chipS(engC(st.engineStatus.sql)), pyChipS: chipS(engC(st.engineStatus.py)), pgChipS: chipS(engC(st.engineStatus.pg)), rChipS: chipS(engC(st.engineStatus.r)), olChipS: chipS(olCol),
+      sqlChipT: '● sqlite' + (st.engineStatus.sql === 'ready' ? ' ✓' : ''), pyChipT: '● pyodide' + (st.engineStatus.py === 'ready' ? ' ✓' : ''), pgChipT: '● pglite' + (st.engineStatus.pg === 'ready' ? ' ✓' : ''), rChipT: '● webr' + (st.engineStatus.r === 'ready' ? ' ✓' : ''), olChipT: '● ollama',
+      clickSql: () => this.ensureSql().catch(() => {}), clickPy: () => this.ensurePy().catch(() => {}), clickPg: () => this.ensurePg().catch(() => {}), clickR: () => this.ensureR().catch(() => {}), clickOl: () => this.pingOllama(),
+      // hub
+      heroKicker: 'SPRINT · WIESBADEN AMT 12 · HACKATHON IN ' + ddayHack + ' TAGEN',
+      statLine: taskTotal + ' Aufgaben · ' + (ready ? st.manifest.sets.filter(s => !s.planned).length : 0) + ' Sets · 4 Engines im Browser',
+      streak: this.streakN(), xpText: xp.toLocaleString('de-DE'), levelNum, levelName: nm[0], levelKo: nm[1],
+      xpBarS: { width: Math.round((xp % perLvl) / perLvl * 100) + '%', height: '100%', background: C.amber, borderRadius: '3px' },
+      xpNext: (perLvl - xp % perLvl) + ' XP bis Level ' + (levelNum + 1) + ' · 다음 레벨까지',
+      heat, quests, questDone, feed: feedArr, ms,
+      solvedTotal, taskTotal,
+      // trainer
+      catChips, setList, dueCount: due.length,
+      noSet: !set && !st.genOpen, hasSet: !!set && !st.genOpen,
+      curTitle: set ? set.title_de : '', curKo: set ? set.title_ko : '',
+      curDesc: set ? set.beschreibung_de : '', curDescKo: set ? set.beschreibung_ko : '',
+      engBadge: engB.t, engBadgeS: { fontSize: '10px', fontWeight: 700, color: engB.c, border: '1px solid ' + engB.c + '55', padding: '3px 9px', borderRadius: '20px' },
+      isGeo: !!(set && set.geo), mapOn: st.mapOn, toggleMap: () => this.toggleMap(), mapRef: this.mapRef, mapNote: st.mapNote,
+      mapBtnLabel: st.mapOn ? '✕ Karte schließen' : '◈ Karte · 지도',
+      showSetup: st.showSetup, toggleSetup: () => this.setState(s => ({ showSetup: !s.showSetup })), setupText: set ? (set.setup || '(kein Setup)') : '', setupBtnLabel: st.showSetup ? '✕ Setup' : '⌗ Setup-Daten',
+      taskChips, qDe: task ? task.q_de : '', qKo: task ? task.q_ko : '',
+      isCode: !!(set && !isQuiz), isQuiz,
+      editorVal: st.editor, onEditor: e => this.setState({ editor: e.target.value }),
+      onEdKey: e => {
+        if (e.key === 'Tab') { e.preventDefault(); const el = e.target, s0 = el.selectionStart, e0 = el.selectionEnd, v = this.state.editor; this.setState({ editor: v.slice(0, s0) + '  ' + v.slice(e0) }, () => { el.selectionStart = el.selectionEnd = s0 + 2; }); }
+        else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); if (!this.state.busy) this.checkCode(); }
+      },
+      runCode: () => this.runCode(),
+      checkCode: () => this.checkCode(),
+      checkLabel: st.busy ? '⏳ läuft…' : '✓ Prüfen · 검사',
+      askHint: () => { this.setState({ chachaOpen: true, chachaUnread: false }); this.mut(pp => { pp.dockOpen = true; }); this.chachaSend('Gib mir einen Hinweis zur aktuellen Aufgabe.', 'hint'); },
+      canReveal: attempts >= 2 && !revealedFlag && !!set && !isQuiz && !!(task && task.solution),
+      revealSol: () => { if (!key) return; this.setState(s => ({ sessionRevealed: { ...s.sessionRevealed, [key]: true } })); this.mut(pp => { pp.revealed[key] = true; }); },
+      revealed: revealedFlag, solutionText: task && !isQuiz ? task.solution : '',
+      outText: st.runOut, busy: st.busy,
+      gradeOn: !!st.grade, gradeText: st.grade ? (st.grade.ok ? '✓ ' : '✗ ') + st.grade.de : '', gradeKo: st.grade ? st.grade.ko : '',
+      gradeS: st.grade && st.grade.ok
+        ? { background: 'rgba(110,231,160,.08)', border: '1px solid rgba(110,231,160,.4)', color: C.green, borderRadius: '8px', padding: '10px 14px', fontSize: '12.5px', fontWeight: 700 }
+        : { background: 'rgba(255,138,128,.07)', border: '1px solid rgba(255,138,128,.4)', color: C.red, borderRadius: '8px', padding: '10px 14px', fontSize: '12.5px', fontWeight: 700 },
+      quizOpts, quizDone: pick != null || quizSolvedBefore,
+      quizExpDe: task && task.explain_de || '', quizExpKo: task && task.explain_ko || '',
+      // overview
+      ovCats, ovSummary,
+      // roadmap
+      roadRows, goalDe: cfg.ziel ? cfg.ziel.label_de : 'Ziel', goalKo: cfg.ziel ? cfg.ziel.label_ko : '',
+      // hackathon zentrale
+      hackDate: cfg.hackathon ? cfg.hackathon.datum : '',
+      ptTime: fmtS(Math.max(0, totalS - elS)),
+      ptSegName: ptDone ? 'ZEIT UM — Übergabe!' : ptIdle ? 'Bereit' : curSeg.name_de,
+      ptSegKo: ptDone ? '시간 종료' : ptIdle ? '준비 완료' : curSeg.name_ko,
+      ptSegRest: ptDone || ptIdle ? '' : 'noch ' + Math.ceil(cums[segIdx] + curSeg.sek - elS) + 's in diesem Abschnitt · 이 구간 남은 시간',
+      ptSegs,
+      ptStartLabel: pt.running ? '‖ Pause' : ptDone ? '⟲ Nochmal' : elS > 0 ? '▶ Weiter' : '▶ Start · 시작',
+      ptStart: () => { if (ptDone) { this.ptReset(); return; } this.setState(s => ({ pt: { ...s.pt, running: !s.pt.running } })); },
+      ptReset: () => this.ptReset(),
+      cl, clProg: clN + '/' + cl.length,
+      ap: hk.antipatterns || [],
+      gw: (hk.gitworkflow || []).map((g, i) => ({ n: String(i + 1).padStart(2, '0'), de: g.de, ko: g.ko })),
+      exportProg: () => this.exportProgress(), resetProg: () => this.resetProgress(),
+      // wissen
+      wCards,
+      // level & erklärung
+      hasLv: !!(task && task.level), lv: (task && task.level) || '',
+      lvS: { fontSize: '9.5px', fontWeight: 800, padding: '3px 10px', borderRadius: '20px', letterSpacing: '.05em', color: '#0a101e', background: task && task.level === '기초' ? C.green : task && task.level === '현업' ? C.red : C.amber },
+      solvedExplain: !!(st.grade && st.grade.ok && task && task.explanation), explainText: (task && task.explanation) || '',
+      // set-generator
+      genOpen: st.genOpen,
+      openGen: () => this.setState({ genOpen: true, tab: 'trainer' }),
+      closeGen: () => this.setState({ genOpen: false }),
+      genOffline: st.ollamaOnline === false,
+      genCats: ['sql', 'python', 'viz', 'geo', 'hackathon'].map(cid => { const c = cats.find(x => x.id === cid); return { label: c ? c.label_de.split(' ')[0].toUpperCase() : cid.toUpperCase(), s: { padding: '5px 11px', borderRadius: '5px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', background: st.genCat === cid ? C.amber : '#111c30', color: st.genCat === cid ? '#0a101e' : C.mut, border: '1px solid rgba(255,255,255,.08)' }, go: () => this.setState({ genCat: cid }) }; }),
+      genTopic: st.genTopic, onGenTopic: e => this.setState({ genTopic: e.target.value }),
+      genGo: () => this.genRun(), genGoLabel: st.genBusy ? '⏳ erzeugt…' : '⚗ Generieren · 출제',
+      genLog: st.genLog, genHasLog: st.genLog.length > 0,
+      hasCustom: Object.keys(p.customSets || {}).length > 0,
+      customList: Object.keys(p.customSets || {}).map(id => { const j = p.customSets[id]; return { title: j.title_de, sub: (j._cat || '') + ' · ' + j.engine + ' · ' + (j.tasks || []).length + ' Aufgaben', open: () => { this.setState({ genOpen: false }); this.selectSet(id); }, dl: () => this.downloadSet(id), del: () => { const p2 = this.mut(pp => { delete pp.customSets[id]; }); if (st.curSetId === id) this.setState({ curSetId: null }); this.applyCustom(p2); this.showToast('Set gelöscht'); } }; }),
+      // chacha office
+      ofReq: st.office.req, onOfReq: e => this.setState(s => ({ office: { ...s.office, req: e.target.value } })),
+      ofTypes: ['auto', 'docx', 'xlsx', 'pptx', 'design'].map(t => ({ label: t.toUpperCase(), s: { padding: '5px 11px', borderRadius: '5px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', background: st.office.type === t ? C.amber : '#111c30', color: st.office.type === t ? '#0a101e' : C.mut, border: '1px solid rgba(255,255,255,.08)' }, go: () => this.setState(s => ({ office: { ...s.office, type: t } })) })),
+      ofGo: () => this.officeRun(false), ofGoLabel: st.office.busy ? '⏳ arbeitet…' : '⚗ Erzeugen (Chacha)',
+      ofSample: () => this.officeRun(true),
+      ofLog: st.office.log, ofHasLog: st.office.log.length > 0,
+      ofOut: !!st.office.out, ofFile: st.office.out ? st.office.out.filename : '',
+      ofDl: () => { const o = this.state.office.out; if (!o) return; const a = document.createElement('a'); a.href = o.url; a.download = o.filename; a.click(); },
+      ofSpecDl: () => { const o = this.state.office.out; if (!o) return; this.dlBlob(new Blob([JSON.stringify(o.spec, null, 2)], { type: 'application/json' }), this.slug(o.spec.title || 'spec') + '.spec.json'); },
+      ofWarn: st.office.out ? (st.office.out.warnings || []) : [], ofHasWarn: !!(st.office.out && (st.office.out.warnings || []).length),
+      ofHist: (p.officeHistory || []).slice(0, 6).map(h => ({ tag: h.type.toUpperCase(), tagS: { background: ({ DOCX: C.blue, XLSX: C.green, PPTX: C.amber, DESIGN: C.purple })[h.type.toUpperCase()] || C.mut, color: '#0a101e', fontWeight: 800, fontSize: '8.5px', padding: '2px 7px', borderRadius: '4px', flex: 'none' }, req: h.request, rebuild: () => this.officeRebuild(h), dl: () => this.dlBlob(new Blob([JSON.stringify(h.spec, null, 2)], { type: 'application/json' }), this.slug((h.spec && h.spec.title) || 'spec') + '.spec.json') })),
+      ofHasHist: (p.officeHistory || []).length > 0,
+      ofHasSpec: !!st.office.specText, ofSpecText: st.office.specText,
+      onOfSpec: e => {
+        const v = e.target.value;
+        let ok = true, prev = null, ptype = this.state.office.prevType;
+        try { const sp = JSON.parse(v); ptype = ['docx', 'xlsx', 'pptx', 'design'].indexOf(sp.type) >= 0 ? sp.type : ptype; prev = this.officePreview(ptype, sp); } catch (er) { ok = false; }
+        this.setState(s => ({ office: { ...s.office, specText: v, specOk: ok, prevType: ptype, preview: prev == null ? s.office.preview : prev } }));
+      },
+      ofSpecBadge: st.office.specOk ? 'JSON ✓' : 'JSON ✗',
+      ofSpecBadgeS: { fontSize: '9.5px', fontWeight: 800, padding: '3px 9px', borderRadius: '20px', color: '#0a101e', background: st.office.specOk ? C.green : C.red },
+      ofValidate: () => this.officeValidateEditor(),
+      ofBuildEdited: () => this.officeBuildFromEditor(),
+      ofTogglePrompt: () => this.setState(s => ({ office: { ...s.office, showPrompt: !s.office.showPrompt } })),
+      ofShowPrompt: st.office.showPrompt,
+      ofPromptText: ((st.officeCfg && st.officeCfg.prompts[st.office.prevType || (st.office.type !== 'auto' ? st.office.type : 'docx')]) || {}).system || '(office/prompts.json fehlt)',
+      ofPreview: st.office.preview || '', ofPrevType: (st.office.prevType || '').toUpperCase(),
+      // chacha
+      chachaOpen: st.chachaOpen, heartOn: !st.chachaOpen,
+      openChacha: () => { this.setState({ chachaOpen: true, chachaUnread: false }); this.mut(pp => { pp.dockOpen = true; }); },
+      closeChacha: () => { this.setState({ chachaOpen: false }); this.mut(pp => { pp.dockOpen = false; }); },
+      msgs, chachaBusy: st.chachaBusy, chachaUnread: st.chachaUnread,
+      chachaDotS: { color: olCol, fontSize: '10px' },
+      chachaStatus: st.ollamaOnline === true ? 'online' : st.ollamaOnline === false ? 'Offline-Coach · 오프라인' : 'prüfe…',
+      modelName: this.ollamaCfg().model,
+      chachaOffline: st.ollamaOnline === false,
+      chInput: st.chInput, onChInput: e => this.setState({ chInput: e.target.value }),
+      onChKey: e => { if (e.key === 'Enter') { e.preventDefault(); this.chachaSend(this.state.chInput); } },
+      sendClick: () => this.chachaSend(this.state.chInput),
+      chipHint: () => this.chachaSend('Gib mir einen Hinweis zur aktuellen Aufgabe.', 'hint'),
+      chipTheory: () => this.chachaSend('Erklär mir das Thema dieses Sets.', 'theory'),
+      chipMot: () => this.chachaSend('Motivier mich!', 'mot'),
+      // toast
+      toastOn: !!st.toast, toastText: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

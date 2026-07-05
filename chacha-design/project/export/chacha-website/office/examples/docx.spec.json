@@ -1,0 +1,37 @@
+{
+  "type": "docx",
+  "title": "Kurzbericht: Bevölkerung Wiesbaden 2023",
+  "sections": [
+    {
+      "heading": "Zusammenfassung",
+      "level": 1,
+      "paragraphs": [
+        "Die Bevölkerung Wiesbadens wuchs 2023 um 1,2 % auf 291.100 Personen. Das Wachstum konzentriert sich auf die inneren Stadtteile."
+      ]
+    },
+    {
+      "heading": "Kernzahlen",
+      "level": 2,
+      "bullets": [
+        "Biebrich bleibt größter Stadtteil (39.400 Einwohner)",
+        "Mitte wächst am schnellsten (+1,8 %)",
+        "Klarenthal leicht rückläufig (−1,0 %)"
+      ],
+      "table": {
+        "headers": ["Stadtteil", "Einwohner 2023", "Veränderung"],
+        "rows": [
+          ["Biebrich", "39.400", "+0,8 %"],
+          ["Mitte", "22.800", "+1,8 %"],
+          ["Dotzheim", "28.200", "+1,1 %"]
+        ]
+      }
+    },
+    {
+      "heading": "Methodik",
+      "level": 2,
+      "paragraphs": [
+        "Datenquelle: Einwohnermelderegister, Stichtag 31.12.2023. Keine Kausalaussage."
+      ]
+    }
+  ]
+}
