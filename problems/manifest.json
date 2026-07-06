@@ -454,6 +454,31 @@
       "count": 8,
       "stage": 1,
       "order": 3
+    },
+    {
+      "id": "pg-mid-01-multi-join",
+      "lang": "postgres",
+      "title": "PostgreSQL 중급 ①-1 여러 테이블 잇기 — 3중 JOIN·자기조인·집계",
+      "file": "postgres/pg-mid-01-multi-join.json",
+      "count": 8,
+      "stage": 1,
+      "order": 1
+    },
+    {
+      "id": "pg-mid-04-string-date",
+      "lang": "postgres",
+      "title": "PostgreSQL 중급 ①-4 문자열·날짜·표현식 — 데이터 가공",
+      "file": "postgres/pg-mid-04-string-date.json",
+      "count": 8,
+      "stage": 1,
+      "order": 4
+    },
+    {
+      "id": "py-viz-geo-03-spatial-agg",
+      "lang": "python",
+      "title": "시각화·Geodaten ⓪-3 GeoJSON 병합·공간 집계",
+      "file": "python/py-viz-geo-03-spatial-agg.json",
+      "count": 8
     }
   ]
 }

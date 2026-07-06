@@ -1,0 +1,324 @@
+{
+  "id": "pg-mid-01-multi-join",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 중급 ①-1 여러 테이블 잇기 — 3중 JOIN·자기조인·집계",
+  "source": "중급 다리 티어 ①-1 — Wiesbaden 소재 소기업 데이터(부서·직원·프로젝트·배정)로 3테이블 INNER JOIN, 자기조인(직원-상사), JOIN+GROUP BY 집계, LEFT JOIN 집계(없는 쪽 0), 다대다 브리지 JOIN, JOIN ON 조건과 WHERE 필터의 차이를 익힌다. 기초⓪(SELECT·JOIN·서브쿼리)를 뗀 학습자를 고급(윈도우·재귀)으로 잇는 중급 다리.",
+  "seed_sql": "CREATE TABLE abteilungen (id int, name text); CREATE TABLE mitarbeiter (id int, name text, abteilung_id int, chef_id int); CREATE TABLE projekte (id int, name text); CREATE TABLE zuordnungen (mitarbeiter_id int, projekt_id int); INSERT INTO abteilungen VALUES (1,'Entwicklung'),(2,'Vertrieb'),(3,'Marketing'),(4,'Personal'); INSERT INTO mitarbeiter VALUES (1,'Anna Weber',1,NULL),(2,'Bernd Klein',1,1),(3,'Clara Hoffmann',1,1),(4,'David Schulz',2,1),(5,'Eva Richter',2,4),(6,'Frank Wagner',2,4),(7,'Greta Fischer',3,1),(8,'Hans Becker',3,7); INSERT INTO projekte VALUES (1,'Website-Relaunch'),(2,'Messe Frankfurt'),(3,'CRM-Einführung'),(4,'Rheinufer-Kampagne'); INSERT INTO zuordnungen VALUES (2,1),(3,1),(7,1),(8,1),(4,2),(5,2),(2,3),(4,3),(6,3),(5,4),(7,4);",
+  "schema_note": "abteilungen(id, name) — Wiesbaden 소기업의 부서 4곳. Personal(인사) 부서에는 아직 소속 직원이 없다\nmitarbeiter(id, name, abteilung_id, chef_id) — 직원 8명. abteilung_id 는 abteilungen.id 를 가리키는 참조 번호. chef_id 는 이 사람의 상사(같은 mitarbeiter 표의 다른 행)를 가리킨다 — 최상위 책임자 Anna Weber 는 상사가 없어 NULL\nprojekte(id, name) — 진행 중인 프로젝트 4개\nzuordnungen(mitarbeiter_id, projekt_id) — 직원과 프로젝트를 잇는 배정표(다대다 브리지) 11행. 한 직원이 여러 프로젝트에, 한 프로젝트에 여러 직원이 올 수 있다. Anna Weber 와 Personal 부서는 배정이 하나도 없다\n엔진: PostgreSQL(PGlite). 표준 Postgres 문법 사용 가능.",
+  "lessons": [
+    {
+      "title": "왜 표를 여러 개로 — 나눠 저장하고 JOIN 으로 다시 잇는다",
+      "body": "직원 표에 부서 이름을 매 행마다 글자로 적어 넣으면, 같은 부서 이름이 여러 행에 반복되고 부서 이름이 바뀔 때 그 행을 전부 찾아 고쳐야 하며 한 행에서만 오타가 나면 모순이 생긴다. 그래서 데이터베이스는 대상(부서·직원·프로젝트)마다 표를 나누고, 참조가 필요한 곳에는 이름 대신 번호만 둔다 — 부서는 부서 표에 한 번, 직원 표에는 \"몇 번 부서\"라는 참조 번호(abteilung_id)만. 사실 하나가 한 곳에만 저장되니 수정도 한 곳에서 끝난다. 그런데 직원과 프로젝트처럼 \"한쪽이 여러 개, 반대쪽도 여러 개\"인 다대다 관계는 어느 한 표에 번호 하나로 담을 수 없어서, 짝 하나를 한 행으로 적는 연결표(zuordnungen)를 따로 둔다. 사람이 읽을 때는 번호가 아니라 이름이 필요하니, 나눠 둔 표들을 도로 붙이는 도구가 JOIN 이다 — 관계 하나에 JOIN 하나, 각 JOIN 은 \"어느 컬럼끼리 짝인지\"를 ON 에 적는다.",
+      "example": "-- 나쁜 설계: 부서 이름을 직원 행마다 반복 저장\n--   personal(pname, abteilungsname, ...)\n-- 좋은 설계: 부서는 부서 표에 한 번, 직원은 번호로 참조\n--   bereiche(bereich_nr, bereichsname)\n--   personal(pname, bereich_nr)\n-- 다대다는 연결표로: 한 사람이 여러 kurs, 한 kurs 에 여러 사람\n--   teilnahmen(person_nr, kurs_nr)"
+    },
+    {
+      "title": "자기조인 — 같은 표를 별칭 둘로 두 번 세운다",
+      "body": "상사도 직원이라 \"상사 표\"가 따로 없다 — 직원 표 한 곳에 모두 들어 있고, 각 행의 chef_id 가 같은 표의 다른 행(그 사람의 상사)을 가리킨다. 이런 자기참조 관계에서 직원 이름과 상사 이름을 함께 보려면, 같은 표를 FROM/JOIN 에 두 번 올리고 서로 다른 별칭을 준다 — 한 사본은 \"직원\", 다른 사본은 \"상사\"인 것처럼. 그다음 \"직원 사본의 chef_id = 상사 사본의 id\" 로 짝지으면 마치 두 개의 다른 표를 조인하듯 동작한다. 별칭이 없으면 두 사본의 컬럼 이름이 똑같아 어느 쪽인지 가릴 수 없어 모호하다 오류가 나므로, 자기조인에서 별칭은 선택이 아니라 필수다.",
+      "example": "-- 카테고리와 그 상위 카테고리 이름 (같은 표를 k 와 o 로 두 번)\nSELECT k.kategoriename, o.kategoriename AS oberkategorie\nFROM kategorien k\nJOIN kategorien o ON k.oberkategorie_nr = o.kategorie_nr;"
+    },
+    {
+      "title": "ON 은 짝짓기 규칙, WHERE 는 짝지은 뒤 거르기 — LEFT JOIN 에선 완전히 다르다",
+      "body": "ON 은 두 표의 행을 \"어떤 짝끼리 이을지\" 정하는 규칙이고, WHERE 는 다 이어 붙인 결과에서 \"남길 행\"을 고르는 필터다. INNER JOIN 에서는 오른쪽 표의 조건을 ON 에 넣든 WHERE 에 넣든 결과가 같아 이 구분이 잘 안 느껴진다. 하지만 LEFT JOIN 에서는 정반대로 갈린다: ON 에 넣은 조건은 \"어떤 오른쪽 행을 붙일지\"만 고르고 왼쪽 행은 짝이 없어도 NULL 을 단 채 남는다. 같은 조건을 WHERE 에 넣으면 조인이 끝난 뒤 걸러, 짝을 못 찾아 NULL 이 된 왼쪽 행까지 없애 버려 LEFT JOIN 이 사실상 INNER 로 변한다. 집계도 마찬가지다 — LEFT JOIN 뒤 COUNT(*) 는 짝 없는 NULL 행도 1 로 세지만, COUNT(오른쪽컬럼) 은 NULL 을 빼고 세어 짝 없는 그룹이 정확히 0 이 된다.",
+      "example": "-- 모든 회원 + 있으면 3월 대출만 (대출 없는 회원도 남긴다)\nSELECT m.mitgliedname, a.ausleih_nr\nFROM mitglieder m\nLEFT JOIN ausleihen a ON a.mitglied_nr = m.mitglied_nr AND a.monat = 3;\n-- a.monat = 3 을 WHERE 로 옮기면 3월 대출이 없는 회원이 사라진다"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "각 직원이 참여한 프로젝트를 직원 이름·프로젝트 이름 쌍으로 반환하라. 직원과 프로젝트는 배정표(zuordnungen)를 통해 이어진다 — mitarbeiter, zuordnungen, projekte 세 테이블을 JOIN 한다. 컬럼: mitarbeiter(직원 이름 = mitarbeiter.name), projekt(프로젝트 이름 = projekte.name). 직원 이름 오름차순, 같은 직원 안에서는 프로젝트 이름 오름차순 정렬.",
+      "concept": {
+        "name": "브리지 테이블을 낀 3테이블 JOIN — 다대다를 잇는 사슬",
+        "summary": "한 직원이 여러 프로젝트에, 한 프로젝트에 여러 직원이 속하는 다대다 관계는 어느 한쪽 표에 상대 번호를 하나만 넣어서는 표현할 수 없다. 그래서 \"직원 한 명 × 프로젝트 하나\"의 짝을 한 행씩 담는 연결(브리지) 표를 가운데 둔다. 두 실체의 이름을 함께 보려면 실체 → 브리지 → 다른 실체로 JOIN 을 두 번 이어 붙이고, 관계가 둘이니 ON 도 둘이다.",
+        "example": "-- 학생 ↔ 강좌 (한 학생이 여러 강좌, 한 강좌에 여러 학생): 가운데 신청표로 잇는다\nSELECT s.studentname, k.kurstitel\nFROM studenten s\nJOIN anmeldungen an ON an.student_nr = s.student_nr\nJOIN kurse k ON k.kurs_nr = an.kurs_nr;"
+      },
+      "starter": "-- 직원과 프로젝트는 직접 서로를 가리키지 않는다 — 가운데 배정표(zuordnungen)를 거쳐 잇는다\nSELECT m.name AS mitarbeiter, p.name AS projekt\nFROM mitarbeiter m\nJOIN zuordnungen z ON /* ??? */\nJOIN projekte p ON /* ??? */\nORDER BY m.name, p.name;",
+      "solution_sql": "SELECT m.name AS mitarbeiter, p.name AS projekt FROM mitarbeiter m JOIN zuordnungen z ON z.mitarbeiter_id = m.id JOIN projekte p ON p.id = z.projekt_id ORDER BY m.name, p.name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 브리지(연결) 표를 낀 3테이블 JOIN 이다 — 양쪽 실체를 가운데 연결표를 거쳐 사슬로 잇는다. 각 JOIN 은 자기 ON 을 하나씩 갖는다.",
+        "예: 학생과 강좌를 신청표로 잇기 — SELECT s.studentname, k.kurstitel FROM studenten s JOIN anmeldungen an ON an.student_nr = s.student_nr JOIN kurse k ON k.kurs_nr = an.kurs_nr; — 첫 ON 은 \"왼쪽 실체 ↔ 연결표\", 둘째 ON 은 \"연결표 ↔ 오른쪽 실체\"를 짝짓는다.",
+        "함정: 두 ON 을 뒤섞으면(연결표의 엉뚱한 컬럼끼리 걸면) 짝이 어긋나 행이 사라지거나 폭증한다. 연결표는 양쪽을 가리키는 두 참조 컬럼을 함께 갖고 있으니, 어느 컬럼이 어느 실체를 가리키는지 스키마에서 확인하라."
+      ],
+      "explanation": "다대다 관계(한 직원이 여러 프로젝트, 한 프로젝트에 여러 직원)는 어느 한쪽 표에 상대 번호를 하나만 적어서는 담을 수 없다 — 그래서 짝 하나를 한 행으로 담는 브리지(연결) 표를 따로 둔다. 두 실체의 이름을 함께 보려면 실체 → 브리지 → 다른 실체로 JOIN 을 두 번 이어야 하고, 관계가 둘이니 ON 도 둘이다. 3테이블처럼 보여도 결국 두 테이블 조인을 두 번 반복하는 것뿐이다.",
+      "faq": [
+        {
+          "q": "왜 mitarbeiter 에 projekt_id 를, 아니면 projekte 에 mitarbeiter_id 를 직접 넣지 않나요?",
+          "a": "한 직원이 여러 프로젝트에 속하고 한 프로젝트에 여러 직원이 속하기 때문이다. 한쪽에 번호 하나만 넣으면 여러 짝을 담을 수 없다 — 그래서 짝마다 한 행인 브리지 표가 필요하다."
+        },
+        {
+          "q": "JOIN 순서를 바꿔도 되나요? projekte 부터 시작해도?",
+          "a": "INNER JOIN 만 있으면 결과 내용은 같다. projekte → zuordnungen → mitarbeiter 로 시작해도 같은 쌍이 나온다(행 순서는 어차피 ORDER BY 가 정한다). 읽기 좋은 순서로 쓰면 된다."
+        }
+      ],
+      "de_terms": [
+        "die Zuordnung — 배정/연결",
+        "die Brückentabelle — 브리지 테이블"
+      ],
+      "de_phrase": "Eine Brückentabelle verbindet beide Seiten einer n:m-Beziehung."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "각 부서에 소속된 직원이 몇 명인지, 부서 이름과 인원수를 함께 반환하라 — abteilungen 과 mitarbeiter 를 JOIN 한 뒤 부서별로 묶어 행 수를 센다. 컬럼: abteilung(부서 이름), anzahl(그 부서의 직원 수). 인원수 내림차순, 같은 인원수면 부서 이름 오름차순 정렬. (소속 직원이 아예 없는 부서는 이 문제에서는 나타나지 않아도 된다.)",
+      "concept": {
+        "name": "JOIN + GROUP BY — 붙인 뒤 묶어서 센다/합친다",
+        "summary": "두 표를 JOIN 하면 양쪽 컬럼을 다 가진 넓은 결과가 생긴다. 그 결과를 \"같은 값끼리 묶어(GROUP BY)\" 그룹마다 집계 함수(개수 COUNT, 합계 SUM 등)를 한 번씩 계산하면 \"부서별·고객별 요약\"이 나온다. 묶는 기준 컬럼과 집계할 대상만 정하면 된다. SELECT 에 올린, 집계하지 않은 일반 컬럼은 GROUP BY 에도 똑같이 있어야 한다.",
+        "example": "-- 저자별 책 권수\nSELECT a.autorname, COUNT(*) AS buchzahl\nFROM autoren a\nJOIN buecher b ON b.autor_nr = a.autor_nr\nGROUP BY a.autorname\nORDER BY buchzahl DESC;"
+      },
+      "starter": "-- 부서별로 묶어(그룹) 각 그룹의 직원 행이 몇 개인지 센다\nSELECT a.name AS abteilung, COUNT(*) AS anzahl\nFROM abteilungen a\nJOIN mitarbeiter m ON m.abteilung_id = a.id\n-- TODO: 어떤 컬럼을 기준으로 묶어야 \"부서별\" 집계가 되나\nGROUP BY /* ??? */\nORDER BY anzahl DESC, a.name;",
+      "solution_sql": "SELECT a.name AS abteilung, COUNT(*) AS anzahl FROM abteilungen a JOIN mitarbeiter m ON m.abteilung_id = a.id GROUP BY a.name ORDER BY anzahl DESC, a.name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 JOIN + GROUP BY 집계다 — 붙인 결과를 \"같은 값끼리\" 묶어 그룹마다 개수를 센다. 묶는 기준(어느 컬럼으로 묶을지)과 세는 방법(개수)을 정하면 된다.",
+        "예: 저자별 책 권수 — SELECT a.autorname, COUNT(*) AS buchzahl FROM autoren a JOIN buecher b ON b.autor_nr = a.autor_nr GROUP BY a.autorname ORDER BY buchzahl DESC; — SELECT 에 올린 \"묶지 않은\" 컬럼은 GROUP BY 에도 똑같이 있어야 한다.",
+        "함정: SELECT 에 집계하지 않은 일반 컬럼을 올렸는데 GROUP BY 에 빠뜨리면 오류가 난다. 그리고 개수 세기는 그룹의 \"행 수\"를 세는 것이라, 조인으로 한 부서가 여러 직원 행으로 늘어난 그 행들을 세어 인원수가 된다."
+      ],
+      "explanation": "\"부서별 몇 명\"처럼 그룹마다 하나의 요약값을 원하면, 먼저 JOIN 으로 필요한 정보를 한 표에 모으고 GROUP BY 로 같은 부서 행들을 한 덩어리로 묶은 뒤 각 덩어리를 집계한다. 이 문제는 소속 직원이 있는 부서만 세므로 INNER JOIN 으로 충분하다 — 직원이 아예 없는 부서는 조인에서 빠져 결과에 나타나지 않는다(그 경우까지 0 으로 세는 방법은 다음 단계에서 배운다).",
+      "faq": [
+        {
+          "q": "COUNT(*) 와 COUNT(어떤컬럼) 은 뭐가 다른가요?",
+          "a": "COUNT(*) 는 그룹의 행 개수를 그대로 센다. COUNT(컬럼) 은 그 컬럼이 NULL 이 아닌 행만 센다. 지금처럼 조인으로 실제 직원 행만 모인 경우 둘의 결과가 같지만, LEFT JOIN 으로 \"짝 없는 행\"이 NULL 로 섞이면 둘이 달라진다."
+        },
+        {
+          "q": "GROUP BY 에 부서 id 가 아니라 부서 이름을 써도 되나요?",
+          "a": "부서 이름이 서로 겹치지 않으면 결과는 같다. 다만 이름이 중복될 수 있는 데이터라면 id 로 묶는 편이 안전하다 — 이름이 같은 서로 다른 부서가 한 그룹으로 합쳐지는 사고를 막는다."
+        }
+      ],
+      "de_terms": [
+        "gruppieren — 묶다/그룹화하다",
+        "die Anzahl — 개수"
+      ],
+      "de_phrase": "Ich gruppiere nach Abteilung und zähle die Mitarbeiter."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "각 직원과 그 직원의 상사(chef) 이름을 나란히 반환하라. 상사도 같은 mitarbeiter 표에 들어 있는 사람이므로, 같은 표를 두 번 불러 한쪽은 \"직원\", 다른 한쪽은 \"상사\"로 삼아 잇는다 — 직원의 chef_id 가 상사의 id 와 같다. 컬럼: mitarbeiter(직원 이름), chef(상사 이름). 직원 이름 오름차순 정렬. (상사가 없는 최상위 책임자는 이 결과에 나타나지 않아도 된다.)",
+      "concept": {
+        "name": "자기조인(self-join) — 같은 표를 별칭 둘로 두 번 세운다",
+        "summary": "부모-자식, 직원-상사, 카테고리-상위카테고리처럼 \"같은 종류의 두 대상\"이 한 표 안에서 서로를 가리킬 때가 있다. 이때는 그 표를 두 번 FROM/JOIN 에 올리고 서로 다른 별칭을 주어, 마치 두 개의 다른 표인 것처럼 짝짓는다. 한 사본은 \"가리키는 쪽\", 다른 사본은 \"가리켜지는 쪽\"이 된다. 별칭이 없으면 두 사본을 구분할 수 없어 오류가 나므로 자기조인에서 별칭은 필수다.",
+        "example": "-- 각 카테고리와 그 상위 카테고리 이름 (같은 표를 k 와 o 로 두 번)\nSELECT k.kategoriename, o.kategoriename AS oberkategorie\nFROM kategorien k\nJOIN kategorien o ON k.oberkategorie_nr = o.kategorie_nr;"
+      },
+      "starter": "-- 같은 표(mitarbeiter)를 두 번: m 은 \"직원\", c 는 \"상사\"\nSELECT m.name AS mitarbeiter, c.name AS chef\nFROM mitarbeiter m\n-- TODO: 직원의 상사 번호가 상사 사본의 어느 컬럼과 같아야 짝인가\nJOIN mitarbeiter c ON /* ??? */\nORDER BY m.name;",
+      "solution_sql": "SELECT m.name AS mitarbeiter, c.name AS chef FROM mitarbeiter m JOIN mitarbeiter c ON m.chef_id = c.id ORDER BY m.name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 자기조인 — 한 표를 서로 다른 별칭으로 두 번 세워, 같은 표 안에서 서로를 가리키는 두 행을 짝짓는 개념이다.",
+        "예: 카테고리와 그 상위 카테고리 — SELECT k.kategoriename, o.kategoriename AS oberkategorie FROM kategorien k JOIN kategorien o ON k.oberkategorie_nr = o.kategorie_nr; — 한 사본(k)의 \"상위 번호\"가 다른 사본(o)의 \"기준 번호\"와 같다는 것이 ON 조건이다.",
+        "함정: 별칭 없이 같은 표를 두 번 쓰면 어느 사본의 컬럼인지 가릴 수 없어 \"모호하다\" 오류가 난다 — 자기조인에서 별칭은 필수다. 그리고 \"가리키는 번호 = 기준 번호\" 방향을 뒤집어 걸면 상사-부하 관계가 거꾸로 이어진다."
+      ],
+      "explanation": "상사도 직원이라 별도의 \"상사 표\"가 없다 — 직원 표 한 곳에 모두 들어 있고, 각 행의 chef_id 가 같은 표의 다른 행(그 사람의 상사)을 가리킨다. 이런 자기참조 관계에서 두 사람의 이름을 함께 보려면 같은 표를 두 번 불러 별칭으로 구분한 뒤, \"직원 사본의 chef_id = 상사 사본의 id\" 로 짝짓는다. 기본 JOIN(INNER)이라 상사가 없는(chef_id 가 NULL 인) 최상위 책임자는 짝이 없어 결과에서 빠진다 — 그를 남기려면 LEFT JOIN 이 필요하다.",
+      "faq": [
+        {
+          "q": "왜 별칭이 꼭 필요한가요?",
+          "a": "같은 표를 두 번 올리면 컬럼 이름이 양쪽에서 똑같아 어느 사본을 말하는지 구분할 수 없다. 서로 다른 별칭을 줘야 m.name(직원)과 c.name(상사)처럼 사본을 특정할 수 있다."
+        },
+        {
+          "q": "상사가 없는 사람도 함께 보려면요?",
+          "a": "INNER JOIN 대신 LEFT JOIN 을 쓰면 상사 사본에서 짝을 못 찾은 최상위 책임자도 남고, 그 행의 상사 이름은 NULL 로 채워진다."
+        }
+      ],
+      "de_terms": [
+        "der Vorgesetzte — 상사",
+        "dieselbe Tabelle — 같은 표"
+      ],
+      "de_phrase": "Ich stelle dieselbe Tabelle zweimal nebeneinander."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "모든 부서의 직원 수를 반환하되, 소속 직원이 하나도 없는 부서는 0 으로 나와야 한다 — abteilungen 을 왼쪽에 두고 mitarbeiter 를 LEFT JOIN 한 뒤 부서별로 집계한다. 컬럼: abteilung(부서 이름), anzahl(직원 수, 없으면 0). 직원 수 내림차순, 같은 수면 부서 이름 오름차순 정렬. 힌트: COUNT(*) 와 COUNT(컬럼) 중 어느 쪽이 짝 없는 부서를 0 으로 만드는지 생각하라.",
+      "concept": {
+        "name": "LEFT JOIN + 집계 — 없는 쪽을 0 으로 세기 (COUNT(*) 함정)",
+        "summary": "\"모든 대상\"의 요약이 필요하면 LEFT JOIN 으로 짝 없는 대상까지 남긴 뒤 집계한다. 그런데 짝이 없는 행은 오른쪽 컬럼이 전부 NULL 이라, COUNT(*) 는 그 NULL 행까지 1 개로 세어 \"0 이어야 할 그룹\"을 1 로 만든다. NULL 을 세지 않는 COUNT(오른쪽컬럼) 을 써야 짝 없는 그룹이 정확히 0 이 된다.",
+        "example": "-- 모든 지점의 판매 건수 (판매 없는 지점은 0)\nSELECT f.filialname, COUNT(v.verkauf_nr) AS verkaeufe\nFROM filialen f\nLEFT JOIN verkaeufe v ON v.filial_nr = f.filial_nr\nGROUP BY f.filialname\nORDER BY verkaeufe DESC;"
+      },
+      "starter": "-- 직원 없는 부서도 남겨 0 으로 세야 한다 — 무엇을 세면 짝 없는 NULL 행이 0 이 되나\nSELECT a.name AS abteilung, COUNT(/* ??? */) AS anzahl\nFROM abteilungen a\nLEFT JOIN mitarbeiter m ON m.abteilung_id = a.id\nGROUP BY a.name\nORDER BY anzahl DESC, a.name;",
+      "solution_sql": "SELECT a.name AS abteilung, COUNT(m.id) AS anzahl FROM abteilungen a LEFT JOIN mitarbeiter m ON m.abteilung_id = a.id GROUP BY a.name ORDER BY anzahl DESC, a.name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 LEFT JOIN 위의 집계다 — 모든 왼쪽 행(부서)을 남긴 뒤 그룹마다 세는데, 짝 없는 그룹을 0 으로 만드는 것이 핵심이다.",
+        "예: 판매 없는 지점도 0 으로 — SELECT f.filialname, COUNT(v.verkauf_nr) AS verkaeufe FROM filialen f LEFT JOIN verkaeufe v ON v.filial_nr = f.filial_nr GROUP BY f.filialname ORDER BY verkaeufe DESC; — 오른쪽 표의 컬럼을 세면 짝 없는 행(NULL)은 세지 않아 0 이 된다.",
+        "함정: 별표를 세면 짝이 없어 NULL 로 채워진 행도 \"한 행\"으로 세어 0 이어야 할 그룹이 1 이 된다. 반드시 \"오른쪽(LEFT JOIN 한) 표의 컬럼\"을 세라 — 짝이 있으면 값이 있고 없으면 NULL 이라, NULL 을 빼고 세면 정확히 짝 개수가 된다."
+      ],
+      "explanation": "\"모든 부서\"가 조건이면 짝(직원)이 없어도 부서를 남겨야 하므로 LEFT JOIN 이다. 하지만 LEFT JOIN 은 짝 없는 부서에 대해 오른쪽(직원) 컬럼이 전부 NULL 인 한 줄을 만들어 두기 때문에, 그 줄을 COUNT(*) 로 세면 실제로는 0 명인 부서가 1 로 잘못 집계된다. NULL 을 세지 않는 COUNT(직원컬럼) 을 쓰면 짝이 있는 만큼만 세어, 직원 없는 부서가 정확히 0 이 된다 — \"무엇을 세는가\"가 답을 가른다.",
+      "faq": [
+        {
+          "q": "SUM 이나 AVG 도 같은 문제가 있나요?",
+          "a": "SUM/AVG 도 NULL 은 무시하고 계산한다. 다만 짝이 하나도 없는 그룹의 SUM 은 0 이 아니라 NULL 이 나오므로, 0 을 원하면 COALESCE(SUM(...), 0) 처럼 NULL 을 0 으로 바꿔 준다."
+        },
+        {
+          "q": "COUNT(m.id) 대신 COUNT(m.name) 을 세도 되나요?",
+          "a": "짝이 있는 직원 행에서 그 컬럼이 NULL 이 아니기만 하면 결과는 같다. 다만 원래 NULL 이 들어갈 수 있는 컬럼을 세면 \"직원은 있는데 그 값만 비어 있는\" 경우를 놓치므로, 짝이 있으면 반드시 값이 차는 키 컬럼을 세는 편이 안전하다."
+        }
+      ],
+      "de_terms": [
+        "null-sicher — NULL 안전한",
+        "leer — 비어 있는"
+      ],
+      "de_phrase": "COUNT(*) zählt auch die leere Zeile — COUNT(Spalte) nicht."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "각 상사(chef)가 직접 관리하는 직원이 몇 명인지 반환하라 — mitarbeiter 를 자기조인해 \"부하\"와 \"상사\"를 이은 뒤 상사별로 집계한다. 부하가 있는 상사만 나오면 된다. 컬럼: chef(상사 이름), anzahl(직접 관리하는 직원 수). 직원 수 내림차순, 같은 수면 상사 이름 오름차순 정렬.",
+      "concept": {
+        "name": "자기조인 + GROUP BY — 같은 표 두 사본을 묶어 센다",
+        "summary": "자기조인으로 \"가리키는 쪽\"과 \"가리켜지는 쪽\" 두 사본을 짝지은 결과도 여느 조인 결과와 똑같은 하나의 넓은 표다. 그 위에서 \"가리켜지는 쪽(상사)\"을 기준으로 묶어 세면 \"상사별 부하 수\"처럼 계층 구조의 요약이 나온다. 어느 사본을 GROUP BY 기준으로 삼는지가 요약의 관점을 정한다.",
+        "example": "-- 상위 카테고리별 하위 카테고리 개수\nSELECT o.kategoriename AS oberkategorie, COUNT(*) AS unterzahl\nFROM kategorien k\nJOIN kategorien o ON k.oberkategorie_nr = o.kategorie_nr\nGROUP BY o.kategoriename\nORDER BY unterzahl DESC;"
+      },
+      "starter": "-- m 은 부하(관리받는 쪽), c 는 상사(관리하는 쪽) — 상사 사본을 기준으로 묶는다\nSELECT c.name AS chef, COUNT(*) AS anzahl\nFROM mitarbeiter m\nJOIN mitarbeiter c ON m.chef_id = c.id\n-- TODO: \"상사별\"로 세려면 어느 사본의 어느 컬럼으로 묶어야 하나\nGROUP BY /* ??? */\nORDER BY anzahl DESC, c.name;",
+      "solution_sql": "SELECT c.name AS chef, COUNT(*) AS anzahl FROM mitarbeiter m JOIN mitarbeiter c ON m.chef_id = c.id GROUP BY c.name ORDER BY anzahl DESC, c.name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 자기조인 결과를 GROUP BY 로 묶어 집계하는 것이다 — 두 사본 중 \"기준이 되는 쪽\"으로 묶어 그룹마다 센다.",
+        "예: 상위 카테고리별 하위 개수 — SELECT o.kategoriename AS oberkategorie, COUNT(*) AS unterzahl FROM kategorien k JOIN kategorien o ON k.oberkategorie_nr = o.kategorie_nr GROUP BY o.kategoriename ORDER BY unterzahl DESC; — \"가리켜지는 쪽(o)\" 사본으로 묶으면 그 아래 몇 개가 달렸는지가 나온다.",
+        "함정: 부하 사본(m)으로 묶으면 \"상사별\"이 아니라 \"부하별\"이 되어 관점이 뒤집힌다. 묶는 기준은 세고 싶은 단위(여기서는 상사) 쪽 사본의 컬럼이어야 한다. SELECT 에 올린 그 이름 컬럼도 GROUP BY 에 함께 있어야 한다."
+      ],
+      "explanation": "이 문제는 두 개념의 합이다 — 자기조인으로 부하-상사 짝을 만들고, 그 결과를 상사 기준으로 묶어 센다. 핵심은 \"집계의 단위\"가 어느 사본인지 정하는 것이다: 상사별 부하 수를 원하니 상사 사본(c)의 이름으로 묶는다. 부하 사본으로 묶었다면 각 부하가 자기 상사를 몇 명 두었는지(항상 1)를 세는 엉뚱한 질문이 된다. INNER 자기조인이라 부하가 없는 사람은 애초에 짝이 안 생겨 결과에 나오지 않는다 — 그래서 \"부하가 있는 상사만\" 자연히 남는다.",
+      "faq": [
+        {
+          "q": "부하가 한 명도 없는 사람도 0 으로 넣으려면요?",
+          "a": "그러려면 \"모든 직원\"을 왼쪽에 두고 자기 자신을 상사로 삼는 사본을 LEFT JOIN 한 뒤 부하 키를 세야 한다. 이 문제는 \"부하가 있는 상사만\"이라 INNER 로 충분하다."
+        },
+        {
+          "q": "GROUP BY 를 c.id 로 하면 안 되나요?",
+          "a": "상사 이름이 유일하면 c.name 으로 묶어도 되지만, 서로 다른 사람이 같은 이름일 수 있는 데이터라면 c.id 로 묶고 이름을 함께 GROUP BY 에 넣는 편이 안전하다."
+        }
+      ],
+      "de_terms": [
+        "die Hierarchie — 계층",
+        "unterstellt — 아래 배속된"
+      ],
+      "de_phrase": "Pro Vorgesetztem zähle ich die zugeordneten Mitarbeiter."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "각 프로젝트에 참여한 직원이 몇 명인지 반환하라 — projekte 와 배정표(zuordnungen)를 JOIN 한 뒤 프로젝트별로 집계한다. 컬럼: projekt(프로젝트 이름), teilnehmer(참여 직원 수). 참여 인원 내림차순, 같은 인원이면 프로젝트 이름 오름차순 정렬.",
+      "concept": {
+        "name": "브리지 테이블 집계 — 연결표의 행을 세면 관계의 개수",
+        "summary": "다대다 관계에서 브리지(연결) 표의 한 행은 \"한 쌍의 연결\" 하나다. 그래서 브리지를 한쪽 실체와 JOIN 해 그 실체 기준으로 묶고 세면, \"이 프로젝트에 몇 명이 연결됐나\" \"이 직원이 몇 개에 연결됐나\" 같은 관계의 개수가 나온다. 세는 대상은 연결 그 자체(브리지의 행)다.",
+        "example": "-- 강좌별 수강 신청 인원\nSELECT k.kurstitel, COUNT(*) AS teilnehmerzahl\nFROM kurse k\nJOIN anmeldungen an ON an.kurs_nr = k.kurs_nr\nGROUP BY k.kurstitel\nORDER BY teilnehmerzahl DESC;"
+      },
+      "starter": "-- 배정표(zuordnungen)의 한 행 = 직원 한 명과 프로젝트 하나의 연결 — 프로젝트별로 그 연결을 센다\nSELECT p.name AS projekt, COUNT(*) AS teilnehmer\nFROM projekte p\nJOIN zuordnungen z ON /* ??? */\nGROUP BY p.name\nORDER BY teilnehmer DESC, p.name;",
+      "solution_sql": "SELECT p.name AS projekt, COUNT(*) AS teilnehmer FROM projekte p JOIN zuordnungen z ON z.projekt_id = p.id GROUP BY p.name ORDER BY teilnehmer DESC, p.name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 브리지(연결) 표를 세는 집계다 — 연결표를 한쪽 실체와 이어 그 실체별로 묶으면, 각 실체에 몇 개의 연결이 달렸는지가 나온다.",
+        "예: 강좌별 신청 인원 — SELECT k.kurstitel, COUNT(*) AS teilnehmerzahl FROM kurse k JOIN anmeldungen an ON an.kurs_nr = k.kurs_nr GROUP BY k.kurstitel ORDER BY teilnehmerzahl DESC; — 세는 대상은 연결표(신청)의 행 그 자체다.",
+        "함정: 연결표를 이을 때 ON 을 프로젝트 쪽 참조 컬럼과 프로젝트 기준 컬럼으로 정확히 맞춰야 한다 — 엉뚱한 컬럼끼리 걸면 짝이 폭증하거나 사라져 인원수가 틀어진다. 참여가 하나도 없는 프로젝트까지 0 으로 세려면 LEFT JOIN 이 필요하지만, 이 문제는 모든 프로젝트에 참여자가 있어 INNER 로 충분하다."
+      ],
+      "explanation": "다대다 관계의 개수 세기는 브리지 표를 세는 일이다. 배정표의 각 행이 \"직원 한 명 × 프로젝트 하나\"의 연결 하나이므로, 프로젝트와 이어 프로젝트별로 묶어 행을 세면 곧 참여 인원이 된다. 방향만 바꿔 직원별로 묶으면 \"한 직원이 참여한 프로젝트 수\"가 같은 표에서 나온다 — 브리지는 양쪽 관점을 모두 담고 있다. 여기서는 모든 프로젝트에 참여자가 있어 INNER JOIN 으로 충분하지만, 빈 프로젝트까지 0 으로 세려면 projekte 를 왼쪽에 둔 LEFT JOIN 으로 바꾸면 된다.",
+      "faq": [
+        {
+          "q": "한 직원이 같은 프로젝트에 두 번 배정될 수 있나요? 그러면 중복 계산되지 않나요?",
+          "a": "그렇다. 브리지에 같은 (직원, 프로젝트) 쌍이 두 행이면 두 번 세어진다. 그런 중복을 배제하려면 COUNT(DISTINCT 직원컬럼) 으로 서로 다른 직원만 센다. 이 데이터에는 중복 배정이 없어 별표 세기로 충분하다."
+        },
+        {
+          "q": "프로젝트가 아니라 직원별로 세려면요?",
+          "a": "GROUP BY 를 직원 쪽 컬럼으로 바꾸고 mitarbeiter 와 이으면 된다. 브리지 표는 그대로 두고 묶는 기준만 반대쪽으로 돌리면 관점이 바뀐다."
+        }
+      ],
+      "de_terms": [
+        "der Teilnehmer — 참여자",
+        "die n:m-Beziehung — 다대다 관계"
+      ],
+      "de_phrase": "Ich zähle die Zuordnungen pro Projekt."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "모든 직원을 남기되, 각 직원이 4 번 프로젝트(Rheinufer-Kampagne)에 배정됐으면 그 프로젝트 번호(4)를, 배정되지 않았으면 NULL 을 함께 반환하라 — 배정 여부와 무관하게 8 명 전원이 결과에 있어야 한다. mitarbeiter 를 왼쪽에 두고 zuordnungen 을 LEFT JOIN 하되, \"4 번 프로젝트\"라는 조건을 ON 에 두느냐 WHERE 에 두느냐가 전원을 남길지 말지를 가른다. 컬럼: mitarbeiter(직원 이름), projekt_id(배정된 프로젝트 번호 또는 NULL). 직원 이름 오름차순 정렬.",
+      "concept": {
+        "name": "LEFT JOIN 의 ON 조건 vs WHERE 필터 — 전혀 다른 두 자리",
+        "summary": "INNER JOIN 에서는 오른쪽 표의 조건을 ON 에 넣든 WHERE 에 넣든 결과가 같다. 하지만 LEFT JOIN 에서는 다르다: ON 에 넣은 조건은 \"어떤 오른쪽 행을 붙일지\"만 고르고 왼쪽 행은 짝이 없어도 NULL 로 남긴다. 같은 조건을 WHERE 에 넣으면 조인이 끝난 뒤 걸러, 짝을 못 찾아 NULL 이 된 왼쪽 행까지 없애 버려 LEFT JOIN 이 사실상 INNER 로 변한다.",
+        "example": "-- 모든 회원 + 있으면 3월 대출만 표시 (대출 없는 회원도 남긴다)\nSELECT m.mitgliedname, a.ausleih_nr\nFROM mitglieder m\nLEFT JOIN ausleihen a ON a.mitglied_nr = m.mitglied_nr AND a.monat = 3;\n-- a.monat = 3 을 WHERE 로 옮기면 3월 대출이 없는 회원이 사라진다"
+      },
+      "starter": "-- 전원(8명)을 남겨야 한다 — \"4번 프로젝트\" 조건을 ON 에 이어 붙일지 WHERE 로 뺄지가 결과를 가른다\nSELECT m.name AS mitarbeiter, z.projekt_id\nFROM mitarbeiter m\nLEFT JOIN zuordnungen z ON z.mitarbeiter_id = m.id\n-- TODO: 배정을 \"4번 프로젝트\"로 좁히되, 배정 없는 직원도 남도록 조건을 어디에 둘지 정하라\n/* ??? */\nORDER BY m.name;",
+      "solution_sql": "SELECT m.name AS mitarbeiter, z.projekt_id FROM mitarbeiter m LEFT JOIN zuordnungen z ON z.mitarbeiter_id = m.id AND z.projekt_id = 4 ORDER BY m.name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 LEFT JOIN 에서 ON 조건과 WHERE 필터의 차이다 — 오른쪽 표를 좁히는 조건을 ON 에 두면 왼쪽 행이 짝 없이도 남고, WHERE 에 두면 짝 없는 행이 사라진다.",
+        "예: 모든 회원 + 3월 대출만 표시 — SELECT m.mitgliedname, a.ausleih_nr FROM mitglieder m LEFT JOIN ausleihen a ON a.mitglied_nr = m.mitglied_nr AND a.monat = 3; — a.monat = 3 을 ON 안에 두면 3월 대출이 없는 회원도 대출 칸이 NULL 인 채 남는다. 이 조건을 WHERE 로 옮기면 그 회원들이 사라진다.",
+        "함정: \"전원을 남긴다\"가 목표인데 오른쪽 표의 조건을 WHERE 에 두면, 조인이 끝난 뒤 NULL 행이 걸러져 LEFT JOIN 이 INNER 처럼 동작한다 — 남기고 싶은 왼쪽 행이 조건 때문에 사라진다. 오른쪽을 좁히는 조건은 ON 안에 이어 붙여라."
+      ],
+      "explanation": "LEFT JOIN 은 \"왼쪽 전부 + 있으면 오른쪽\"이라는 약속이다. 그런데 오른쪽을 좁히는 조건을 어디에 두느냐가 이 약속을 지킬지 깰지를 정한다. ON 안에 두면 조건은 \"이 왼쪽 행에 붙일 오른쪽 짝\"을 고르는 데만 쓰이고, 조건을 만족하는 오른쪽 짝이 없으면 왼쪽 행은 NULL 을 단 채 그대로 남는다 — 전원이 유지된다. 반대로 WHERE 는 조인이 다 끝난 결과를 거르기 때문에, 짝을 못 찾아 NULL 이 된 행이 projekt_id = 4 같은 조건에 걸려(NULL 은 어떤 비교도 만족하지 못한다) 통째로 사라진다. 그래서 \"없는 쪽도 남기며 오른쪽만 좁히기\"는 반드시 ON 의 일이다.",
+      "faq": [
+        {
+          "q": "그럼 LEFT JOIN 에서는 WHERE 를 아예 못 쓰나요?",
+          "a": "쓸 수 있다. 다만 \"왼쪽 표 자신의 조건\"(예: 특정 부서 직원만)은 WHERE 에 둬도 안전하다 — 왼쪽 행을 거르는 것이 목적일 때다. 사라지면 안 되는 건 \"오른쪽이 NULL 인 행\"이므로, 오른쪽 표를 좁히는 조건만 ON 으로 옮기면 된다."
+        },
+        {
+          "q": "왜 NULL 은 projekt_id = 4 조건을 통과하지 못하나요?",
+          "a": "NULL 은 \"값을 알 수 없음\"이라 어떤 비교(= 4 포함)도 참이 되지 못하고 \"알 수 없음\"이 된다. WHERE 는 참인 행만 남기므로 NULL 행은 탈락한다 — 이것이 WHERE 로 옮기면 LEFT JOIN 이 INNER 로 바뀌는 이유다."
+        }
+      ],
+      "de_terms": [
+        "die Bedingung — 조건",
+        "erhalten — 남기다/유지하다"
+      ],
+      "de_phrase": "In einem LEFT JOIN steht die rechte Bedingung im ON."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "현업 보고서: Wiesbaden 지사의 각 부서가 프로젝트에 얼마나 관여하는지 한눈에 보기 위해, 부서별로 소속 직원들의 프로젝트 배정 건수(연인원)를 집계하라. 소속 직원이 없거나 아무도 배정되지 않은 부서도 0 으로 반드시 표에 나와야 한다 — abteilungen 을 왼쪽에 두고 mitarbeiter, 이어서 zuordnungen 을 차례로 LEFT JOIN 한 뒤 부서별로 집계한다. 컬럼: abteilung(부서 이름), zuordnungen_gesamt(그 부서 직원들의 프로젝트 배정 건수 합, 없으면 0). 배정 건수 내림차순, 같은 건수면 부서 이름 오름차순 정렬.",
+      "concept": {
+        "name": "LEFT JOIN 사슬 + 집계 — 전 대상을 빠짐없이 세는 현업 보고",
+        "summary": "실무 보고서는 \"모든 부서/모든 지점\"처럼 대상을 하나도 빠뜨리면 안 될 때가 많다. 여러 표를 사슬로 이을 때 관여가 없을 수 있는 관계는 전부 LEFT JOIN 으로 이어야 왼쪽 대상이 살아남고, 마지막에 \"짝이 있으면 값, 없으면 NULL\"인 오른쪽 키를 세면 관여 없는 대상이 0 으로 집계된다. 사슬 중간에 INNER 가 하나라도 끼면 그 지점에서 빈 대상이 탈락한다.",
+        "example": "-- 모든 지역의 주문 건수 (주문 없는 지역·고객도 0)\nSELECT r.regionname, COUNT(o.bestell_nr) AS bestellungen\nFROM regionen r\nLEFT JOIN kunden k ON k.region_nr = r.region_nr\nLEFT JOIN bestellungen o ON o.kunden_nr = k.kunden_nr\nGROUP BY r.regionname\nORDER BY bestellungen DESC;"
+      },
+      "starter": "-- 사슬 전체가 LEFT 여야 빈 부서가 살아남는다 — 마지막에 오른쪽 키를 세면 없는 곳이 0 이 된다\nSELECT a.name AS abteilung, COUNT(z.projekt_id) AS zuordnungen_gesamt\nFROM abteilungen a\nLEFT JOIN mitarbeiter m ON m.abteilung_id = a.id\n-- TODO: 직원과 배정표를 잇는 이 조인도 \"없을 수 있는\" 관계다 — 어떤 조인이어야 빈 부서가 안 사라지나\n____ JOIN zuordnungen z ON /* ??? */\nGROUP BY a.name\nORDER BY zuordnungen_gesamt DESC, a.name;",
+      "solution_sql": "SELECT a.name AS abteilung, COUNT(z.projekt_id) AS zuordnungen_gesamt FROM abteilungen a LEFT JOIN mitarbeiter m ON m.abteilung_id = a.id LEFT JOIN zuordnungen z ON z.mitarbeiter_id = m.id GROUP BY a.name ORDER BY zuordnungen_gesamt DESC, a.name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 LEFT JOIN 사슬 위의 집계다 — \"모든 부서\"를 남기려면 사슬의 조인이 전부 LEFT 여야 하고, 마지막에 오른쪽 키를 세어 관여 없는 부서를 0 으로 만든다.",
+        "예: 모든 지역의 주문 건수 — SELECT r.regionname, COUNT(o.bestell_nr) AS bestellungen FROM regionen r LEFT JOIN kunden k ON k.region_nr = r.region_nr LEFT JOIN bestellungen o ON o.kunden_nr = k.kunden_nr GROUP BY r.regionname ORDER BY bestellungen DESC; — 지역 → 고객 → 주문 사슬이 모두 LEFT 라 고객·주문이 없는 지역도 0 으로 남는다.",
+        "함정: 사슬 중간에 INNER JOIN 이 하나라도 있으면, 그 관계가 비는 부서(직원이 없는 부서)는 거기서 탈락해 0 조차 못 남긴다. 그리고 세는 컬럼은 반드시 사슬 맨 끝(배정표)의 키여야 한다 — 별표로 세면 짝 없는 부서의 NULL 행까지 1 로 세어 0 이 무너진다."
+      ],
+      "explanation": "현업 보고서의 첫 계명은 \"대상을 빠뜨리지 않는다\"이다. 부서 → 직원 → 배정으로 이어지는 사슬에서 어느 한 단계라도 비어 있을 수 있으면(직원 없는 부서, 배정 없는 직원) 그 관계는 LEFT JOIN 이어야 왼쪽 부서가 살아남는다. 사슬 전체를 LEFT 로 잇고 맨 끝 배정표의 키를 세면, 관여가 전혀 없는 부서는 NULL 만 달린 채 0 으로 정확히 집계된다. 만약 중간의 직원 조인을 INNER 로 두면 직원이 없는 Personal 부서가 사슬 초입에서 사라져 \"0 인 부서\"라는 중요한 정보를 통째로 잃는다 — 보고서에서 이런 누락은 곧 오독으로 이어진다.",
+      "faq": [
+        {
+          "q": "\"연인원\"이라 같은 직원이 여러 프로젝트에 배정되면 여러 번 세어지는데, 맞나요?",
+          "a": "맞다. 이 보고서는 \"배정 건수\"라서 한 직원이 두 프로젝트에 배정되면 2 로 센다. \"서로 다른 프로젝트 수\"나 \"관여한 직원 수\"를 원하면 COUNT(DISTINCT ...) 로 세는 대상을 바꾼다 — 무엇을 세는지가 지표의 정의다."
+        },
+        {
+          "q": "배정이 0 인 부서를 SUM 으로 집계하면 NULL 이 나오던데요?",
+          "a": "SUM 은 대상이 하나도 없으면 0 이 아니라 NULL 을 낸다. 이 문제는 \"건수\"라 개수 세기를 써서 자연히 0 이 나오지만, 금액 합계 같은 SUM 보고서라면 COALESCE(SUM(...), 0) 으로 NULL 을 0 으로 바꿔 표의 빈칸을 없앤다."
+        }
+      ],
+      "de_terms": [
+        "der Bericht — 보고서",
+        "die Gesamtzahl — 총계"
+      ],
+      "de_phrase": "Kein Bereich fehlt im Bericht — auch die Null zählt."
+    }
+  ]
+}
