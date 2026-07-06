@@ -16,6 +16,7 @@ const { callOllamaChat, createOllamaModel, ollamaAvailable, ollamaBaseUrl, unloa
 const { pacedCallWithRetry } = require('./lib/remote-pace');
 const { collectSkillReferences } = require('./lib/nvidia-skills-runtime');
 const { routeAiRequest } = require('./lib/chacha-router');
+const { collectSessionLessons } = require('./lib/trace-sft');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -470,6 +471,15 @@ const HEADING_SOURCES = [
     target: 'coding',
   },
   {
+    // process-traces는 whole-doc→9000자 클립이라 파일이 커지면 최신 세션이 잘린다(실측: 56KB→A~E만).
+    // 이 소스는 전 적격 세션의 →Chacha 교육 한 줄만 압축해 증류에 넘겨, 규칙3 교훈이 최신까지 페르소나에 든다.
+    key: 'process-traces-lessons',
+    label: '프로세스: 전 세션 교훈 다이제스트 (규칙3 →Chacha 교육 모음 — 9000자 클립 우회)',
+    file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'traces.md'),
+    target: 'coach',
+    digest: 'trace-lessons',
+  },
+  {
     key: 'process-orchestrate',
     label: '프로세스: 오케스트레이션 (분해→병렬 조사→적대적 검증→합성)',
     file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'orchestrate.md'),
@@ -660,7 +670,15 @@ function stagePrepare(args, runDir, log) {
     }
     const text = fs.readFileSync(file, 'utf-8');
     let parts;
-    if (source.xmlTag) {
+    if (source.digest === 'trace-lessons') {
+      // traces.md가 9000자를 넘으며 process-traces가 최신 세션을 잃는 문제를 우회 —
+      // 전 적격 세션의 →Chacha 교육 한 줄만 압축(최신 우선: 미래에 9000 클립돼도 최신 교훈 보존).
+      const lessons = collectSessionLessons(text).reverse();
+      const body = lessons.map((l) => `- (세션 ${l.session}) ${l.lesson}`).join('\n');
+      parts = lessons.length
+        ? [{ name: 'lessons', text: `Chacha 전 세션 실전 교훈 모음 (CLAUDE.md 규칙3 →Chacha 교육 필드 — 최신 세션까지 전부):\n\n${body}` }]
+        : [];
+    } else if (source.xmlTag) {
       // xmlTag: string | string[] — 단일 태그의 섹션 경로(key 그대로)는 불변이라 증류 캐시가 유지된다.
       const tags = Array.isArray(source.xmlTag) ? source.xmlTag : [source.xmlTag];
       const tagBuffers = parseSections(text);
