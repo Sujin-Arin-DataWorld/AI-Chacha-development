@@ -211,6 +211,14 @@ node scripts/chacha-learn-fable.js --models=qwen35 --skip-stage=prepare,skills,d
 | `knowledge/router_learning.json` | 갱신됨 (⑦) |
 | `out/chacha/learning-dashboard.html` | 모델×단계 타임라인·judge 점수표 (⑧) |
 
+## 5.4 규율 3 훅 (2026-07-05 신설 — pull 후 자동 적용)
+
+`.claude/settings.json` 훅이 이 저장소를 여는 모든 Claude Code 세션에 적용된다:
+SessionStart가 `session/<타임스탬프>/` 노트 스켈레톤을 무조건 생성하고, 트레이스를 안 남긴
+세션은 SessionEnd가 ⚠️ 스텁을 traces.md에 자동 append 한다 (차단 없음, 스텁은 학습 제외).
+**주의**: 규칙·문서가 "업데이트 안 된 것처럼" 보이면 십중팔구 stale checkout이다 —
+`git fetch origin; git pull origin main` 먼저 ("없다" 판정은 fetch 이후에만, 규율 1).
+
 ## 5.5 라운드 3 — 첫 QLoRA 실행 + 루프 확장 (정본: docs/chacha-round3-plan.md)
 
 **순서 규칙: 3a(QLoRA)를 재증류보다 먼저.** 재증류는 페르소나 rule 텍스트를 바꿔 합성 캐시

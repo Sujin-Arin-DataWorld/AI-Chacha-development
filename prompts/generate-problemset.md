@@ -114,6 +114,47 @@
 - `faq`/`explanation` 에 정확한 예외 타입 나열 등 복붙 가능한 정답 재료
 - **판정 기준: 힌트들을 그대로 이어붙였을 때 이 문제의 정답이 완성되면 위반.**
 
+### 스타터 유출 금지 — 기계 게이트 (2026-07-05 Jin 정책, 고질병 근절)
+
+`starter`는 **학습자가 채울 빈칸**이다. 정답을 미리 적어두면 문제가 아니라 베껴쓰기가 된다.
+b4e8f40에서 14세트 76문제의 프리필을 손으로 걷어냈지만 게이트가 없어
+wiesbaden-pg-advanced-ops(6/6)·wiesbaden-pg-recursive(5/6) 등에서 재발했다 —
+그래서 이 규칙은 텍스트가 아니라 **기계 게이트**로 존재한다.
+
+**규칙 (sql/postgres — grader=result_set):**
+1. starter는 뼈대(SELECT/FROM 골격) + placeholder(`/* ??? */`, `-- TODO`, `____`)만 담는다.
+2. 정규화(주석·공백 제거) 후 solution_sql 전체가 starter에 포함되면 위반.
+3. placeholder가 하나도 없는데 solution_sql과 유사도 ≥ 0.88이면 위반.
+
+**규칙 (python/r — grader=io_cases):**
+1. starter는 함수 시그니처 + 목표 한 줄 주석 + stub(`...`, `pass`)만 담는다.
+2. grader `expected` 리터럴이 starter 비주석 코드에 그대로 있으면 위반.
+
+**최종 판정 기준: starter를 아무것도 고치지 않고 그대로 실행해 채점을 통과하면 무조건 위반.**
+
+게이트 위치 (전부 자동 — 우회 불가):
+- `scripts/lib/starter-gate.js` (단일 원천) + `scripts/problemset/validate_problem.py` (미러)
+- 서버 생성 저장 시: `server.js validateGeneratedSet` — 유출 세트는 저장 거부
+- 저장소 전수: `npm run problems:audit` · LoRA 게이트: `npm run problemset:gate`
+
+### prompt·starter 정답어 차등 규칙 (2026-07-05 — 함수명 노출 사각지대 보강)
+
+힌트 3단 규약은 `hints`/`starter` 주석/`faq`를 다루지만 **`prompt` 본문의 함수명 노출은
+비워 두었다** — 그래서 `prompt`가 "이산 중앙값(PERCENTILE_DISC)…"처럼 정답 함수를 직접
+명명하는 사각지대가 남았다(wiesbaden-pg-stats·advanced-ops 재발 원인). 아래로 메운다.
+
+- **`level == "기초"`**: `prompt`와 `starter` 주석에서 정답 함수/연산자/메서드명과 문법 토큰을
+  **직접 명명하지 않는다**(PERCENTILE_DISC·MODE·ROLLUP·LAG·NTILE·string_agg·EXCEPT·`->>`·`@>`·
+  generate_series·FILTER, "WITHIN GROUP"·"OVER"·np.polyfit·aggregate()·gsub() 등). 산출물의
+  **의미·형태**로만 서술한다(예 "이산 중앙값=실제 존재하는 값").
+- **`level == "심화"·"현업"`**: `prompt`에 함수명을 남겨도 된다("무엇을 쓰는지는 알고 조립을
+  연습"). 단 `starter` 주석은 **시그니처 + 목표 한 줄**만 두고 완성형 문법 골격(WITHIN GROUP·
+  ::numeric 캐스팅·소수 자리 순서·의사코드)은 넣지 않는다.
+- **전 난이도 공통**: `starter`가 `solution`과 표현식까지 사실상 같으면(완성 정답 프리필) 위반 —
+  핵심 표현식만 `/* ??? */`(SQL)·`# TODO`(Py/R)로 가린다. 리터럴 `\n`이 텍스트로 새면 실제 개행으로.
+- **자동 게이트**: `npm run chacha:audit:leakage` 가 계층1(starter≈solution)·계층2(prompt·starter
+  함수명, 난이도 반영)를 검출한다. 세트 추가·수정 후 반드시 통과(위반 0)시킨다.
+
 ### 힌트 운용 보강 (2026-07-05 — 튜터링 프롬프트 분석 반영)
 
 `docs/smarty-integration-analysis.md` 항목 1에서 확인한 튜터링 모드 원문 규칙을 코치 응대에 적용한다:

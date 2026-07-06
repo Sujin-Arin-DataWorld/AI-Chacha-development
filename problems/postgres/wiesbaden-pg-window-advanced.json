@@ -8,26 +8,106 @@
   "schema_note": "verkauf(bezirk, monat, umsatz, typ)  — 구역·월별 매출과 유형(A/B). 엔진 PostgreSQL(PGlite). 윈도우 전 기능 지원.",
   "problems": [
     {
+      "id": "wu1",
+      "level": "기초",
+      "prompt": "윈도우 함수 전에 매출 표를 보자. verkauf의 모든 행을 bezirk, monat, umsatz로 조회하라. 컬럼: bezirk, monat, umsatz. bezirk 오름차순, 같은 구역 안에서는 monat 오름차순.",
+      "starter": "SELECT bezirk, monat, umsatz\nFROM verkauf\nORDER BY /* ??? */;   -- TODO: bezirk 먼저, 그다음 monat",
+      "solution_sql": "SELECT bezirk, monat, umsatz FROM verkauf ORDER BY bezirk, monat;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "ORDER BY 다중 정렬",
+        "summary": "ORDER BY에 컬럼을 콤마로 여러 개 주면 앞 컬럼으로 먼저 정렬하고, 값이 같을 때 뒤 컬럼으로 다시 정렬한다. 윈도우 함수의 정렬 감각과 직결된다.",
+        "example": "SELECT team, runde, punkte FROM spiele ORDER BY team, runde;"
+      },
+      "hints": [
+        "이 문제는 '여러 컬럼으로 정렬' 개념이다 — 윈도우 함수 전에 정렬을 익힌다.",
+        "예: spiele(team, runde, punkte) 를 팀별·라운드순으로: ORDER BY team, runde.",
+        "앞 컬럼(bezirk)이 1차 기준, 뒤 컬럼(monat)이 동률일 때의 2차 기준이다. 윈도우 함수의 OVER(ORDER BY ...)도 같은 원리다."
+      ],
+      "explanation": "윈도우 함수는 '정렬된 순서 안에서의 위치'로 계산한다. 그 전에 다중 정렬로 데이터를 구역별·월별로 줄 세우는 감각을 잡는다.",
+      "faq": [
+        {
+          "q": "정렬 방향을 섞을 수 있나요?",
+          "a": "네. ORDER BY bezirk ASC, umsatz DESC 처럼 컬럼마다 방향을 다르게 줄 수 있습니다."
+        }
+      ]
+    },
+    {
+      "id": "wu2",
+      "level": "기초",
+      "prompt": "이제 한 구역만 걸러 시계열을 보자. verkauf에서 bezirk가 'Mitte'인 행을 골라 monat와 umsatz를 조회하라. 컬럼: monat, umsatz. monat 오름차순.",
+      "starter": "SELECT monat, umsatz\nFROM verkauf\nWHERE /* ??? */   -- TODO: bezirk 가 'Mitte'\nORDER BY monat;",
+      "solution_sql": "SELECT monat, umsatz FROM verkauf WHERE bezirk = 'Mitte' ORDER BY monat;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "WHERE — 한 그룹 시계열",
+        "summary": "한 구역만 걸러 월순으로 보면 그 구역의 추이가 드러난다. 윈도우 함수(누적합·이동평균)는 보통 이런 '한 그룹 안의 순서'에서 계산된다.",
+        "example": "SELECT tag, wert FROM sensorlog WHERE geraet = 'A' ORDER BY tag;"
+      },
+      "hints": [
+        "이 문제는 'WHERE로 한 그룹만 뽑아 시간순 보기' 개념이다.",
+        "예: sensorlog(geraet, tag, wert) 에서 A 기기만: WHERE geraet = 'A' ORDER BY tag.",
+        "'Mitte'는 문자열이라 작은따옴표로 감싼다. 한 그룹의 월별 흐름을 보는 것이 윈도우 누적·이동 계산의 밑그림이다."
+      ],
+      "explanation": "윈도우 함수는 PARTITION BY로 그룹을 나눈 뒤 그 안에서 계산한다. 그 전에 WHERE로 한 그룹만 떼어내 시계열을 보는 워밍업이다.",
+      "faq": [
+        {
+          "q": "이게 PARTITION BY와 어떻게 이어지나요?",
+          "a": "WHERE bezirk='Mitte'는 한 구역만 보지만, PARTITION BY bezirk는 모든 구역을 각자 계산합니다. 먼저 한 그룹을 손으로 보면 파티션의 의미가 쉽게 잡힙니다."
+        }
+      ]
+    },
+    {
       "id": "wa1",
       "level": "심화",
       "prompt": "집계 FILTER: 각 행에 그 구역의 typ='A' 매출 합계를 윈도우로 붙여라. 컬럼: bezirk, monat, umsatz, a_summe. bezirk, monat 오름차순.",
-      "starter": "SELECT bezirk, monat, umsatz,\n  /* ??? */ AS a_summe\n  -- TODO: typ='A' 매출만 집계하는 윈도우(구역 파티션). FILTER + OVER 사용\nFROM verkauf\nORDER BY bezirk, monat;",
+      "starter": "SELECT bezirk, monat, umsatz,\n  /* ??? */ AS a_summe\n  -- TODO: 각 행에 그 구역의 특정 유형만 골라 합한 값을 나란히 붙인다\nFROM verkauf\nORDER BY bezirk, monat;",
       "solution_sql": "SELECT bezirk, monat, umsatz, SUM(umsatz) FILTER (WHERE typ = 'A') OVER (PARTITION BY bezirk) AS a_summe FROM verkauf ORDER BY bezirk, monat;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["집계에 FILTER (WHERE 조건) 를 붙이면 조건 만족 행만 집계", "집계 함수에 FILTER 로 typ 조건을 걸고, OVER 로 구역 파티션을 지정해 결합", "CASE WHEN 보다 간결"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 '조건부 집계를 창(윈도우) 안에서 계산해 각 행 옆에 부분합을 붙이는' 패턴이다 — 전체를 다시 스캔하지 않고 부분집합의 합만 행마다 나란히 둔다",
+        "예: 학급별 학생 명단에서 '여학생 점수 합'만 각 행 옆에 붙인다고 하자. 집계 함수 바로 뒤에 '어떤 행만 셀지' 거르는 절을 두고, 그 집계가 학급 단위로 묶이도록 창의 묶음 범위를 지정한다 — 조건에 안 맞는 행은 합계에서 빠지지만 결과 행 수는 그대로다",
+        "조건에 맞는 행이 하나도 없는 묶음에서는 합이 0이 아니라 NULL이 된다 — 필요하면 0으로 대체할지 정한다"
+      ],
       "explanation": "FILTER 절은 '조건부 집계'를 CASE WHEN 없이 깔끔하게 한다. 윈도우와 합치면 '각 행 옆에 부분집합 합계'가 붙는다. 'A유형 매출 vs 전체' 같은 비교를 한 쿼리로.",
-      "faq": [ { "q": "FILTER vs CASE WHEN?", "a": "SUM(CASE WHEN typ='A' THEN umsatz END) 과 같은 결과지만 FILTER 가 읽기 쉽고 표준(SQL:2003)이다. COUNT(*) FILTER (WHERE ...) 도 자주 쓴다." } ]
+      "faq": [
+        {
+          "q": "FILTER vs CASE WHEN?",
+          "a": "CASE WHEN을 쓴 조건부 집계와 같은 결과지만 FILTER 가 더 읽기 쉽고 표준(SQL:2003)이다. COUNT 같은 다른 집계에도 조건을 걸어 자주 쓴다."
+        }
+      ]
     },
     {
       "id": "wa2",
       "level": "심화",
       "prompt": "구성비(ratio-to-report): 각 매출이 그 구역 전체(전 기간) 합계에서 차지하는 비율(%, 소수1자리)을 구하라. 컬럼: bezirk, monat, anteil. bezirk, monat 오름차순.",
-      "starter": "SELECT bezirk, monat,\n  /* ??? */ AS anteil\n  -- TODO: umsatz를 구역 전체(전 기간) 합계로 나눈 구성비(%, 소수1자리). 윈도우 SUM을 분모로, ::numeric 캐스팅, ROUND(,1)\nFROM verkauf\nORDER BY bezirk, monat;",
+      "starter": "SELECT bezirk, monat,\n  /* ??? */ AS anteil\n  -- TODO: 각 매출이 그 구역 전체 합계에서 차지하는 비율을 백분율(소수1자리)로 반환\nFROM verkauf\nORDER BY bezirk, monat;",
       "solution_sql": "SELECT bezirk, monat, ROUND(umsatz::numeric / SUM(umsatz) OVER (PARTITION BY bezirk) * 100, 1) AS anteil FROM verkauf ORDER BY bezirk, monat;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["분모 = SUM(umsatz) OVER (PARTITION BY bezirk) = 구역 전체", "umsatz::numeric 캐스팅 후 나눗셈(정수나눗셈 회피)", "×100, ROUND(,1)"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 '구성비(ratio-to-report)' 패턴이다 — 각 값이 자기가 속한 묶음 전체에서 차지하는 몫을 백분율로 낸다",
+        "예: 반별 도서 대출 건수에서 각 학생의 대출이 그 반 전체 대출의 몇 %인지 구한다고 하자. 분자는 그 행의 값, 분모는 같은 묶음 전체의 합(창 집계로 각 행 옆에 붙인 총합)이다. 분자를 실수로 바꾼 뒤 나누고 100을 곱한다",
+        "정수끼리 나누면 소수부가 잘려 0이 되니 나누기 전에 한쪽을 실수형으로 바꾼다. 그다음 원하는 소수 자릿수로 반올림한다"
+      ],
       "explanation": "ratio-to-report — 각 값이 그룹 전체의 몇 %인가. 윈도우 SUM 을 분모로. 구성비·기여도 표의 핵심이고, PARTITION 을 바꾸면 '월 대비·구역 대비'를 자유롭게 조정한다.",
-      "faq": [ { "q": "전체(구역 무관) 대비는?", "a": "OVER () (PARTITION 없이)로 분모를 전체 합으로. PARTITION BY 로 기준 그룹을 정한다." } ]
+      "faq": [
+        {
+          "q": "전체(구역 무관) 대비는?",
+          "a": "OVER () (PARTITION 없이)로 분모를 전체 합으로. PARTITION BY 로 기준 그룹을 정한다."
+        }
+      ]
     },
     {
       "id": "wa3",
@@ -35,21 +115,45 @@
       "prompt": "명명 WINDOW: 같은 윈도우(구역별·월순)를 여러 함수에 재사용해 전월값(vormonat)과 누적합(kumuliert)을 구하라. 컬럼: bezirk, monat, umsatz, vormonat, kumuliert. bezirk, monat 오름차순. (WINDOW 절 사용)",
       "starter": "SELECT bezirk, monat, umsatz,\n  /* ??? */ OVER w AS vormonat,   -- TODO: 전월값 함수\n  /* ??? */ OVER w AS kumuliert   -- TODO: 누적합 함수\nFROM verkauf\nWINDOW w AS (/* ??? */)\n  -- TODO: 구역 파티션 · 월 오름차순 정렬로 윈도우 정의\nORDER BY bezirk, monat;",
       "solution_sql": "SELECT bezirk, monat, umsatz, LAG(umsatz) OVER w AS vormonat, SUM(umsatz) OVER w AS kumuliert FROM verkauf WINDOW w AS (PARTITION BY bezirk ORDER BY monat) ORDER BY bezirk, monat;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["WINDOW w AS (...) 로 윈도우를 한 번 정의", "여러 함수에서 OVER w 로 재사용", "OVER (PARTITION BY ... ORDER BY ...) 를 반복 안 해도 됨"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 '창 정의를 한 번 이름 붙여 여러 함수가 공유'하는 패턴이다 — 같은 묶음·정렬 명세를 함수마다 반복하지 않는다",
+        "예: 반별 시험 점수를 학번순으로 볼 때 '직전 시험 점수'와 '누적 평균'을 같은 정렬·묶음 위에서 계산한다고 하자. 이 공통 명세를 쿼리 하단에 한 번만 이름으로 선언해 두고, 각 함수 뒤에서는 그 이름만 참조한다",
+        "함수가 두세 개 이상으로 늘수록 이 방식이 중복과 실수를 크게 줄인다"
+      ],
       "explanation": "WINDOW 절은 같은 윈도우 정의를 이름으로 재사용해 중복을 없앤다. 한 윈도우(구역·월순)에 LAG(전월)·SUM(누적)을 같이 얹어 시계열 리포트를 간결하게. 유지보수도 쉬워진다.",
-      "faq": [ { "q": "WINDOW 절 없이도 되나?", "a": "된다. 다만 OVER (PARTITION BY bezirk ORDER BY monat) 를 함수마다 반복해야 한다. 함수가 3개 이상이면 WINDOW 절이 훨씬 깔끔." } ]
+      "faq": [
+        {
+          "q": "WINDOW 절 없이도 되나?",
+          "a": "된다. 다만 OVER (PARTITION BY bezirk ORDER BY monat) 를 함수마다 반복해야 한다. 함수가 3개 이상이면 WINDOW 절이 훨씬 깔끔."
+        }
+      ]
     },
     {
       "id": "wa4",
       "level": "현업",
       "prompt": "LAST_VALUE 프레임 함정: 각 행에 그 구역의 '마지막 달' 매출을 붙여라. 컬럼: bezirk, monat, umsatz, letzter. bezirk, monat 오름차순. (프레임을 명시해야 올바른 마지막값)",
-      "starter": "SELECT bezirk, monat, umsatz,\n  LAST_VALUE(umsatz) OVER (\n    PARTITION BY bezirk ORDER BY monat\n    /* ??? */) AS letzter\n    -- TODO: 프레임을 파티션 전체로 명시해야 진짜 마지막값(ROWS BETWEEN ...)\nFROM verkauf\nORDER BY bezirk, monat;",
+      "starter": "SELECT bezirk, monat, umsatz,\n  LAST_VALUE(umsatz) OVER (\n    PARTITION BY bezirk ORDER BY monat\n    /* ??? */) AS letzter\n    -- TODO: 창의 범위를 묶음 전체(처음부터 끝까지)로 넓혀 진짜 마지막 값이 나오게 한다\nFROM verkauf\nORDER BY bezirk, monat;",
       "solution_sql": "SELECT bezirk, monat, umsatz, LAST_VALUE(umsatz) OVER (PARTITION BY bezirk ORDER BY monat ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS letzter FROM verkauf ORDER BY bezirk, monat;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["ORDER BY 있는 윈도우의 기본 프레임은 '시작~현재행' → LAST_VALUE 가 현재행을 가리키는 함정", "ROWS 프레임 절로 파티션의 처음부터 끝까지 전체 범위를 덮도록 명시(양쪽 UNBOUNDED)", "그래야 진짜 마지막 값"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 '정렬된 창에서 기본 범위가 현재 행까지만 잡히는 함정'을 다룬다 — 정렬을 넣는 순간 각 행이 보는 범위가 '처음~자기 행'으로 좁아진다",
+        "예: 학생을 등록순으로 정렬해 '그 반의 마지막 등록자'를 각 행에 붙이려는데, 범위를 그대로 두면 각 행에서 '마지막'이 자기 자신이 돼 버린다. 그래서 범위를 '묶음의 처음부터 끝까지'로 넓혀야 진짜 마지막 행의 값을 본다",
+        "반대로 '첫 값'을 구할 때는 기본 범위의 시작이 이미 묶음 처음이라 범위를 안 건드려도 맞다 — 끝을 보는 함수만 범위 확장이 필요하다"
+      ],
       "explanation": "윈도우 함수의 대표 함정 — ORDER BY 를 쓰면 기본 프레임이 '처음~현재행'이라 LAG/SUM 엔 맞지만 LAST_VALUE 는 '현재행'을 마지막으로 봐 원하는 값이 안 나온다. 프레임을 전체(UNBOUNDED~UNBOUNDED)로 명시해야 파티션의 진짜 마지막값이 나온다.",
-      "faq": [ { "q": "FIRST_VALUE 는 왜 괜찮나?", "a": "기본 프레임 시작이 UNBOUNDED PRECEDING 이라 FIRST_VALUE 는 맞다. LAST_VALUE 만 프레임 끝(현재행) 때문에 틀린다. 그래서 LAST_VALUE 엔 프레임 명시가 필수." } ]
+      "faq": [
+        {
+          "q": "FIRST_VALUE 는 왜 괜찮나?",
+          "a": "기본 프레임 시작이 UNBOUNDED PRECEDING 이라 FIRST_VALUE 는 맞다. LAST_VALUE 만 프레임 끝(현재행) 때문에 틀린다. 그래서 LAST_VALUE 엔 프레임 명시가 필수."
+        }
+      ]
     },
     {
       "id": "wa5",
@@ -57,21 +161,45 @@
       "prompt": "NTILE 분위: 전체 매출을 기준으로 행을 2분위(gruppe 1·2)로 나눠라. 컬럼: bezirk, monat, umsatz, gruppe. umsatz, bezirk 오름차순.",
       "starter": "SELECT bezirk, monat, umsatz,\n  /* ??? */ AS gruppe\n  -- TODO: 매출 오름차순 정렬 후 2분위로 균등 분할하는 윈도우 함수\nFROM verkauf\nORDER BY umsatz, bezirk;",
       "solution_sql": "SELECT bezirk, monat, umsatz, NTILE(2) OVER (ORDER BY umsatz) AS gruppe FROM verkauf ORDER BY umsatz, bezirk;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 윈도우 함수의 분위(quantile) 분할 패턴 — 정렬된 행을 n개의 균등한 그룹으로 나눈다", "예: 도시 8곳을 인구순으로 정렬해 4분위로 나눈다고 하자. 이때 쓰는 윈도우 함수는 '몇 개 그룹으로 나눌지'를 괄호 안 인자로 받고, 정렬 기준은 다른 순위 함수들과 똑같이 OVER 절 안의 정렬 명세로 지정한다 — 각 그룹은 가능한 한 같은 행 수를 갖고, 정렬 순서상 앞쪽 그룹이 번호가 낮다", "전체 행수가 그룹 수로 나누어떨어지지 않으면 앞쪽 그룹부터 1행씩 더 배정된다(예: 7행을 3그룹이면 3·2·2)"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 윈도우 함수의 분위(quantile) 분할 패턴 — 정렬된 행을 n개의 균등한 그룹으로 나눈다",
+        "예: 도시 8곳을 인구순으로 정렬해 4분위로 나눈다고 하자. 이때 쓰는 윈도우 함수는 '몇 개 그룹으로 나눌지'를 괄호 안 인자로 받고, 정렬 기준은 다른 순위 함수들과 똑같이 OVER 절 안의 정렬 명세로 지정한다 — 각 그룹은 가능한 한 같은 행 수를 갖고, 정렬 순서상 앞쪽 그룹이 번호가 낮다",
+        "전체 행수가 그룹 수로 나누어떨어지지 않으면 앞쪽 그룹부터 1행씩 더 배정된다(예: 7행을 3그룹이면 3·2·2)"
+      ],
       "explanation": "NTILE 은 정렬 후 행을 n개 버킷으로 나눈다(분위수 그룹). NTILE(4)=사분위, NTILE(10)=십분위. '상위 50% 매출', '소득 사분위' 같은 그룹핑에. WIDTH_BUCKET(값 기준)과 달리 NTILE 은 개수 기준.",
-      "faq": [ { "q": "NTILE vs WIDTH_BUCKET?", "a": "NTILE(개수 균등: 각 그룹 같은 행수), WIDTH_BUCKET(값 균등: 각 구간 같은 폭). '분위'는 NTILE, '히스토그램 구간'은 WIDTH_BUCKET." } ]
+      "faq": [
+        {
+          "q": "NTILE vs WIDTH_BUCKET?",
+          "a": "NTILE(개수 균등: 각 그룹 같은 행수), WIDTH_BUCKET(값 균등: 각 구간 같은 폭). '분위'는 NTILE, '히스토그램 구간'은 WIDTH_BUCKET."
+        }
+      ]
     },
     {
       "id": "wa6",
       "level": "현업",
       "prompt": "PERCENT_RANK: 각 매출의 백분위 순위(0~1, 소수2자리)를 구하라. 컬럼: bezirk, monat, umsatz, pr. umsatz 오름차순.",
-      "starter": "SELECT bezirk, monat, umsatz,\n  /* ??? */ AS pr\n  -- TODO: 매출 오름차순의 백분위 순위(0~1). PERCENT_RANK 사용, ::numeric 후 ROUND(,2)\nFROM verkauf\nORDER BY umsatz;",
+      "starter": "SELECT bezirk, monat, umsatz,\n  /* ??? */ AS pr\n  -- TODO: 각 매출이 오름차순에서 차지하는 백분위 위치(0~1, 소수2자리)를 반환\nFROM verkauf\nORDER BY umsatz;",
       "solution_sql": "SELECT bezirk, monat, umsatz, ROUND(PERCENT_RANK() OVER (ORDER BY umsatz)::numeric, 2) AS pr FROM verkauf ORDER BY umsatz;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["PERCENT_RANK = (순위−1)/(전체−1), 첫 행 0·마지막 1", "double precision 반환 → ::numeric 후 ROUND", "ORDER BY umsatz 로 순위 부여"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 '백분위 순위' 패턴이다 — 정렬했을 때 각 값이 전체에서 상대적으로 어느 위치(0~1)에 있는지를 낸다",
+        "예: 마라톤 완주 기록을 빠른 순으로 줄 세워 '이 기록은 어느 위치인가'를 0~1로 표시한다고 하자. 가장 앞선 값은 0, 가장 뒤진 값은 1이 되고, 나머지는 자기보다 앞선 개수에 비례해 그 사이 값을 갖는다. 정렬 기준은 창의 정렬 명세로 준다",
+        "이 함수의 반환형은 배정밀도 실수라 원하는 소수 자릿수로 맞추려면 실수형으로 바꾼 뒤 반올림한다 — 첫 값이 0이라는 점도 0~1 스케일 확인에 쓸 수 있다"
+      ],
       "explanation": "PERCENT_RANK 는 값의 상대적 위치(하위 몇 %)를 0~1 로. '이 매출은 하위 60%' 같은 진술을 만든다. CUME_DIST(누적분포)와 짝. 분포·벤치마킹 리포트에. ::numeric 캐스팅 후 ROUND 가 Postgres 관례.",
-      "faq": [ { "q": "PERCENT_RANK vs NTILE?", "a": "PERCENT_RANK 는 연속(0~1 위치), NTILE 은 이산(그룹 번호). '정확한 백분위 위치'는 PERCENT_RANK, '분위 그룹'은 NTILE." } ]
+      "faq": [
+        {
+          "q": "PERCENT_RANK vs NTILE?",
+          "a": "PERCENT_RANK 는 연속(0~1 위치), NTILE 은 이산(그룹 번호). '정확한 백분위 위치'는 PERCENT_RANK, '분위 그룹'은 NTILE."
+        }
+      ]
     }
   ]
 }

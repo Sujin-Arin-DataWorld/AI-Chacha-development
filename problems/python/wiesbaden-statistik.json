@@ -19,7 +19,7 @@
           { "call": "solve([])", "expected": "0" }
         ]
       },
-      "hints": ["if v is not None 로 결측을 거른다", "sum(v for v in werte if v is not None) 한 줄로 가능"],
+      "hints": ["이 문제는 '결측을 걸러내며 집계'하는 방어적 합산 패턴 — 모으기 전에 빠진 값을 제외한다.", "다른 예시: 시험 점수 목록에 결측이 섞여 있을 때 평균이 아니라 합을 구한다면, 목록을 순회하며 각 원소가 결측인지 먼저 검사해 결측이 아닌 것만 누적한다. 파이썬에서 결측 여부는 등호 비교가 아니라 정체성(identity) 비교 관용구로 확인하는 것이 관례다. 걸러내기와 합산은 제너레이터 표현식으로 한 줄에 결합할 수도 있다.", "함정: 원소 전부가 결측이거나 목록이 비어 있어도 0 이 나와야 한다 — 누적의 시작값이 무엇인지 확인하라."],
       "explanation": "현실 통계 데이터엔 결측(None)이 흔하다. 합산 전에 None 을 걸러내는 방어적 처리가 데이터 품질의 기본. None 비교는 == 대신 is 를 쓴다.",
       "faq": [
         { "q": "v != None 으로 걸러도 되나?", "a": "동작은 하지만 파이썬 관례상 None 비교는 is / is not 를 쓴다. 더 명확하고 안전하다." }
@@ -38,7 +38,7 @@
           { "call": "solve([])", "expected": "{}" }
         ]
       },
-      "hints": ["out.get(key, 0) + value 패턴으로 누적", "또는 collections.defaultdict(int) 활용"],
+      "hints": ["이 문제는 '키별 누적 집계' 패턴 — SQL 의 GROUP BY + SUM 을 순수 파이썬 딕셔너리로 구현한다.", "다른 예시: 과일 판매 기록을 과일별 합계로 모은다고 하자. 빈 딕셔너리를 만들고 기록을 하나씩 순회하면서, '키가 이미 있으면 기존 값에 더하고 없으면 0 에서 시작'하도록 한다 — 딕셔너리에는 키가 없을 때 기본값을 돌려주는 조회 메서드가 있어 분기 없이 한 줄로 누적할 수 있다.", "함정: 입력이 비어 있으면 빈 딕셔너리를 반환해야 한다 — 특별 처리 없이 자연스럽게 그렇게 되는지 확인하라."],
       "explanation": "SQL의 GROUP BY를 순수 파이썬으로 구현한 형태. dict 누적은 데이터 집계의 가장 기본적인 손맛이다. pandas 없이도 이 로직이 머리에 있어야 한다.",
       "faq": []
     },
@@ -55,7 +55,7 @@
           { "call": "solve([])", "expected": "[]" }
         ]
       },
-      "hints": ["콤마를 점으로: s.replace(',', '.')", "그 뒤 float(...) 로 변환", "리스트 컴프리헨션으로 한 번에"],
+      "hints": ["이 문제는 '로캘 정규화 후 형변환' 패턴 — 지역 표기 규칙을 파이썬 표준형으로 바꾼 뒤에 숫자로 만든다.", "다른 예시: 스위스식 천단위 표기 \"1'500\" 을 정수로 만든다면, 먼저 문자열에서 비표준 기호를 표준 기호로 바꾸는(또는 없애는) 문자열 치환 메서드를 적용하고, 그 결과를 숫자 변환에 넘긴다. 목록 전체에는 리스트 컴프리헨션으로 같은 변환을 일괄 적용한다.", "함정: 치환 없이 바로 변환하면 ValueError 가 난다 — 파이썬이 어떤 문자만 소수점으로 인식하는지 확인하라."],
       "explanation": "독일 데이터는 소수점이 콤마라 그대로 float()하면 ValueError가 난다. 로캘 차이를 정규화하는 건 독일 공공데이터 처리에서 매일 마주치는 작업이다.",
       "faq": [
         { "q": "float('12,5') 는 왜 에러인가?", "a": "파이썬 float() 는 점(.)만 소수점으로 인식한다. 독일식 콤마는 먼저 점으로 치환해야 한다." }
@@ -65,7 +65,7 @@
       "id": "q4",
       "level": "심화",
       "prompt": "DataFrame df(컬럼 bezirk, jahr, anzahl)에서 jahr 가 2024인 행만 골라 bezirk별 anzahl 합계를 {bezirk: 합계} 딕셔너리로 반환하는 solve(df) 를 작성하라.",
-      "starter": "def solve(df):\n    # jahr==2024 필터 -> bezirk 별 anzahl 합 -> dict\n    ...",
+      "starter": "def solve(df):\n    # 2024년 행만 골라 지구별 합계를 딕셔너리로 반환\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import pandas as pd",
@@ -74,7 +74,7 @@
           { "call": "solve(pd.DataFrame({'bezirk': ['Mitte'], 'jahr': [2023], 'anzahl': [50]}))", "expected": "{}" }
         ]
       },
-      "hints": ["불리언 마스크로 필터: df[df['jahr'] == 2024]", "groupby('bezirk')['anzahl'].sum()", "Series 를 .to_dict() 로 변환"],
+      "hints": ["이 문제는 '필터 → 그룹 집계 → 순수 파이썬 변환' 패턴 — SQL 의 WHERE + GROUP BY 를 pandas 로 옮긴 것이다.", "다른 예시: 주문 표(컬럼 stadt, quartal, umsatz)에서 4분기 도시별 매출 합을 구한다면: 불리언 마스크로 원하는 분기 행만 남기고, 도시 컬럼을 기준으로 행들을 그룹으로 묶어 매출 컬럼을 합산한 뒤, 그 결과 Series 를 순수 딕셔너리로 바꾸는 변환 메서드를 호출해 반환한다.", "함정: 필터 결과가 0행이면 그룹 집계도 비고 최종 결과는 빈 딕셔너리가 된다 — 별도 분기 없이 자연스럽게 처리되는지 확인하라."],
       "explanation": "필터 → groupby → 집계 → dict 변환. SQL의 WHERE+GROUP BY와 1:1로 대응한다. 결과가 비면 빈 dict가 되도록 to_dict()가 자연히 처리한다.",
       "faq": [
         { "q": "Series 그대로 반환하면?", "a": "채점이 인덱스 이름·dtype까지 비교해 까다로워진다. .to_dict() 로 순수 dict 를 반환하는 습관이 안전하다." }
@@ -93,7 +93,7 @@
           { "call": "solve(pd.DataFrame({'anzahl': [1, 2, 3]}))", "expected": "0" }
         ]
       },
-      "hints": ["결측은 df['anzahl'].isna()", "음수는 df['anzahl'] < 0 (NaN 과의 비교는 False 가 되어 중복 집계되지 않음)", "두 불리언 마스크의 .sum() 을 더하고 int() 로 감싼다"],
+      "hints": ["이 문제는 '불리언 마스크로 불량 행 세기' 패턴 — 조건마다 마스크를 만들고 True 의 개수를 센다.", "다른 예시: 온도 측정치 컬럼에서 '결측이거나 100도 초과'인 이상치 행을 센다면: 결측 여부를 판정하는 전용 메서드로 마스크 하나, 크기 비교 연산으로 마스크 하나를 만들고, 각 마스크에서 True 의 개수(합)를 구해 더한다. 반환 전에 NumPy 정수를 순수 int 로 감싸는 습관이 채점 안정성에 좋다.", "함정: 결측값은 어떤 크기 비교에서도 False 가 되므로 비교 마스크에는 잡히지 않는다 — 결측은 반드시 전용 판정으로 따로 세어야 하고, 덕분에 두 마스크가 중복 집계되지 않는다."],
       "explanation": "JD의 'Datenqualitätssicherung'을 pandas로 옮긴 형태. isna()와 비교 마스크의 sum()으로 불량 행을 센다. NaN 은 어떤 비교에도 False라 음수 조건과 겹치지 않는 점이 포인트.",
       "faq": [
         { "q": "df['anzahl'] < 0 만으로 NaN 도 잡히나?", "a": "아니다. NaN < 0 은 False다. 결측은 isna() 로 따로 세어 더해야 한다." }
@@ -103,7 +103,7 @@
       "id": "q6",
       "level": "현업",
       "prompt": "인구 bev(컬럼 bezirk_id, jahr, anzahl)와 지구 bezirke(컬럼 bezirk_id, name)를 병합해, 2024년 name별 총 anzahl 을 인구 많은 순 [(name, summe), ...] 리스트로 반환하는 solve(bev, bezirke) 를 작성하라.",
-      "starter": "def solve(bev, bezirke):\n    # jahr==2024 필터 -> bezirk_id 로 merge -> name 별 합 -> 내림차순 [(name, summe), ...]\n    ...",
+      "starter": "def solve(bev, bezirke):\n    # 2024년 지구 이름별 인구 합계를 많은 순으로 (이름, 합계) 리스트로 반환\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import pandas as pd",

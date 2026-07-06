@@ -560,6 +560,15 @@ const HEADING_SOURCES = [
     target: 'office',
     headings: ['작업 루프', '디지털 PDF와 스캔 PDF 판별', '텍스트 추출', '표 추출', '이미지 추출', '스캔 PDF 처리', '라이브러리 선택', '검증과 품질 보고'],
   },
+  // 문제 저작 규율 (2026-07-05) — 스타터 유출 금지 기계 게이트 + 힌트 3단 규약.
+  // Chacha가 문제를 만들 때 지켜야 하는 규칙을 페르소나로 증류한다 (b4e8f40 재발 방지).
+  {
+    key: 'problemset-authoring',
+    label: '문제 저작 규율 (스타터 유출 금지 기계 게이트·힌트 3단 규약)',
+    file: () => path.join(ROOT, 'prompts', 'generate-problemset.md'),
+    target: 'coach',
+    headings: ['힌트 3단 규약', '스타터 유출 금지'],
+  },
 ];
 
 function parseSections(text) {

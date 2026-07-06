@@ -1,0 +1,418 @@
+{
+  "id": "py-stats-02-distributions",
+  "lang": "python",
+  "title": "Python 통계 ⓪-2 분포와 확률 — 도수에서 z-점수까지",
+  "source": "기초⓪ 사다리 — 도수·상대도수·누적도수(collections.Counter), min-max 정규화, z-점수, statistics.NormalDist의 cdf/inv_cdf(확률·백분위), 경험적 확률까지: 표준 라이브러리만으로 분포 감각을 만드는 파이썬 통계 두 번째 계단.",
+  "schema_note": "이 세트는 표(테이블)가 아니라 파이썬 기본 자료구조를 쓴다:\n· werte — 관측값 리스트, 예: [160, 172, 168] (키 cm 측정값 같은 원자료)\n· 도수표 — {값: 횟수} 딕셔너리 (collections.Counter(werte)로 만든다)\n· haeufigkeiten — 구간 순서대로 정리된 도수 리스트, 예: [3, 5, 2]\n문제마다 solve(...) 함수 하나를 정의하면 채점기가 여러 입력으로 호출해 반환값을 비교한다.\nfloat를 반환할 때는 반드시 round(x, 4) — 부동소수 오차로 채점이 흔들리지 않게 하는 규약이다.",
+  "lessons": [
+    {
+      "title": "① 분포를 본다는 것 — 도수분포가 첫걸음",
+      "body": "평균 하나로는 데이터가 안 보인다. 같은 평균이라도 값이 한곳에 몰린 데이터와 넓게 퍼진 데이터는 전혀 다르다. 그래서 통계의 첫걸음은 \"어떤 값이 몇 번 나왔나\"를 세는 도수분포다. 도수(몇 번) → 상대도수(전체 중 비율, 합하면 1) → 누적도수(여기까지 모두 몇 개)의 3단계면 데이터의 모양이 보이기 시작한다. 파이썬에서는 collections.Counter가 세기를 맡는다.",
+      "example": "Counter(['Bus', 'Rad', 'Bus', 'Auto'])\n→ 도수      {Bus: 2, Rad: 1, Auto: 1}\n→ 상대도수  {Bus: 0.5, Rad: 0.25, Auto: 0.25}\n→ 누적도수(이 순서대로) [2, 3, 4]"
+    },
+    {
+      "title": "② 정규분포와 z-점수는 '몇 시그마' 감각",
+      "body": "키·측정오차처럼 평균 근처에 몰리고 좌우 대칭으로 퍼지는 데이터는 종 모양의 정규분포로 근사된다. 정규분포는 평균 mu(중심)와 표준편차 sigma(퍼짐) 두 숫자로 완전히 정해진다. z-점수 (x − mu) / sigma 는 값을 \"평균에서 표준편차 몇 개 거리\"로 번역한 것 — ±1σ 안에 약 68%, ±2σ 안에 약 95%가 들어온다(68-95-99.7 규칙). statistics.NormalDist(mu, sigma)의 cdf(값→확률)와 inv_cdf(확률→값)로 이 감각을 숫자로 확인한다.",
+      "example": "체중이 NormalDist(70, 5)를 따른다면:\nz(80) = (80 − 70) / 5 = 2.0   → '2시그마 위'\ncdf(80) ≈ 0.9772              → 80kg 이하가 약 97.7%\ninv_cdf(0.5) = 70.0           → 하위 50% 경계 = 평균"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "도수(Häufigkeit): 관측값 리스트 werte에서 각 값이 몇 번 나오는지 세어 {값: 횟수} 딕셔너리로 반환하는 solve(werte)를 작성하라. 표준 라이브러리에 '항목별 등장 횟수를 한 번에 세어 주는' 자료구조가 있으니 떠올려 보라.",
+      "starter": "from collections import Counter\n\ndef solve(werte):\n    # 각 값의 등장 횟수를 {값: 횟수} 딕셔너리로\n    ...",
+      "solution_code": "from collections import Counter\n\ndef solve(werte):\n    return dict(Counter(werte))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(['a', 'b', 'a', 'c', 'a'])",
+            "expected": "{'a': 3, 'b': 1, 'c': 1}"
+          },
+          {
+            "call": "solve([1, 1, 2, 3, 3, 3])",
+            "expected": "{1: 2, 2: 1, 3: 3}"
+          },
+          {
+            "call": "solve(['x'])",
+            "expected": "{'x': 1}"
+          }
+        ]
+      },
+      "hints": [
+        "도수(frequency)와 collections.Counter — 리스트에서 값별 등장 횟수를 세는 개념이다.",
+        "다른 재료 예: Counter(['Kiwi', 'Birne', 'Kiwi'])는 Counter({'Kiwi': 2, 'Birne': 1})를 만든다. dict(...)로 감싸면 보통 딕셔너리가 된다.",
+        "Counter를 직접 만들지 않고 for문으로 세도 되지만, 키가 처음 나올 때 0으로 초기화하는 것을 잊으면 KeyError가 난다 — d.get(x, 0) + 1 패턴이나 Counter를 써라."
+      ],
+      "concept": {
+        "name": "도수분포 (Häufigkeitsverteilung)",
+        "summary": "데이터를 이해하는 첫걸음은 \"어떤 값이 몇 번 나왔나\"를 세는 것이다. 이 표를 도수분포라 부르고, 표만 봐도 값이 어디에 몰리는지(최빈값)가 보인다. 파이썬 표준 라이브러리 collections.Counter가 이 세기를 대신해 준다.",
+        "example": "Counter(['Hund', 'Katze', 'Hund'])  →  Counter({'Hund': 2, 'Katze': 1})"
+      },
+      "explanation": "모든 분포 분석은 도수 세기에서 출발한다 — 상대도수·누적도수·히스토그램 전부 이 표의 변형이다. 손으로 딕셔너리를 만들며 세도 되지만, Counter는 같은 일을 검증된 한 줄로 해 준다.",
+      "faq": [
+        {
+          "q": "직접 for문으로 세면 안 되나?",
+          "a": "된다 — d[x] = d.get(x, 0) + 1 패턴이다. Counter는 그 패턴의 표준 구현일 뿐이고 결과는 같다. 채점은 반환된 딕셔너리 내용만 비교한다."
+        }
+      ],
+      "de_terms": [
+        "Häufigkeit",
+        "Verteilung"
+      ],
+      "de_phrase": "Die Häufigkeit zeigt, wie oft ein Wert vorkommt."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "상대도수(relative Häufigkeit): werte에서 각 값의 비율(도수 ÷ 전체 개수)을 {값: 비율} 딕셔너리로 반환하는 solve(werte)를 작성하라. 비율은 round(x, 4)로 고정한다.",
+      "starter": "from collections import Counter\n\ndef solve(werte):\n    # 값별 비율 = 도수 / 전체 개수, round(x, 4)\n    ...",
+      "solution_code": "from collections import Counter\n\ndef solve(werte):\n    n = len(werte)\n    return {k: round(v / n, 4) for k, v in Counter(werte).items()}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(['rot', 'blau', 'rot', 'rot'])",
+            "expected": "{'rot': 0.75, 'blau': 0.25}"
+          },
+          {
+            "call": "solve([1, 2, 1, 2])",
+            "expected": "{1: 0.5, 2: 0.5}"
+          },
+          {
+            "call": "solve(['a', 'a', 'a', 'a', 'b'])",
+            "expected": "{'a': 0.8, 'b': 0.2}"
+          }
+        ]
+      },
+      "hints": [
+        "상대도수 — 도수를 전체 개수로 나눈 비율. 전부 더하면 항상 1이 된다.",
+        "다른 재료 예: ['ja', 'ja', 'nein']은 전체 3개 → {'ja': round(2/3, 4), 'nein': round(1/3, 4)} = {'ja': 0.6667, 'nein': 0.3333}.",
+        "len(werte)를 루프 안에서 매번 부르지 말고 변수에 담아라. 나눗셈(/)은 float를 주므로 round(…, 4)를 잊으면 0.66666666… 같은 값으로 채점 비교가 불안정해진다."
+      ],
+      "concept": {
+        "name": "상대도수 (relative Häufigkeit)",
+        "summary": "도수는 \"몇 번\"이라는 절대 숫자라 크기가 다른 데이터끼리 비교할 수 없다. 상대도수는 도수를 전체 개수로 나눈 비율이라 5명 조사와 5000명 조사를 같은 눈금으로 비교하게 해 준다. 모든 상대도수를 더하면 1이다.",
+        "example": "['ja', 'ja', 'nein'] → 도수 {ja: 2, nein: 1} → 상대도수 {ja: 0.6667, nein: 0.3333}"
+      },
+      "explanation": "상대도수부터가 \"확률\"의 문턱이다 — 경험적 확률(q8)은 정확히 상대도수다. 크기가 다른 집단의 비교, 퍼센트 보고, 확률 추정이 모두 이 나눗셈 하나에서 나온다.",
+      "faq": [
+        {
+          "q": "상대도수의 합이 정확히 1이 안 나오면?",
+          "a": "반올림 때문에 0.9999나 1.0001이 될 수 있다 — 반올림 누적 오차로 정상이다. 통계 보고서는 \"반올림으로 합이 100%가 아닐 수 있음\"을 주석으로 단다."
+        }
+      ],
+      "de_terms": [
+        "relative Häufigkeit",
+        "Anteil"
+      ],
+      "de_phrase": "Der Anteil ist die Häufigkeit geteilt durch die Gesamtzahl."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "누적도수(kumulierte Häufigkeit): 구간 순서대로 정리된 도수 리스트 haeufigkeiten을 받아, 앞에서부터 차례로 더한 누적도수 리스트를 반환하는 solve(haeufigkeiten)를 작성하라.",
+      "starter": "def solve(haeufigkeiten):\n    # 앞에서부터 차례로 더한 누적 합 리스트\n    ...",
+      "solution_code": "def solve(haeufigkeiten):\n    kumuliert = []\n    summe = 0\n    for h in haeufigkeiten:\n        summe += h\n        kumuliert.append(summe)\n    return kumuliert",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([3, 5, 2])",
+            "expected": "[3, 8, 10]"
+          },
+          {
+            "call": "solve([1, 1, 1, 1])",
+            "expected": "[1, 2, 3, 4]"
+          },
+          {
+            "call": "solve([7])",
+            "expected": "[7]"
+          },
+          {
+            "call": "solve([])",
+            "expected": "[]"
+          }
+        ]
+      },
+      "hints": [
+        "누적합(running sum) — 지금까지의 합계를 매 단계 기록하는 패턴이다.",
+        "다른 재료 예: [10, 20]의 누적합은 첫 칸 10, 둘째 칸 10+20=30 → [10, 30]. 합계 변수를 0에서 시작해 매번 더하고 append 한다.",
+        "원소마다 sum(리스트[:i+1])을 다시 계산하면 느리고 실수하기 쉽다 — 합계 변수 하나를 끌고 가라. 마지막 누적값은 전체 합과 같아야 한다(자가 검산법)."
+      ],
+      "concept": {
+        "name": "누적도수 (kumulierte Häufigkeit)",
+        "summary": "\"이 값 이하가 전부 몇 개냐\"에 답하는 표다. 도수를 앞에서부터 차곡차곡 더하면 되고, 마지막 칸은 항상 전체 개수가 된다. 백분위와 중앙값은 모두 이 누적 개념 위에 서 있다.",
+        "example": "도수 [4, 6] → 누적 [4, 10] : 두 번째 구간까지 총 10개."
+      },
+      "explanation": "\"몇 점 이하가 몇 명인가\"라는 질문은 도수표를 아무리 봐도 바로 안 보인다 — 누적을 만들어야 한 눈에 읽힌다. 누적도수는 백분위(q7)·중앙값·사분위 계산의 공통 토대다.",
+      "faq": [
+        {
+          "q": "itertools.accumulate를 써도 되나?",
+          "a": "된다 — list(itertools.accumulate(hs))가 같은 결과다. 여기서는 원리를 한 번 손으로 굴려 보는 것이 목적이라 루프로 쓰게 했다."
+        }
+      ],
+      "de_terms": [
+        "kumulierte Häufigkeit"
+      ],
+      "de_phrase": "Kumuliert heißt: von vorn aufsummiert."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "min-max 정규화: 수치 리스트 werte의 각 값을 (x − 최솟값) ÷ (최댓값 − 최솟값)으로 0~1 사이 값으로 바꾼 리스트를 반환하는 solve(werte)를 작성하라. 각 값은 round(x, 4)로 고정한다. (최솟값 ≠ 최댓값인 입력만 온다.)",
+      "starter": "def solve(werte):\n    # 각 값을 0~1 눈금으로: (x - 최소) / (최대 - 최소), round(x, 4)\n    ...",
+      "solution_code": "def solve(werte):\n    lo = min(werte)\n    hi = max(werte)\n    return [round((x - lo) / (hi - lo), 4) for x in werte]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([10, 20, 30])",
+            "expected": "[0.0, 0.5, 1.0]"
+          },
+          {
+            "call": "solve([2, 4, 6, 8])",
+            "expected": "[0.0, 0.3333, 0.6667, 1.0]"
+          },
+          {
+            "call": "solve([5, 15])",
+            "expected": "[0.0, 1.0]"
+          }
+        ]
+      },
+      "hints": [
+        "min-max 정규화(스케일링) — 서로 다른 단위의 값을 0~1 공통 눈금으로 옮기는 기법이다.",
+        "다른 재료 예: [50, 75, 100]이면 min=50, max=100 → 75는 (75−50)/(100−50) = 0.5, 양 끝은 0과 1이 된다.",
+        "min()과 max()를 리스트 컴프리헨션 안에서 호출하면 원소마다 다시 계산된다 — 루프 밖 변수로 빼라. 최솟값=최댓값이면 0으로 나누기 오류가 난다(이 문제 입력에는 없음)."
+      ],
+      "concept": {
+        "name": "min-max 정규화 (Normalisierung)",
+        "summary": "키(cm)와 소득(€)처럼 단위가 다른 값은 직접 비교할 수 없다. min-max 정규화는 가장 작은 값을 0, 가장 큰 값을 1로 놓고 나머지를 그 사이 비율로 옮겨 모든 변수를 같은 눈금으로 만든다. 지수(Index) 만들기와 데이터 전처리의 기본기다.",
+        "example": "온도 [0, 5, 10]°C → [0.0, 0.5, 1.0] : 5는 0과 10의 딱 중간."
+      },
+      "explanation": "정규화는 \"비교 가능하게 만들기\"다. 여러 지표를 합쳐 하나의 점수(예: 사회지표 인덱스)를 만들려면 먼저 눈금을 통일해야 하고, min-max가 가장 단순한 통일법이다. 단점도 알아야 한다 — 이상치 하나가 max를 끌어올리면 나머지가 전부 0 근처로 눌린다.",
+      "faq": [
+        {
+          "q": "z-점수 표준화와 무엇이 다른가?",
+          "a": "min-max는 0~1 범위가 보장되지만 이상치에 민감하고, z-점수는 평균 0·표준편차 1로 옮기되 범위 보장이 없는 대신 이상치에 덜 민감하다. 바로 다음 문제(q5)가 z-점수다."
+        }
+      ],
+      "de_terms": [
+        "Normalisierung"
+      ],
+      "de_phrase": "Min-Max bringt alle Werte auf die Skala von 0 bis 1."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "z-점수(z-Wert): 관측값 x, 평균 mu, 표준편차 sigma를 받아 z = (x − mu) ÷ sigma 를 round(z, 4)로 반환하는 solve(x, mu, sigma)를 작성하라. z는 \"x가 평균에서 표준편차 몇 개만큼 떨어져 있나\"다.",
+      "starter": "def solve(x, mu, sigma):\n    # 평균에서 표준편차 몇 개 거리인지(z), round(z, 4)\n    ...",
+      "solution_code": "def solve(x, mu, sigma):\n    return round((x - mu) / sigma, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(180, 170, 10)",
+            "expected": "1.0"
+          },
+          {
+            "call": "solve(160, 170, 10)",
+            "expected": "-1.0"
+          },
+          {
+            "call": "solve(75, 60, 8)",
+            "expected": "1.875"
+          },
+          {
+            "call": "solve(170, 170, 10)",
+            "expected": "0.0"
+          }
+        ]
+      },
+      "hints": [
+        "z-점수(표준화) — 값을 \"평균에서 표준편차 몇 개 거리\"로 바꾸는 개념이다.",
+        "다른 재료 예: 평균 50, 표준편차 5인 시험에서 60점이면 z = (60 − 50) / 5 = 2.0 — 평균보다 2시그마 위다.",
+        "빼는 순서에 주의: (x − mu)다. 뒤집으면 부호가 반대가 된다. 평균보다 작은 값의 z가 음수인 것은 정상이다."
+      ],
+      "concept": {
+        "name": "z-점수 (z-Wert, 표준화)",
+        "summary": "\"175cm는 큰 키인가?\"는 집단을 알아야 답할 수 있다. z-점수는 값을 \"평균에서 표준편차 몇 개 거리\"로 번역해, 단위가 다른 값들(키와 시험점수)도 같은 자로 비교하게 해 준다. z=0은 평균, z=±1은 1시그마 거리, |z|가 2를 넘으면 꽤 드문 값이다.",
+        "example": "평균 50·표준편차 10인 분포에서 35의 z = (35 − 50) / 10 = -1.5 (평균보다 1.5시그마 아래)"
+      },
+      "explanation": "z-점수는 정규분포 확률(q6)로 가는 다리다. 값 자체 대신 \"몇 시그마\"로 말하면 어떤 정규분포든 표준정규분포 하나로 환원된다 — 통계에서 이를 \"표준화\"라 부른다.",
+      "faq": [
+        {
+          "q": "sigma가 0이면?",
+          "a": "모든 값이 똑같은 퇴화 분포라 z가 정의되지 않는다(0으로 나누기). 실전 코드는 sigma == 0 가드를 두지만, 이 문제의 입력에는 없다."
+        }
+      ],
+      "de_terms": [
+        "z-Wert",
+        "Standardabweichung"
+      ],
+      "de_phrase": "Der z-Wert misst den Abstand vom Mittelwert in Standardabweichungen."
+    },
+    {
+      "id": "q6",
+      "level": "기초",
+      "prompt": "정규분포 확률(cdf): statistics.NormalDist(mu, sigma).cdf(x)는 정규분포에서 값이 x 이하일 확률을 준다. 이 확률을 round(p, 4)로 반환하는 solve(x, mu, sigma)를 작성하라.",
+      "starter": "from statistics import NormalDist\n\ndef solve(x, mu, sigma):\n    # 값이 x 이하일 확률을 소수 4자리로\n    ...",
+      "solution_code": "from statistics import NormalDist\n\ndef solve(x, mu, sigma):\n    return round(NormalDist(mu, sigma).cdf(x), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(170, 170, 10)",
+            "expected": "0.5"
+          },
+          {
+            "call": "solve(180, 170, 10)",
+            "expected": "0.8413"
+          },
+          {
+            "call": "solve(160, 170, 10)",
+            "expected": "0.1587"
+          },
+          {
+            "call": "solve(75, 60, 8)",
+            "expected": "0.9696"
+          }
+        ]
+      },
+      "hints": [
+        "누적분포함수 CDF — \"이 값 이하일 확률\"을 주는 함수. 표준 라이브러리 statistics.NormalDist에 내장되어 있다.",
+        "다른 재료 예: 표준정규 NormalDist(0, 1)에서 cdf(0)은 0.5 — 종 모양의 절반이 0 왼쪽에 있기 때문이다.",
+        "cdf는 \"이하\" 확률이다. \"이상\" 확률이 필요하면 1 − cdf(x)로 뒤집는다. 인자 순서는 NormalDist(mu, sigma) — (sigma, mu)로 바꿔 넣는 실수가 흔하다."
+      ],
+      "concept": {
+        "name": "정규분포와 CDF (Normalverteilung)",
+        "summary": "키·측정오차처럼 평균 근처에 몰리고 양쪽 대칭인 데이터는 정규분포(종 모양)로 근사된다. 평균 mu와 표준편차 sigma 두 숫자만 있으면 분포 전체가 정해지고, cdf(x)는 \"값이 x 이하일 확률\"을 준다. 파이썬은 statistics.NormalDist로 확률표 없이 바로 계산한다.",
+        "example": "NormalDist(0, 1).cdf(2.0) ≈ 0.9772 — 표준정규에서 2시그마 이하일 확률."
+      },
+      "explanation": "z-점수(q5)가 \"몇 시그마\"라는 위치라면, cdf는 그 위치를 확률로 번역한다. NormalDist(mu, sigma).cdf(x)와 NormalDist(0, 1).cdf(z)는 같은 값이다 — 그게 표준화의 전부다. 68-95-99.7 규칙도 cdf에서 나온다.",
+      "faq": [
+        {
+          "q": "cdf(x)는 \"정확히 x일 확률\"인가?",
+          "a": "아니다 — 연속분포에서 정확히 x일 확률은 0이다. cdf(x)는 \"x 이하일 확률\"이고, 구간 확률은 cdf(b) − cdf(a)로 구한다."
+        }
+      ],
+      "de_terms": [
+        "Normalverteilung",
+        "Wahrscheinlichkeit"
+      ],
+      "de_phrase": "Die Normalverteilung ist durch Mittelwert und Standardabweichung bestimmt."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "백분위 값(Perzentil): 정규분포 NormalDist(mu, sigma)에서 하위 p%가 되는 경계값(p번째 백분위)을 반환하는 solve(mu, sigma, p)를 작성하라. inv_cdf는 cdf의 역함수로 0~1 사이 확률을 받으므로 p를 100으로 나눠 넣고, 결과는 round(x, 4)로 고정한다.",
+      "starter": "from statistics import NormalDist\n\ndef solve(mu, sigma, p):\n    # 하위 p%의 경계값 (inv_cdf는 0~1 확률을 받는다)\n    ...",
+      "solution_code": "from statistics import NormalDist\n\ndef solve(mu, sigma, p):\n    return round(NormalDist(mu, sigma).inv_cdf(p / 100), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(0, 1, 97.5)",
+            "expected": "1.96"
+          },
+          {
+            "call": "solve(100, 15, 90)",
+            "expected": "119.2233"
+          },
+          {
+            "call": "solve(170, 10, 50)",
+            "expected": "170.0"
+          },
+          {
+            "call": "solve(500, 100, 25)",
+            "expected": "432.551"
+          }
+        ]
+      },
+      "hints": [
+        "백분위(Perzentil)와 역함수 inv_cdf — cdf가 값→확률이라면, inv_cdf는 확률→값이다.",
+        "다른 재료 예: 체중이 NormalDist(70, 5)라면 하위 84% 경계는 inv_cdf(0.84) ≈ 74.97kg — 평균보다 약 1시그마 위의 값이다.",
+        "inv_cdf에 p를 그대로(예: 90) 넣으면 오류다 — 확률은 0~1이어야 하므로 반드시 100으로 나눠라. inv_cdf(0)과 inv_cdf(1)도 정의되지 않는다(±무한대)."
+      ],
+      "concept": {
+        "name": "백분위 (Perzentil)",
+        "summary": "백분위는 \"하위 p%가 이 값 이하\"라는 경계선이다. 50번째 백분위가 중앙값, 25와 75가 사분위다. 정규분포라면 NormalDist.inv_cdf(확률)가 그 경계값을 바로 계산해 준다 — 시험 상위 10% 커트라인, 소득 하위 25% 경계 같은 질문의 도구다.",
+        "example": "체중이 NormalDist(70, 5)라면 상위 2.5% 경계 = inv_cdf(0.975) ≈ 79.8kg."
+      },
+      "explanation": "cdf와 inv_cdf는 같은 곡선을 양방향으로 읽는 것이다: 값을 주면 확률(q6) ↔ 확률을 주면 값(q7). 관측 데이터로 할 때는 statistics.quantiles(data, n=100)이 같은 역할을 한다 — 분포 가정 없이 데이터 자체의 백분위를 준다.",
+      "faq": [
+        {
+          "q": "데이터 리스트에서 백분위를 구하려면?",
+          "a": "statistics.quantiles(data, n=100)이 99개의 절단점을 준다 — 인덱스 [p-1]이 p번째 백분위다. 정규분포 가정이 필요 없다는 점이 inv_cdf와의 차이다."
+        },
+        {
+          "q": "왜 1.96이 유명한가?",
+          "a": "표준정규의 97.5% 백분위가 1.96이라 ±1.96σ 사이에 95%가 들어간다 — 95% 신뢰구간에 등장하는 바로 그 숫자다."
+        }
+      ],
+      "de_terms": [
+        "Perzentil",
+        "Quantil"
+      ],
+      "de_phrase": "Das Perzentil ist die Grenze, unter der p Prozent der Werte liegen."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "경험적 확률 vs 이론적 확률: 관측값 리스트 werte와 경계 grenze를 받아 (경험적, 이론적) 튜플을 반환하는 solve(werte, grenze)를 작성하라. 경험적 = grenze 이상인 값의 비율. 이론적 = statistics.mean(werte)와 statistics.stdev(werte)로 정규분포를 가정했을 때 1 − NormalDist(mu, sigma).cdf(grenze). 두 값 모두 round(x, 4)로 고정한다.",
+      "starter": "from statistics import NormalDist, mean, stdev\n\ndef solve(werte, grenze):\n    # (grenze 이상인 비율, 정규분포 가정의 이론 확률) 튜플\n    ...",
+      "solution_code": "from statistics import NormalDist, mean, stdev\n\ndef solve(werte, grenze):\n    empirisch = round(sum(1 for x in werte if x >= grenze) / len(werte), 4)\n    mu = mean(werte)\n    sigma = stdev(werte)\n    theoretisch = round(1 - NormalDist(mu, sigma).cdf(grenze), 4)\n    return (empirisch, theoretisch)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 8)",
+            "expected": "(0.3, 0.2045)"
+          },
+          {
+            "call": "solve([160, 165, 170, 175, 180], 175)",
+            "expected": "(0.4, 0.2635)"
+          },
+          {
+            "call": "solve([2, 4, 4, 4, 5, 5, 7, 9], 6)",
+            "expected": "(0.25, 0.32)"
+          }
+        ]
+      },
+      "hints": [
+        "경험적 확률(=상대도수)과 이론적 확률(분포 모형) — 같은 질문에 대한 두 가지 답이다.",
+        "다른 재료 예: 동전을 10번 던져 앞면이 6번이면 경험적 확률은 6/10 = 0.6, 이론적 확률은 0.5 — 데이터가 적을수록 둘은 벌어진다.",
+        "\"이상\"(>=)과 \"초과\"(>)를 구분하라 — 이 문제는 grenze 이상이다. cdf는 \"이하\" 확률이므로 1 − cdf(grenze)로 뒤집는다. stdev는 표본 표준편차(분모 n−1)다 — pstdev와 헷갈리지 말 것."
+      ],
+      "concept": {
+        "name": "경험적 확률 vs 이론적 확률",
+        "summary": "확률에 접근하는 길은 둘이다. 경험적 확률은 실제 데이터에서 센 비율(상대도수)이고, 이론적 확률은 분포 모형(여기서는 정규분포)이 계산해 주는 값이다. 데이터가 많고 모형이 맞을수록 둘은 가까워진다 — 차이가 크면 \"정규분포 가정이 맞나?\"를 의심하라는 신호다.",
+        "example": "주사위 60번에 6이 8번 → 경험적 8/60 ≈ 0.1333, 이론적 1/6 ≈ 0.1667."
+      },
+      "explanation": "이 문제는 세트 전체의 종합이다: 상대도수(q2)가 경험적 확률이 되고, 평균·표준편차→정규분포(q5·q6)가 이론적 확률이 된다. 실무에서는 두 값을 나란히 놓고 모형의 적합성을 점검한다 — 통계는 \"모형 vs 데이터\"의 대화다.",
+      "faq": [
+        {
+          "q": "stdev와 pstdev 중 무엇을 쓰나?",
+          "a": "표본(일부만 관측)이면 stdev(분모 n−1), 전수 데이터면 pstdev(분모 n)다. 이 문제는 관측 표본이라는 가정으로 stdev를 지정했고 채점도 stdev 기준이다."
+        },
+        {
+          "q": "작은 표본에서 두 값이 많이 다른데 잘못인가?",
+          "a": "정상이다. 관측 5~10개로는 경험적 확률이 거칠게 움직인다. 표본이 커질수록 (모형이 맞다면) 이론값에 수렴한다 — 큰 수의 법칙이다."
+        }
+      ],
+      "de_terms": [
+        "empirische Wahrscheinlichkeit"
+      ],
+      "de_phrase": "Empirisch heißt: aus den Daten gezählt, nicht aus dem Modell berechnet."
+    }
+  ]
+}

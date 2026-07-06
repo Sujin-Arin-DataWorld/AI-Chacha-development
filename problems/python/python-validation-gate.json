@@ -14,13 +14,28 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve([{'id': '01', 'name': 'Mitte'}, {'id': '02', 'name': ''}, {'id': None, 'name': 'X'}], ['id', 'name'])", "expected": "[1, 2]" },
-          { "call": "solve([{'id': '01', 'name': 'A'}], ['id', 'name'])", "expected": "[]" }
+          {
+            "call": "solve([{'id': '01', 'name': 'Mitte'}, {'id': '02', 'name': ''}, {'id': None, 'name': 'X'}], ['id', 'name'])",
+            "expected": "[1, 2]"
+          },
+          {
+            "call": "solve([{'id': '01', 'name': 'A'}], ['id', 'name'])",
+            "expected": "[]"
+          }
         ]
       },
-      "hints": ["enumerate 로 인덱스와 함께", "any(r.get(c) in (None, '') for c in required)", "결측 있으면 인덱스 수집"],
+      "hints": [
+        "이 문제는 순회하며 '위치 번호와 내용물을 동시에' 얻어, 조건에 걸리는 위치만 모으는 필터-수집 패턴이다",
+        "예: 학생 명부에서 연락처 칸이 비어 있는 학생의 순번을 모은다고 하자 — 명부를 순번과 함께 돌면서, 검사 대상 칸들 중 하나라도 '값 없음' 또는 빈 값이면 그 순번을 결과 목록에 담는다. '하나라도'는 여러 판정 중 한 개만 참이어도 전체가 참이 되는 논리로 표현한다",
+        "숫자 0은 결측이 아니다 — '값 없음'과 빈 문자열만 결측으로 취급해야 유효한 0이 잘못 걸러지지 않는다"
+      ],
       "explanation": "가장 기본적이고 자주 걸리는 게이트 — '있어야 할 값이 있나'. 필수 컬럼(예: ortsbezirk_id)이 비면 그 행은 어디에도 귀속시킬 수 없다. 발행 전에 필수필드 완전성을 확인해 못 쓰는 행을 격리한다.",
-      "faq": [ { "q": "0 은 결측인가?", "a": "아니다. r.get(c) in (None, '') 는 0 을 걸러내지 않는다(0 == '' 은 False). 유효한 0 과 결측을 절대 뭉치지 말 것(null≠0)." } ]
+      "faq": [
+        {
+          "q": "0 은 결측인가?",
+          "a": "아니다. r.get(c) in (None, '') 는 0 을 걸러내지 않는다(0 == '' 은 False). 유효한 0 과 결측을 절대 뭉치지 말 것(null≠0)."
+        }
+      ]
     },
     {
       "id": "v2",
@@ -31,30 +46,60 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve(['01', '02', '99'], ['01', '02', '03'])", "expected": "['99']" },
-          { "call": "solve(['01', '01'], ['01', '02'])", "expected": "[]" }
+          {
+            "call": "solve(['01', '02', '99'], ['01', '02', '03'])",
+            "expected": "['99']"
+          },
+          {
+            "call": "solve(['01', '01'], ['01', '02'])",
+            "expected": "[]"
+          }
         ]
       },
-      "hints": ["valid 를 set 으로", "fact 중 valid 에 없는 것", "sorted(set(...)) 로 중복 제거·정렬"],
+      "hints": [
+        "이 문제는 집합 차이(difference) 패턴 — 한쪽 목록의 원소 중 기준 명부에 속하지 않는 것만 추린다",
+        "예: 도서관 대출 기록의 회원번호들과 등록 회원 명부가 있다고 하자 — 명부를 집합 자료형으로 바꿔 두면 '속해 있는가' 검사가 빨라지고, 대출 기록을 돌며 명부에 없는 번호만 모은다. 같은 번호가 여러 번 걸리면 집합으로 한 번 접었다가 오름차순 목록으로 펼친다",
+        "함정: 중복 제거와 정렬을 둘 다 해야 한다 — 하나라도 빠지면 값은 맞아도 형태가 어긋난다"
+      ],
       "explanation": "참조 무결성 — 팩트의 모든 ortsbezirk_id 가 참조테이블에 존재해야 한다. 고아 키는 오타·표기변형·삭제된 구역을 뜻한다. SQL 이면 fact f LEFT JOIN ref r ON f.id=r.id WHERE r.id IS NULL. 참조테이블(SSoT)이 있어야 이 검사가 가능하다.",
-      "faq": [ { "q": "고아 키가 나오면?", "a": "이름 변형이면 Alias 로 korrigieren, 진짜 미등록이면 zurückfragen. 참조테이블을 안정적 키의 단일 출처로 유지하는 게 예방책." } ]
+      "faq": [
+        {
+          "q": "고아 키가 나오면?",
+          "a": "이름 변형이면 Alias 로 korrigieren, 진짜 미등록이면 zurückfragen. 참조테이블을 안정적 키의 단일 출처로 유지하는 게 예방책."
+        }
+      ]
     },
     {
       "id": "v3",
       "level": "심화",
       "prompt": "합계 검증(Summenprüfung): 레코드 리스트 rows(각 {'id':…, 'wert':수}, 합계행 id='00' 포함)에서 비합계 행들의 wert 합이 합계행 wert 와 일치하는지 검사해 {'summe': 부분합, 'gesamt': 합계행값, 'ok': 일치여부} 를 반환하는 solve(rows) 를 작성하라.",
-      "starter": "def solve(rows):\n    # id='00' 은 gesamt, 나머지 합 = summe, ok = summe==gesamt\n    ...",
+      "starter": "def solve(rows):\n    # 총계 행과 상세 행 누적합을 비교해 일치 여부를 판정\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve([{'id': '00', 'wert': 300}, {'id': '01', 'wert': 100}, {'id': '02', 'wert': 200}])", "expected": "{'summe': 300, 'gesamt': 300, 'ok': True}" },
-          { "call": "solve([{'id': '00', 'wert': 300}, {'id': '01', 'wert': 100}, {'id': '02', 'wert': 150}])", "expected": "{'summe': 250, 'gesamt': 300, 'ok': False}" }
+          {
+            "call": "solve([{'id': '00', 'wert': 300}, {'id': '01', 'wert': 100}, {'id': '02', 'wert': 200}])",
+            "expected": "{'summe': 300, 'gesamt': 300, 'ok': True}"
+          },
+          {
+            "call": "solve([{'id': '00', 'wert': 300}, {'id': '01', 'wert': 100}, {'id': '02', 'wert': 150}])",
+            "expected": "{'summe': 250, 'gesamt': 300, 'ok': False}"
+          }
         ]
       },
-      "hints": ["합계행(id=='00')은 gesamt 로 따로 보관", "나머지 wert 를 누적해 summe", "ok = (summe == gesamt)"],
+      "hints": [
+        "이 문제는 대사(reconciliation) 패턴 — 특별 표시가 붙은 총계 행과 나머지 상세 행들의 누적합을 각각 따로 구해 비교한다",
+        "예: 가계부에 '월 합계'라 표시된 줄 하나와 일별 지출 줄들이 섞여 있다고 하자 — 줄들을 돌며 표시된 줄의 금액은 총계 변수에 담고, 나머지 줄의 금액은 누적 변수에 더한 뒤, 두 값·그리고 둘이 같은지의 진위값을 묶어 돌려준다",
+        "함정: 총계 행 자신을 누적합에 섞어 넣으면 항상 어긋난다 — 분기 조건이 서로 배타적인지 확인하라"
+      ],
       "explanation": "구역 합계가 도시 전체(00 Wiesbaden)와 맞는지 대사(reconciliation). 면접의 Pkw-Bestand 검산과 같은 원리다. 안 맞으면 누락 구역·자릿수 오류·granularity 불일치를 의심한다. (정수라 == 로 충분, float 이면 abs 오차허용.)",
-      "faq": [ { "q": "합계행이 없으면?", "a": "gesamt 가 None 이 되어 ok=False. '합계행 유무'는 R-OB-GES 규칙으로 별도 관리(있어야 하는 데이터셋인지 명시)." } ]
+      "faq": [
+        {
+          "q": "합계행이 없으면?",
+          "a": "gesamt 가 None 이 되어 ok=False. '합계행 유무'는 R-OB-GES 규칙으로 별도 관리(있어야 하는 데이터셋인지 명시)."
+        }
+      ]
     },
     {
       "id": "v4",
@@ -65,13 +110,28 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve([50.0, 30.0, 20.0])", "expected": "{'summe': 100.0, 'ok': True}" },
-          { "call": "solve([50.0, 30.0, 25.0])", "expected": "{'summe': 105.0, 'ok': False}" }
+          {
+            "call": "solve([50.0, 30.0, 20.0])",
+            "expected": "{'summe': 100.0, 'ok': True}"
+          },
+          {
+            "call": "solve([50.0, 30.0, 25.0])",
+            "expected": "{'summe': 105.0, 'ok': False}"
+          }
         ]
       },
-      "hints": ["s = round(sum(shares), 1)", "ok = abs(s - 100) < 0.1", "dict 로 반환"],
+      "hints": [
+        "이 문제는 허용오차 비교(tolerance comparison) 패턴 — 부동소수의 합은 정확히 목표값이 아닐 수 있어 '차이가 문턱보다 작은가'로 판정한다",
+        "예: 설문 응답 비중 목록이 전부 합쳐 1이 되는지 검사한다고 하자 — 합을 원하는 자릿수로 반올림해 두고, 목표값과의 차이의 절댓값이 작은 문턱보다 작으면 통과로 본다. 반올림한 합과 판정 결과를 묶어 돌려준다",
+        "함정: 부동소수에 정확한 동등 비교는 위험 — 반올림과 절댓값-문턱 판정을 함께 써야 '멀쩡한데 실패'를 피한다"
+      ],
       "explanation": "구성비(Anteil)는 100%로 닫혀야 한다. 안 맞으면 항목 누락(합<100)이나 중복 계산(합>100)이다. 부동소수 반올림 때문에 정확히 100이 아닐 수 있어 허용오차(<0.1)로 판정한다 — 정확한 == 비교는 float 에서 위험.",
-      "faq": [ { "q": "왜 허용오차를 두나?", "a": "50+30+20 도 float 이면 99.99999… 가 될 수 있다. round + 허용오차로 판정해야 '멀쩡한데 실패'를 피한다." } ]
+      "faq": [
+        {
+          "q": "왜 허용오차를 두나?",
+          "a": "50+30+20 도 float 이면 99.99999… 가 될 수 있다. round + 허용오차로 판정해야 '멀쩡한데 실패'를 피한다."
+        }
+      ]
     },
     {
       "id": "v5",
@@ -82,13 +142,28 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve([2020, 2022, 2023], 2020, 2023)", "expected": "[2021]" },
-          { "call": "solve([2020, 2021], 2020, 2021)", "expected": "[]" }
+          {
+            "call": "solve([2020, 2022, 2023], 2020, 2023)",
+            "expected": "[2021]"
+          },
+          {
+            "call": "solve([2020, 2021], 2020, 2021)",
+            "expected": "[]"
+          }
         ]
       },
-      "hints": ["기대 집합: set(range(start, end+1))", "존재 집합과의 차: 기대 - 존재", "sorted 로 정렬"],
+      "hints": [
+        "이 문제는 기대 집합 대비 결측 찾기 패턴 — '있어야 할 전체'를 만들어 놓고 실제 존재분을 빼면 빠진 것만 남는다",
+        "예: 1월부터 12월까지 매달 보고서가 있어야 하는데 몇 달치가 빠졌는지 찾는다고 하자 — 첫 달부터 마지막 달까지의 연속 구간을 집합으로 만들고, 실제 보고서가 있는 달의 집합을 빼면 빠진 달만 남는다. 마지막에 오름차순으로 정렬해 돌려준다",
+        "함정: 연속 구간을 만들 때 끝 값이 포함되는지 확인하라 — 범위 생성이 끝을 제외하는 방식이면 마지막 한 해가 조용히 빠진다"
+      ],
       "explanation": "시계열은 '구멍'이 없어야 추세·전년比가 왜곡되지 않는다. 기대 기간 대비 빠진 연도를 찾아 kennzeichnen(표시)하거나 zurückfragen. 결측 연도를 모르고 LAG·이동평균을 돌리면 조용히 틀린 추세가 나온다.",
-      "faq": [ { "q": "빠진 연도를 채워야 하나?", "a": "함부로 보간하지 말 것. 빠진 걸 '표시'하고, 보간할지는 별도 판단(방법·근거를 문서화). 없는 데이터를 만들어내면 신뢰를 잃는다." } ]
+      "faq": [
+        {
+          "q": "빠진 연도를 채워야 하나?",
+          "a": "함부로 보간하지 말 것. 빠진 걸 '표시'하고, 보간할지는 별도 판단(방법·근거를 문서화). 없는 데이터를 만들어내면 신뢰를 잃는다."
+        }
+      ]
     },
     {
       "id": "v6",
@@ -99,13 +174,28 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve({'R-NA': True, 'R-FK': False, 'R-SUM': True})", "expected": "{'passed': ['R-NA', 'R-SUM'], 'failed': ['R-FK'], 'gate': 'fail'}" },
-          { "call": "solve({'R-NA': True, 'R-SUM': True})", "expected": "{'passed': ['R-NA', 'R-SUM'], 'failed': [], 'gate': 'pass'}" }
+          {
+            "call": "solve({'R-NA': True, 'R-FK': False, 'R-SUM': True})",
+            "expected": "{'passed': ['R-NA', 'R-SUM'], 'failed': ['R-FK'], 'gate': 'fail'}"
+          },
+          {
+            "call": "solve({'R-NA': True, 'R-SUM': True})",
+            "expected": "{'passed': ['R-NA', 'R-SUM'], 'failed': [], 'gate': 'pass'}"
+          }
         ]
       },
-      "hints": ["통과: [k for k,v in checks.items() if v], 실패: not v", "각각 sorted", "gate = 'fail' if 실패 있으면 else 'pass'"],
+      "hints": [
+        "이 문제는 분류-종합(partition & verdict) 패턴 — 항목들을 진위에 따라 두 그룹으로 가르고, 한 그룹의 존재 여부로 최종 판정을 낸다",
+        "예: 공항 보안검색에서 승객 이름과 통과 여부의 짝 목록을 받아 통과자·불통과자 명단으로 나눈다고 하자 — 짝을 돌며 참이면 한쪽, 거짓이면 다른 쪽 목록에 이름을 담고 각각 오름차순 정렬한다. 불통과자가 한 명이라도 있으면 전체 판정은 '출발 불가', 아무도 없으면 '출발 가능'이다",
+        "함정: 실패가 하나도 없어도 빈 실패 목록을 결과에 포함해야 한다 — 키를 빼먹으면 형태가 어긋난다"
+      ],
       "explanation": "개별 Prüfroutine(v1~v5)을 모아 하나의 발행 게이트로 종합한다 — WAP 의 Audit 단계. 하나라도 FEHLER(실패)면 'fail' → 발행 차단(Quarantäne), 전부 통과면 'pass'. 이 오케스트레이션이 'veröffentlicht wird nur, was die Prüfung besteht' 를 코드로 구현한 것.",
-      "faq": [ { "q": "WARNUNG 과 FEHLER 를 구분하려면?", "a": "checks 값을 심각도로 확장('ok'/'warn'/'fehler')하고, gate 는 'fehler' 만 막고 'warn' 은 로그로 남긴다. 심각도 분류가 게이트의 지능이다(szenario-validierung 참고)." } ]
+      "faq": [
+        {
+          "q": "WARNUNG 과 FEHLER 를 구분하려면?",
+          "a": "checks 값을 심각도로 확장('ok'/'warn'/'fehler')하고, gate 는 'fehler' 만 막고 'warn' 은 로그로 남긴다. 심각도 분류가 게이트의 지능이다(szenario-validierung 참고)."
+        }
+      ]
     }
   ]
 }

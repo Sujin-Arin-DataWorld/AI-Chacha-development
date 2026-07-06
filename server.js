@@ -16,6 +16,7 @@ const {
   discoverNvidiaSkills,
   summarizeSkills,
 } = require('./scripts/lib/nvidia-skills-runtime');
+const { checkStarterLeak, checkStubStarter } = require('./scripts/lib/starter-gate');
 
 const ROOT = __dirname;
 loadEnvFile(path.join(ROOT, '.env'));
@@ -293,14 +294,19 @@ function csvSet(value) {
 
 function aiCacheKey(body) {
   const problem = body.problem || {};
+  const mode = body.mode || 'hint';
+  // 학습자가 작성 중인 코드는 debug/data(코드 리뷰형)에서만 답변에 영향을 준다. 그 외
+  // 모드(hint·concept·syntax 등 개념 질문)에선 키에서 빼야 타이핑마다 캐시 미스가 나던
+  // 문제가 사라지고, 같은 문제의 같은 질문은 캐시로 즉시 응답한다.
+  const codeDependent = mode === 'debug' || mode === 'data';
   const payload = [
-    body.mode || 'hint',
+    mode,
     compactText(body.question, 500),
     problem.setTitle || '',
     problem.lang || '',
     problem.problemId || '',
     compactText(problem.prompt, 700),
-    compactText(problem.currentCode, 700),
+    codeDependent ? compactText(problem.currentCode, 700) : '',
     compactText(problem.recentOutput, 700),
   ].join('\n---\n');
   return crypto.createHash('sha256').update(payload).digest('hex');
@@ -472,6 +478,8 @@ const AI_MODE_INSTRUCTIONS = {
   viz: '데이터 시각화 관점에서 차트 선택, 인코딩, 집계 단위, 색상/범례/접근성, 해석 위험을 설명하세요. 정답 전체 코드는 쓰지 마세요.',
   maplibre: 'MapLibre와 웹 지도 시각화 관점에서 source, layer, style, GeoJSON, 좌표 순서, fitBounds, popup, choropleth 설계를 설명하세요. 정답 전체 코드는 쓰지 마세요.',
   interview: '면접에서 설명할 수 있는 접근법과 말할 포인트로 정리해 주세요.',
+  teach: '학습자가 이 주제를 처음 배운다고 가정하고 기초부터 단계식으로 가르치세요: ① 이 개념이 왜 필요한지 한 문장 ② 최소 문법/형태 ③ 이 문제와 다른 재료(다른 테이블·변수·값)의 미니 예시 1개 ④ 흔한 함정 1개 ⑤ 이해 확인 질문 1개로 마무리. 이 문제의 정답 코드는 쓰지 마세요.',
+  explain: '컨텍스트의 최근 실행/채점 출력에 EXPLAIN 실행계획이 있으면 그 계획만 근거로 해석하세요: 각 노드(Seq Scan, Index Scan, Sort, HashAggregate 등)가 무엇을 하는지, cost/rows 추정치가 뜻하는 것, 어디가 느려질 수 있는지를 초보자용 한국어로 설명합니다. 출력에 실행계획이 없으면 없다고 밝히고 🔍 실행계획 버튼을 먼저 누르라고 안내하세요. 수치를 지어내지 마세요.',
   data: '컨텍스트에 [실데이터] 블록이 있으면 그 수치만 사실로 사용해 답하고, 실행된 SQL을 근거로 코칭하세요. 학습자가 직접 쓴 SQL이면 결과를 보고 다음 단계 힌트를 주되 정답 전체는 쓰지 마세요. [실데이터 조회 실패] 블록이 있으면 실패 사실을 밝히고 수치를 추측하지 마세요.',
 };
 
@@ -753,6 +761,8 @@ ${topic}
 - level은 "기초", "심화", "현업"만 사용
 - 기초/심화/현업이 최대한 고르게 섞이게 구성
 - 각 문제에는 prompt, starter, grader, hints, explanation, faq를 포함
+- starter는 학습자가 채울 빈칸이다: 뼈대 + placeholder만 담고 정답 코드를 미리 적지 않는다
+  (starter를 그대로 실행해 정답이 나오면 위반 — 저장 시 기계 게이트가 거부한다)
 - hints는 정답을 그대로 주지 말고 점진 힌트 2~3개
 - faq는 [{"q":"...","a":"..."}] 배열
 - 모든 문자열은 JSON 문자열로 escape
@@ -783,18 +793,22 @@ ${topic}
 - dialect: "sqlite" 포함
 - seed_sql에 CREATE TABLE과 INSERT를 한 문자열로 포함
 - 각 문제에 solution_sql 포함
+- starter는 SELECT/FROM 뼈대 + placeholder("/* ??? */", "-- TODO", "____")만 포함.
+  solution_sql과 동일하거나 완성된 쿼리를 starter에 적으면 위반
 - grader는 {"type":"result_set","order_matters":true/false}
 - SQLite에서 실행 가능한 문법만 사용
 
 2. postgres
 - seed_sql에 PostgreSQL CREATE TABLE과 INSERT를 한 문자열로 포함
 - 각 문제에 solution_sql 포함
+- starter는 SELECT/FROM 뼈대 + placeholder("/* ??? */", "-- TODO", "____")만 포함.
+  solution_sql과 동일하거나 완성된 쿼리를 starter에 적으면 위반
 - grader는 {"type":"result_set","order_matters":true/false}
 - PGlite에서 실행 가능한 PostgreSQL 문법 사용, PostGIS 확장 금지
 
 3. python
 - 각 문제는 solve(...) 함수를 작성하게 만듦
-- starter는 함수 시그니처와 짧은 주석만 포함
+- starter는 함수 시그니처와 목표 한 줄 주석과 "..."만 포함 (본문 정답 코드 금지)
 - grader는 {"type":"io_cases","setup":"...","cases":[{"call":"solve(...)","expected":"..."}]}
 - expected는 eval 가능한 Python 표현식
 - pandas가 필요하면 setup에 "import pandas as pd" 포함
@@ -802,6 +816,7 @@ ${topic}
 
 4. r
 - 각 문제는 solve <- function(...) 형태
+- starter는 함수 시그니처와 목표 한 줄 주석만 포함 (본문 정답 코드 금지)
 - base R만 사용하도록 설계
 - grader는 {"type":"io_cases","setup":"","cases":[{"call":"solve(...)","expected":"..."}]}
 - expected는 R 표현식
@@ -909,6 +924,14 @@ function validateGeneratedSet(set, lang) {
     }
     if ((lang === 'sql' || lang === 'postgres') && p.grader.type !== 'result_set') {
       throw new Error(`${p.id || `q${i + 1}`} grader.type은 result_set이어야 합니다.`);
+    }
+    // 스타터 유출 게이트 (b4e8f40 재발 방지): starter에 정답이 미리 적힌 세트는 저장 자체를 거부
+    if (lang === 'sql' || lang === 'postgres') {
+      const leak = checkStarterLeak(p.starter, p.solution_sql);
+      if (!leak.ok) throw new Error(`${p.id || `q${i + 1}`} starter 정답 유출: ${leak.reason}`);
+    } else {
+      const stub = checkStubStarter(p.starter, p.grader);
+      if (!stub.ok) throw new Error(`${p.id || `q${i + 1}`} starter 정답 유출: ${stub.reason}`);
     }
   });
 }
@@ -2040,6 +2063,7 @@ async function serveOllamaChat(req, res) {
     if (!model) {
       return send(res, 503, JSON.stringify({ error: 'Ollama에 설치된 모델이 없습니다.' }), TYPES['.json']);
     }
+    const wantStream = body.stream === true;
     const upstream = await fetchWithTimeout(
       `${AI_OLLAMA_BASE_URL}/api/chat`,
       {
@@ -2048,13 +2072,59 @@ async function serveOllamaChat(req, res) {
         body: JSON.stringify({
           model,
           messages: sanitizeMessages(messages, process.env),
-          stream: false,
+          stream: wantStream,
           think: false, // callOllamaAi와 동일 — thinking 모델 토큰 소진 방지
           options: body.options && typeof body.options === 'object' ? body.options : {},
         }),
       },
       OLLAMA_PROXY_CHAT_TIMEOUT_MS
     );
+
+    // 스트리밍 경로: 업스트림 NDJSON을 <think> 정제만 하고 그대로 클라이언트로 흘려보낸다.
+    // 첫 토큰이 즉시 도착해 체감 지연이 크게 준다. body.stream !== true면 아래 단발 JSON 경로로
+    // 떨어져 기존 클라이언트(app.js 등)는 회귀 없음.
+    if (wantStream) {
+      if (!upstream.ok || !upstream.body) {
+        const errRaw = await upstream.text().catch(() => '');
+        let msg = `Ollama API 오류: ${upstream.status}`;
+        try { msg = (JSON.parse(errRaw) || {}).error || msg; } catch (e) { /* raw 무시 */ }
+        return send(res, upstream.status >= 500 ? 502 : upstream.status, JSON.stringify({ error: msg }), TYPES['.json']);
+      }
+      const { makeThinkFilter } = require('./scripts/lib/chacha-ollama');
+      const filter = makeThinkFilter();
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'X-Accel-Buffering': 'no',
+      });
+      const streamDecoder = new TextDecoder();
+      let ndBuffer = '';
+      try {
+        for await (const chunk of upstream.body) {
+          ndBuffer += streamDecoder.decode(chunk, { stream: true });
+          let nl;
+          while ((nl = ndBuffer.indexOf('\n')) >= 0) {
+            const line = ndBuffer.slice(0, nl).trim();
+            ndBuffer = ndBuffer.slice(nl + 1);
+            if (!line) continue;
+            let obj;
+            try { obj = JSON.parse(line); } catch (e) { continue; }
+            if (obj.message && typeof obj.message.content === 'string') {
+              obj.message.content = filter.feed(obj.message.content);
+            }
+            res.write(JSON.stringify(obj) + '\n');
+          }
+        }
+        const tail = filter.flush();
+        if (tail) res.write(JSON.stringify({ model, message: { role: 'assistant', content: tail } }) + '\n');
+        res.end();
+      } catch (e) {
+        try { res.write(JSON.stringify({ error: `stream aborted: ${e.message || e}` }) + '\n'); } catch (_) { /* 이미 닫힘 */ }
+        res.end();
+      }
+      return;
+    }
+
     const raw = await upstream.text();
     let data = {};
     try {

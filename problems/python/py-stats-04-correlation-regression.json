@@ -1,0 +1,408 @@
+{
+  "id": "py-stats-04-correlation-regression",
+  "lang": "python",
+  "title": "Python 통계 ⓪-4 상관과 회귀 — 두 변수의 관계",
+  "source": "기초⓪ 사다리 — 공분산(covariance)·피어슨 상관계수(correlation)·최소제곱 회귀(linear_regression)·회귀 예측·결정계수 R²·상관의 부호와 강도 해석: 표준 라이브러리 statistics만으로 두 변수의 관계를 다루는 파이썬 통계 네 번째 계단 (파이썬 stdlib만 · R은 base R만 원칙).",
+  "schema_note": "이 세트는 표가 아니라 파이썬 리스트 두 개로 '두 변수의 짝'을 나타낸다:\n· x, y — 같은 길이의 두 리스트. 같은 인덱스끼리 한 쌍이다. 예: x=[30, 40, 50](면적 m²), y=[600, 700, 850](임대료 €)이면 (30,600)·(40,700)·(50,850) 세 쌍.\n· statistics.covariance / correlation / linear_regression 는 모두 이 두 리스트를 그대로 받는다 — 짝(순서)이 어긋나면 관계도 어긋나니 x와 y의 길이·정렬을 맞춰라.\n· 문제마다 solve(...) 함수 하나를 정의하면 채점기가 여러 입력으로 호출해 반환값을 비교한다.\nfloat를 반환할 때는 반드시 round(x, 4) — 부동소수 오차로 채점이 흔들리지 않게 하는 규약이다.",
+  "lessons": [
+    {
+      "title": "① 공분산에서 상관계수로 — 단위(스케일)를 지운다",
+      "body": "두 변수가 같이 움직이는지 보려면 먼저 공분산을 잰다. 한쪽이 커질 때 다른 쪽도 커지면 공분산은 양수, 반대면 음수다. 하지만 공분산의 '크기'는 단위에 휘둘린다 — 길이를 cm로 재느냐 m로 재느냐에 따라 값이 100배씩 달라진다. 그래서 크기만으로 '강하다'를 말할 수 없다. 해법은 각 변수를 자기 표준편차로 나눠 단위를 지우는 것: 공분산 ÷ (stdev(x)·stdev(y)) = 피어슨 상관계수 r. r은 항상 −1~1 사이라, 어떤 두 변수든 같은 잣대로 강도를 비교할 수 있다.",
+      "example": "공분산 8, stdev(x)=2, stdev(y)=5 → r = 8 / (2·5) = 0.8 (강한 양의 상관). 단위를 바꿔 공분산이 800이 돼도, 표준편차도 함께 커져 r은 그대로 0.8."
+    },
+    {
+      "title": "② 상관은 인과가 아니다",
+      "body": "r이 크다는 것은 두 변수가 함께 움직인다는 뜻일 뿐, 하나가 다른 하나의 원인이라는 증거가 아니다. 흔한 함정은 제3의 숨은 변수(교란변수)가 둘을 동시에 밀어 올리는 경우다. 또 r은 '직선' 관계만 재기 때문에, U자처럼 휜 관계는 강해도 r≈0이 나올 수 있다. 그래서 r 하나만 보지 말고 산점도를 함께 보고, '왜 함께 움직이나'를 따로 논증해야 한다.",
+      "example": "여름철 아이스크림 판매량과 물놀이 사고 건수는 강한 양의 상관을 보인다. 하지만 아이스크림이 사고를 부른 게 아니라, '기온'이라는 제3 변수가 둘 다 끌어올린 것이다(허위 상관)."
+    },
+    {
+      "title": "③ 최소제곱 직선 — 예측과 R²",
+      "body": "회귀는 흩어진 점들 사이로 '가장 잘 맞는 직선' 하나를 긋는 일이다. '잘 맞는다'의 기준은 각 점과 직선의 세로 거리(잔차)를 제곱해 모두 더한 값을 최소로 만드는 것(최소제곱법). 결과는 y ≈ slope·x + intercept 꼴이고, 이 식에 새 x를 넣으면 예측이 된다. 이 직선이 데이터를 얼마나 잘 설명하는지는 결정계수 R²로 재는데, 단순선형회귀에서는 마침 R² = r²다. R²=1이면 모든 점이 직선 위, R²=0이면 직선이 평균선만도 못하다.",
+      "example": "x=[0,1,2], y=[1,3,5] → 완벽한 직선 y=2x+1 (slope=2, intercept=1). x=5 예측 = 2·5+1 = 11. 점이 전부 직선 위라 R² = 1.0."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "공분산(Kovarianz): 같은 길이의 두 리스트 x, y를 받아 statistics.covariance(x, y)로 공분산을 구해 round(값, 4)로 반환하는 solve(x, y)를 작성하라. 공분산의 부호는 두 변수가 같은 방향으로 움직이는지(+)·반대로 움직이는지(−)를 알려준다.",
+      "starter": "from statistics import covariance\n\ndef solve(x, y):\n    # 두 변수의 공분산을 round(값, 4)로\n    ...",
+      "solution_code": "from statistics import covariance\n\ndef solve(x, y):\n    return round(covariance(x, y), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([30, 40, 50, 60, 70], [600, 700, 850, 900, 1050])",
+            "expected": "2750.0"
+          },
+          {
+            "call": "solve([20, 25, 30], [400, 500, 650])",
+            "expected": "625.0"
+          },
+          {
+            "call": "solve([10, 20, 30, 40], [100, 90, 80, 70])",
+            "expected": "-166.6667"
+          }
+        ]
+      },
+      "hints": [
+        "공분산(covariance) — 두 변수가 함께 변하는 정도를 재는 값. statistics.covariance에 들어 있다.",
+        "다른 재료 예: 기온 x=[10, 20, 30]과 아이스크림 판매 y=[5, 9, 13]처럼 함께 오르면 공분산은 양수가 된다.",
+        "공분산의 크기는 단위에 따라 커졌다 작아졌다 한다(cm vs m) — 그래서 크기만으로 '강하다'를 말할 수 없다. 부호(+/−)만 방향을 알려주고, 강도는 다음 문제의 상관계수가 맡는다."
+      ],
+      "concept": {
+        "name": "공분산 (Kovarianz)",
+        "summary": "공분산은 두 변수가 같이 움직이는지를 하나의 숫자로 요약한다. 한쪽이 커질 때 다른 쪽도 커지면 양수, 반대로 움직이면 음수, 무관하면 0 근처다. 다만 값의 크기는 변수의 단위에 좌우돼서 '얼마나 강한지'는 이 값만으로 바로 읽을 수 없다.",
+        "example": "x=[1, 2, 3], y=[2, 4, 6] → 함께 증가 → 공분산 > 0 (양의 관계)"
+      },
+      "explanation": "공분산은 상관·회귀의 출발점이다. 먼저 부호로 관계의 방향을 잡고, 다음 계단(상관계수)에서 단위를 지워 크기를 −1~1로 표준화한다.",
+      "faq": [
+        {
+          "q": "공분산이 2750처럼 큰데 '강한 관계'라는 뜻인가?",
+          "a": "아니다. 크기는 단위(면적 m²·임대료 €)에 따라 얼마든 커진다. 강도는 −1~1로 표준화된 상관계수로만 판단한다."
+        }
+      ],
+      "de_terms": [
+        "Kovarianz"
+      ],
+      "de_phrase": "Die Kovarianz zeigt die Richtung des gemeinsamen Verlaufs."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "피어슨 상관계수(Korrelation): 두 리스트 x, y를 받아 statistics.correlation(x, y)로 피어슨 상관계수 r을 구해 round(r, 4)로 반환하는 solve(x, y)를 작성하라. r은 −1~1 사이 값으로, 두 변수의 직선 관계의 방향과 강도를 동시에 나타낸다.",
+      "starter": "from statistics import correlation\n\ndef solve(x, y):\n    # 피어슨 상관계수 r을 round(r, 4)로\n    ...",
+      "solution_code": "from statistics import correlation\n\ndef solve(x, y):\n    return round(correlation(x, y), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([20, 30, 40, 50, 60], [18, 24, 33, 39, 48])",
+            "expected": "0.9976"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5], [2, 4, 6, 8, 10])",
+            "expected": "1.0"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5], [10, 8, 6, 4, 2])",
+            "expected": "-1.0"
+          },
+          {
+            "call": "solve([10, 20, 30, 40], [12, 11, 15, 14])",
+            "expected": "0.7071"
+          }
+        ]
+      },
+      "hints": [
+        "피어슨 상관계수(Pearson r) — 공분산을 두 표준편차로 나눠 −1~1로 표준화한 값. statistics.correlation.",
+        "다른 재료 예: 완전히 같은 비율로 오르는 x=[1, 2, 3], y=[3, 6, 9]는 r=1.0(완전한 양의 직선), 정확히 반대인 y=[9, 6, 3]은 r=-1.0이다.",
+        "r은 '직선' 관계만 잰다 — U자처럼 휜 관계는 강해도 r이 0에 가까울 수 있다. 또 r=0.99라도 인과를 뜻하지 않는다(레슨 ②)."
+      ],
+      "concept": {
+        "name": "피어슨 상관계수 (Korrelation, r)",
+        "summary": "상관계수는 두 변수의 직선 관계를 −1~1 하나의 숫자로 압축한다. +1은 완벽히 같은 방향, −1은 완벽히 반대, 0은 직선 관계 없음이다. 공분산과 달리 단위가 지워져 있어 어떤 두 변수든 같은 잣대로 강도를 비교할 수 있다.",
+        "example": "공부 시간 x=[1, 2, 3, 4]와 점수 y=[50, 60, 70, 80] → r=1.0 (완전한 양의 직선 관계)"
+      },
+      "explanation": "상관계수는 '단위 없는 공분산'이다. 크기(|r|)가 강도, 부호가 방향 — 이 한 숫자가 회귀의 설명력(R²)으로 곧장 이어진다.",
+      "faq": [
+        {
+          "q": "r이 0이면 두 변수는 완전히 무관한가?",
+          "a": "'직선' 관계가 없다는 뜻일 뿐이다. 곡선(예: 포물선) 관계는 r≈0이면서도 뚜렷할 수 있으니 산점도를 함께 봐야 한다."
+        }
+      ],
+      "de_terms": [
+        "Korrelation"
+      ],
+      "de_phrase": "Die Korrelation misst Richtung und Stärke eines linearen Zusammenhangs."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "최소제곱 회귀선(lineare Regression): 두 리스트 x, y를 받아 statistics.linear_regression(x, y)로 회귀직선의 기울기(slope)와 절편(intercept)을 구해 (round(slope, 4), round(intercept, 4)) 튜플로 반환하는 solve(x, y)를 작성하라. 반환 객체는 .slope와 .intercept 속성을 가진다.",
+      "starter": "from statistics import linear_regression\n\ndef solve(x, y):\n    # 회귀선의 (기울기, 절편)을 각각 round(값, 4)로\n    ...",
+      "solution_code": "from statistics import linear_regression\n\ndef solve(x, y):\n    lr = linear_regression(x, y)\n    return (round(lr.slope, 4), round(lr.intercept, 4))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([1, 2, 3, 4, 5], [2, 4, 5, 4, 6])",
+            "expected": "(0.8, 1.8)"
+          },
+          {
+            "call": "solve([0, 1, 2, 3], [1, 3, 5, 7])",
+            "expected": "(2.0, 1.0)"
+          },
+          {
+            "call": "solve([10, 20, 30, 40, 50], [15, 25, 30, 45, 55])",
+            "expected": "(1.0, 4.0)"
+          }
+        ]
+      },
+      "hints": [
+        "최소제곱법(least squares)과 statistics.linear_regression — 점들과의 세로 거리 제곱합을 최소화하는 직선을 찾는다.",
+        "다른 재료 예: x=[0, 1, 2], y=[1, 3, 5]는 완벽한 직선 y=2x+1 → slope=2.0, intercept=1.0.",
+        "반환값은 객체다 — lr.slope, lr.intercept로 꺼낸다. (x, y) 순서를 바꾸면 다른 직선이 나온다(x가 설명축, y가 결과축)."
+      ],
+      "concept": {
+        "name": "선형 회귀 (lineare Regression)",
+        "summary": "회귀는 흩어진 점들 사이로 '가장 잘 맞는 직선' 하나를 긋는 일이다. 그 직선은 y ≈ slope·x + intercept 꼴이고, slope는 x가 1 늘 때 y의 평균 변화량, intercept는 x=0일 때의 y다. statistics.linear_regression이 최소제곱 직선을 바로 계산해 준다.",
+        "example": "키 x=[150, 160, 170], 몸무게 y=[45, 55, 65] → 완벽한 직선 y=x−105 → slope=1.0, intercept=-105.0"
+      },
+      "explanation": "회귀선이 있으면 관측 안 된 x에서도 y를 추정(예측)할 수 있다. slope의 부호는 상관계수 r의 부호와 항상 같다 — 둘 다 관계의 방향을 말하기 때문이다.",
+      "faq": [
+        {
+          "q": "slope와 상관계수 r은 같은 건가?",
+          "a": "부호는 같지만 크기는 다르다. r은 −1~1로 갇힌 강도이고, slope는 'x 한 단위당 y 변화량'이라 단위가 그대로 살아 있다."
+        }
+      ],
+      "de_terms": [
+        "Regression",
+        "Steigung"
+      ],
+      "de_phrase": "Die Regressionsgerade minimiert die quadrierten Abstände."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "회귀 예측(Vorhersage): 두 리스트 x, y로 회귀선을 만든 뒤, 새 입력 x_neu에 대한 예측값 y = slope·x_neu + intercept 를 round(값, 4)로 반환하는 solve(x, y, x_neu)를 작성하라.",
+      "starter": "from statistics import linear_regression\n\ndef solve(x, y, x_neu):\n    # 회귀선으로 x_neu의 y를 예측, round(값, 4)\n    ...",
+      "solution_code": "from statistics import linear_regression\n\ndef solve(x, y, x_neu):\n    lr = linear_regression(x, y)\n    return round(lr.slope * x_neu + lr.intercept, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([10, 20, 30, 40, 50], [15, 25, 30, 45, 55], 35)",
+            "expected": "39.0"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5], [2, 4, 5, 4, 6], 6)",
+            "expected": "6.6"
+          },
+          {
+            "call": "solve([0, 1, 2, 3], [1, 3, 5, 7], 10)",
+            "expected": "21.0"
+          }
+        ]
+      },
+      "hints": [
+        "회귀식으로 예측 — 직선 y = slope·x + intercept 에 새 x를 대입한다.",
+        "다른 재료 예: slope=2, intercept=1인 직선에서 x=10의 예측은 2·10+1 = 21이다.",
+        "학습에 쓴 x 범위를 크게 벗어난 값을 넣는 것(외삽)은 위험하다 — 직선이 그 바깥에서도 맞다는 보장이 없다. 예측 전에 slope·intercept를 먼저 구하고, round는 마지막에 한 번만."
+      ],
+      "concept": {
+        "name": "회귀 예측 (Vorhersage/Prognose)",
+        "summary": "회귀선의 진짜 쓸모는 예측이다. 관측하지 못한 x를 직선 공식에 넣으면 대응하는 y의 추정값이 나온다. 단, 데이터가 있던 x 범위 안에서의 예측(내삽)은 비교적 안전하지만, 범위를 벗어난 예측(외삽)은 크게 빗나갈 수 있다.",
+        "example": "y = 0.5·x + 2 라는 직선에서 x=8의 예측 = 0.5·8 + 2 = 6.0"
+      },
+      "explanation": "예측은 '직선이 앞으로도 유지된다'는 가정에 기댄다. 그래서 R²로 직선이 데이터를 얼마나 잘 설명하는지 먼저 확인한 뒤 예측을 신뢰한다.",
+      "faq": [
+        {
+          "q": "예측값이 실제와 다르면 회귀가 틀린 건가?",
+          "a": "아니다. 회귀선은 평균적 경향이라 개별 점은 위아래로 흩어진다(잔차). 그 흩어짐이 작을수록(R²가 클수록) 예측이 촘촘해진다."
+        }
+      ],
+      "de_terms": [
+        "Vorhersage"
+      ],
+      "de_phrase": "Setze x in die Geradengleichung ein, um y vorherzusagen."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "상관의 해석(Vorzeichen·Stärke): 피어슨 상관계수 r 하나를 받아 부호와 강도를 한국어 라벨로 반환하는 solve(r)를 작성하라. r==0이면 '상관 없음'을 반환한다. 그 외에는 강도(|r|<0.3 → '약한', 0.3≤|r|<0.7 → '중간', |r|≥0.7 → '강한')와 부호(r>0 → '양의', r<0 → '음의')를 붙여 '{강도} {부호} 상관' 형태의 문자열을 반환한다. 예: 0.85 → '강한 양의 상관'.",
+      "starter": "def solve(r):\n    # r의 부호·강도를 '{강도} {부호} 상관' 문자열로 (r==0이면 '상관 없음')\n    ...",
+      "solution_code": "def solve(r):\n    if r == 0:\n        return '상관 없음'\n    staerke = '약한' if abs(r) < 0.3 else ('중간' if abs(r) < 0.7 else '강한')\n    vorzeichen = '양의' if r > 0 else '음의'\n    return f'{staerke} {vorzeichen} 상관'",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(0.85)",
+            "expected": "'강한 양의 상관'"
+          },
+          {
+            "call": "solve(-0.5)",
+            "expected": "'중간 음의 상관'"
+          },
+          {
+            "call": "solve(0.1)",
+            "expected": "'약한 양의 상관'"
+          },
+          {
+            "call": "solve(0.0)",
+            "expected": "'상관 없음'"
+          }
+        ]
+      },
+      "hints": [
+        "상관의 해석 — |r|(절댓값)이 강도, r의 부호가 방향이라는 두 축으로 읽는다.",
+        "다른 재료 예: r=-0.82는 |r|=0.82≥0.7이라 '강한', 부호가 음수라 '음의' → '강한 음의 상관'.",
+        "경계값에 주의: 0.7은 '강한'에 포함(≥), 0.3은 '중간'에 포함(≥)이다. 조건을 <로 세우면 경계가 깔끔하다. r을 abs(r)로 바꾸는 걸 잊으면 음수에서 강도 판정이 뒤집힌다."
+      ],
+      "concept": {
+        "name": "상관의 부호와 강도 해석",
+        "summary": "상관계수 하나에는 두 정보가 겹쳐 있다. 부호(+/−)는 방향 — 같이 오르나 반대로 가나. 크기 |r|는 강도 — 1에 가까울수록 점들이 직선에 바짝 붙는다. 흔히 |r|≥0.7을 강함, 0.3~0.7을 중간, 0.3 미만을 약함으로 어림한다(분야마다 기준은 다르다).",
+        "example": "r=0.25 → 약한 양의 상관 / r=-0.9 → 강한 음의 상관"
+      },
+      "explanation": "숫자 r을 말로 옮기면 결과를 남에게 전달하기 쉽다. 다만 강·중·약 경계는 관습적 어림이다 — 물리 실험의 0.7과 사회조사의 0.7은 무게가 다르다.",
+      "faq": [
+        {
+          "q": "강·중·약 기준은 절대적인가?",
+          "a": "아니다. 여기 기준(0.3/0.7)은 흔한 관습일 뿐, 분야와 표본 크기에 따라 달라진다. 라벨보다 실제 r 값과 산점도를 함께 보고하는 것이 정직하다."
+        }
+      ],
+      "de_terms": [
+        "Vorzeichen",
+        "Stärke"
+      ],
+      "de_phrase": "Das Vorzeichen zeigt die Richtung, der Betrag die Stärke."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "결정계수 R²(Bestimmtheitsmaß): 두 리스트 x, y를 받아 단순 회귀의 결정계수 R² = r² 를 구해 round(R², 4)로 반환하는 solve(x, y)를 작성하라. 단순선형회귀에서 R²는 피어슨 상관계수 r의 제곱과 같다.",
+      "starter": "from statistics import correlation\n\ndef solve(x, y):\n    # 단순회귀 R² = r² 를 round(값, 4)로\n    ...",
+      "solution_code": "from statistics import correlation\n\ndef solve(x, y):\n    r = correlation(x, y)\n    return round(r ** 2, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([1, 2, 3, 4, 5], [2, 4, 5, 4, 6])",
+            "expected": "0.7273"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5], [2, 4, 6, 8, 10])",
+            "expected": "1.0"
+          },
+          {
+            "call": "solve([10, 20, 30, 40], [12, 11, 15, 14])",
+            "expected": "0.5"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5], [10, 8, 6, 4, 2])",
+            "expected": "1.0"
+          }
+        ]
+      },
+      "hints": [
+        "결정계수 R² — 회귀선이 y의 흩어짐(분산)을 몇 %나 설명하는지. 단순회귀에서는 R² = r².",
+        "다른 재료 예: r=-1.0(완전한 음의 직선)이면 R²=(-1.0)²=1.0 → y의 변동을 100% 설명. r=0.5면 R²=0.25(25%).",
+        "R²는 r을 제곱하므로 항상 0~1이고 부호가 사라진다 — R²만 보면 관계 방향을 알 수 없으니 r의 부호와 함께 봐야 한다(r=0.5와 r=-0.5는 R²가 같다)."
+      ],
+      "concept": {
+        "name": "결정계수 R² (Bestimmtheitsmaß)",
+        "summary": "R²는 '회귀선이 y의 변동을 얼마나 설명하는가'를 0~1(또는 0~100%)로 나타낸다. R²=1이면 모든 점이 직선 위에 정확히 놓인 것이고, R²=0이면 직선이 평균선보다 나을 게 없다. 단순선형회귀에서는 마침 R²이 상관계수의 제곱(r²)과 같다.",
+        "example": "r=0.8인 관계 → R²=0.64 : y 변동의 64%를 x로 설명."
+      },
+      "explanation": "R²는 예측의 신뢰도를 재는 잣대다. R²가 높을수록 회귀 예측(q4)이 촘촘해진다. 다만 R²가 높다고 인과가 증명되는 것은 아니다 — 제3 변수의 함정(레슨 ②)은 R²와 무관하게 남는다.",
+      "faq": [
+        {
+          "q": "R²가 0.9면 x가 y의 원인이라는 뜻인가?",
+          "a": "아니다. R²는 직선이 얼마나 잘 맞는지(설명력)일 뿐 인과의 증거가 아니다. 제3의 변수가 x·y를 동시에 움직여도 R²는 높게 나올 수 있다."
+        }
+      ],
+      "de_terms": [
+        "Bestimmtheitsmaß"
+      ],
+      "de_phrase": "R² ist der Anteil der durch x erklärten Streuung von y."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "회귀 종합 리포트: 두 리스트 x, y와 새 입력 x_neu를 받아 (기울기, 절편, x_neu의 예측값, 결정계수 R²) 네 값을 튜플로 반환하는 solve(x, y, x_neu)를 작성하라. 각 값은 round(값, 4)로 고정한다. slope·intercept는 linear_regression, R²는 correlation(x, y)의 제곱으로 구한다.",
+      "starter": "from statistics import linear_regression, correlation\n\ndef solve(x, y, x_neu):\n    # (slope, intercept, x_neu 예측값, R²) 각각 round(값, 4)\n    ...",
+      "solution_code": "from statistics import linear_regression, correlation\n\ndef solve(x, y, x_neu):\n    lr = linear_regression(x, y)\n    r = correlation(x, y)\n    y_pred = lr.slope * x_neu + lr.intercept\n    return (round(lr.slope, 4), round(lr.intercept, 4), round(y_pred, 4), round(r ** 2, 4))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([1, 2, 3, 4, 5], [2, 4, 5, 4, 6], 6)",
+            "expected": "(0.8, 1.8, 6.6, 0.7273)"
+          },
+          {
+            "call": "solve([10, 20, 30, 40, 50], [15, 25, 30, 45, 55], 35)",
+            "expected": "(1.0, 4.0, 39.0, 0.9804)"
+          },
+          {
+            "call": "solve([0, 1, 2, 3], [1, 3, 5, 7], 5)",
+            "expected": "(2.0, 1.0, 11.0, 1.0)"
+          }
+        ]
+      },
+      "hints": [
+        "회귀 한 판 종합 — 기울기·절편(linear_regression) + 예측(직선 대입) + 설명력 R²(=r²)을 한 번에 낸다.",
+        "다른 재료 예: x=[0, 1, 2], y=[1, 3, 5]이면 slope=2.0, intercept=1.0, x_neu=5의 예측=11.0, 완벽한 직선이라 R²=1.0.",
+        "반환 순서(slope, intercept, 예측, R²)를 지켜라 — 튜플은 위치로 비교된다. 예측은 반드시 이 x·y로 만든 slope·intercept를 써야 하고, 라운딩 전 원값으로 계산한 뒤 마지막에 round 한다."
+      ],
+      "concept": {
+        "name": "회귀 리포트 (기울기·절편·예측·R²)",
+        "summary": "실무의 회귀 결과는 숫자 하나가 아니라 묶음이다. 기울기·절편은 직선의 모양, 예측값은 그 직선의 활용, R²는 그 직선을 얼마나 믿을지다. 이 넷을 함께 봐야 '관계가 이렇고(방향·크기), 이만큼 믿을 만하며(R²), 그래서 이렇게 예측된다'는 이야기가 완성된다.",
+        "example": "slope=0.5, intercept=2, R²=0.9인 직선에서 x=8 예측=6.0 — 설명력 90%의 꽤 믿을 만한 예측."
+      },
+      "explanation": "이 문제는 q3·q4·q6을 하나로 엮은 종합이다. 통계 리포트는 '계수 + 예측 + 적합도'를 세트로 제시한다 — 어느 하나만으로는 관계를 온전히 설명하지 못한다.",
+      "faq": [
+        {
+          "q": "R²가 낮은데도 예측값을 그대로 써도 되나?",
+          "a": "조심해야 한다. R²가 낮으면 점들이 직선에서 많이 흩어져 있어 예측 오차가 크다. 예측값은 '평균적 추정'이고, R²는 그 추정에 붙는 불확실성의 크기를 알려준다."
+        }
+      ],
+      "de_terms": [
+        "Regression"
+      ],
+      "de_phrase": "Ein Regressionsbericht nennt Steigung, Achsenabschnitt, Prognose und R²."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "직접 만드는 상관계수 (스케일 제거의 원리): statistics.correlation을 쓰지 말고, 공분산을 두 표준편차로 나누는 정의 r = covariance(x, y) / (stdev(x) · stdev(y)) 로 피어슨 상관계수를 직접 계산해 round(r, 4)로 반환하는 solve(x, y)를 작성하라. covariance와 stdev(둘 다 표본 기준)만 사용하며, 결과는 statistics.correlation과 같아야 한다.",
+      "starter": "from statistics import covariance, stdev\n\ndef solve(x, y):\n    # r = 공분산 / (stdev(x) * stdev(y)), round(r, 4)\n    ...",
+      "solution_code": "from statistics import covariance, stdev\n\ndef solve(x, y):\n    return round(covariance(x, y) / (stdev(x) * stdev(y)), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([20, 30, 40, 50, 60], [18, 24, 33, 39, 48])",
+            "expected": "0.9976"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5], [2, 4, 5, 4, 6])",
+            "expected": "0.8528"
+          },
+          {
+            "call": "solve([10, 20, 30, 40], [12, 11, 15, 14])",
+            "expected": "0.7071"
+          }
+        ]
+      },
+      "hints": [
+        "상관계수의 정의식 — r = 공분산 ÷ (x의 표준편차 × y의 표준편차). 이 나눗셈이 단위를 지운다.",
+        "다른 재료 예: 공분산 12, stdev(x)=4, stdev(y)=5이면 r = 12 / (4·5) = 0.6.",
+        "covariance와 stdev의 분모(표본 n−1 vs 모집단 n)를 섞으면 값이 어긋난다 — 둘 다 표본용(covariance, stdev)으로 통일하라. pstdev를 쓰면 statistics.correlation과 미세하게 달라질 수 있다."
+      ],
+      "concept": {
+        "name": "상관계수의 정의 — 표준화된 공분산",
+        "summary": "상관계수는 마법이 아니라 공분산을 두 표준편차로 나눈 것이다. 공분산은 방향은 알려주지만 단위(cm·€ …)에 크기가 휘둘린다. 각 변수를 자기 표준편차로 나눠 단위를 지우면, 어떤 두 변수든 −1~1의 공통 잣대로 비교되는 상관계수가 된다.",
+        "example": "공분산 8, stdev(x)=2, stdev(y)=5 → r = 8 / (2·5) = 0.8 (강한 양의 상관)"
+      },
+      "explanation": "이 문제는 레슨 ①의 핵심을 손으로 확인하는 것이다: correlation은 covariance/(stdev·stdev)의 축약일 뿐이다. 정의를 직접 굴려 보면 '스케일 제거'가 왜 상관계수를 비교 가능하게 만드는지 몸으로 알게 된다.",
+      "faq": [
+        {
+          "q": "왜 statistics.correlation과 값이 정확히 같나?",
+          "a": "correlation의 내부 정의가 바로 이 식이기 때문이다. covariance와 stdev를 같은 표본 기준으로 쓰면 분모의 (n−1)이 약분돼 동일한 r이 나온다."
+        }
+      ],
+      "de_terms": [
+        "Standardisierung"
+      ],
+      "de_phrase": "Korrelation ist standardisierte Kovarianz: durch die Streuungen geteilt."
+    }
+  ]
+}

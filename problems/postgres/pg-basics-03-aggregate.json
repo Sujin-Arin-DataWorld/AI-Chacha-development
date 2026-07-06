@@ -1,0 +1,296 @@
+{
+  "id": "pg-basics-03-aggregate",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 기초 ⓪-3 집계 · GROUP BY · HAVING — 묶어서 세기",
+  "source": "기초⓪ 사다리 3단 — Wiesbaden 주간시장·월 매출 미니 데이터로 집계함수(COUNT/SUM/AVG/MIN/MAX), GROUP BY 묶기, HAVING 그룹 필터, WHERE 와 HAVING 의 차이를 처음부터 익힌다. 완전 초보 대상: 문제마다 개념 카드를 먼저 읽고 푼다.",
+  "seed_sql": "CREATE TABLE maerkte (id int, name text, bezirk text); CREATE TABLE umsaetze (markt_id int, monat text, betrag numeric); INSERT INTO maerkte VALUES (1,'Wochenmarkt Dernsches Gelaende','Mitte'),(2,'Wochenmarkt Biebrich','Biebrich'),(3,'Wochenmarkt Schierstein','Schierstein'),(4,'Bauernmarkt Kranzplatz','Mitte'); INSERT INTO umsaetze VALUES (1,'2026-04',1800),(1,'2026-05',2200),(1,'2026-06',2600),(2,'2026-04',950),(2,'2026-05',1150),(2,'2026-06',1500),(3,'2026-04',700),(3,'2026-05',800),(3,'2026-06',NULL),(4,'2026-04',400),(4,'2026-05',520),(4,'2026-06',640);",
+  "schema_note": "maerkte(id, name, bezirk) — Wiesbaden 주간시장 4곳: 이름·소속 구역. Mitte 구역에는 시장이 2개\numsaetze(markt_id, monat, betrag) — 시장별 월 매출(유로), 12행. monat 는 '2026-04' 형식 텍스트, betrag 에는 NULL 1건(미보고 월)이 있음\n엔진: PostgreSQL(PGlite). 표준 Postgres 문법 사용 가능.",
+  "lessons": [
+    {
+      "title": "집계함수는 여러 행을 하나로 접는다",
+      "body": "지금까지의 SELECT 는 행을 골라 '목록'을 돌려줬다. 그런데 실무 질문의 절반은 목록이 아니라 요약이다 — 몇 건인가, 다 더하면 얼마인가, 평균은, 최대는. 집계함수(COUNT/SUM/AVG/MIN/MAX)는 여러 행을 받아 값 하나로 접는 함수라서, 결과가 행들의 목록이 아니라 '요약 한 행'이 된다. 공통 규칙 하나만 기억하자: 집계함수는 NULL(값 없음)을 계산에서 건너뛴다 — COUNT(컬럼)도, SUM 도, AVG 의 분모도 마찬가지다. 행의 존재 자체를 세고 싶을 때만 COUNT(*) 를 쓴다.",
+      "example": "-- 시험 결과를 한 행으로 요약\nSELECT COUNT(*) AS teilnehmer,\n       AVG(punkte) AS mittel,\n       MAX(punkte) AS beste\nFROM klassenarbeit;"
+    },
+    {
+      "title": "GROUP BY 와 HAVING 의 순서 — 거르고, 묶고, 또 거른다",
+      "body": "'부서별 합계'처럼 그룹마다 요약 한 행이 필요하면 GROUP BY 로 같은 값끼리 묶는다 — 집계는 이제 전체가 아니라 그룹마다 한 번씩 실행된다. 필터 자리는 두 곳이다: WHERE 는 그룹을 만들기 전에 행을 거르고, HAVING 은 집계가 끝난 뒤에 그룹을 거른다. 그래서 한 문장의 실행 순서는 FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY 다. 조건을 어디에 둘지 헷갈리면 이렇게 물어라: '행 하나만 보고 판정할 수 있는 조건인가?' — 그렇다면 WHERE, 그룹을 접어 봐야 아는 조건(합계·평균·개수)이라면 HAVING 이다.",
+      "example": "-- 2025년 주문만으로, 주문이 5건 이상인 나라\nSELECT land, COUNT(*) AS n\nFROM bestellungen\nWHERE jahr = 2025\nGROUP BY land\nHAVING COUNT(*) >= 5;"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "maerkte 테이블에 등록된 시장이 모두 몇 개인지 세어 한 행으로 반환하라. 컬럼: anzahl (COUNT 결과에 AS 로 별칭을 붙일 것). 정렬은 요구하지 않는다.",
+      "concept": {
+        "name": "COUNT(*) — 행 개수 세기",
+        "summary": "'모두 몇 건인가'는 데이터를 다루며 가장 먼저 나오는 질문이다. COUNT(*) 는 행 전체의 개수를 세어 여러 행을 숫자 하나로 접어 준다. 결과는 항상 딱 한 행 — 목록이 아니라 요약값이 나온다는 것이 집계의 첫 감각이다.",
+        "example": "-- 책이 모두 몇 권인가\nSELECT COUNT(*) AS gesamt\nFROM buecher;"
+      },
+      "starter": "-- 몇 개인지 '한 행짜리 요약'으로 만들어 보자\nSELECT /* ??? */ AS anzahl\nFROM maerkte;",
+      "solution_sql": "SELECT COUNT(*) AS anzahl FROM maerkte;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 COUNT(*) — 행이 몇 개인지 세어 숫자 하나로 요약하는 집계함수 개념이다.",
+        "예: 주문이 모두 몇 건인지 보려면 SELECT COUNT(*) AS gesamt FROM bestellungen; — 괄호 안의 * 는 '행 전체'라는 뜻이고, 결과는 한 행짜리 숫자다.",
+        "집계 결과는 행들의 목록이 아니라 요약 한 행이다 — SELECT 에 집계함수와 일반 컬럼을 아무렇게나 섞으면 오류가 난다(일반 컬럼은 나중에 배우는 GROUP BY 가 있어야 함께 쓸 수 있다)."
+      ],
+      "explanation": "행을 일일이 눈으로 세는 대신 '개수'라는 요약을 데이터베이스에게 시키는 것이 집계의 출발점이다. COUNT(*) 는 값의 내용을 보지 않고 행의 존재만 세기 때문에, '무엇이 들었든 몇 건인가'라는 질문에 가장 정확하게 대응한다.",
+      "faq": [
+        {
+          "q": "COUNT(*) 의 * 는 SELECT * 의 * 와 같은 건가?",
+          "a": "역할이 다르다. SELECT * 는 '모든 컬럼을 보여 달라'는 뜻이고, COUNT(*) 의 * 는 '컬럼을 보지 말고 행 자체를 세라'는 뜻이다. 그래서 COUNT(*) 는 NULL 이 섞인 행도 무조건 센다."
+        },
+        {
+          "q": "결과가 왜 목록이 아니라 한 행인가?",
+          "a": "집계함수는 여러 행을 받아 하나의 값으로 접는 함수라서다. 세는 대상이 하나도 없어도 0 이라는 한 행이 나온다."
+        }
+      ],
+      "de_terms": [
+        "zählen — 세다",
+        "die Anzahl — 개수"
+      ],
+      "de_phrase": "Wie viele Einträge gibt es insgesamt?"
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "umsaetze 테이블에서 전체 기록 수와, betrag 값이 입력된(NULL 이 아닌) 기록 수를 한 행으로 나란히 반환하라. 컬럼: alle, mit_betrag (이 순서). 정렬은 요구하지 않는다.",
+      "concept": {
+        "name": "COUNT(컬럼) — NULL 은 세지 않는다",
+        "summary": "현실 데이터에는 아직 입력되지 않은 칸(NULL)이 섞여 있다. COUNT(*) 가 행의 존재를 세는 반면, COUNT(컬럼) 은 그 컬럼에 실제 값이 있는 행만 센다. 두 숫자의 차이가 곧 '빠진 값의 개수'라서, 데이터 품질을 점검하는 첫 도구로 쓰인다.",
+        "example": "-- 배송일이 입력된 주문은 몇 건인가\nSELECT COUNT(*) AS zeilen,\n       COUNT(lieferdatum) AS geliefert\nFROM bestellungen;"
+      },
+      "starter": "-- 전체 행 수와 '값이 실제로 있는' 행 수를 비교해 보자\nSELECT COUNT(*) AS alle,\n       COUNT(/* ??? */) AS mit_betrag\nFROM umsaetze;",
+      "solution_sql": "SELECT COUNT(*) AS alle, COUNT(betrag) AS mit_betrag FROM umsaetze;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 COUNT(*) 와 COUNT(컬럼) 의 차이 — 괄호 안에 컬럼을 넣으면 그 컬럼이 NULL 인 행은 세지 않는다는 개념이다.",
+        "예: SELECT COUNT(*) AS zeilen, COUNT(lieferdatum) AS geliefert FROM bestellungen; — 배송일이 비어 있는 주문은 두 번째 숫자에서 빠진다. 괄호 안에 '빠짐이 궁금한 컬럼'을 넣는다.",
+        "함정: COUNT(컬럼) 은 값이 0 이거나 빈 문자열('')인 행은 센다 — 세지 않는 것은 오직 NULL 뿐이다. 'NULL = 값이 없음'과 '0 = 값이 0'은 완전히 다른 상태다."
+      ],
+      "explanation": "두 COUNT 를 한 문장에 나란히 두면 '전체 대비 입력된 값'이 한눈에 비교되고, 차이가 곧 누락 건수라는 해석이 바로 나온다. NULL 을 건너뛰는 이 성질은 COUNT 만이 아니라 SUM·AVG 등 모든 집계함수의 공통 규칙이라, 여기서 한 번 제대로 익혀 두면 뒤 문제들이 전부 쉬워진다.",
+      "faq": [
+        {
+          "q": "COUNT(컬럼) 이 NULL 을 0 으로 치고 세 주지 않나?",
+          "a": "아니다. NULL 은 '값이 없음'이라 아예 세지 않는다. NULL 을 0 으로 바꿔 다루고 싶다면 COALESCE(컬럼, 0) 처럼 값을 먼저 채워야 한다 — 그건 다른 질문이다."
+        }
+      ],
+      "de_terms": [
+        "der Wert — 값",
+        "fehlend — 누락된"
+      ],
+      "de_phrase": "Leere Felder werden hier nicht mitgezählt."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "umsaetze 테이블의 모든 매출액(betrag)을 더한 총합을 한 행으로 반환하라. 컬럼: gesamt. 정렬은 요구하지 않는다.",
+      "concept": {
+        "name": "SUM — 합계 집계",
+        "summary": "매출 총액, 재고 총량처럼 '다 더하면 얼마인가'는 보고서의 단골 질문이다. SUM(컬럼) 은 그 컬럼의 값을 전부 더해 숫자 하나로 접는다. NULL 은 더하지 않고 건너뛰기 때문에, 빠진 값이 있어도 '입력된 값들의 합'이 안전하게 계산된다.",
+        "example": "-- 서가 전체의 가격 총합\nSELECT SUM(preis) AS lagerwert\nFROM buecher;"
+      },
+      "starter": "-- 매출액 전체를 숫자 하나로 접자\nSELECT ____(betrag) AS gesamt\nFROM umsaetze;",
+      "solution_sql": "SELECT SUM(betrag) AS gesamt FROM umsaetze;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 SUM — 한 컬럼의 값을 전부 더해 하나의 합계로 접는 집계함수 개념이다.",
+        "예: 주문 수량의 총합은 SELECT SUM(menge) AS gesamtmenge FROM bestellungen; — 괄호 안에 '더할 숫자 컬럼'을 넣는다.",
+        "함정: SUM 은 NULL 을 0 으로 더하는 게 아니라 아예 건너뛴다. 그리고 더할 행이 하나도 없으면 결과는 0 이 아니라 NULL 이다."
+      ],
+      "explanation": "합계는 행들을 눈으로 더하는 대신 엔진에게 맡기는 요약이고, 컬럼 하나를 지정하는 순간 '무엇의 합계인가'가 코드에 명시된다. NULL 을 건너뛰는 규칙 덕에 미보고 월이 있어도 '보고된 값들의 합'이라는 의미로 계산된다 — 결과 숫자가 어떤 의미의 합인지 말할 수 있어야 집계를 이해한 것이다.",
+      "faq": [
+        {
+          "q": "숫자가 아닌 컬럼도 SUM 할 수 있나?",
+          "a": "없다. SUM/AVG 는 더할 수 있는 타입(숫자 등) 전용이라 텍스트 컬럼에 쓰면 오류가 난다. 개수가 궁금한 것이라면 SUM 이 아니라 COUNT 가 맞는 도구다."
+        }
+      ],
+      "de_terms": [
+        "die Summe — 합계"
+      ],
+      "de_phrase": "Rechne bitte alles zu einer Gesamtsumme zusammen."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "umsaetze 에서 markt_id 가 1 인 기록만 대상으로 매출액(betrag)의 평균을 한 행으로 반환하라. 컬럼: schnitt. 정렬은 요구하지 않는다.",
+      "concept": {
+        "name": "AVG — 평균 집계",
+        "summary": "'평균적으로 얼마인가'는 합계만큼 자주 나오는 요약이다. AVG(컬럼) 은 값을 모두 더해 개수로 나눈 평균을 돌려준다. 이때 개수는 NULL 을 뺀 개수다 — 즉 AVG = SUM ÷ COUNT(컬럼) 이고, 빠진 값은 분자에도 분모에도 들어가지 않는다.",
+        "example": "-- 7학년 시험의 평균 점수\nSELECT AVG(punkte) AS mittel\nFROM klassenarbeit\nWHERE stufe = 7;"
+      },
+      "starter": "-- 대상 행은 WHERE 가 이미 골라 놓았다 — 평균을 내는 집계만 채우자\nSELECT ____(betrag) AS schnitt\nFROM umsaetze\nWHERE markt_id = 1;",
+      "solution_sql": "SELECT AVG(betrag) AS schnitt FROM umsaetze WHERE markt_id = 1;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 AVG — 값들의 평균을 내는 집계함수 개념이다. WHERE 로 먼저 행을 고르면, 남은 행만 집계에 들어간다.",
+        "예: 창고 부서의 평균 급여는 SELECT AVG(gehalt) AS mittel FROM personal WHERE abteilung = 'Lager'; — 행을 먼저 거르고, 남은 행의 평균을 낸다.",
+        "함정: AVG 는 NULL 을 0 으로 치지 않는다 — 분자(합계)에서도 분모(개수)에서도 뺀다. 'NULL 을 0 으로 간주한 평균'을 원하면 값을 먼저 채워야 하고, 그 둘은 서로 다른 질문이다."
+      ],
+      "explanation": "평균은 '어느 행들의 평균인가'가 절반이다 — WHERE 가 집계보다 먼저 실행되어 대상 집합을 정하고, AVG 는 그 집합만 접는다. 이 실행 순서(거르기 → 접기)를 여기서 몸에 익혀 두면, 뒤에 나오는 WHERE 와 HAVING 의 차이가 자연스럽게 이해된다.",
+      "faq": [
+        {
+          "q": "AVG 결과에 소수점이 길게 붙는데 잘못인가?",
+          "a": "아니다. numeric 의 평균은 정확한 나눗셈 결과를 그대로 보여 준다. 보고서에 두 자리만 필요하면 ROUND(값, 2) 로 감싸면 된다 — 계산과 표시는 별개 문제다."
+        }
+      ],
+      "de_terms": [
+        "der Durchschnitt — 평균"
+      ],
+      "de_phrase": "Der Durchschnitt ignoriert leere Felder."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "umsaetze 전체에서 가장 작은 매출액과 가장 큰 매출액을 한 행으로 반환하라. 컬럼: kleinster, groesster (이 순서). 정렬은 요구하지 않는다.",
+      "concept": {
+        "name": "MIN / MAX — 최소·최대",
+        "summary": "범위 감각은 요약의 기본이다 — 제일 작은 값과 제일 큰 값을 알면 데이터의 폭이 보인다. MIN(컬럼)/MAX(컬럼) 은 각각 최솟값·최댓값 하나를 돌려주고, 한 SELECT 안에 집계 여러 개를 쉼표로 나란히 쓸 수 있어서 '요약 한 행'을 만들기 좋다.",
+        "example": "-- 가장 싼 책과 가장 비싼 책의 가격\nSELECT MIN(preis) AS billigst,\n       MAX(preis) AS teuerst\nFROM buecher;"
+      },
+      "starter": "-- 최소와 최대, 집계 두 개를 한 문장에 나란히\nSELECT ____(betrag) AS kleinster,\n       ____(betrag) AS groesster\nFROM umsaetze;",
+      "solution_sql": "SELECT MIN(betrag) AS kleinster, MAX(betrag) AS groesster FROM umsaetze;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 MIN 과 MAX — 최솟값·최댓값을 뽑는 집계함수이고, 한 SELECT 에 집계 여러 개를 나란히 둘 수 있다는 개념이다.",
+        "예: SELECT MIN(punkte) AS tiefst, MAX(punkte) AS best FROM klassenarbeit; — 집계끼리는 쉼표로 나란히 두고, 각자 별칭을 붙인다.",
+        "MIN/MAX 는 '값'만 돌려준다 — 그 값이 어느 행(누구)의 것인지는 알려 주지 않는다. '가장 큰 행 전체'가 필요하면 ORDER BY ... DESC LIMIT 1 이 맞는 도구다. NULL 은 여기서도 무시된다."
+      ],
+      "explanation": "최솟값·최댓값은 정렬해서 눈으로 찾을 수도 있지만, 집계로 물으면 값 하나라는 요약이 바로 나오고 다른 집계와 한 행에 나란히 놓을 수 있다. 어떤 도구를 쓸지는 질문의 형태가 정한다 — '얼마?'(값)면 MIN/MAX, '어느 행?'(행)이면 정렬+LIMIT.",
+      "faq": [
+        {
+          "q": "MAX 는 숫자 컬럼에만 쓸 수 있나?",
+          "a": "아니다. 텍스트(사전 순)·날짜(늦은 순)에도 쓸 수 있다 — '가장 크다'의 기준이 그 타입의 정렬 순서일 뿐이다."
+        }
+      ],
+      "de_terms": [
+        "der Kleinstwert — 최솟값",
+        "der Höchstwert — 최댓값"
+      ],
+      "de_phrase": "Zeig mir den kleinsten und den größten Wert."
+    },
+    {
+      "id": "q6",
+      "level": "기초",
+      "prompt": "시장(markt_id)별 매출 합계를 반환하라. 컬럼: markt_id, summe (summe = betrag 의 합계). markt_id 오름차순 정렬.",
+      "concept": {
+        "name": "GROUP BY — 같은 값끼리 묶어 집계",
+        "summary": "전체 요약 한 행으로는 부족할 때가 온다 — '부서별로', '카테고리별로' 같은 질문이다. GROUP BY 묶는컬럼 은 그 컬럼 값이 같은 행끼리 그룹을 만들고, 집계함수가 그룹마다 한 번씩 실행되어 '그룹당 한 행'이 나온다. SELECT 에는 묶는 컬럼과 집계 결과만 올 수 있다.",
+        "example": "-- 카테고리별 상품 수\nSELECT kategorie, COUNT(*) AS stueck\nFROM produkte\nGROUP BY kategorie;"
+      },
+      "starter": "-- 전체 합계 한 행이 아니라 '시장마다 한 행'을 만들자\nSELECT markt_id, SUM(betrag) AS summe\nFROM umsaetze\n-- TODO: 같은 시장끼리 한 그룹으로 묶는 절 (FROM/WHERE 뒤, ORDER BY 앞 자리)\n/* ??? */\nORDER BY markt_id;",
+      "solution_sql": "SELECT markt_id, SUM(betrag) AS summe FROM umsaetze GROUP BY markt_id ORDER BY markt_id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 GROUP BY — 같은 값끼리 행을 묶어 그룹마다 집계를 한 번씩 실행하고 '그룹당 한 행'을 만드는 개념이다.",
+        "예: 부서별 급여 합계는 SELECT abteilung, SUM(gehalt) AS lohnsumme FROM personal GROUP BY abteilung ORDER BY abteilung; — 질문의 '~별'에 해당하는 컬럼이 GROUP BY 에 들어가고, SELECT 에도 같은 컬럼을 적는다.",
+        "함정: GROUP BY 없이 일반 컬럼과 집계함수를 섞으면 오류다. 그리고 SELECT 에 쓸 수 있는 일반 컬럼은 GROUP BY 에 적은 컬럼뿐이다 — 그룹 안에 값이 여러 개인 컬럼은 '그룹당 한 행'에 넣을 자리가 없기 때문이다."
+      ],
+      "explanation": "'시장별'이라는 말의 '-별'이 곧 GROUP BY 로 번역된다는 것이 이 문제의 핵심 감각이다. 그룹을 만들면 집계의 단위가 전체에서 그룹으로 바뀌고, 결과 행 수는 그룹 수와 같아진다 — 실행 전에 '결과가 몇 행이어야 하나'를 먼저 예측하는 습관이 집계 디버깅의 기본기다.",
+      "faq": [
+        {
+          "q": "GROUP BY 를 썼는데 왜 어떤 컬럼은 SELECT 에 못 넣나?",
+          "a": "그룹 하나에 그 컬럼 값이 여러 개 있을 수 있어서다. 시장별로 묶으면 한 그룹 안에 여러 달이 있는데, 엔진은 어느 달을 보여 줄지 정할 수 없으니 오류를 낸다. 집계함수로 감싸면 하나로 접혀서 허용된다."
+        },
+        {
+          "q": "GROUP BY 만 쓰면 결과가 그룹 순서대로 나오나?",
+          "a": "아니다. 그룹화는 순서를 약속하지 않는다 — 순서가 필요하면 여기서도 ORDER BY 를 붙이는 것만이 유일한 보장 수단이다."
+        }
+      ],
+      "de_terms": [
+        "gruppieren — 묶다",
+        "die Gruppe — 그룹"
+      ],
+      "de_phrase": "Wir gruppieren die Zeilen und fassen sie zusammen."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "시장(markt_id)별 매출 합계를 구하되, 합계가 2000 을 초과하는 시장만 반환하라. 컬럼: markt_id, summe (summe = betrag 의 합계). markt_id 오름차순 정렬.",
+      "concept": {
+        "name": "HAVING — 그룹을 거르는 조건",
+        "summary": "WHERE 는 그룹이 만들어지기 전의 '행'만 거를 수 있다. 그런데 '합계가 큰 그룹만'처럼 집계 결과에 조건을 걸고 싶을 때가 있다 — HAVING 은 GROUP BY 뒤에 붙어, 집계가 끝난 그룹을 조건으로 거른다. 조건식에 집계함수를 쓸 수 있는 유일한 자리다.",
+        "example": "-- 상품이 3개 이상인 카테고리만\nSELECT kategorie, COUNT(*) AS stueck\nFROM produkte\nGROUP BY kategorie\nHAVING COUNT(*) >= 3;"
+      },
+      "starter": "-- 그룹별 합계까지는 완성 — 이제 '조건을 만족하는 그룹만' 남기자\nSELECT markt_id, SUM(betrag) AS summe\nFROM umsaetze\nGROUP BY markt_id\n-- TODO: 그룹을 거르는 절 — 조건식에 집계 결과를 그대로 쓴다\n/* ??? */\nORDER BY markt_id;",
+      "solution_sql": "SELECT markt_id, SUM(betrag) AS summe FROM umsaetze GROUP BY markt_id HAVING SUM(betrag) > 2000 ORDER BY markt_id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 HAVING — GROUP BY 로 만들어진 그룹을 '집계 결과에 대한 조건'으로 거르는 개념이다.",
+        "예: 주문이 5건 이상 들어온 나라만 보려면 SELECT land, COUNT(*) AS n FROM bestellungen GROUP BY land HAVING COUNT(*) >= 5; — HAVING 의 조건식에는 집계함수를 그대로 쓴다.",
+        "함정: HAVING 조건에 SELECT 에서 붙인 별칭을 쓰는 것은 표준적으로 안 된다 — 별칭은 실행 순서상 나중에 붙기 때문에, HAVING 에는 집계식을 다시 적는 것이 안전하다. 또 행 단위 조건을 HAVING 으로 미루면 의미가 달라지거나 불필요하게 느려진다."
+      ],
+      "explanation": "'합계가 기준을 넘는'이라는 조건은 행 하나를 봐서는 판정할 수 없고, 그룹을 다 접은 뒤에야 알 수 있다 — 그래서 이 조건의 자리가 WHERE 가 아니라 HAVING 이다. 조건을 어디에 둘지는 '행을 보고 판정 가능한가, 그룹을 접어야 판정 가능한가'라는 질문 하나로 갈린다.",
+      "faq": [
+        {
+          "q": "WHERE 에 집계함수를 쓰면 왜 오류가 나나?",
+          "a": "그 시점엔 합계라는 것이 아직 존재하지 않기 때문이다. WHERE 는 그룹이 만들어지기 전에 행 단위로 실행된다. 집계 결과에 대한 조건은 그룹이 완성된 뒤 실행되는 HAVING 의 몫이다."
+        }
+      ],
+      "de_terms": [
+        "die Bedingung — 조건"
+      ],
+      "de_phrase": "Nur Gruppen, die die Bedingung erfüllen, bleiben übrig."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "monat 가 '2026-05' 이상(2026년 5월부터)인 기록만 대상으로 시장(markt_id)별 매출 합계를 구하고, 그 합계가 3000 을 초과하는 시장만 반환하라. 컬럼: markt_id, summe (summe = betrag 의 합계). markt_id 오름차순 정렬.",
+      "concept": {
+        "name": "WHERE 다음 HAVING — 거르고, 묶고, 또 거른다",
+        "summary": "한 질문 안에 필터가 두 번 나올 수 있다 — '최근 기록만으로'(행 조건) 그리고 '실적이 큰 곳만'(그룹 조건). 실행 순서는 항상 WHERE → GROUP BY → HAVING: 행을 먼저 거르고, 남은 행으로 그룹을 만들고, 집계가 끝난 그룹을 다시 거른다. WHERE 가 무엇을 걸러내느냐에 따라 그룹의 집계값이 바뀌므로 HAVING 의 판정 결과까지 달라진다.",
+        "example": "-- 2025년 주문만으로, 합계 수량이 100을 넘는 나라\nSELECT land, SUM(menge) AS gesamtmenge\nFROM bestellungen\nWHERE jahr = 2025\nGROUP BY land\nHAVING SUM(menge) > 100;"
+      },
+      "starter": "-- 필터가 두 번: ① 행 필터(그룹 만들기 전) ② 그룹 필터(집계가 끝난 뒤)\nSELECT markt_id, SUM(betrag) AS summe\nFROM umsaetze\n/* ??? */\nGROUP BY markt_id\n/* ??? */\nORDER BY markt_id;",
+      "solution_sql": "SELECT markt_id, SUM(betrag) AS summe FROM umsaetze WHERE monat >= '2026-05' GROUP BY markt_id HAVING SUM(betrag) > 3000 ORDER BY markt_id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 WHERE 와 HAVING 의 차이 — 행 필터(그룹 전)와 그룹 필터(집계 후)를 한 문장에서 조합하는 개념이다. 실행 순서는 WHERE → GROUP BY → HAVING.",
+        "예: 북부 지점 직원만으로 부서별 평균 급여를 내고 높은 부서만 남기려면 SELECT abteilung, AVG(gehalt) AS mittel FROM personal WHERE standort = 'Nord' GROUP BY abteilung HAVING AVG(gehalt) > 4000; — 행 하나로 판정 가능한 조건은 WHERE 에, 집계를 접어야 아는 조건은 HAVING 에 놓인다.",
+        "함정: 같은 문장이라도 행 필터를 빼먹으면 그룹의 집계값 자체가 커져서, 그룹 필터를 통과하는 명단까지 달라진다 — 두 필터는 순서대로 서로에게 영향을 준다. '이 조건은 행 하나만 보고 판정할 수 있는가?'를 먼저 물어라: 그렇다면 WHERE 가 맞는 자리이고 대개 더 빠르다."
+      ],
+      "explanation": "이 문제의 답이 앞 문제와 다른 이유가 바로 두 필터의 순서다 — 이른 달의 기록이 WHERE 에서 먼저 빠지면서 각 시장의 합계가 줄었고, 그 줄어든 합계로 HAVING 이 판정하기 때문에 통과하는 시장의 명단이 바뀐다. 행 조건을 HAVING 으로 미루면 집계에 원치 않는 행이 포함되어 답이 틀리거나 불필요하게 느려진다 — 조건의 판정 시점을 정하는 것이 이 문장 설계의 전부다.",
+      "faq": [
+        {
+          "q": "WHERE 와 HAVING 에 같은 조건을 쓰면 항상 같은 결과인가?",
+          "a": "행 단위로 판정 가능한 조건이라면 결과는 같지만, WHERE 가 먼저 행을 줄여 주므로 보통 더 효율적이다. 집계가 들어간 조건은 애초에 WHERE 에 놓을 수 없으니 선택의 여지가 없다."
+        },
+        {
+          "q": "HAVING 은 GROUP BY 없이도 쓸 수 있나?",
+          "a": "쓸 수 있다 — 그러면 전체가 그룹 하나로 취급된다. 하지만 초보 단계에서는 'HAVING 은 GROUP BY 의 짝'으로 기억하는 편이 사고를 줄인다."
+        }
+      ],
+      "de_terms": [
+        "filtern — 거르다",
+        "die Reihenfolge — 순서"
+      ],
+      "de_phrase": "Erst die Zeilen filtern, dann die Gruppen."
+    }
+  ]
+}

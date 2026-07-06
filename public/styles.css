@@ -749,3 +749,136 @@ details.help-box .help-body { padding: 4px 0 10px; line-height: 1.65; }
   margin-left: 6px;
   font-weight: 400;
 }
+
+/* ==== Phase 1: 초보자 개편 — 스키마 탐색기 · 개념 카드 · 점진 힌트 · 정답 게이트 ==== */
+
+button.btn.tiny { padding: 3px 10px; font-size: 12.5px; }
+
+.schema-panel {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 10px 12px;
+  margin: 10px 0 12px;
+}
+.schema-panel-head { font-weight: 600; font-size: 13.5px; margin-bottom: 8px; }
+.schema-panel-sub { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+.schema-tables { display: flex; flex-wrap: wrap; gap: 8px; }
+.schema-table-card {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel-2);
+  padding: 8px 10px;
+  min-width: 180px;
+  flex: 1 1 220px;
+}
+.schema-table-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.schema-table-name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; color: var(--accent); }
+.schema-cols { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; }
+.schema-col {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.schema-col em { color: var(--muted); font-style: normal; font-size: 11px; }
+.schema-note-line {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: pre-wrap;
+  margin-top: 8px;
+}
+.sample-out { margin-top: 6px; }
+.sample-out .tbl-wrap { max-height: 160px; overflow: auto; }
+
+.concept-card {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--l1);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.concept-name { font-weight: 700; font-size: 13.5px; margin-bottom: 4px; }
+.concept-summary { font-size: 13px; white-space: pre-wrap; }
+.concept-example {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.lessons { margin-top: 8px; display: grid; gap: 6px; }
+.lesson-card {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  padding: 6px 10px;
+}
+.lesson-card summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.lesson-body { margin-top: 6px; font-size: 13px; white-space: pre-wrap; }
+
+.help-locked {
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 8px 12px;
+  margin-top: 8px;
+}
+.reveal-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.solution-code {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+#hint-area .btn.tiny { margin-top: 6px; }
+
+/* ==== Phase 4: Meisterweg 로드맵 (단계 소프트잠금) ==== */
+.stage-tag { font-size: 12px; opacity: 0.85; }
+.rm-wrap { margin-top: 22px; }
+.rm-title { font-weight: 700; font-size: 14.5px; margin-bottom: 10px; }
+.rm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.rm-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rm-card.locked { opacity: 0.75; border-style: dashed; }
+.rm-head { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.rm-icon { font-size: 18px; }
+.rm-desc { color: var(--muted); font-size: 12.5px; }
+.rm-sets { display: flex; flex-wrap: wrap; gap: 5px; }
+.rm-set {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.rm-set:hover { border-color: var(--accent); color: var(--accent); }
+.rm-prog { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.rm-prog-fill { display: block; height: 100%; background: var(--accent); }
+.rm-count { color: var(--muted); font-size: 12px; }
+.rm-lock { color: var(--amber); font-size: 12px; }
+.rm-external { font-size: 12.5px; color: var(--muted); }
+.rm-external code { font-size: 11.5px; }

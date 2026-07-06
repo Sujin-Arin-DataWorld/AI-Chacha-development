@@ -33,6 +33,62 @@ function stripThinking(text) {
   return s.trim();
 }
 
+// 스트리밍 버전 stripThinking. 토큰이 조각조각 도착하고 <think>/</think> 태그가 청크
+// 경계에 걸칠 수 있으므로, 현재 think 구간 여부와 '부분 태그 후보' 꼬리를 상태로 유지한다.
+// feed(chunk)는 지금 안전하게 방출 가능한 정제 텍스트만 돌려주고 태그 접두일 수 있는 꼬리는
+// 다음 호출로 보류한다. flush()는 스트림 끝에서 남은 꼬리를 처리한다(think 구간이면 버림).
+function makeThinkFilter() {
+  const OPEN = '<think>';
+  const CLOSE = '</think>';
+  let inThink = false;
+  let pending = '';
+  // tail의 접미사가 tag의 접두사와 일치하는 최대 길이 — 아직 완결 안 된 태그 후보 길이.
+  function partialLen(tail, tag) {
+    const max = Math.min(tail.length, tag.length - 1);
+    for (let k = max; k > 0; k -= 1) {
+      if (tail.slice(tail.length - k) === tag.slice(0, k)) return k;
+    }
+    return 0;
+  }
+  function feed(chunk) {
+    const s = pending + String(chunk == null ? '' : chunk);
+    pending = '';
+    let out = '';
+    let i = 0;
+    while (i < s.length) {
+      if (!inThink) {
+        const open = s.indexOf(OPEN, i);
+        if (open < 0) {
+          const tail = s.slice(i);
+          const keep = partialLen(tail, OPEN);
+          out += tail.slice(0, tail.length - keep);
+          pending = tail.slice(tail.length - keep);
+          return out;
+        }
+        out += s.slice(i, open);
+        i = open + OPEN.length;
+        inThink = true;
+      } else {
+        const close = s.indexOf(CLOSE, i);
+        if (close < 0) {
+          const tail = s.slice(i);
+          pending = tail.slice(tail.length - partialLen(tail, CLOSE)); // think 구간이라 방출 안 함
+          return out;
+        }
+        i = close + CLOSE.length;
+        inThink = false;
+      }
+    }
+    return out;
+  }
+  function flush() {
+    const out = inThink ? '' : pending;
+    pending = '';
+    return out;
+  }
+  return { feed, flush };
+}
+
 async function callOllamaChat(baseUrl, messages, options = {}) {
   const model = options.model;
   if (!model) throw new Error('callOllamaChat: model 옵션이 필요합니다.');
@@ -147,6 +203,7 @@ function createOllamaModel(name, modelfilePath) {
 module.exports = {
   callOllamaChat,
   createOllamaModel,
+  makeThinkFilter,
   ollamaAvailable,
   ollamaBaseUrl,
   stripThinking,

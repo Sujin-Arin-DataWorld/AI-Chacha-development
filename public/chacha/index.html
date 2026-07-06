@@ -1509,27 +1509,63 @@ class Component extends DCLogic {
     try { const r = await this.fetchT(url + '/api/version', {}, 2500); this.setState({ ollamaOnline: !!r.ok }); }
     catch (e) { this.setState({ ollamaOnline: false }); }
   }
-  chachaSystem() {
+  chachaSystem(intent) {
     const set = this.curSet(), task = this.curTask();
     let ctx = '';
-    if (set && task) ctx = '\nAktuelles Set: ' + set.title_de + ' (' + set.engine + ')\nAufgabe: ' + task.q_de + '\nCode der lernenden Person:\n' + String(this.state.editor || '(leer)').slice(0, 600);
+    if (set && task) {
+      // 힌트·이론·동기부여 질문엔 학습자 코드 맥락이 거의 불필요 — 프롬프트를 줄여
+      // 첫 토큰을 앞당긴다(코드리뷰형 질문일 때만 편집기 내용을 붙인다).
+      const withCode = intent !== 'hint' && intent !== 'theory' && intent !== 'mot';
+      ctx = '\nAktuelles Set: ' + set.title_de + ' (' + set.engine + ')\nAufgabe: ' + task.q_de +
+        (withCode ? '\nCode der lernenden Person:\n' + String(this.state.editor || '(leer)').slice(0, 600) : '');
+    }
     return 'Du bist „Chacha“, ein knapper, warmherziger Trainings-Coach für Datenanalyse (Ziel: Datenanalyst:in im Amt für Statistik Wiesbaden). Antworte auf Deutsch, maximal 120 Wörter, konkret und motivierend. Beende jede Antwort mit genau einem koreanischen Zusammenfassungssatz. Verrate NIE die komplette Lösung — gib gezielte Hinweise.' + ctx;
   }
   async chachaSend(text, intent) {
     const t = String(text || '').trim(); if (!t) return;
     this.setState(s => ({ msgs: [...s.msgs, { role: 'u', text: t }], chInput: '', chachaBusy: true }));
     const { url, model } = this.ollamaCfg();
-    let reply = null;
+    let streamed = false;
     if (this.state.ollamaOnline) {
       try {
         const hist = this.state.msgs.slice(-6).map(m => ({ role: m.role === 'u' ? 'user' : 'assistant', content: m.text }));
-        const r = await this.fetchT(url + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, stream: false, messages: [{ role: 'system', content: this.chachaSystem() }, ...hist, { role: 'user', content: t }] }) }, 45000);
-        const j = await r.json();
-        reply = { role: 'a', text: (j.message && j.message.content) || '(leere Antwort)' };
+        const r = await this.fetchT(url + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, stream: true, messages: [{ role: 'system', content: this.chachaSystem(intent) }, ...hist, { role: 'user', content: t }] }) }, 45000);
+        if (!r.ok || !r.body) throw new Error('kein Stream');
+        // NDJSON 스트림을 토큰 단위로 읽어 답변을 점진적으로 렌더(타이핑 효과) — 전체 응답을
+        // 기다리지 않아 체감 지연이 크게 준다. 첫 토큰이 오면 busy를 끄고 말풍선을 붙인다.
+        const reader = r.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '', acc = '', started = false;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+            if (!line) continue;
+            let j; try { j = JSON.parse(line); } catch (e) { continue; }
+            if (j.error) throw new Error(j.error);
+            const piece = (j.message && j.message.content) || '';
+            if (!piece) continue;
+            acc += piece;
+            if (!started) {
+              started = true; streamed = true;
+              this.setState(s => ({ msgs: [...s.msgs, { role: 'a', text: acc }], chachaBusy: false, chachaUnread: !s.chachaOpen }));
+            } else {
+              this.setState(s => { const m = s.msgs.slice(); const last = m[m.length - 1]; if (last && last.role === 'a') m[m.length - 1] = { ...last, text: acc }; return { msgs: m }; });
+            }
+          }
+        }
       } catch (e) { this.setState({ ollamaOnline: false }); }
     }
-    if (!reply) reply = this.offlineReply(intent, t);
-    this.setState(s => ({ msgs: [...s.msgs, reply], chachaBusy: false, chachaUnread: !s.chachaOpen }));
+    if (!streamed) {
+      // 스트림이 아무 토큰도 주지 않았거나(빈 응답) 오프라인 — 로컬 폴백 응답.
+      const reply = this.offlineReply(intent, t);
+      this.setState(s => ({ msgs: [...s.msgs, reply], chachaBusy: false, chachaUnread: !s.chachaOpen }));
+    } else {
+      this.setState({ chachaBusy: false });
+    }
   }
   offlineReply(intent, text) {
     const set = this.curSet(), task = this.curTask(), low = (text || '').toLowerCase();

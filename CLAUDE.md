@@ -30,9 +30,14 @@
    docs/chacha-self-learning.md "페르소나 재증류 라운드(round2→round3)" 참조.
    세션 노트는 session/<타임스탬프>/에 쌓이고 주간 `chacha:session:harvest`가 누락분
    초안을 만들어 준다 (초안은 사람이 검토·보완 후 append — 자동 append 금지).
+   **기계 보증** (.claude/settings.json 훅, 2026-07-05): SessionStart가 session/<타임스탬프>/
+   스켈레톤을 무조건 생성하고, SessionEnd가 트레이스 미기록 세션의 ⚠️ 스텁을 자동 append 한다
+   (차단 없음). ⚠️ 스텁은 학습에서 제외되며, 스텁의 ⚠️ 필드를 채우는 것은 append-only의
+   허용된 예외다 — 완성이지 수정이 아니다.
 4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(24) · `chacha:rag-eval`(11) ·
-   `office:smoke`(6) · pytest(17, scripts/) · `chacha:learn:fable:dry` · `chacha:dataset:dry`. 실행 스크립트는
-   require 금지 — `node --check`와 `--dry-run`으로만 검증. (수치는 2026-07-05 실측 —
+   `office:smoke`(6) · pytest(17, scripts/) · `chacha:learn:fable:dry` · `chacha:dataset:dry` ·
+   `chacha:audit:leakage`(문제 세트 정답 노출 게이트 — 계층1·2 위반 0). 실행 스크립트는
+   require 금지 — `node --check`와 `--dry-run`으로만 검증. (수치는 2026-07-06 실측 —
    이전 표기 pytest 8은 실측 9와도 불일치했던 스테일 값.)
 5. **실수는 기록으로**: 오판이 판명되면 숨기지 않고 traces.md에 정정 기록.
 6. **브랜치는 작업 단위별 새 이름** (사용자 지시 2026-07-05): 머지된 브랜치 이름을 재사용하지
