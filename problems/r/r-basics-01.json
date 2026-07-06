@@ -329,7 +329,7 @@
     {
       "id": "q7",
       "level": "기초",
-      "prompt": "그룹별 중앙값: 여러 구역의 측정값 벡터를 담은 리스트 gruppen을 받아, 각 벡터의 중앙값(median)을 순서대로 담은 수치 벡터를 반환하는 solve <- function(gruppen) 를 작성하라. sapply()를 사용한다.",
+      "prompt": "그룹별 중앙값: 여러 구역의 측정값 벡터를 담은 리스트 gruppen을 받아, 각 벡터의 중앙값을 순서대로 담은 수치 벡터를 반환하는 solve <- function(gruppen) 를 작성하라. 리스트의 각 원소에 같은 계산을 적용한 뒤 결과를 하나의 벡터로 모으는 방식을 쓴다.",
       "starter": "solve <- function(gruppen) {\n  # 목표: 리스트의 각 벡터에 median을 적용한 결과를 수치 벡터로 반환\n}",
       "solution_code": "solve <- function(gruppen) {\n  sapply(gruppen, median)\n}",
       "grader": {

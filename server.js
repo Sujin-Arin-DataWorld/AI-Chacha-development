@@ -294,14 +294,19 @@ function csvSet(value) {
 
 function aiCacheKey(body) {
   const problem = body.problem || {};
+  const mode = body.mode || 'hint';
+  // 학습자가 작성 중인 코드는 debug/data(코드 리뷰형)에서만 답변에 영향을 준다. 그 외
+  // 모드(hint·concept·syntax 등 개념 질문)에선 키에서 빼야 타이핑마다 캐시 미스가 나던
+  // 문제가 사라지고, 같은 문제의 같은 질문은 캐시로 즉시 응답한다.
+  const codeDependent = mode === 'debug' || mode === 'data';
   const payload = [
-    body.mode || 'hint',
+    mode,
     compactText(body.question, 500),
     problem.setTitle || '',
     problem.lang || '',
     problem.problemId || '',
     compactText(problem.prompt, 700),
-    compactText(problem.currentCode, 700),
+    codeDependent ? compactText(problem.currentCode, 700) : '',
     compactText(problem.recentOutput, 700),
   ].join('\n---\n');
   return crypto.createHash('sha256').update(payload).digest('hex');
@@ -2058,6 +2063,7 @@ async function serveOllamaChat(req, res) {
     if (!model) {
       return send(res, 503, JSON.stringify({ error: 'Ollama에 설치된 모델이 없습니다.' }), TYPES['.json']);
     }
+    const wantStream = body.stream === true;
     const upstream = await fetchWithTimeout(
       `${AI_OLLAMA_BASE_URL}/api/chat`,
       {
@@ -2066,13 +2072,59 @@ async function serveOllamaChat(req, res) {
         body: JSON.stringify({
           model,
           messages: sanitizeMessages(messages, process.env),
-          stream: false,
+          stream: wantStream,
           think: false, // callOllamaAi와 동일 — thinking 모델 토큰 소진 방지
           options: body.options && typeof body.options === 'object' ? body.options : {},
         }),
       },
       OLLAMA_PROXY_CHAT_TIMEOUT_MS
     );
+
+    // 스트리밍 경로: 업스트림 NDJSON을 <think> 정제만 하고 그대로 클라이언트로 흘려보낸다.
+    // 첫 토큰이 즉시 도착해 체감 지연이 크게 준다. body.stream !== true면 아래 단발 JSON 경로로
+    // 떨어져 기존 클라이언트(app.js 등)는 회귀 없음.
+    if (wantStream) {
+      if (!upstream.ok || !upstream.body) {
+        const errRaw = await upstream.text().catch(() => '');
+        let msg = `Ollama API 오류: ${upstream.status}`;
+        try { msg = (JSON.parse(errRaw) || {}).error || msg; } catch (e) { /* raw 무시 */ }
+        return send(res, upstream.status >= 500 ? 502 : upstream.status, JSON.stringify({ error: msg }), TYPES['.json']);
+      }
+      const { makeThinkFilter } = require('./scripts/lib/chacha-ollama');
+      const filter = makeThinkFilter();
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'X-Accel-Buffering': 'no',
+      });
+      const streamDecoder = new TextDecoder();
+      let ndBuffer = '';
+      try {
+        for await (const chunk of upstream.body) {
+          ndBuffer += streamDecoder.decode(chunk, { stream: true });
+          let nl;
+          while ((nl = ndBuffer.indexOf('\n')) >= 0) {
+            const line = ndBuffer.slice(0, nl).trim();
+            ndBuffer = ndBuffer.slice(nl + 1);
+            if (!line) continue;
+            let obj;
+            try { obj = JSON.parse(line); } catch (e) { continue; }
+            if (obj.message && typeof obj.message.content === 'string') {
+              obj.message.content = filter.feed(obj.message.content);
+            }
+            res.write(JSON.stringify(obj) + '\n');
+          }
+        }
+        const tail = filter.flush();
+        if (tail) res.write(JSON.stringify({ model, message: { role: 'assistant', content: tail } }) + '\n');
+        res.end();
+      } catch (e) {
+        try { res.write(JSON.stringify({ error: `stream aborted: ${e.message || e}` }) + '\n'); } catch (_) { /* 이미 닫힘 */ }
+        res.end();
+      }
+      return;
+    }
+
     const raw = await upstream.text();
     let data = {};
     try {

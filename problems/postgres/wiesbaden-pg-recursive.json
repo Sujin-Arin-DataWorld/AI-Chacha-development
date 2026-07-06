@@ -74,9 +74,9 @@
         "order_matters": true
       },
       "hints": [
-        "앵커(비재귀)는 루트만 골라 레벨을 초기화한다 — 루트는 상위가 없다는 점에서 조건을 생각",
-        "재귀항은 자식 행을 직전 결과에 연결하고 레벨을 한 단계 올린다",
-        "앵커와 재귀항을 UNION ALL 로 결합한다"
+        "이 문제는 '재귀 전개로 계층 깊이를 매기는' 패턴이다 — 시작점(뿌리)을 기준 깊이로 두고, 한 단계 안으로 들어갈 때마다 깊이를 하나씩 키운다.",
+        "예: 컴퓨터 폴더 트리를 생각하자. 최상위 폴더를 깊이 1로 시작하고, 어떤 폴더의 바로 아래 폴더는 그 부모의 깊이에 1을 더한 값을 갖는다. '위에 아무도 없는' 시작 집합과 '직전 단계 결과에 한 겹 더 붙이는' 확장 규칙을 따로 만들어 하나로 모으면 모든 폴더의 깊이가 나온다.",
+        "함정: 시작 집합에는 맨 위 항목만 넣어야 한다 — 조건을 잘못 잡아 모든 항목을 시작에 넣으면 깊이가 전부 같은 값으로 뭉개진다."
       ],
       "explanation": "WITH RECURSIVE 는 앵커(시작행) + 재귀항(직전 결과에 조인)으로 임의 깊이 트리를 전개한다. 조직도·분류(COICOP)·BOM 같은 계층에 필수. 레벨은 재귀 깊이 = 깊이만큼 부모+1.",
       "faq": [
@@ -90,16 +90,16 @@
       "id": "r2",
       "level": "심화",
       "prompt": "경로 문자열: 각 노드까지 루트부터의 경로를 '>' 로 이어 만들어라(구분자는 ' > ', 앞뒤 공백 포함). 컬럼: name, pfad(형식: '루트 > … > 노드'). pfad 오름차순.",
-      "starter": "WITH RECURSIVE t AS (\n  -- TODO: 앵커 — 루트 행, 경로(pfad)는 name을 text로 캐스팅해 시작\n  SELECT id, name, chef_id, /* ??? */ AS pfad FROM org WHERE /* ??? */\n  UNION ALL\n  -- TODO: 재귀 — 부모 경로에 구분자와 자기 이름을 이어붙임\n  SELECT o.id, o.name, o.chef_id, /* ??? */\n  FROM org o JOIN t ON /* ??? */\n)\nSELECT name, pfad FROM t ORDER BY pfad;",
+      "starter": "WITH RECURSIVE t AS (\n  -- 앵커: 뿌리 노드에서 시작, 경로 초기값\n  SELECT id, name, chef_id, /* ??? */ AS pfad FROM org WHERE /* TODO: 뿌리 조건 */\n  UNION ALL\n  -- 재귀항: 부모까지의 경로 뒤에 현재 노드를 이어 붙임\n  SELECT o.id, o.name, o.chef_id, /* ??? */ AS pfad\n  FROM org o JOIN t ON /* TODO: 부모-자식 연결 조건 */\n)\nSELECT name, pfad FROM t ORDER BY pfad;",
       "solution_sql": "WITH RECURSIVE t AS (SELECT id, name, chef_id, name::text AS pfad FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.name, o.chef_id, t.pfad || ' > ' || o.name FROM org o JOIN t ON o.chef_id = t.id) SELECT name, pfad FROM t ORDER BY pfad;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "앵커 pfad = name(::text 캐스팅)",
-        "재귀에서 pfad || ' > ' || 자식이름 으로 경로 누적",
-        "정렬은 pfad 로"
+        "이 문제는 '재귀로 내려가며 조상들의 값을 하나의 문자열로 이어 붙이는' 누적 경로(breadcrumb) 패턴이다.",
+        "예: 웹사이트 메뉴를 생각하자. 맨 위 항목의 경로는 그 이름 자체이고, 한 단계 아래로 갈 때마다 '부모까지의 경로' 뒤에 구분 기호와 현재 항목 이름을 덧붙인다 — 그러면 '홈 · 제품 · 노트북' 같은 전체 경로가 완성된다.",
+        "함정: 시작 항목의 경로 값과 확장 단계에서 만들어지는 값이 같은 자료형이어야 두 집합을 하나로 합칠 수 있다 — 시작값의 형을 문자형으로 못박아 두는 게 안전하다."
       ],
       "explanation": "재귀에서 문자열을 누적하면 breadcrumb 경로가 나온다. UI 의 '위치 표시'나 계층 리포트에 그대로 쓴다. 앵커에서 ::text 로 타입을 고정해야 재귀항과 타입이 맞는다.",
       "faq": [
@@ -113,16 +113,16 @@
       "id": "r3",
       "level": "심화",
       "prompt": "서브트리: 'Statistik'(id=2) 아래의 모든 하위 노드(자신 포함)의 name 을 구하라. 컬럼: name. name 오름차순.",
-      "starter": "WITH RECURSIVE t AS (\n  SELECT id, name FROM org WHERE /* ??? */  -- TODO: 앵커 — 서브트리 시작 노드\n  UNION ALL\n  SELECT o.id, o.name FROM org o JOIN t ON /* ??? */  -- TODO: 부모→자식 연결\n)\nSELECT name FROM t ORDER BY name;",
+      "starter": "WITH RECURSIVE t AS (\n  -- 앵커: 지정한 시작 노드 하나\n  SELECT id, name FROM org WHERE /* TODO: 시작 노드 지정 조건 */\n  UNION ALL\n  -- 재귀항: 이미 모인 노드의 자식을 계속 끌어옴\n  SELECT o.id, o.name FROM org o JOIN t ON /* TODO: 부모-자식 연결 조건 */\n)\nSELECT name FROM t ORDER BY name;",
       "solution_sql": "WITH RECURSIVE t AS (SELECT id, name FROM org WHERE id = 2 UNION ALL SELECT o.id, o.name FROM org o JOIN t ON o.chef_id = t.id) SELECT name FROM t ORDER BY name;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "앵커 = 시작 노드(id=2)",
-        "재귀 = 그 자식들을 계속 따라 내려감",
-        "결과에 시작 노드도 포함됨"
+        "이 문제는 '특정 항목을 시작점으로 잡고 그 아래로 뻗은 모든 후손을 모으는' 서브트리 수집 패턴이다.",
+        "예: 상품 카테고리 트리에서 '가전' 항목 하나를 시작점으로 놓는다고 하자. 시작 집합에 그 항목만 넣고, 확장 단계에서 '부모가 이미 모인 항목인' 것들을 계속 끌어오면 가전 아래 모든 하위 카테고리가 시작 항목과 함께 딸려 나온다.",
+        "함정: 시작점 자신도 결과에 포함된다 — 맨 위(뿌리)가 아니라 원하는 항목 하나를 시작 집합으로 두는 게 핵심이다."
       ],
       "explanation": "특정 노드의 하위 전체(서브트리)를 뽑는 전형 — '이 부서 산하 전원', '이 카테고리 하위 품목'. 앵커를 루트가 아니라 원하는 노드로 두는 게 포인트.",
       "faq": [
@@ -136,16 +136,16 @@
       "id": "r4",
       "level": "현업",
       "prompt": "레벨별 노드 수: 계층을 전개해 각 레벨(ebene)에 노드가 몇 개인지 구하라. 컬럼: ebene, anzahl. ebene 오름차순.",
-      "starter": "WITH RECURSIVE t AS (\n  SELECT id, chef_id, /* ??? */ AS ebene FROM org WHERE /* ??? */  -- TODO: 루트를 레벨 1로\n  UNION ALL\n  SELECT o.id, o.chef_id, /* ??? */ FROM org o JOIN t ON /* ??? */\n)\n-- TODO: 레벨별로 묶어 개수 집계\nSELECT ebene, /* ??? */ AS anzahl FROM t GROUP BY ebene ORDER BY ebene;",
+      "starter": "WITH RECURSIVE t AS (\n  -- 앵커: 뿌리에서 시작, 레벨 초기값\n  SELECT id, chef_id, /* ??? */ AS ebene FROM org WHERE /* TODO: 뿌리 조건 */\n  UNION ALL\n  -- 재귀항: 자식으로 내려가며 레벨 증가\n  SELECT o.id, o.chef_id, /* ??? */ AS ebene FROM org o JOIN t ON /* TODO: 부모-자식 연결 조건 */\n)\n-- 레벨별로 묶어 노드 수 집계\nSELECT ebene, /* ??? */ AS anzahl FROM t GROUP BY ebene ORDER BY ebene;",
       "solution_sql": "WITH RECURSIVE t AS (SELECT id, chef_id, 1 AS ebene FROM org WHERE chef_id IS NULL UNION ALL SELECT o.id, o.chef_id, t.ebene + 1 FROM org o JOIN t ON o.chef_id = t.id) SELECT ebene, COUNT(*) AS anzahl FROM t GROUP BY ebene ORDER BY ebene;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "재귀로 각 노드의 ebene 를 구한 뒤",
-        "GROUP BY ebene 로 레벨별 집계",
-        "COUNT(*)"
+        "이 문제는 '재귀로 각 항목의 계층 깊이를 먼저 구하고, 그 깊이로 묶어 개수를 세는' 두 단계 패턴이다 — 재귀 결과도 하나의 표일 뿐이라 일반 집계를 그대로 얹을 수 있다.",
+        "예: 게시판의 댓글-답글 구조를 생각하자. 먼저 각 댓글이 몇 겹째인지(원댓글=1겹, 답글=2겹…) 재귀로 계산한 뒤, 같은 겹끼리 모아 개수를 세면 '깊이별 댓글 분포'가 나온다.",
+        "함정: 깊이를 구하는 재귀 부분과 개수를 세는 집계 부분을 분리해 생각하라 — 깊이 계산이 끝난 결과 위에 묶음-세기를 한 겹 더 올리는 순서다."
       ],
       "explanation": "재귀 결과에 일반 집계를 얹는다 — 재귀 CTE 도 그냥 결과집합이라 GROUP BY 가 붙는다. '조직 깊이별 규모', '분류 계층별 항목 수' 같은 구조 통계.",
       "faq": [
@@ -159,16 +159,16 @@
       "id": "r5",
       "level": "현업",
       "prompt": "그래프 도달성: wege(유향 간선)에서 'A' 로부터 도달 가능한 모든 노드를 구하라(전이폐쇄). 컬럼: nach. nach 오름차순. (사이클 안전하게 UNION 사용)",
-      "starter": "WITH RECURSIVE r AS (\n  SELECT nach FROM wege WHERE /* ??? */  -- TODO: 출발점의 직접 간선\n  ____\n  -- TODO: 사이클 안전을 위해 UNION 과 UNION ALL 중 무엇인지 위 빈칸에\n  SELECT w.nach FROM wege w JOIN r ON /* ??? */\n)\nSELECT nach FROM r ORDER BY nach;",
+      "starter": "WITH RECURSIVE r AS (\n  -- 앵커: 출발점에서 직접 나가는 간선의 도착지\n  SELECT nach FROM wege WHERE /* TODO: 출발점 지정 조건 */\n  UNION\n  -- 재귀항: 이미 도달한 지점에서 다시 나가는 간선을 이어 감\n  SELECT w.nach FROM wege w JOIN r ON /* TODO: 도달지점-다음간선 연결 조건 */\n)\nSELECT nach FROM r ORDER BY nach;",
       "solution_sql": "WITH RECURSIVE r AS (SELECT nach FROM wege WHERE von = 'A' UNION SELECT w.nach FROM wege w JOIN r ON w.von = r.nach) SELECT nach FROM r ORDER BY nach;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "앵커: A 에서 직접 가는 노드",
-        "재귀: 지금까지 도달한 노드(r.nach)에서 또 나가는 간선",
-        "UNION(ALL 아님)으로 중복·사이클 무한루프 방지"
+        "이 문제는 방향 그래프에서 '한 출발점에서 갈아타며 닿을 수 있는 모든 지점'을 모으는 도달성(전이폐쇄) 패턴이다.",
+        "예: 공항 환승망을 생각하자. 출발 공항에서 직항으로 가는 공항들을 시작 집합으로 놓고, '이미 닿은 공항에서 또 직항이 있는' 다음 공항을 계속 이어 붙인다. 확장을 반복하면 여러 번 갈아타야 닿는 곳까지 전부 모인다.",
+        "함정: 노선에 순환(가→나→가처럼 되돌아오는 고리)이 있으면, 이미 본 지점을 중복 없이 걸러내는 방식으로 모아야 무한 반복을 피한다 — 중복을 남기며 합치면 영원히 끝나지 않는다."
       ],
       "explanation": "그래프의 전이폐쇄(reachability) — 'A 에서 갈 수 있는 모든 곳'. UNION 은 이미 본 노드를 제거해 사이클이 있어도 멈춘다(UNION ALL 이면 무한). 네트워크·의존성·경로 분석의 기본.",
       "faq": [
@@ -182,16 +182,16 @@
       "id": "r6",
       "level": "현업",
       "prompt": "최소 홉수: 'A' 에서 각 도달 노드까지의 최소 간선 수(홉)를 구하라. 컬럼: nach, min_hops. nach 오름차순. (홉 상한 10으로 사이클 가드)",
-      "starter": "WITH RECURSIVE r AS (\n  SELECT nach, /* ??? */ AS hops FROM wege WHERE /* ??? */  -- TODO: 첫 홉 = 1\n  UNION ALL\n  SELECT w.nach, /* ??? */ FROM wege w JOIN r ON /* ??? */\n  WHERE /* ??? */  -- TODO: 홉 상한 가드(사이클 방지)\n)\n-- TODO: 노드별 최소 홉 집계\nSELECT nach, /* ??? */ AS min_hops FROM r GROUP BY nach ORDER BY nach;",
+      "starter": "WITH RECURSIVE r AS (\n  -- 앵커: 출발점에서 직접 나가는 간선, 단계 수 초기값\n  SELECT nach, /* ??? */ AS hops FROM wege WHERE /* TODO: 출발점 지정 조건 */\n  UNION ALL\n  -- 재귀항: 한 간선 더 지날 때마다 단계 수 증가, 상한으로 폭주 방지\n  SELECT w.nach, /* ??? */ AS hops\n  FROM wege w JOIN r ON /* TODO: 도달지점-다음간선 연결 조건 */ WHERE /* TODO: 단계 수 상한 가드 */\n)\n-- 같은 도착지에 여러 경로로 닿으면 최소 단계 수만\nSELECT nach, /* ??? */ AS min_hops FROM r GROUP BY nach ORDER BY nach;",
       "solution_sql": "WITH RECURSIVE r AS (SELECT nach, 1 AS hops FROM wege WHERE von = 'A' UNION ALL SELECT w.nach, r.hops + 1 FROM wege w JOIN r ON w.von = r.nach WHERE r.hops < 10) SELECT nach, MIN(hops) AS min_hops FROM r GROUP BY nach ORDER BY nach;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "앵커 hops=1, 재귀 hops+1",
-        "여러 경로로 같은 노드에 닿으니 GROUP BY nach + MIN(hops)",
-        "WHERE hops<10 으로 사이클 폭주 방지(UNION ALL 이라 필요)"
+        "이 문제는 가중치 없는 그래프에서 '출발점에서 각 지점까지 최소 몇 단계(홉)가 걸리는지'를 구하는 최단 단계수(너비 우선 탐색, BFS) 패턴이다.",
+        "예: 인맥망에서 '몇 다리 건너 아는 사이인지'를 생각하자. 직접 아는 사람은 1단계, 그 사람이 아는 사람은 2단계… 이렇게 단계를 하나씩 키우며 뻗어 나가되, 같은 사람에게 여러 경로로 닿으면 그중 가장 작은 단계 수만 남긴다.",
+        "함정: 중복을 남기며 뻗는 방식은 순환 고리에서 폭주하니, 단계 수에 상한을 둬 일정 깊이를 넘으면 더 뻗지 않게 막는다. 상한은 그래프에서 나올 수 있는 최대 단계보다 넉넉히 크게 잡는다."
       ],
       "explanation": "가중치 없는 그래프의 최단 경로(홉 수) = BFS 를 재귀로. 여러 경로 중 MIN 을 취한다(C 는 A→B→C, A→D→C 둘 다 2홉). UNION ALL + 홉 상한으로 모든 경로를 세되 폭주는 막는다. 지연·배송·의존 깊이 분석에.",
       "faq": [

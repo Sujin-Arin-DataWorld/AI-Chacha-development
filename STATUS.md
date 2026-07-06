@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T10:40:00.917Z · 브랜치 `claude/beginner-mastery-overhaul` · HEAD `4dd9da6 feat(content): 통계 사다리 확장 — 신뢰구간·상관/회귀·z검정·효과크기 + R 통계 (39문제, scipy 없이)`
+- 생성: 2026-07-06T10:48:51.216Z · 브랜치 `claude/beginner-mastery-overhaul` · HEAD `2066d99 Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul`
 - 동기화: `## claude/beginner-mastery-overhaul...origin/claude/beginner-mastery-overhaul`
 
 ## 최근 커밋
 
 ```
+2066d99 Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
 4dd9da6 feat(content): 통계 사다리 확장 — 신뢰구간·상관/회귀·z검정·효과크기 + R 통계 (39문제, scipy 없이)
+6d9cd61 Merge pull request #23 from Sujin-Arin-DataWorld/claude/dataset-v3-snapshot
+66536f6 feat: SFT 데이터셋 v3 — 합성 968 + trace-process 11 (fixture 유출 제거판)
 6747f3e docs(status): 세션 R 트레이스 + STATUS 갱신 (초보자 마스터 개편)
 de2069c feat(content): PostgreSQL 기초⓪ 사다리 6세트 + 워밍업 16문제 + 로드맵 활성화
-c550674 feat(content): Phase 3 슬라이스 — Python 통계 2세트·GeoJSON 시각화·R 기초 (31문제)
-88c8b9b feat(ui): Meisterweg 로드맵 — 배우기→풀기→적용→엔지니어링 단계 카드 + 소프트 잠금
-106252b feat(verify): R 실행 검증기 추가 — Rscript 있으면 base R 케이스 실제 실행
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -55,7 +55,7 @@ c550674 feat(content): Phase 3 슬라이스 — Python 통계 2세트·GeoJSON �
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
-0. **초보자 마스터 개편 후속** (세션 S+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
+0. **초보자 마스터 개편 후속** (세션 T+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
    - ~~py-stats 03~06 (신뢰구간·상관/회귀·z검정·효과크기)~~ **완료** (세션 S-후속 — scipy 없이
      stdlib statistics로 39문제, r-stats-01 포함, 전량 실행 검증)
    - py-stats 07+ (t검정·카이제곱·ANOVA — **scipy 필수 잔여분**): python-runner.js에
@@ -79,6 +79,8 @@ c550674 feat(content): Phase 3 슬라이스 — Python 통계 2세트·GeoJSON �
 3. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
 4. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
 5. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
+6. 정답 노출 제거+스트리밍 PR 머지 판단 (사용자) — 41세트 hints/starter/prompt 재작성(채점 0 diff),
+   `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 T). 머지 후 노트북에서 스트리밍 체감 실측 권장
 
 ### 상시 루틴
 - 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
@@ -117,22 +119,30 @@ c550674 feat(content): Phase 3 슬라이스 — Python 통계 2세트·GeoJSON �
   (필수 4필드 — 모델 / 해결·검증·코딩 과정 / **교육(→chacha)** 한 줄 / 교훈). `교육(→chacha)`이
   round3 재증류의 직접 입력. round3 진입점 = `chacha:learn:round3:distill`→`:finish`(round2 미러,
   process-* 소스·특히 traces.md 흡수). 상세: docs/chacha-self-learning.md "페르소나 재증류 라운드"
-- **스타터 유출 근절 기계 게이트**(세션 S, 사용자 강력 지시 — 고질병): starter(학습자가 채울 칸)에
+- **스타터 유출 근절 기계 게이트**(세션 T, 사용자 강력 지시 — 고질병): starter(학습자가 채울 칸)에
   정답 금지. 단일 원천 `scripts/lib/starter-gate.js` + `validate_problem.py` 미러 + 공유 픽스처로
   JS·Python 패리티. 3중 강제 — `problems:audit`(전수) · `server.js validateGeneratedSet`(생성 저장) ·
   `problemset:gate`(LoRA). 규칙: sql/pg는 placeholder 없이 solution 유사도 0.88↑ 또는 포함 시 위반,
   python/r은 stub 필수 + expected 리터럴 금지, **결정판은 problems-verify(starter가 채점 통과=유출)**.
   b4e8f40이 76문제 손수선했지만 게이트 없어 재발한 교훈 — 규칙은 검증기와 함께 태어난다.
-- **실행 검증 하네스**(세션 S): `scripts/problems-verify.js`(npm `problems:verify`) — 해답을 실제
+- **실행 검증 하네스**(세션 T): `scripts/problems-verify.js`(npm `problems:verify`) — 해답을 실제
   엔진에서 실행(postgres=PGlite devDep · sql=sqlite3 · python=grader.cases · r=Rscript, 없으면 SKIP).
   신규 문제 필수 게이트. 전 세트에 돌려 기존 결함 3건도 적발·수선(seed 오배치·0행 문제·플레이키 정렬).
-- **문제화면 개편 + Meisterweg 로드맵**(세션 S): 클래식 프런트(app.js)에 스키마 탐색기(seed_sql 파싱
+- **문제화면 개편 + Meisterweg 로드맵**(세션 T): 클래식 프런트(app.js)에 스키마 탐색기(seed_sql 파싱
   테이블카드+샘플행)·점진 힌트·정답공개 게이트(2실패 후)·해설/FAQ 풀이후 게이트·개념카드(concept)·
   세트 수업(lessons)·EXPLAIN 한글선생님·AI teach/explain 모드. manifest `stage`/`order` 주석으로
   로드맵 렌더(기초⓪→고급①→실무②→PG16③), 소프트잠금(70% 권장, 하드차단 없음). chacha 프런트는
   어댑터 호환만(새 필드는 additive라 무해). 신규 JSON 필드: concept·lessons·solution_code·allow_empty.
-- **postgres 기초 10→74문제**(세션 S): 기초⓪ 6세트(48) + 기초 0개였던 고급 8세트에 wu1/wu2 워밍업
+- **postgres 기초 10→74문제**(세션 T): 기초⓪ 6세트(48) + 기초 0개였던 고급 8세트에 wu1/wu2 워밍업
   (16, 기존 무변경·id 충돌회피 wu 접두어). Phase 3 py통계2·GeoJSON·R기초 31문제. 전량 엔진 실행 검증.
+- 정답 노출 규칙 확장 (사용자 확정 2026-07-06, 세션 R): 수정 범위 **전수** · 함수명은 **난이도
+  차등**(기초=prompt·starter 전면 개념어화, 심화·현업=prompt 함수명 허용+starter 주석은 목표
+  한 줄만) · hints는 3단 규약 그대로. 규약이 명시 허용하는 "다른 데이터 완성 예시"(함수명 포함)는
+  위반 아님 — 검증자 지적도 규약 원문과 대조 후 판정. 게이트는 `chacha:audit:leakage`(계층1·2
+  exit 1, 회귀망 편입). 채점 필드는 파싱값 비교로 0 diff 검증(포맷 diff는 무시)
+- AI 속도는 스트리밍 위주 (사용자 확정 2026-07-06): 모델 유지(9B), `/ollama/api/chat` 프록시
+  NDJSON 패스스루 + chachaSend 점진 렌더 + 프롬프트 축소 + 캐시 키 currentCode 제거.
+  개선치는 이 컨테이너에서 실측 불가(Ollama/GPU 없음) — 노트북 실측 대기
 - 규율 3 기계 보증 (사용자 지시 2026-07-05 "차단 말고 무조건"): .claude/settings.json 훅 —
   SessionStart가 session/<ts>/ 스켈레톤 무조건 생성 + 리마인더 주입, SessionEnd가 미기록 세션의
   ⚠️ 스텁을 traces.md 자동 append (차단 없음·1회·idempotent). ⚠️ 스텁은 학습 제외, 필드 채움은

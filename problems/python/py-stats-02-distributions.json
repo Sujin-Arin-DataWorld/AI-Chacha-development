@@ -20,7 +20,7 @@
     {
       "id": "q1",
       "level": "기초",
-      "prompt": "도수(Häufigkeit): 관측값 리스트 werte에서 각 값이 몇 번 나오는지 세어 {값: 횟수} 딕셔너리로 반환하는 solve(werte)를 작성하라. collections.Counter를 쓰면 한 줄로 끝난다.",
+      "prompt": "도수(Häufigkeit): 관측값 리스트 werte에서 각 값이 몇 번 나오는지 세어 {값: 횟수} 딕셔너리로 반환하는 solve(werte)를 작성하라. 표준 라이브러리에 '항목별 등장 횟수를 한 번에 세어 주는' 자료구조가 있으니 떠올려 보라.",
       "starter": "from collections import Counter\n\ndef solve(werte):\n    # 각 값의 등장 횟수를 {값: 횟수} 딕셔너리로\n    ...",
       "solution_code": "from collections import Counter\n\ndef solve(werte):\n    return dict(Counter(werte))",
       "grader": {

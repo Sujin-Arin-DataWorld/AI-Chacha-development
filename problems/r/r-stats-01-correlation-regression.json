@@ -128,8 +128,8 @@
     {
       "id": "q3",
       "level": "기초",
-      "prompt": "피어슨 상관계수: 두 수치 벡터 x, y의 피어슨 상관계수를 round(값, 4)로 반환하는 solve <- function(x, y) 를 작성하라. cor(x, y)가 −1(완전 음)에서 +1(완전 양) 사이 값을 준다.",
-      "starter": "solve <- function(x, y) {\n  # 목표: cor(x, y)로 피어슨 상관계수 — round(값, 4)\n}",
+      "prompt": "피어슨 상관계수: 두 수치 벡터 x, y의 피어슨 상관계수를 round(값, 4)로 반환하는 solve <- function(x, y) 를 작성하라. 상관계수는 −1(완전 음)에서 +1(완전 양) 사이 값으로 두 변수가 함께 움직이는 정도를 나타낸다.",
+      "starter": "solve <- function(x, y) {\n  # 목표: 두 벡터의 피어슨 상관계수 — round(값, 4)\n}",
       "solution_code": "solve <- function(x, y) {\n  round(cor(x, y), 4)\n}",
       "grader": {
         "type": "io_cases",
@@ -230,8 +230,8 @@
     {
       "id": "q5",
       "level": "기초",
-      "prompt": "결정계수 R²: 두 수치 벡터 x, y에 대해 결정계수(R²)를 round(값, 4)로 반환하는 solve <- function(x, y) 를 작성하라. 단순선형회귀에서 R²는 피어슨 상관계수의 제곱과 같다 — cor(x, y)^2로 구한다. R²는 0~1이며 'y의 분산 중 x가 설명하는 비율'이다.",
-      "starter": "solve <- function(x, y) {\n  # 목표: 결정계수 R² = cor(x, y)의 제곱 — round(값, 4)\n}",
+      "prompt": "결정계수 R²: 두 수치 벡터 x, y에 대해 결정계수(R²)를 round(값, 4)로 반환하는 solve <- function(x, y) 를 작성하라. 단순선형회귀에서 R²는 피어슨 상관계수의 제곱과 같다. R²는 0~1이며 'y의 분산 중 x가 설명하는 비율'이다.",
+      "starter": "solve <- function(x, y) {\n  # 목표: 결정계수 R² = 피어슨 상관계수의 제곱 — round(값, 4)\n}",
       "solution_code": "solve <- function(x, y) {\n  round(cor(x, y)^2, 4)\n}",
       "grader": {
         "type": "io_cases",
@@ -281,7 +281,7 @@
       "id": "q6",
       "level": "심화",
       "prompt": "선형회귀 계수: 설명변수 x와 반응변수 y에 단순선형회귀를 적합해 c(절편, 기울기) 순서의 이름 없는 수치 벡터를 반환하는 solve <- function(x, y) 를 작성하라. 모델은 lm(y ~ x)로 한 줄, 계수는 coef()로 꺼내고(순서: 절편, 기울기), 각 값을 round(값, 4)로 고정한다.",
-      "starter": "solve <- function(x, y) {\n  # 목표: lm(y ~ x) 적합 → coef()로 (절편, 기울기) → 이름 없는 벡터, round(값, 4)\n  # 1) modell <- lm(y ~ x)\n  # 2) coef(modell)  # 이름: (Intercept), x\n  # 3) as.numeric()으로 이름 제거\n}",
+      "starter": "solve <- function(x, y) {\n  # 목표: 단순선형회귀를 적합해 (절편, 기울기)를 이름 없는 수치 벡터로 — round(값, 4)\n}",
       "solution_code": "solve <- function(x, y) {\n  modell <- lm(y ~ x)\n  as.numeric(round(coef(modell), 4))\n}",
       "grader": {
         "type": "io_cases",
@@ -337,7 +337,7 @@
       "id": "q7",
       "level": "심화",
       "prompt": "회귀로 예측(직접 계산): 설명변수 x와 반응변수 y로 회귀를 적합한 뒤, 새 입력 neu에 대한 예측값을 predict() 없이 '절편 + 기울기 × neu'로 직접 계산해 round(값, 4)로 반환하는 solve <- function(x, y, neu) 를 작성하라. neu는 숫자 하나일 수도, 벡터일 수도 있다(그때는 예측 벡터를 반환). 계수는 coef()로 꺼낸다.",
-      "starter": "solve <- function(x, y, neu) {\n  # 목표: lm 적합 → coef()로 절편·기울기 → 절편 + 기울기 * neu 직접 계산, round(값, 4)\n  # k <- coef(lm(y ~ x)); k[1]은 절편, k[2]는 기울기\n}",
+      "starter": "solve <- function(x, y, neu) {\n  # 목표: 회귀를 적합해 절편·기울기를 얻고, 절편 + 기울기 × neu 로 직접 예측 — round(값, 4)\n  # neu는 스칼라 또는 벡터 (벡터면 예측 벡터 반환)\n}",
       "solution_code": "solve <- function(x, y, neu) {\n  k <- coef(lm(y ~ x))\n  round(as.numeric(k[1] + k[2] * neu), 4)\n}",
       "grader": {
         "type": "io_cases",

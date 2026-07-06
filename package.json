@@ -51,7 +51,9 @@
     "chacha:corpus": "node scripts/chacha-corpus.js",
     "chacha:corpus:index": "node scripts/chacha-corpus.js index",
     "chacha:exemplars": "node scripts/chacha-exemplars.js",
-    "chacha:critic": "node scripts/chacha-critic.js"
+    "chacha:critic": "node scripts/chacha-critic.js",
+    "chacha:audit:leakage": "node scripts/chacha-audit-leakage.js",
+    "chacha:audit:leakage:dry": "node scripts/chacha-audit-leakage.js --dry-run"
   },
   "engines": {
     "node": ">=18"

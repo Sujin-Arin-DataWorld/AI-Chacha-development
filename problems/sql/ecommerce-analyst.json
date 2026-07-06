@@ -14,7 +14,7 @@
       "starter": "SELECT ...\nFROM orders;",
       "solution_sql": "SELECT COUNT(*) AS cnt FROM orders WHERE order_date >= '2024-01-01' AND order_date < '2025-01-01';",
       "grader": { "type": "result_set", "order_matters": false },
-      "hints": ["order_date는 'YYYY-MM-DD' 문자열 — 문자열 비교로 연도 범위를 잡을 수 있다.", "COUNT(*)로 행 수를 센다."],
+      "hints": ["이 문제는 문자열 날짜의 범위 필터 + 행 수 세기 집계 패턴이다.", "예: 도서관 대출 기록의 대출일이 'YYYY-MM-DD' 문자열이라면, 2019년 대출 건수는 '2019-01-01' 이상·'2020-01-01' 미만이라는 두 부등호 조건으로 한 해를 잡고, 남은 행의 개수를 세는 집계 함수를 별칭과 함께 SELECT에 쓴다 — 사전식 문자열 비교가 곧 시간순 비교다.", "경계값 함정: '그 해 마지막 날 이하'로 잡으면 표기 차이에 흔들릴 수 있다 — '다음 해 첫날 미만'이 안전하다."],
       "explanation": "날짜가 'YYYY-MM-DD' 형식이면 사전식(문자열) 비교가 곧 시간순 비교와 같다. '2024-01-01' <= order_date < '2025-01-01' 범위로 2024년을 잡는다. strftime('%Y', order_date)='2024'로도 가능하지만 범위 조건이 인덱스를 더 잘 탄다.",
       "faq": [
         { "q": "strftime을 써도 되나?", "a": "된다. WHERE strftime('%Y', order_date) = '2024' 도 정답. 다만 함수로 감싸면 인덱스를 못 타서 대용량에선 범위 조건이 유리하다." }
@@ -27,7 +27,7 @@
       "starter": "SELECT name\nFROM customers\nWHERE ...",
       "solution_sql": "SELECT name FROM customers WHERE city = 'Seoul' ORDER BY name;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["WHERE로 도시가 Seoul인 행만 남긴다 — 문자열은 작은따옴표로", "이름 오름차순은 ORDER BY로 지정한다(기본이 오름차순)"],
+      "hints": ["단일 테이블의 등호 필터 + 정렬 패턴이다.", "예: 동물 테이블에서 서식지가 '사막'인 동물의 이름을 가나다순으로 뽑는다면 — 필터 절에 문자열 등호 조건을 쓰고(문자열은 작은따옴표로 감싼다), 정렬 절은 기본 방향이 오름차순이라 방향 키워드를 생략해도 된다.", "문자열 비교는 대소문자와 표기를 구분한다 — 데이터에 저장된 값 그대로 비교해야 매칭된다."],
       "explanation": "단일 테이블에서 WHERE로 필터, ORDER BY로 정렬하는 기본기. 문자열은 작은따옴표로 감싼다.",
       "faq": []
     },
@@ -38,7 +38,7 @@
       "starter": "SELECT name, price\nFROM products\nORDER BY ...",
       "solution_sql": "SELECT name, price FROM products ORDER BY price DESC LIMIT 3;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["가격이 큰 것부터 오도록 내림차순 정렬한다", "정렬한 뒤 상위 N개만 잘라내는 절을 붙인다(N=3)"],
+      "hints": ["정렬 후 상위 N개만 남기는 'Top N' 패턴이다.", "예: 학생 성적표에서 점수 상위 5명을 뽑는다면 — 점수가 큰 것부터 오도록 내림차순 정렬한 뒤, 결과 행 수를 제한하는 절을 쿼리 맨 끝에 붙여 5행만 남긴다.", "동률 함정: 잘리는 경계에 같은 값이 여러 행이면 어떤 행이 남을지 보장되지 않는다 — 필요하면 2차 정렬 기준을 더한다."],
       "explanation": "정렬 후 LIMIT으로 상위 N개를 자른다. 'Top N' 패턴의 가장 단순한 형태.",
       "faq": []
     },
@@ -49,7 +49,7 @@
       "starter": "SELECT p.category, SUM(...) AS revenue\nFROM orders o\nJOIN products p ON ...\nGROUP BY ...\nORDER BY ...;",
       "solution_sql": "SELECT p.category, SUM(o.qty * p.price) AS revenue FROM orders o JOIN products p ON o.product_id = p.id GROUP BY p.category ORDER BY revenue DESC;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["orders의 product_id와 products의 id를 맞춰 JOIN한다", "행별 매출은 수량 × 단가이고, 그것을 합쳐 카테고리 매출을 만든다", "카테고리로 묶은 뒤 매출이 큰 순으로 정렬한다"],
+      "hints": ["외래키 JOIN + 그룹 집계 패턴이다 — 행마다 파생값을 만들고 그룹 단위로 합산한다.", "예: 대출 기록 테이블이 도서 테이블을 참조한다면, ON 절에서 대출 쪽 참조 컬럼과 도서 쪽 기본키를 등호로 잇는다. 그 뒤 장르로 묶어 '권수 × 무게' 같은 행별 곱을 합계 집계로 만들고, 집계에 별칭을 붙여 그 별칭 기준 내림차순으로 정렬한다.", "집계 별칭은 대부분 DB에서 ORDER BY가 인식하지만 WHERE에서는 못 쓴다 — 집계 이후의 필터는 다른 절의 몫이다."],
       "explanation": "두 테이블을 JOIN해 행 단위 매출(qty*price)을 만들고, 카테고리로 묶어 SUM. 집계 결과를 별칭(revenue)으로 정렬한다.",
       "faq": [
         { "q": "SELECT의 별칭을 ORDER BY에서 써도 되나?", "a": "SQLite/대부분 DB에서 ORDER BY는 SELECT 별칭을 인식한다. ORDER BY revenue DESC 가능." }
@@ -62,7 +62,7 @@
       "starter": "SELECT c.name, SUM(...) AS spend\nFROM orders o\nJOIN customers c ON ...\nJOIN products p ON ...\nGROUP BY ...\nORDER BY ... LIMIT 3;",
       "solution_sql": "SELECT c.name, SUM(o.qty * p.price) AS spend FROM orders o JOIN customers c ON o.customer_id = c.id JOIN products p ON o.product_id = p.id GROUP BY c.id ORDER BY spend DESC LIMIT 3;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["orders ↔ customers, orders ↔ products 두 번 JOIN해 이름과 단가를 붙인다", "집계는 이름 대신 고객 고유 키 단위로 묶는 게 안전하다(동명이인 방지)", "지출 큰 순으로 정렬한 뒤 상위 3명만 남긴다"],
+      "hints": ["가운데 테이블이 양쪽을 참조하는 이중 JOIN + 그룹 집계 + Top N 패턴이다.", "예: 수강신청 테이블이 학생과 강좌를 각각 참조한다면, 두 참조를 각각의 기본키에 맞춰 두 번 JOIN해 학생 이름과 강좌 학점을 한 행에 모은 뒤 학생 단위로 묶는다 — 이때 표시용 이름이 아니라 고유 키로 그룹핑해야 동명이인이 합쳐지지 않는다.", "집계 별칭 기준 내림차순으로 정렬한 뒤 행 수 제한으로 상위만 남긴다 — 동률이 경계에 걸리면 어떤 행이 남을지 보장되지 않는 점에 유의."],
       "explanation": "세 테이블을 엮어 고객별 지출을 집계. GROUP BY는 이름 대신 고유 키(c.id)로 묶는 게 안전하다(동명이인 방지).",
       "faq": []
     },
@@ -73,7 +73,7 @@
       "starter": "SELECT name\nFROM customers\nWHERE id NOT IN (\n  SELECT ... FROM orders\n)\nORDER BY name;",
       "solution_sql": "SELECT name FROM customers WHERE id NOT IN (SELECT DISTINCT customer_id FROM orders) ORDER BY name;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["orders에 등장하는 customer_id 목록을 서브쿼리로", "그 목록에 없는 고객 = NOT IN", "또는 LEFT JOIN ... WHERE o.id IS NULL"],
+      "hints": ["'존재하지 않음'을 찾는 anti-join 패턴이다.", "예: 수업 명단에서 과제를 한 번도 안 낸 학생을 찾는다면 — 제출 테이블에 등장하는 학생 키 목록을 서브쿼리로 뽑아 그 목록에 포함되지 않는 학생만 남기거나, LEFT JOIN 후 매칭에 실패해 NULL이 된 행만 남긴다.", "NOT IN 함정: 서브쿼리 결과에 NULL이 하나라도 섞이면 전체가 빈 결과가 된다 — NULL 가능 컬럼이면 LEFT JOIN + IS NULL 쪽이 안전하다."],
       "explanation": "'존재하지 않음'은 NOT IN 서브쿼리 또는 LEFT JOIN + IS NULL(anti-join)로 푼다. NOT IN은 서브쿼리에 NULL이 섞이면 함정이 있으니 LEFT JOIN 패턴도 익혀두면 좋다.",
       "faq": [
         { "q": "LEFT JOIN으로는 어떻게?", "a": "SELECT c.name FROM customers c LEFT JOIN orders o ON o.customer_id=c.id WHERE o.id IS NULL ORDER BY c.name; — 매칭 안 된 행은 o.id가 NULL이 된다." }
@@ -83,7 +83,7 @@
       "id": "q7",
       "level": "현업",
       "prompt": "월별 매출과 그 달까지의 누적 매출을 구하라. 컬럼: month('YYYY-MM'), revenue, running_total. month 오름차순.",
-      "starter": "SELECT month, revenue,\n       /* ??? */ AS running_total   -- TODO: 월 오름차순 누적합 윈도우 함수\nFROM (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         /* ??? */ AS revenue        -- TODO: 행별 매출을 월 단위로 집계\n  FROM orders o JOIN products p ON o.product_id = p.id\n  GROUP BY month\n)\nORDER BY month;",
+      "starter": "SELECT month, revenue,\n       /* ??? */ AS running_total   -- TODO: 월 오름차순으로 그 달까지의 누적 매출\nFROM (\n  SELECT strftime('%Y-%m', o.order_date) AS month,\n         /* ??? */ AS revenue        -- TODO: 행별 매출을 월 단위로 집계\n  FROM orders o JOIN products p ON o.product_id = p.id\n  GROUP BY month\n)\nORDER BY month;",
       "solution_sql": "SELECT month, revenue, SUM(revenue) OVER (ORDER BY month) AS running_total FROM (SELECT strftime('%Y-%m', o.order_date) AS month, SUM(o.qty * p.price) AS revenue FROM orders o JOIN products p ON o.product_id = p.id GROUP BY month) ORDER BY month;",
       "grader": { "type": "result_set", "order_matters": true },
       "hints": ["먼저 월별 매출을 서브쿼리로 집계한다 — 날짜에서 'YYYY-MM'을 뽑아 그룹핑", "그 결과 위에 누적합 윈도우 함수를 얹되, 월 오름차순으로 누적되게 한다", "윈도우 함수는 GROUP BY 이후 단계에서 동작한다"],
@@ -96,10 +96,10 @@
       "id": "q8",
       "level": "현업",
       "prompt": "고객별 총 지출과 지출 순위를 구하라. 컬럼: name, spend, rank (지출 많은 순 1위부터, 동점은 같은 순위 = RANK). rank, name 순으로 정렬.",
-      "starter": "SELECT c.name,\n       SUM(o.qty * p.price) AS spend,\n       /* ??? */ AS rank            -- TODO: 지출 많은 순 동점=같은 순위(RANK) 윈도우\nFROM orders o\nJOIN customers c ON /* ??? */    -- TODO: 주문↔고객 연결 키\nJOIN products p ON /* ??? */      -- TODO: 주문↔상품 연결 키\nGROUP BY /* ??? */                -- TODO: 고객 단위로 묶기\nORDER BY rank, c.name;",
+      "starter": "SELECT c.name,\n       SUM(o.qty * p.price) AS spend,\n       /* ??? */ AS rank            -- TODO: 지출 많은 순 순위, 동점은 같은 순위\nFROM orders o\nJOIN customers c ON /* ??? */    -- TODO: 주문↔고객 연결 키\nJOIN products p ON /* ??? */      -- TODO: 주문↔상품 연결 키\nGROUP BY /* ??? */                -- TODO: 고객 단위로 묶기\nORDER BY rank, c.name;",
       "solution_sql": "SELECT c.name, SUM(o.qty * p.price) AS spend, RANK() OVER (ORDER BY SUM(o.qty * p.price) DESC) AS rank FROM orders o JOIN customers c ON o.customer_id = c.id JOIN products p ON o.product_id = p.id GROUP BY c.id ORDER BY rank, c.name;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["집계와 순위 윈도우를 한 SELECT에서 함께 쓸 수 있다 — 순위 함수의 OVER(ORDER BY ...)에 지출 집계식을 넣는다", "윈도우의 ORDER BY 안에서도 집계식을 쓸 수 있고, 큰 지출이 1위가 되도록 방향을 정한다", "RANK는 동점에 같은 순위·다음 순위 건너뜀, DENSE_RANK는 안 건너뜀 — 문제 요구(RANK)에 맞춘다"],
+      "hints": ["집계 결과 위에 순위 윈도우를 얹는 패턴이다 — 순위 함수의 OVER 절 정렬에 집계식을 직접 넣을 수 있어 서브쿼리 없이 한 SELECT에서 된다.", "예: 반별 총점을 집계하면서 총점이 높은 반부터 순위를 매긴다면, 순위 함수의 OVER(ORDER BY ...)에 총점 집계식을 넣고 큰 값이 1위가 되도록 방향을 정한다.", "동점 처리 함정: 순위 함수는 '같은 순위 부여 후 다음 번호 건너뜀', '같은 순위 부여 후 안 건너뜀', '무조건 유일 번호' 세 갈래가 있다 — 문제가 요구한 동점 규칙에 맞는 함수를 골라야 한다."],
       "explanation": "GROUP BY로 집계한 결과에 순위 윈도우를 바로 적용할 수 있다(OVER의 ORDER BY에 SUM(...) 사용 가능). RANK/DENSE_RANK/ROW_NUMBER의 동점 처리 차이를 이해하는 게 현업 포인트.",
       "faq": [
         { "q": "ROW_NUMBER와 뭐가 다른가?", "a": "ROW_NUMBER는 동점이어도 1,2,3...로 유일 번호를 매긴다. RANK는 동점에 같은 값을 주고 다음을 건너뛴다(1,1,3). DENSE_RANK는 안 건너뛴다(1,1,2)." }
