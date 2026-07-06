@@ -813,6 +813,24 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   믿었던 상관·회귀·신뢰구간·z검정이 전부 stdlib statistics로 가능했고, 러너 수정 없이 사다리를
   완결했다. 막힌 서브에이전트의 산출물은 버리지 말고 플랜에서 추출해 실체화하면 재작업이 없다.
 
+### Windows pytest 6건 실패: subprocess가 UTF-8 자식 출력을 cp949로 읽었다
+- **상황**: 노트북(Windows, 한국어 로케일)에서 `pytest scripts` → test_extract_pdf 6건 실패
+  (TypeError: NoneType). 컨테이너(리눅스)에선 17/17 통과였다.
+- **사고**: 스택트레이스가 아니라 경고에 근본 원인 — `UnicodeDecodeError: 'cp949' codec can't
+  decode byte 0xed`가 subprocess `_readerthread`에서 터졌다. 추출기는 stdout을 UTF-8로
+  재설정해 한글("## 추출 개요"·"표"·"그림")을 내는데, 테스트 헬퍼의 `subprocess.run(text=True)`가
+  Windows 로케일(cp949)로 디코딩하려다 실패 → stdout=None → `in None`/`json.loads(None)` 연쇄.
+  추출기 로직은 정상(test_images_extracted의 PNG 생성 단언은 통과했고 stdout 읽기에서만 실패).
+- **행동**: 두 테스트 헬퍼(test_extract_pdf.py·test_builders.py)의 subprocess 호출에
+  `encoding="utf-8", errors="replace"` 명시. test_builders는 짧은 JSON이라 우연히 통과 중이던
+  같은 잠복 버그 — 함께 고침. 리눅스에선 무해(기본 UTF-8), Windows에선 수정.
+- **결과**: 컨테이너 office 테스트 16/16 통과(회귀 0). Windows 재실행 대기.
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 크로스플랫폼 테스트 픽스)
+- **해결·검증·코딩**: test 헬퍼 2곳 UTF-8 디코딩 명시. 검증: `.venv/bin/python -m pytest
+  scripts/office/tests -q` → 16 passed(회귀 없음). 코드(추출기)는 무변경 — 순수 테스트 픽스.
+- **→Chacha 교육**: 자식 프로세스 출력을 읽는 subprocess는 인코딩을 UTF-8로 못박아라 —
+  리눅스에서 통과한 테스트가 Windows(cp949·cp1252 로케일)에서 깨지는 고전적 함정이고, 실패
+  스택보다 경고의 UnicodeDecodeError가 근본 원인을 가리킨다.
 
 ## 2026-07-06 · 세션 V (통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드)
 
@@ -846,7 +864,65 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   브라우저 wheel 다운로드는 egress로 막혔지만 "scipy 실존(매니페스트)+기대값 실측(로컬 scipy)+
   러너 로직 단위검증"으로 검증 가능한 부분을 전부 닫았다. 환경 제약을 결함처럼 숨기지 않는다.
 
-## 2026-07-06 · 세션 W (PostgreSQL 마스터 로드맵 심화 + 시각화/Geodaten 확장)
+## 2026-07-06 · 세션 U (노트북 GGUF 경로 버그 수정 — unsloth 출력 규칙 변화 대응)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 노트북 버그 수정). 학습은 사용자 Colab T4.
+- **해결·검증·코딩**: v3 학습 후 GGUF 변환은 성공했으나(파일 실존:
+  `gguf_out_gguf/qwen3-8b.Q4_K_M.gguf`) 노트북 ⑪셀의 파일 찾기가 `gguf_out/*.gguf`만
+  봐서 IndexError → ⑫셀 FileNotFoundError. unsloth 신버전이 `gguf_out_gguf/`에 저장하는
+  규칙 변화가 원인. 진단 셀(glob 3종)로 실제 경로 확인 후: ⑪셀을 `gguf_out*/**/*.gguf`
+  재귀 검색 + **q4_k_m 명시 선호**(f16도 남으면 크기 최대값이 f16을 잘못 고르는 잠재 버그
+  동시 수정)로 교체. 16셀 전부 ast.parse 통과.
+- **상황**: 사용자가 ⑫에서 FileNotFoundError. 겉보기엔 변환 실패 같지만 어댑터·GGUF 둘 다
+  Drive/디스크에 실존했다.
+- **사고**: "파일이 없다"는 에러를 "변환이 실패했다"로 승격하지 않는다 — 먼저 파일이
+  진짜 없는지 glob으로 실측한다(부재 증명은 측정 후에). 파일은 있었고 이름·폴더만 달랐다.
+  코드가 한 가지 출력 규칙만 가정한 게 버그였다.
+- **결과**: 사용자는 찾은 경로를 직접 복사해 v3 baseline을 Drive에 저장(체인 완주), 노트북은
+  두 규칙 다 대응하도록 고쳐 v4 재학습 때 재발 방지.
+- **→Chacha 교육**: "파일이 없다"는 에러를 "작업이 실패했다"로 단정하지 말고, 먼저 실제
+  산출물을 찾아 실측하라 — 도구가 출력 규칙을 바꿨을 뿐 결과물은 멀쩡히 있을 때가 많다.
+## 2026-07-06 · 세션 W (학습기록 백업/복원 — "도메인 사야돼?" 질문에서 출발)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션)
+- **해결·검증·코딩**: 사용자 질문 "로그인해서 학습기록 저장하려면 도메인 사야돼?"를 인프라
+  개념(도메인=주소 별칭 ≠ 인증 ≠ 저장)으로 분해해 **아무것도 살 필요 없음**을 먼저 답. 실측 결과
+  범위=혼자·노트북 1대라 로그인·호스팅·DB 전부 불필요. 진짜 결함은 학습기록이 브라우저
+  localStorage(`chachaTrainer.v1`)에만 있어 캐시 삭제·기기 이동 시 소실되는 것. →
+  `public/chacha/index.html`에 **불러오기(복원)** 기능 추가: 이미 있던 `exportProgress`(다운로드)의
+  짝인 `importProgress`(파일 선택→검증→`Object.assign(defaultPersist(), data)` 병합→localStorage
+  저장→reload). 버튼 1개를 기존 export 버튼과 구조 동일하게 배치, 핸들러도 exportProg와 같은
+  줄에 배선. 검증: restore 로직 node 9/9(정상·부분·문자열/null/배열/무관객체 거부·export→import
+  왕복 무손실), 추출한 인라인 스크립트 `node --check` 문법 OK, 3편집 정합 grep 확인.
+  **브라우저 클릭 e2e는 불가**(chacha 앱이 React를 unpkg CDN에서 로드→컨테이너 차단
+  ERR_TUNNEL_CONNECTION_FAILED) — 로직+구조 동형성으로 검증하고 실클릭은 노트북 몫으로 정직 고지.
+- **오판 정정**: 처음에 grep 결과(head 40 잘림)만 보고 "백업/내보내기 전무"라 사용자에게 보고했으나,
+  재검색에서 `exportProgress`(index.html:1609)가 **이미 존재**함을 발견 → 즉시 정정하고 실제 결함을
+  "export는 있는데 import가 없다"로 좁혔다. (환각 금지 절대 규칙의 실전 — 잘린 검색을 결론으로 쓰지 말 것.)
+- **→Chacha 교육**: 사용자가 "X 사야 돼?"라 물으면 X를 사는 법이 아니라 X가 진짜 필요한지부터
+  실측으로 답하라 — 도메인·호스팅·로그인은 "기록이 안 날아가게"라는 실제 목적과 별개이고,
+  단일 사용자에겐 파일 백업 하나가 정답이다. 그리고 잘린 검색(head 제한)을 "없음"의 근거로
+  삼지 말 것 — 있는 것을 못 보고 새로 만들 뻔했다. · 타깃: coding
+  (rebase 화해: main이 세션 V를 이미 두 번 선점(PDF·scipy) → 이 블록은 세션 W로 재번호.)
+
+### chacha:office:extract가 미설치 모델에 죽었다 — 부가 단계는 본체를 죽이면 안 된다
+- **상황**: 노트북에서 GENESIS 128쪽 추출 성공(표 87·이미지 26·QA 정상 출력)했는데 맨 끝에
+  `오류: model 'qwen2.5-coder:3b' not found`로 exit 1. 기본 모델(맥 시절 값)이 그 Ollama에 없었다.
+- **사고**: 추출은 이미 다 끝났고(마크다운·이미지·QA 출력 완료) 마지막 AI 코멘트 단계만 실패한 것.
+  부가 단계의 실패가 완료된 본체 산출을 exit 1로 덮으면 안 된다. 게다가 하드코딩 기본 모델은
+  기기마다 다르다 — public 프록시엔 이미 '미설치 모델 자동대체' 방침이 있으니 그걸 따른다.
+- **행동**: `pickModel(requested, installed)` 추가 — 요청값 있으면 그대로(:latest 정규화 매칭),
+  없으면 chacha-office→chacha→qwen/llama→아무거나 순으로 설치된 것 대체, 0개면 null로 조용히 생략.
+  AI 리포트 호출을 try/catch로 감싸 실패해도 경고만. main()을 require.main 가드로 감싸고 pickModel export.
+- **결과**: pickModel 단위검증 6/6, 컨테이너 실행(Ollama 없음) exit 0 + "미가용 생략" 확인.
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — CLI 견고화)
+- **해결·검증·코딩**: chacha-office-extract.js에 모델 자동대체 + AI단계 try/catch + 테스트 가드/export.
+  검증: `node --check` · pickModel 6/6 · 실추출 exit 0(graceful skip). 추출기 코드 무변경.
+- **→Chacha 교육**: 선택적 부가 단계(AI 코멘트·통계 등)는 try/catch로 감싸 실패해도 이미 만든
+  결과물을 죽이지 않는다. 그리고 하드코딩된 모델·경로 기본값은 기기마다 없을 수 있으니 실제
+  설치된 것으로 자동 대체하고, 대체했다는 사실을 알린다.
+
+## 2026-07-06 · 세션 X (PostgreSQL 마스터 로드맵 심화 + 시각화/Geodaten 확장)
 
 - **상황**: 사용자 — "postgresql 마스터 로드맵이랑 시각화/Geodaten 먼저 하자, 1·2·3 전부."
   로드맵 실측: 기초⓪ 6세트(48문제) → 고급①(윈도우·재귀·JSONB) 사이가 절벽(중급 부재),
@@ -877,3 +953,4 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   대조해 무변경을 증명했다. 스테일 읽기 함정도 다시 나왔다(에이전트가 이미 커밋된 파일을 옛
   스냅샷으로 읽음 → git diff HEAD로 실제 상태 확인). 학습 사다리는 절벽이 없어야 한다 — 기초와
   고급 사이 중급 다리를 놓아 완전 초보가 끊김 없이 오르게 했다.
+

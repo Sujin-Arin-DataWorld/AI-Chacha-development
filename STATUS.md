@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T12:26:26.425Z · 브랜치 `claude/viz-geo-sql-basics` · HEAD `4400b6d feat(content): 고급 세트 심화 4차 완료 — concept·lessons (recursive)`
+- 생성: 2026-07-06T13:31:16.747Z · 브랜치 `claude/viz-geo-sql-basics` · HEAD `08b78dc docs(status): 세션 W 트레이스 + STATUS 갱신 (로드맵 심화·시각화 완료)`
 - 동기화: `## claude/viz-geo-sql-basics...origin/claude/viz-geo-sql-basics`
 
 ## 최근 커밋
 
 ```
+08b78dc docs(status): 세션 W 트레이스 + STATUS 갱신 (로드맵 심화·시각화 완료)
 4400b6d feat(content): 고급 세트 심화 4차 완료 — concept·lessons (recursive)
 74f0cc0 feat(content): 고급 세트 심화 3차 — concept·lessons (analytics·window-functions)
 578f594 feat(content): 고급 세트 심화 2차 — concept·lessons (jsonb·star-schema·setops-audit)
 45a7926 feat(content): 고급 세트 심화 1차 — concept 카드·lessons 추가 (stats·joins·window-adv·advanced-ops)
 9a25ff8 feat(content): 중급 다리 완성(다중JOIN·문자열/날짜) + GeoJSON 공간집계 세트
-e60d3b6 feat(content): 중급 다리 2세트(CTE·윈도우입문) + 코로플레스 색스케일 세트
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -37,7 +37,7 @@ e60d3b6 feat(content): 중급 다리 2세트(CTE·윈도우입문) + 코로플�
 |---|---|
 | 행동 픽스처 | 14개 (eval/fable_behavior_fixtures.json) |
 | RAG 평가 케이스 | 11개 · 라우터 평가 24개 |
-| 로컬 힌트 | 14개 · exemplar 268건 |
+| 로컬 힌트 | 14개 · exemplar 402건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
 | 파이프라인 로그 | 241행 (logs/learning_pipeline.jsonl) |
@@ -63,7 +63,7 @@ e60d3b6 feat(content): 중급 다리 2세트(CTE·윈도우입문) + 코로플�
      정책(jsdelivr 403)으로 이 샌드박스 실측 불가 — 매니페스트 확인+로컬 실행으로 대체).
    - ~~py-viz-geo 02·03 (choropleth 색스케일·GeoJSON 병합·공간집계)~~ **완료** (세션 W —
      순수 파이썬 채점, maplibre/PostGIS는 비채점 lessons)
-   - ~~PostgreSQL 마스터 로드맵 심화~~ **완료** (세션 W — 중급 다리 4세트 신설[다중JOIN·CTE/뷰·
+   - ~~PostgreSQL 마스터 로드맵 심화~~ **완료** (세션 X — 중급 다리 4세트 신설[다중JOIN·CTE/뷰·
      윈도우입문·문자열/날짜]로 기초→고급 절벽 해소 + 고급 10세트 concept 68·lessons 30 보강 +
      로드맵 5단계 UI[⓪기초→①중급→②고급→③실무→④PG16]·추천 다음·완료 배지)
    - sql(sqlite) 기초 fill-in (잔여).
@@ -92,6 +92,10 @@ e60d3b6 feat(content): 중급 다리 2세트(CTE·윈도우입문) + 코로플�
    `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 U). 머지 후 노트북에서 스트리밍 체감 실측 권장
 
 ### 상시 루틴
+- 학습기록 백업/복원(세션 W, PR 대기): `public/chacha/index.html` ÜBERSICHT 탭에 **불러오기** 버튼
+  추가(기존 내보내기의 짝) — 브라우저 캐시 삭제·기기 이동 시 `chacha-progress.json`으로 복원.
+  "로그인·도메인 사야 저장되냐" 질문의 답 = 아니오, 단일 사용자엔 파일 백업이 정답. 실클릭은 노트북 몫
+  (컨테이너는 React CDN 차단으로 렌더 불가 — 로직 9/9·node --check로 검증)
 - 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
   노트북발 푸시(합성·스냅샷) 도착 확인. 특이사항만 보고 (2026-07-05 신설, Claude Code Routines에서 변경·삭제)
 - 주간: `npm run chacha:self-update` (오프라인 — exemplar·인덱스·피드백 통계·트리거 판정)
