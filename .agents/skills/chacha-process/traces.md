@@ -1119,3 +1119,28 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   규칙을 넣을 때 재증류가 아니라 --skip-stage=distill 전제의 수기 편집을 쓰고, 증류
   출처는 건드리지 말고 수기 출처를 따로 남겨 정직성을 지키며, 유실 가능성을 반드시
   기록하라. 타깃: coach.
+
+### 검증: 푸시한 브랜치 편집은 로컬에 자동 반영 안 되고, 로컬 미커밋 변경은 checkout을 막는다
+- **모델**: Claude Code 에이전트 세션 (CCR 컨테이너, Opus 4.8). 사용자는 로컬 Windows(.venv)에서
+  `node scripts/chacha-build-dataset.js --synthesize`를 직접 실행.
+- **상황**: 세션 Z에서 coach 페르소나에 graduated-snippet-at-attempt3를 추가·푸시(PR #41)한 뒤,
+  사용자가 로컬에서 --synthesize를 돌려 train 1111/val 59 SFT를 생성하고 "학습에 넣었다"고 판단.
+  이어 `git checkout <브랜치>`를 시도했으나 로컬 traces.md의 미커밋 변경(훅 자동 스텁 추정) 때문에
+  "Your local changes ... would be overwritten by checkout / Aborting"으로 전환 실패 → 옛 상태로
+  --synthesize를 재실행해 또 262개·28건·전량 캐시 재사용(이전과 바이트 동일)을 얻음.
+- **사고**: 로그의 "페르소나 규칙 262개 · 캐시 재사용 총 262건(원격콜 0)"이 컨테이너 브랜치 실측
+  (263개·34건)과 어긋났다. 차이 = 정확히 이번 세션이 추가한 규칙 1개 + 트레이스분. 전량 캐시
+  재사용은 로컬 페르소나가 편집 이전 상태 그대로라는 증거 — checkout이 중단됐으니 브랜치 편집이
+  로컬에 도달하지 못했고, 데이터셋에 코치 수정이 미포함이었다.
+- **행동**: 로컬↔브랜치 규칙 수(262 vs 263)·trace 수(28 vs 34)를 대조해 미반영을 실측 확정.
+  사용자에게 `git stash`(또는 로컬 traces 커밋) → checkout → `git pull` → --synthesize 재실행
+  (새 규칙만 캐시미스=Nemotron 소수콜) → 그 산출로 QLoRA 순서를 안내. STATUS.md 다음할일 1에
+  ⚠️ 선반영 필수 항목으로 못박음.
+- **결과**: "학습에 들어갔다"는 착각을 데이터셋 생성 직후 규칙 수 대조로 잡아냄. 두 번째 실행도
+  checkout 중단으로 동일하게 미반영임을 확인. QLoRA 전 재합성 필요를 STATUS·PR에 명시.
+- **→Chacha 교육**: 원격 브랜치에 푸시한 편집은 다른 기기의 로컬 실행에 자동 반영되지 않는다 —
+  데이터셋/학습을 만들 때 "이 실행이 내 변경을 봤는가"를 규칙 수·trace 수 같은 실측치로 대조하라.
+  "캐시 전량 재사용"은 편집분 미반영 신호일 수 있다. 그리고 `git checkout`이 로컬 미커밋 변경
+  (특히 훅이 자동 생성한 세션 스텁)으로 중단되면 브랜치 전환 자체가 실패하므로, 먼저 stash/커밋으로
+  워킹트리를 비운 뒤 전환·pull해야 한다. 순서: (a) stash/커밋 → (b) checkout+pull → (c) --synthesize
+  재합성 → (d) QLoRA. 타깃: coach.
