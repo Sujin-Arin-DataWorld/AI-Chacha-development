@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "createdAt": "2026-07-05T21:40:25.380Z",
+  "files": {
+    "chacha_sft.train.jsonl": {
+      "lines": 1043,
+      "sha256": "2aab9cb78d326bf83f49bd5e11c93331db624b1b855eef0bcb4a3a391a3a66da"
+    },
+    "chacha_sft.val.jsonl": {
+      "lines": 55,
+      "sha256": "f936932bc8030b65b8e702aaaf66a1fc62c08485a099bee42ed038abdc21415d"
+    }
+  },
+  "originCounts": {
+    "nemotron-rule": 938,
+    "exemplar-derived": 114,
+    "seed-curated": 31,
+    "seed-process": 15
+  }
+}

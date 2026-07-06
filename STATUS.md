@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T09:12:21.910Z · 브랜치 `claude/chacha-answers-hints-perf-58njxl` · HEAD `8538684 feat: 문제 정답 노출 제거(힌트 3단 규약) 착수 + AI 스트리밍 + 재발방지 감사`
+- 생성: 2026-07-06T10:39:43.174Z · 브랜치 `claude/chacha-answers-hints-perf-58njxl` · HEAD `a6e1e51 feat: 문제 정답 노출 전수 제거 완주 — 37세트 재작성 + 감사 게이트 버그 수정`
 - 동기화: `## claude/chacha-answers-hints-perf-58njxl...origin/claude/chacha-answers-hints-perf-58njxl`
 
 ## 최근 커밋
 
 ```
+a6e1e51 feat: 문제 정답 노출 전수 제거 완주 — 37세트 재작성 + 감사 게이트 버그 수정
 8538684 feat: 문제 정답 노출 제거(힌트 3단 규약) 착수 + AI 스트리밍 + 재발방지 감사
 37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5
 f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블록 P→Q 재개명
 4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합
 44bf915 Merge pull request #16 from Sujin-Arin-DataWorld/claude/sql-coaching-wiring
-540c5f7 docs(status): STATUS 재생성 — 세션 P(mode:"data" 코칭 배선)·escalate 규칙 반영, 상시 루틴에 매일 컨테이너 Routine 추가
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -115,3 +115,8 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
 - AI 속도는 스트리밍 위주 (사용자 확정 2026-07-06): 모델 유지(9B), `/ollama/api/chat` 프록시
   NDJSON 패스스루 + chachaSend 점진 렌더 + 프롬프트 축소 + 캐시 키 currentCode 제거.
   개선치는 이 컨테이너에서 실측 불가(Ollama/GPU 없음) — 노트북 실측 대기
+- 규율 3 기계 보증 (사용자 지시 2026-07-05 "차단 말고 무조건"): .claude/settings.json 훅 —
+  SessionStart가 session/<ts>/ 스켈레톤 무조건 생성 + 리마인더 주입, SessionEnd가 미기록 세션의
+  ⚠️ 스텁을 traces.md 자동 append (차단 없음·1회·idempotent). ⚠️ 스텁은 학습 제외, 필드 채움은
+  append-only의 허용된 예외. 공용 로직은 scripts/lib/session-draft.js (harvest와 공유)
+<!-- MANUAL:END -->
