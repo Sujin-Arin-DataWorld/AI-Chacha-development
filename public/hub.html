@@ -158,7 +158,7 @@ const CATEGORY_OF = {
 const CATEGORY_FALLBACK = { sql:"sql", postgres:"sql", python:"python", r:"stats" };
 function categoryOf(s){ return CATEGORY_OF[s.id] || CATEGORY_FALLBACK[s.lang] || "python"; }
 /* Meisterweg 단계 배지 (manifest stage 주석) */
-const STAGE_ICONS = ["⓪","①","②","③"];
+const STAGE_ICONS = ["⓪","①","②","③","④"];
 
 const LANG_LABEL = { sql:"SQL", postgres:"PostgreSQL", python:"Python", r:"R" };
 const LANG_COLOR = { sql:"var(--sql)", postgres:"var(--amt)", python:"var(--python)", r:"var(--stats)" };
