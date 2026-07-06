@@ -5,7 +5,7 @@
 //
 // 사용:
 //   npm run chacha:corpus -- add <url> [--slug=이름]      # 화이트리스트 URL fetch → corpus/<slug>.md
-//   npm run chacha:corpus -- pdf <경로> [--slug=이름]      # PDF 텍스트 추출 → corpus/<slug>.md (.venv pypdf)
+//   npm run chacha:corpus -- pdf <경로> [--slug=이름]      # PDF 텍스트·표·이미지 추출 → corpus/<slug>.md (+corpus/assets/<slug>/)
 //   npm run chacha:corpus -- md <파일.md> [--slug=이름]     # 로컬 마크다운 임포트 → corpus/<slug>.md
 //   npm run chacha:corpus -- index                          # knowledge/corpus_index.json 재생성
 //   npm run chacha:corpus -- search <질의>                  # 검색 테스트
@@ -104,17 +104,25 @@ function cmdPdf(pdfPath, slugOverride) {
     console.error(`PDF가 없습니다: ${abs}`);
     process.exit(1);
   }
+  const slug = slugify(slugOverride || path.basename(pdfPath, '.pdf'));
   const py = venvPython(ROOT);
-  const proc = spawnSync(py, [path.join(ROOT, 'scripts', 'office', 'extract_pdf_text.py'), abs], {
+  // 텍스트+표+이미지+필요시 OCR 전체 루프 — 강등(라이브러리 부재)은 추출기 내부가 경고로 처리
+  const imagesDir = path.join(ROOT, 'corpus', 'assets', slug);
+  const proc = spawnSync(py, [
+    path.join(ROOT, 'scripts', 'office', 'extract_pdf_data.py'),
+    abs, '--auto', '--format', 'md', '--images-dir', imagesDir,
+  ], {
     encoding: 'utf-8',
     maxBuffer: 32 * 1024 * 1024,
   });
   if (proc.status !== 0 || !proc.stdout.trim()) {
     console.error(`PDF 추출 실패: ${String(proc.stderr || '').slice(0, 300)}`);
-    console.error('pypdf가 없다면: .venv 파이썬에 requirements-office.txt 재설치');
+    console.error('pdfplumber/pypdf가 없다면: .venv 파이썬에 requirements-office.txt 재설치');
     process.exit(1);
   }
-  const slug = slugify(slugOverride || path.basename(pdfPath, '.pdf'));
+  if (proc.stderr && proc.stderr.trim()) {
+    for (const line of proc.stderr.trim().split(/\r?\n/).slice(0, 8)) console.error(line);
+  }
   const file = writeCorpusFile(slug, { source: path.relative(ROOT, abs), fetchedAt: new Date().toISOString(), kind: 'pdf-extract' }, proc.stdout.trim().slice(0, 300000));
   console.log(`저장: ${path.relative(ROOT, file)} (${proc.stdout.length}자)`);
   const index = buildIndex(ROOT);

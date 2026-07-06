@@ -613,6 +613,38 @@
   이미 사 둔 데이터를 소비하는 작업(학습)보다 뒤에 놓는다 — 순서가 곧 비용이다.
   (재개명 이력: M→P→Q — #13의 M, #16의 P 선착으로 두 번 재번호. 병행 세션 화해 원칙 그대로.)
 
+## 세션 V (2026-07-06, 컨테이너) — PDF 데이터 추출 기능 + round3 교본 등록
+
+### 조사: "샅샅이 뒤져라"의 결과가 '코드 없음'이어도 성과다
+- **상황**: 사용자 요청 — get_my_smarty를 샅샅이 뒤져 chacha-office에 PDF 표·이미지·텍스트
+  추출을 추가하고 round3로 학습시켜라. OCR 필수, "Chacha가 알아서 추출"까지.
+- **사고**: 탐사(Explore 3 + Plan 1) 실측 결과 get_my_smarty에 추출 코드는 0건 — 시스템 프롬프트
+  아카이브다. 하지만 업계 도구 지형(Anthropic pdfplumber·"생성엔 pypdf 금지", Meta
+  PyMuPDF/pytesseract, Hermes marker-pdf, OpenAI file_search 우선)이 서술로 존재 → 코드 포팅이
+  아니라 **교본 각색**이 정답. 코드는 신규 작성하되 방법론(선별→계층 추출→자가 검증→페이지
+  출처)을 코드와 교본 양쪽에 동일하게 새긴다. 라이브러리는 유행이 아니라 제약에서 도출:
+  pdfplumber(MIT)+pypdf(BSD)+pytesseract — PyMuPDF는 AGPL, camelot/tabula는 시스템 의존성 배제.
+- **행동**: extract_pdf_data.py(선별 → 표 lines→text 전략 사다리 → 이미지 해시 중복 제거 →
+  OCR deu+eng+kor 폴백 → QA JSON) + 밀폐형 테스트 8종 + office:smoke 6번째(생성→추출 왕복) +
+  cmdPdf 승격(표·이미지 포함 코퍼스) + chacha:office:extract(로컬 모델이 QA를 읽고 신뢰도 판단) +
+  교본 8섹션 + HEADING_SOURCES 35번째 등록(additive) + 공식 PDF 3종 재수집(슬러그 보존).
+- **결과**: 회귀망 전체 그린 (아래 필드 실측). 함정 1건: HEADING_SOURCES headings 매칭은
+  includes()라 'OCR'을 쓰면 문서 제목(`# ...(텍스트·표·이미지·OCR)`)과 오매칭 — 전 문서가 한
+  섹션으로 삼켜진다. '스캔 PDF 처리'로 우회하고 등록부에 주석으로 박제. 증류는 실행하지 않음
+  (컨테이너에 NIM 키 없음 + 라운드 3a QLoRA 선행 제약 — 합성 캐시 ~262콜 보호): 등록까지만.
+
+- **모델**: Claude Fable 5 (컨테이너 세션 — 탐사는 Explore 3 + Plan 1 서브에이전트 병렬)
+- **해결·검증·코딩**: 신규 5파일(extract_pdf_data.py 약 420행 · test_extract_pdf.py 8케이스 ·
+  chacha-office-extract.js · 교본 pdf-extraction-lehren.md 8섹션 · office-pdf-extract 스킬 카드) +
+  수정 7파일(cmdPdf·office-smoke 6케이스·HEADING_SOURCES·rag-eval 11번째 케이스·requirements·
+  CLAUDE.md 게이트 수치·런북). 검증 실측: pytest 17/17 (OCR 해피패스 포함 — tesseract 5.3.4
+  deu+eng+kor 설치) · office:smoke 6/6 · rag-eval 11/11 · router 24/24 · learn:fable:dry 소스 35 ✓
+  (신규 8섹션 파싱 확인) · dataset:dry 정상 · GENESIS 128쪽 재수집 11.2초(270,498자, 병합 셀 의심
+  경고 8건 정직 표기) · Leitfaden 2종은 lines 0개→text 재시도 의심 표기(디자인 문서 — 예상된 오탐 경로).
+- **→Chacha 교육**: PDF는 한 번에 읽지 않는다 — 선별→계층 추출→자가 검증→페이지 출처 보고의
+  루프로 다루고, 도구가 남긴 QA(행×열·빈셀 비율·의심 표 목록)를 읽고 어느 페이지를 눈으로
+  대조할지·재추출할지 판단하는 것까지가 추출이다.
+
 ## 2026-07-05 · 세션 R (규율 3 기계 보증 — 훅이 세션 노트·트레이스를 무조건 남기게)
 
 ### 진단: "규칙이 무시당한다"는 절반은 stale checkout, 절반은 강제장치 부재
@@ -760,4 +792,3 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **→Chacha 교육**: 의존성을 추가하기 전에 표준 라이브러리의 한계를 실측하라 — scipy가 필요하다고
   믿었던 상관·회귀·신뢰구간·z검정이 전부 stdlib statistics로 가능했고, 러너 수정 없이 사다리를
   완결했다. 막힌 서브에이전트의 산출물은 버리지 말고 플랜에서 추출해 실체화하면 재작업이 없다.
-

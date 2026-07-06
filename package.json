@@ -32,6 +32,7 @@
     "chacha:session:harvest:dry": "node scripts/chacha-session-harvest.js --dry-run",
     "chacha:data": "node scripts/chacha-data.js",
     "chacha:office": "node scripts/chacha-office.js",
+    "chacha:office:extract": "node scripts/chacha-office-extract.js",
     "office:smoke": "node scripts/office-smoke.js",
     "skills:doctor": "node scripts/nvidia-skills-runtime.js doctor",
     "skills:route": "node scripts/nvidia-skills-runtime.js route",

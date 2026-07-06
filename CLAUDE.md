@@ -34,10 +34,11 @@
    스켈레톤을 무조건 생성하고, SessionEnd가 트레이스 미기록 세션의 ⚠️ 스텁을 자동 append 한다
    (차단 없음). ⚠️ 스텁은 학습에서 제외되며, 스텁의 ⚠️ 필드를 채우는 것은 append-only의
    허용된 예외다 — 완성이지 수정이 아니다.
-4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(24) · `chacha:rag-eval`(10) ·
-   `office:smoke`(5) · pytest(8) · `chacha:learn:fable:dry` · `chacha:dataset:dry` ·
+4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(24) · `chacha:rag-eval`(11) ·
+   `office:smoke`(6) · pytest(17, scripts/) · `chacha:learn:fable:dry` · `chacha:dataset:dry` ·
    `chacha:audit:leakage`(문제 세트 정답 노출 게이트 — 계층1·2 위반 0). 실행 스크립트는
-   require 금지 — `node --check`와 `--dry-run`으로만 검증.
+   require 금지 — `node --check`와 `--dry-run`으로만 검증. (수치는 2026-07-06 실측 —
+   이전 표기 pytest 8은 실측 9와도 불일치했던 스테일 값.)
 5. **실수는 기록으로**: 오판이 판명되면 숨기지 않고 traces.md에 정정 기록.
 6. **브랜치는 작업 단위별 새 이름** (사용자 지시 2026-07-05): 머지된 브랜치 이름을 재사용하지
    않는다 — `claude/<무엇을-하는지>` 형식의 짧은 설명형 이름으로 매번 새로 만든다.

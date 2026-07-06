@@ -312,7 +312,8 @@ Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
 
 | 기능 | 윈도우에서 할 일 |
 |---|---|
-| **문서 생성 5종** (docx/xlsx/pptx/**pdf**/design) | `python -m venv .venv; .venv\Scripts\pip install -r requirements-office.txt` → `npm run office:smoke` (5종 그린 확인) → 트레이너/CLI에서 "엑셀 만들어줘", "이력서 PDF 만들어줘" |
+| **문서 생성 5종** (docx/xlsx/pptx/**pdf**/design) | `python -m venv .venv; .venv\Scripts\pip install -r requirements-office.txt` → `npm run office:smoke` (6케이스 그린 — 생성 5 + PDF 재추출 왕복) → 트레이너/CLI에서 "엑셀 만들어줘", "이력서 PDF 만들어줘" |
+| **PDF 데이터 추출** (텍스트·표·이미지·OCR) | pip 재설치(위 명령 — pdfplumber·pytesseract 추가됨) → `npm run chacha:office:extract -- 문서.pdf` (QA 요약 + Ollama 가용 시 Chacha 검증 리포트) 또는 `npm run chacha:corpus -- pdf 문서.pdf` (표·이미지 포함 코퍼스 수집). **스캔 PDF만** tesseract 필요: UB-Mannheim 인스톨러(deu+kor 언어팩 체크) — 절차는 `.agents/skills/office-pdf-extract/SKILL.md` |
 | **리서치 모드** | `npm run chacha:research -- "질문"` 또는 `POST /api/ai/research` — 출처 표기([L1][W1]) 한국어 리포트, 화이트리스트 fetch(destatis·wiesbaden·govdata 등) |
 | **오피스 모델 재교육** | 기존 `chacha-office`(맥 GGUF)를 복사해 쓰거나, chacha-finetune.md의 오피스 트랙으로 Colab 재학습(`chacha-office-2`) → `eval_model.js`로 전/후 비교 |
 | **RAG 코퍼스** | 원문은 커밋됨(공식 PDF 3종 추출+시드 문서). **pull 후 1회: `npm run chacha:corpus:index`** (인덱스는 파생 파일이라 미커밋 — 수 초). 확장: `npm run chacha:corpus -- add <공식문서 URL>` (화이트리스트만) — 시드 문서(corpus/seed-*.md)는 공식 원문으로 교체 권장. 검색 테스트: `npm run chacha:corpus -- search "질의"` |
