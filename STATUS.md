@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T11:12:13.674Z · 브랜치 `claude/chacha-pdf-extraction-kp16u5` · HEAD `d819d33 docs(status): 노트북 PDF 추출 셋업 체크리스트를 다음 할 일 3번으로 고정`
-- 동기화: `## claude/chacha-pdf-extraction-kp16u5...origin/claude/chacha-pdf-extraction-kp16u5`
+- 생성: 2026-07-06T11:33:57.860Z · 브랜치 `claude/stats-scipy-hypothesis-tests` · HEAD `137d6ee feat(content): 통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드`
+- 동기화: `## claude/stats-scipy-hypothesis-tests...origin/claude/stats-scipy-hypothesis-tests`
 
 ## 최근 커밋
 
 ```
-d819d33 docs(status): 노트북 PDF 추출 셋업 체크리스트를 다음 할 일 3번으로 고정
-4622304 docs: 회귀망 수치 실측 갱신 + PDF 추출 세션 기록 (traces 세션 R)
-680e48a feat(learn): PDF 추출 교본 round3 증류 소스 등록 (additive, 신규 8섹션)
-8ad8f59 feat(corpus): PDF 수집을 표·이미지 포함 추출로 승격 + Chacha 자율 추출 CLI
-1ac26d0 feat(office): PDF 데이터 추출기 — 선별→추출→검증 루프 (표·이미지·OCR)
-37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5
+137d6ee feat(content): 통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드
+adc0a91 Merge PR #21: 초보자 마스터 개편 — 답유출 게이트·문제화면·기초 사다리·통계·로드맵
+02a20e8 Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
+aceb1db Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
+ea6dadc Merge pull request #24 from Sujin-Arin-DataWorld/claude/honesty-no-search-fabrication
+1a1e87c fix(dataset): 위조-검색 방어 3겹 — v3 QLoRA 환각 실패 근원 수정 (v4)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -58,9 +58,9 @@ d819d33 docs(status): 노트북 PDF 추출 셋업 체크리스트를 다음 할 
 0. **초보자 마스터 개편 후속** (세션 U+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
    - ~~py-stats 03~06 (신뢰구간·상관/회귀·z검정·효과크기)~~ **완료** (세션 S-후속 — scipy 없이
      stdlib statistics로 39문제, r-stats-01 포함, 전량 실행 검증)
-   - py-stats 07+ (t검정·카이제곱·ANOVA — **scipy 필수 잔여분**): python-runner.js에
-     pyodide `loadPackage('scipy')` lazy-load 배선 + 브라우저 로드 검증 후 저작.
-     로컬 검증은 `.venv`에 scipy 설치 후 problems-verify로.
+   - ~~py-stats 07 (t검정·카이제곱·ANOVA — scipy)~~ **완료** (세션 V — python-runner.js scipy
+     지연로드 배선 + 8문제, .venv scipy로 기대값 전수 실측. 브라우저 wheel 다운로드는 egress
+     정책(jsdelivr 403)으로 이 샌드박스 실측 불가 — 매니페스트 확인+로컬 실행으로 대체).
    - py-viz-geo 02+ (choropleth 색스케일·GeoJSON 병합·공간집계 데이터준비) — maplibre 자체는
      비채점 lessons로만(JS 러너 없음, 가짜 채점 금지).
    - sql(sqlite) 기초 fill-in.

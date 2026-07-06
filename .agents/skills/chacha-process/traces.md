@@ -812,3 +812,36 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **→Chacha 교육**: 의존성을 추가하기 전에 표준 라이브러리의 한계를 실측하라 — scipy가 필요하다고
   믿었던 상관·회귀·신뢰구간·z검정이 전부 stdlib statistics로 가능했고, 러너 수정 없이 사다리를
   완결했다. 막힌 서브에이전트의 산출물은 버리지 말고 플랜에서 추출해 실체화하면 재작업이 없다.
+
+
+## 2026-07-06 · 세션 V (통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드)
+
+- **상황**: PR #21 머지·병행 세션 화해 후, 통계 백로그의 마지막 조각(scipy 필수 가설검정)을
+  새 브랜치 claude/stats-scipy-hypothesis-tests에서 진행. 사용자 선택: scipy 정식 경로.
+- **사고**: 저작 전 최대 리스크는 "scipy가 브라우저에서 실제 로드되는가". 실측 시도 결과 이
+  컨테이너의 egress 정책이 cdn.jsdelivr.net을 403으로 막아(pyodide wasm wheel은 jsdelivr/github
+  전용) 브라우저·Node pyodide 모두 wheel을 못 받는다 — 기존 python 채점도 이 샌드박스에선 같은
+  이유로 불가. 단, Node pyodide가 정확히 `scipy-1.12.0-cp312...whl`을 로드 시도한 로그로 scipy가
+  0.26.4에 실존함이 증명됐고, 로컬 .venv scipy 1.17로 모든 기대값을 실측할 수 있다. 그래서
+  "브라우저 wheel 다운로드"만 이 환경에서 검증 불가이고(사용자 실제 브라우저에선 동작), 나머지는
+  전수 검증 가능하다고 판단.
+- **행동**: (1) python-runner.js에 scipy 지연 로드 배선 — pandas는 eager 유지, scipy는
+  setup/유저코드가 `\bscipy\b`를 import할 때만 loadPackage(최초 1회 ~15MB, 이후 캐시).
+  ensurePackages를 run·grade에 삽입(3회 호출 단위검증). (2) py-stats-07 8문제(심화5·현업3) 저작 —
+  독립/대응/단일 t검정·일원 ANOVA·카이제곱 적합도/독립성·검정+판정 튜플. 모든 기대값을 .venv
+  scipy로 실제 계산해 삽입(추정 0). scipy 기본값 함정 명시(ttest_ind 등분산·양측, chi2_contingency
+  2x2 Yates 보정). 분산 0으로 NaN 나던 퇴화 케이스 2건(q2 대응·q3 단일) 비퇴화 데이터로 교체.
+  가설검정은 본질적으로 심화+ 주제라 prompt에 scipy 함수명 허용, starter 주석은 의미 서술로
+  main 유출 게이트(계층2s) 통과.
+- **결과**: 전수 56세트 402문제 — problems:audit 위반 0 · problems:verify 로컬 실행 위반 0 ·
+  chacha:audit:leakage exit 0 · 회귀망(problemset 5/5·coach 6/6·router 24/24·dry ✓) · DOM 스모크
+  (concept·lessons3·데이터패널·teach칩, JS에러 0). Python 통계 사다리 01~07 완성.
+
+- **모델**: Claude Fable 5 (컨테이너 세션, 중간 Opus 4.8 전환 구간 있음) — 위임 없이 직접.
+- **해결·검증·코딩**: python-runner.js scipy 지연로드 배선 + py-stats-07 8문제 저작(scipy 실측
+  기대값). 검증: 로컬 .venv scipy로 402문제 전수 실행 위반 0, 두 유출 게이트 녹색, 회귀망 통과.
+  한계 명시: 브라우저 scipy wheel 다운로드는 egress 정책(jsdelivr 403)으로 이 샌드박스에서 실측
+  불가 — 매니페스트로 wheel 실존 확인 + 로컬 실행 검증으로 대체(사용자 실브라우저에선 동작).
+- **→Chacha 교육**: 못 하는 검증은 정직하게 못 한다고 적고, 할 수 있는 검증으로 최대한 좁혀라 —
+  브라우저 wheel 다운로드는 egress로 막혔지만 "scipy 실존(매니페스트)+기대값 실측(로컬 scipy)+
+  러너 로직 단위검증"으로 검증 가능한 부분을 전부 닫았다. 환경 제약을 결함처럼 숨기지 않는다.

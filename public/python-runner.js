@@ -18,6 +18,24 @@ const PyRunner = (() => {
     return pyPromise;
   }
 
+  // 무거운 과학 패키지(scipy 등)는 필요한 문제에서만 지연 로드한다 — pandas는 위에서 항상,
+  // scipy는 setup/유저코드가 실제로 import할 때만 (최초 1회 ~15MB, 이후 pyodide 내부 캐시).
+  const loaded = new Set(['pandas']);
+  const LAZY_PACKAGES = ['scipy']; // numpy는 pandas/scipy 의존으로 자동 로드됨
+  async function ensurePackages(pyodide, code, onStatus) {
+    const src = String(code || '');
+    for (const pkg of LAZY_PACKAGES) {
+      // 단어 경계로 import 여부 판단 (문자열·주석의 우연한 언급까지 잡되, 실패는 실행이 알려줌)
+      if (loaded.has(pkg)) continue;
+      const re = new RegExp('\\b' + pkg + '\\b');
+      if (re.test(src)) {
+        if (onStatus) onStatus(pkg + ' 로딩 중… (최초 1회, 수 초~십수 초 — 통계 검정용)');
+        await pyodide.loadPackage(pkg);
+        loaded.add(pkg);
+      }
+    }
+  }
+
   // Run 버튼: 유저 코드를 실행하고 stdout을 캡처(자유 디버깅용).
   const RUN_HARNESS = `
 import json, io, contextlib, traceback
@@ -108,6 +126,7 @@ __grade()
 
   async function run(userCode, setup, onStatus) {
     const py = await init(onStatus);
+    await ensurePackages(py, `${setup || ''}\n${userCode}`, onStatus);
     py.globals.set('USER_CODE', userCode);
     py.globals.set('SETUP_CODE', setup || '');
     if (onStatus) onStatus('실행 중…');
@@ -117,6 +136,7 @@ __grade()
 
   async function grade(userCode, grader, onStatus) {
     const py = await init(onStatus);
+    await ensurePackages(py, `${(grader && grader.setup) || ''}\n${userCode}`, onStatus);
     py.globals.set('USER_CODE', userCode);
     py.globals.set('SETUP_CODE', (grader && grader.setup) || '');
     py.globals.set('CASES_JSON', JSON.stringify((grader && grader.cases) || []));
