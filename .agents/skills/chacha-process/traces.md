@@ -992,3 +992,18 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   WHERE를 윈도우보다 먼저 걸어 lag(,12)를 전부 NULL로 만든 버그를 실행 검증이 잡았고, 그 함정
   자체를 현업 문제(계산 먼저·필터 나중)로 승화시켰다. 규칙(starter에 답 금지)은 게이트로
   강제되어야 재발하지 않는다 — 계층2s가 내 주석 유출 7건을 잡아 근절했다.
+
+## 2026-07-06 · 세션 V (Kaggle 노트북 — Colab GPU 한도 대체 경로)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 노트북 저작). 학습은 사용자 Kaggle GPU.
+- **해결·검증·코딩**: 사용자가 하루 GPU 과사용으로 Colab 무료 T4 한도 소진 → v4 학습 막힘.
+  Kaggle(주당 GPU 30h 무료)용 노트북 `finetune/chacha_qlora_kaggle.ipynb` 신설 — Colab판을
+  기계 변환: DRIVE_DIR→SAVE_DIR(/kaggle/working), google.colab.files.upload→/kaggle/input
+  glob, drive.mount 제거. 학습·응답만loss·게이트·GGUF 로직은 동일 유지. 16셀 ast.parse 통과,
+  Colab 잔재(google.colab/DRIVE_DIR) 0 검증, GGUF 경로 수정 반영 확인.
+- **상황**: 무료 GPU가 막혀 "구독 제로" 원칙과 급함 사이 긴장.
+- **사고**: 유료(Colab Pro)로 원칙을 깨기 전에, 같은 무료 티어의 다른 공급자(Kaggle)를
+  먼저 찾는다 — 제약이 원칙을 깨는 이유가 되지 않게. 노트북은 한 번 만들어두면 재사용 자산.
+- **결과**: 무료로 오늘 계속 가능 + 앞으로 Colab 막히면 언제든 Kaggle 폴백.
+- **→Chacha 교육**: 무료 자원이 막히면 원칙(구독 제로)을 깨기 전에 같은 급의 다른 무료
+  경로를 먼저 찾아라 — 제약은 우회로를 만들 이유이지 원칙을 버릴 이유가 아니다.
