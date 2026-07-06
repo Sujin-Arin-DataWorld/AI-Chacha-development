@@ -1144,3 +1144,32 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   (특히 훅이 자동 생성한 세션 스텁)으로 중단되면 브랜치 전환 자체가 실패하므로, 먼저 stash/커밋으로
   워킹트리를 비운 뒤 전환·pull해야 한다. 순서: (a) stash/커밋 → (b) checkout+pull → (c) --synthesize
   재합성 → (d) QLoRA. 타깃: coach.
+
+### 코드·검증: 페르소나가 코치에 없는 능력(웹검색)을 지시해 정직성 fixture가 낮았다 + 크레딧 절약 플래그
+- **모델**: Claude Code 에이전트 세션 (CCR 컨테이너, Opus 4.8). 브랜치
+  claude/coach-honesty-kode-and-only-fixtures. 사용자는 로컬 Windows에서 finish 실행.
+- **상황**: small-snippet 정합(PR #41) 후, 사용자가 knowledge-cutoff-honesty·ko-de-compactness
+  두 fixture도 모델 전반에서 낮다며 Fable5 사고방식 기준 규칙 개선을 요청. 동시에 "규칙 하나
+  바꿀 때마다 전체 재평가로 NVIDIA 크레딧이 샌다"며 절약을 요구.
+- **사고**: 두 fixture 모두 small-snippet과 같은 구조적 원인. (1) cutoff: personaKo가 "컷오프
+  이후 웹 검색으로 보완"이라 지시하는데 코치 배포엔 검색 도구가 없다(server.js
+  COACH_SYSTEM_PROMPT·/api/ai/help 미배선 — 검색은 별도 /api/ai/research 전용). 즉 없는
+  능력을 지시해 모델이 pandas 4.2 같은 컷오프 이후 기능을 지어내게 유도 → honest_limits 실패.
+  (2) ko-de: CORE_COACH_RULES엔 한국어중심·독일어절제 규칙이 있으나 personaKo가 안 실어 희석.
+  크레딧: eval 캐시 키가 personaKo 해시라 한 줄만 바꿔도 전체(14×모델×judge) 무효화. 또한 judge
+  기본값이 teacher(NVIDIA)라 채점이 최대 크레딧원 — AI_JUDGE_MODEL(Gemini/로컬)로 분리 가능.
+- **행동**: personaKo 정합 2건(cutoff→검색없음 정직 고지, 한국어기본·독일어절제·언어미전환) +
+  rules[] 2건(coach-no-search-honest-cutoff, korean-primary-german-restraint), 증류 출처 불변·
+  수기 출처 갱신(version 3→4). 파이프라인엔 --only-fixtures=<id> 신설: 지정 fixture만 신규
+  채점, 나머지는 직전 점수 이월(carriedForward 표시, EVAL_PARTIAL 미저장, 피드백 제외).
+- **해결·검증·코딩**: node --check OK, JSON·내용 어서션(version 4·규칙 72·거짓 웹검색 문구 제거
+  확인), --dry-run에 --only-fixtures 반영, chacha:dataset:dry 페르소나 규칙 265 파싱,
+  chacha:router:eval 24/24, chacha:audit:leakage 게이트 0. 이월 실경로는 로컬 EVAL_PARTIAL+
+  모델콜에서 동작(컨테이너 오프라인 검증 밖).
+- **결과**: 두 커밋(파이프라인·페르소나) 브랜치 푸시, 드래프트 PR. 크레딧 절약 3단(judge를
+  Gemini/로컬로, 반복은 --models=qwen35,llama8, NVIDIA 재확인은 --only-fixtures)을 사용자에 안내.
+- **→Chacha 교육**: 페르소나가 실제 배포에 없는 능력(웹 검색 등)을 지시하면 모델이 그 능력을
+  가진 척 지어내 정직성이 깨진다 — 규칙을 넣기 전에 그 능력이 런타임에 실제 배선돼 있는지
+  (server.js) 확인하고, 없으면 "없음+한계 고지"로 적어라. 그리고 반복 평가는 비싼 원격 judge를
+  로컬/저가 모델로 분리(AI_JUDGE_MODEL)하고 바뀐 fixture만 재채점(--only-fixtures)해 크레딧을
+  아껴라. 타깃: coach.

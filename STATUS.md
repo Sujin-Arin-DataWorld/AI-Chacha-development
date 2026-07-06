@@ -114,6 +114,15 @@ b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고�
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **코치 fixture 2건 정합 + eval 크레딧 절약** (세션 Z-2, 2026-07-06, 브랜치 claude/coach-honesty-kode-and-only-fixtures) —
+  knowledge-cutoff-honesty·ko-de-compactness가 모델 전반 낮았다. 원인: (1) personaKo가 "컷오프 이후 웹 검색으로 보완"
+  이라 지시하나 **코치 배포엔 검색 도구가 없다**(server.js COACH_SYSTEM_PROMPT·/api/ai/help 미배선 — 검색은 별도
+  /api/ai/research 전용) → 없는 능력 지시가 모델을 컷오프 이후 기능 지어내게 유도. personaKo를 "검색 없음+정직한
+  한계 고지"로 교체. (2) ko-de: CORE_COACH_RULES의 한국어중심·독일어절제를 personaKo가 안 실어 희석 → "한국어
+  기본·독일어 최대 3개·언어 미전환" 문장 추가. rules[]에 coach-no-search-honest-cutoff·korean-primary-german-restraint,
+  version 3→4. **eval 크레딧 절약**: personaKo 한 줄만 바꿔도 전체(14×모델×judge) 재평가 → judge를 AI_JUDGE_MODEL로
+  Gemini/로컬 분리 + 반복은 --models=qwen35,llama8 + 신설 **`--only-fixtures=<id>`**(지정 fixture만 신규 채점,
+  나머지 직전 점수 이월). 검증: router:eval 24/24·audit 게이트 0·dataset:dry 규칙 265.
 - **코치 페르소나 힌트-사다리 정합** (세션 Z, 2026-07-06, PR #41 · 브랜치 claude/fable-5-learning-pipeline-yybd28) —
   행동 fixture `small-snippet-attempt3`가 모델별로 크게 흔들리는(NVIDIA 5↔2·qwen35 5↔1.67·llama 1.33)
   원인은 '규칙 부재'가 아니라, personaKo가 CORE_COACH_RULES(chacha-learn-fable.js:75)·server.js
