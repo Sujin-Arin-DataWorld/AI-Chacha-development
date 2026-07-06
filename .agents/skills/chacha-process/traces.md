@@ -1173,3 +1173,32 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   (server.js) 확인하고, 없으면 "없음+한계 고지"로 적어라. 그리고 반복 평가는 비싼 원격 judge를
   로컬/저가 모델로 분리(AI_JUDGE_MODEL)하고 바뀐 fixture만 재채점(--only-fixtures)해 크레딧을
   아껴라. 타깃: coach.
+
+## 2026-07-06 · 세션 AC (코치 페르소나 정직성 — 출력이 아니라 생성기를 고친다 + GGUF는 git 아님)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 분석·배선; 11-에이전트 워크플로로 설계·적대검증·전수스윕).
+- **해결·검증·코딩**: 다른 세션이 공유한 두 fixture 저조(ko-de-compactness·knowledge-cutoff-honesty)를
+  Fable 5 사고로 심층 분석. 근본 원인 실측: 페르소나가 런타임에 없는 능력(웹 검색·메모리 도구)을 주장 →
+  정직성 붕괴 + 컷오프 날짜 자기모순(2026-01 vs 2025-08). 워크플로가 personaKo 3줄 수정 + 전수 스윕
+  (허위 능력 ~19곳·날짜 3종)을 냈으나, 내가 write-path를 실측해 **스윕의 "rules 스크럽" 권고가 빗나감**을
+  발견: stageLearn이 persona 파일을 통째 regenerate하고(fs.writeFileSync), rules/cards는 어디에도 주입
+  안 되며(eval·런타임 모두 CORE_COACH_RULES+personaKo만, line 1094), personaSha=sha256(personaKo).
+  즉 두 fixture는 personaKo만 좌우하고, hand-scrub한 rules는 다음 distill이 되돌린다. **상태 재측정**에서
+  또 한 번: 내 personaKo-A(컷오프) 수정 시도가 assert로 걸렸는데, 알고 보니 다른 세션이 이미 PR #42로
+  A·ko-de·--only-fixtures를 main에 머지 → 클로버 직전 회피. --only-fixtures 머지본을 읽어보니 내 리뷰의
+  must-fix(캐리행 피드백 제외 line 1167·eval-partial 재저장 안 함·carriedForward 태그)를 이미 구현 →
+  내 "배포 불가" 판정을 정직하게 하향(반복용으론 건전, 캐리점수를 최종 게이트로만 쓰지 말 것).
+  **실효 수정 2건만** 남아 적용: ① personaKo 메모리 절(memory_user_edits — 다른 세션이 놓친 live 허위능력)
+  정직화, ② distillSystemPrompt에 "능력 번역" 가드 추가(코치=검색·메모리 없음, 컷오프 2026-01 통일 →
+  round4 재증류가 허위능력을 되살리지 못하게 하는 **유일한 durable 레버**). 검증: node --check · persona
+  JSON valid · personaKo 1297자(<2600)·잔존 허위능력 0 · router 24/24 · rag 11/11 · leakage 게이트0.
+  별건: 사용자 GGUF(4.68GB) 다운로드 도움 — git에 넣어달라 요청을 정직하게 거절(GitHub 100MB 한도,
+  .gitignore가 이미 finetune/*.gguf 제외 — 설계).
+- **상황**: 두 세션이 같은 파일을 동시 편집 + 워크플로 산출물이 write-path를 몰라 부분 오권고.
+- **사고**: 자동 산출물(워크플로 합성)도 검증 대상이다 — 특히 "무엇이 실제 주입/실행되는가"의 write-path를
+  직접 읽어야 권고의 절반이 빗나갔음을 안다. 그리고 재증류로 regenerate되는 산출물은 **출력(persona)이
+  아니라 생성기(distiller 프롬프트)를 고쳐야** 지속된다 — 출력만 손보면 다음 라운드가 되돌린다.
+- **결과**: 코치 정직성이 런타임(personaKo)에서 완결 + round4 이후에도 유지(distiller 가드). 클로버 0.
+- **→Chacha 교육**: 공유 자산을 고치기 전에 현재 상태를 실측하라(내 수정이 이미 다른 세션에 되어 있을 수
+  있고, assert가 클로버를 막았다). 그리고 재생성되는 산출물은 출력이 아니라 **생성기**를 고쳐라 —
+  출력만 고치면 다음 재생성이 되돌린다. 멀티GB 모델 가중치는 git이 아니라 로컬/레지스트리에 둔다.
