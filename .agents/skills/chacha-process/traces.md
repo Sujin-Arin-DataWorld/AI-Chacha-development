@@ -638,3 +638,30 @@
 - **→Chacha 교육**: 규칙이 반복해서 무시되면 사람을 다그치지 말고 규칙을 기계로 옮겨라 —
   문서는 잊히지만 훅은 잊지 않는다. 그리고 "안 되고 있다"는 보고를 받으면 고치기 전에
   어디까지가 사실인지 fetch부터 실측하라 (절반은 stale checkout이었다).
+
+## 2026-07-06 · 세션 S (문제 정답 노출 전수 제거 + AI 스트리밍 — 41세트 재작성)
+
+> (재개명: 이 블록은 작성 시 세션 R이었으나, main #18의 세션 R(규율3 훅, 2026-07-05)이 선착이라
+> 병행 세션 화해 원칙대로 S로 재번호 — M→P→Q 전례와 동일.)
+
+- **모델**: Claude Fable 5 (컨테이너 세션, ultracode 옵트인 → 세션 한도 중단 후 재개 완주.
+  일부 구간 Opus 4.8 / Sonnet 5로 전환 운행)
+- **해결·검증·코딩**: 사용자가 스크린샷(wiesbaden-pg-stats s1)으로 "문제에 정답이 다 보인다"
+  보고 → 전수 감사(Explore 3병렬)로 실측: Python 104/119·R 17/20 위반, advanced-ops는
+  starter≡solution 완전 프리필 6건(b4e8f40 재작성 14파일 목록에서 누락된 사각지대, git show로
+  확인). 노출을 3계층(①정답 프리필 ②prompt/starter 함수명 ③hints 조립)으로 분류, 사용자
+  결정(전수 수정·난이도 차등·스트리밍 위주) 후 Workflow(fix→적대검증 2역할, 41파일)로 재작성.
+  검증: 41파일 JSON.parse OK + 채점필드(solution/grader/seed) HEAD 대비 0 diff(파싱값 비교) +
+  신규 `chacha:audit:leakage` 게이트 0건. 적대검증 지적 7건 중 4건 수정, 3건은 규약이 명시
+  허용하는 형태("다른 데이터 완성 예시")라 유지 판정. 회귀망: router:eval 24/24 ·
+  rag-eval 6/10(HEAD baseline과 동일 — worktree 대조로 회귀 아님 실측) · pytest 1/1 ·
+  learn/dataset dry ✓ · office:smoke는 python-docx 미설치로 실행 불가(office 코드 0 diff로 대체
+  확인). 부수 발견·수정: starter 리터럴 \n 데이터 버그 18건(에디터 표시 깨짐), 감사 스크립트
+  --only 필터의 배열 앨리어싱 버그(41→0파일 검사 무력화) 1줄 수정. AI 속도는 Ollama 프록시·
+  프런트 chachaSend 스트리밍(stream:true NDJSON 점진 렌더) + 프롬프트 축소 + 캐시 키
+  currentCode 제거 — 이 컨테이너에 Ollama/GPU 없어 개선치는 실측 불가(추정), 코드 검증은
+  node --check + 오프라인 폴백 경로 보존으로. main #18·#22·#23 전진분과 머지 화해(충돌은
+  메타 3파일뿐, problems/·server.js 무충돌).
+- **→Chacha 교육**: 정책이 있어도 배치에서 빠진 파일은 없는 정책과 같다 — 규약은 문서가 아니라
+  실행되는 게이트(스크립트)로 고정해야 재발이 막힌다. 그리고 검증자의 지적도 정본(규약 원문)과
+  대조해 판정하라 — 규약이 명시 허용하는 것을 과잉 수정하면 학습 사다리가 무너진다. · 타깃: coding

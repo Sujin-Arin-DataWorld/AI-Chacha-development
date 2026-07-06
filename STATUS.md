@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T08:41:45.908Z · 브랜치 `main` · HEAD `937a063 Merge pull request #22 from Sujin-Arin-DataWorld/claude/seed-fixture-decontamination`
-- 동기화: `## main...origin/main`
+- 생성: 2026-07-06T10:39:43.174Z · 브랜치 `claude/chacha-answers-hints-perf-58njxl` · HEAD `a6e1e51 feat: 문제 정답 노출 전수 제거 완주 — 37세트 재작성 + 감사 게이트 버그 수정`
+- 동기화: `## claude/chacha-answers-hints-perf-58njxl...origin/claude/chacha-answers-hints-perf-58njxl`
 
 ## 최근 커밋
 
 ```
-937a063 Merge pull request #22 from Sujin-Arin-DataWorld/claude/seed-fixture-decontamination
-a6610bc fix(dataset): 시드 3건 표현 교체 — fixture 프롬프트의 학습셋 유출 제거
-20f1a8f feat: SFT 데이터셋 v2 (합성 포함)
-b52cba5 Merge pull request #18 from Sujin-Arin-DataWorld/claude/rule3-hook-enforce
-182a8c6 feat(discipline): 규율 3 기계 보증 — 훅이 세션 노트·트레이스를 무조건 남긴다
+a6e1e51 feat: 문제 정답 노출 전수 제거 완주 — 37세트 재작성 + 감사 게이트 버그 수정
+8538684 feat: 문제 정답 노출 제거(힌트 3단 규약) 착수 + AI 스트리밍 + 재발방지 감사
 37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5
+f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블록 P→Q 재개명
+4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합
+44bf915 Merge pull request #16 from Sujin-Arin-DataWorld/claude/sql-coaching-wiring
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -29,7 +29,7 @@ b52cba5 Merge pull request #18 from Sujin-Arin-DataWorld/claude/rule3-hook-enfor
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-05T14-51-24-283Z — 마지막 이벤트 2026-07-05T15:10:21.043Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 47개 섹션 저장됨 (재실행 시 재사용)
+- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
 
@@ -67,6 +67,8 @@ b52cba5 Merge pull request #18 from Sujin-Arin-DataWorld/claude/rule3-hook-enfor
 3. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
 4. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
 5. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
+6. 정답 노출 제거+스트리밍 PR 머지 판단 (사용자) — 41세트 hints/starter/prompt 재작성(채점 0 diff),
+   `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 R). 머지 후 노트북에서 스트리밍 체감 실측 권장
 
 ### 상시 루틴
 - 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
@@ -105,6 +107,14 @@ b52cba5 Merge pull request #18 from Sujin-Arin-DataWorld/claude/rule3-hook-enfor
   (필수 4필드 — 모델 / 해결·검증·코딩 과정 / **교육(→chacha)** 한 줄 / 교훈). `교육(→chacha)`이
   round3 재증류의 직접 입력. round3 진입점 = `chacha:learn:round3:distill`→`:finish`(round2 미러,
   process-* 소스·특히 traces.md 흡수). 상세: docs/chacha-self-learning.md "페르소나 재증류 라운드"
+- 정답 노출 규칙 확장 (사용자 확정 2026-07-06, 세션 R): 수정 범위 **전수** · 함수명은 **난이도
+  차등**(기초=prompt·starter 전면 개념어화, 심화·현업=prompt 함수명 허용+starter 주석은 목표
+  한 줄만) · hints는 3단 규약 그대로. 규약이 명시 허용하는 "다른 데이터 완성 예시"(함수명 포함)는
+  위반 아님 — 검증자 지적도 규약 원문과 대조 후 판정. 게이트는 `chacha:audit:leakage`(계층1·2
+  exit 1, 회귀망 편입). 채점 필드는 파싱값 비교로 0 diff 검증(포맷 diff는 무시)
+- AI 속도는 스트리밍 위주 (사용자 확정 2026-07-06): 모델 유지(9B), `/ollama/api/chat` 프록시
+  NDJSON 패스스루 + chachaSend 점진 렌더 + 프롬프트 축소 + 캐시 키 currentCode 제거.
+  개선치는 이 컨테이너에서 실측 불가(Ollama/GPU 없음) — 노트북 실측 대기
 - 규율 3 기계 보증 (사용자 지시 2026-07-05 "차단 말고 무조건"): .claude/settings.json 훅 —
   SessionStart가 session/<ts>/ 스켈레톤 무조건 생성 + 리마인더 주입, SessionEnd가 미기록 세션의
   ⚠️ 스텁을 traces.md 자동 append (차단 없음·1회·idempotent). ⚠️ 스텁은 학습 제외, 필드 채움은

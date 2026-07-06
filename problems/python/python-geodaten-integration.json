@@ -18,7 +18,7 @@
           { "call": "solve({'type':'FeatureCollection','features':[]})", "expected": "[]" }
         ]
       },
-      "hints": ["GeoJSON 구조: fc['features'] 는 Feature 리스트", "각 Feature 의 속성: f['properties']['name']", "리스트 컴프리헨션: [f['properties']['name'] for f in fc['features']]"],
+      "hints": ["이 문제는 '중첩 사전에서 목록을 꺼내 각 항목의 속성 값을 모으는' 패턴 — 바깥 사전에서 목록 키로 리스트를 얻고, 각 원소의 안쪽 사전을 키로 파고들어 값을 순서대로 수집한다", "예: 도서관 응답 {'eintraege':[{'meta':{'titel':'A'}},{'meta':{'titel':'B'}}]} 에서 제목만 모은다고 하자 — 목록을 순회하며 각 항목의 중첩 사전에서 제목 키를 읽어 새 리스트에 담으면 ['A','B'] 가 된다. 반복문으로 쌓든 컴프리헨션 한 줄로 쓰든 같은 모양이다", "함정: 목록이 비어 있으면 순회가 0번 돌아 자연스럽게 빈 리스트가 되는지 확인하라 — 별도의 조건 분기 없이도 처리되게 짜는 편이 안전하다"],
       "explanation": "모든 Geodaten 작업의 관문 = GeoJSON 구조 이해. FeatureCollection→features→각 Feature 의 properties(속성)+geometry(도형). 카탈로그·WFS 응답이 이 모양으로 온다. 챗봇이든 대시보드든 먼저 이걸 파싱해 이름·속성을 꺼낸다.",
       "faq": [ { "q": "geometry 는 언제 쓰나?", "a": "속성(name·값)은 properties, 도형(좌표)은 geometry['coordinates']. Polygon 은 [[ring]], Point 는 [lon,lat], LineString 은 [[lon,lat],...]. 이 세트 뒤 문제들이 geometry 를 다룬다." } ]
     },
@@ -26,7 +26,7 @@
       "id": "g2",
       "level": "기초",
       "prompt": "Bounding Box (공간 필터·WFS bbox 질의 기초): 폴리곤 ring([[lon,lat],...]) 의 경계상자를 [min_lon, min_lat, max_lon, max_lat] 로 반환하는 solve(ring) 를 작성하라. (테스트용 변수: MITTE, NORDOST)",
-      "starter": "def solve(ring):\n    # 경도(0번)·위도(1번) 각각의 min/max\n    ...",
+      "starter": "def solve(ring):\n    # TODO: 각 축의 가장 작은 값·가장 큰 값으로 경계상자를 만든다\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import math\nMITTE = [[8.23,50.08],[8.26,50.08],[8.26,50.10],[8.23,50.10],[8.23,50.08]]\nNORDOST = [[8.26,50.10],[8.30,50.10],[8.30,50.13],[8.26,50.13],[8.26,50.10]]",
@@ -35,7 +35,7 @@
           { "call": "solve(NORDOST)", "expected": "[8.26, 50.1, 8.3, 50.13]" }
         ]
       },
-      "hints": ["경도 리스트 = [p[0] for p in ring], 위도 = [p[1] for p in ring]", "min/max 각각", "[min(xs), min(ys), max(xs), max(ys)]"],
+      "hints": ["이 문제는 '2차원 점 목록을 축별로 분해해 각 축의 범위를 구하는' 패턴 — 점마다 두 성분이 있으니 성분별 목록을 따로 만들면 축 단위 계산이 쉬워진다", "예: 학생별 [키, 몸무게] 쌍의 목록이 있다고 하자 — 키만 모은 목록과 몸무게만 모은 목록을 각각 만든 뒤, 각 목록에서 가장 작은 값과 가장 큰 값을 구해 [키 최소, 몸무게 최소, 키 최대, 몸무게 최대] 순서로 배치한다", "함정: 반환 순서를 다시 확인하라 — '축별 (최소,최대) 쌍'이 아니라 '모든 최솟값들 다음 모든 최댓값들' 같은 특정 순서를 요구할 수 있다"],
       "explanation": "Bounding Box(경계상자)는 공간 질의의 1차 필터 — WFS/OGC API 에 bbox=minx,miny,maxx,maxy 로 '이 사각형 안 데이터만' 요청한다. 정밀한 교차판정 전에 bbox 로 후보를 좁히는 게 공간 인덱스(R-tree/GiST)의 원리. 값싼 사전필터.",
       "faq": [ { "q": "왜 정밀 판정 전에 bbox?", "a": "폴리곤 교차는 비싸다. 먼저 bbox 로 '확실히 안 겹치는' 것을 빠르게 제외(broad phase)하고, 남은 소수만 정밀 판정(narrow phase). PostGIS 의 && 연산자가 이 bbox 필터다." } ]
     },
@@ -51,7 +51,7 @@
           { "call": "solve(FC)", "expected": "['Mitte']" }
         ]
       },
-      "hints": ["properties.get('ist_versiegelt') 가 True 인 것만", "컴프리헨션에 if 조건", "[f['properties']['name'] for f in fc['features'] if f['properties'].get('ist_versiegelt')]"],
+      "hints": ["이 문제는 '속성 조건 필터링' 패턴 — 컬렉션을 순회하며 특정 속성이 조건을 만족하는 항목만 골라, 그 항목의 다른 속성을 순서대로 모은다", "예: 도서 목록에서 '대출중' 표시가 참인 책의 제목만 모은다고 하자 — 순회 중에 조건 검사를 끼워 넣으면 되고, 컴프리헨션이라면 뒤쪽에 조건절을 붙이는 형태다. 항목에 그 속성 키가 아예 없을 수도 있다면 사전의 안전 조회 방식을 쓰면 기본값으로 처리된다", "함정: '참'의 판정 — 키가 없거나 값이 None 인 항목이 섞여 있어도 오류 없이 거짓으로 걸러지도록 하라"],
       "explanation": "Flächenentsiegelung(포장면 해제) 챌린지의 1단계 — 속성으로 후보를 거른다. 실무는 versiegelt=True(비침투 포장) 면적을 골라 Entsiegelungspotenzial(해제 잠재력)을 평가한다. GIS 는 '도형'뿐 아니라 '속성'의 질의가 절반이다.",
       "faq": [ { "q": "여러 조건이면?", "a": "and/or 로 결합: 예 versiegelt=True 이고 면적>1000. 실제 챌린지는 물리·기능·계획 요인을 가중합해 잠재력 점수를 만든다(이 세트 g5 면적과 결합)." } ]
     },
@@ -77,7 +77,7 @@
       "id": "g5",
       "level": "심화",
       "prompt": "Shoelace 면적 (hack4GDI Ch.2 Entsiegelungspotenzial 순위): 폴리곤 ring 의 면적을 신발끈(Gauss) 공식으로 구해 abs 후 소수6자리 반올림해 반환하는 solve(ring) 를 작성하라. (좌표가 경위도라 단위는 도², 상대비교·순위용. 테스트용 변수: MITTE, NORDOST)",
-      "starter": "def solve(ring):\n    s = 0.0\n    # 각 변: x1*y2 - x2*y1 누적 → abs(s)/2\n    ...",
+      "starter": "def solve(ring):\n    s = 0.0\n    # TODO: 꼭짓점 좌표만으로 부호 있는 넓이를 누적해 면적을 구한다\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import math\nMITTE = [[8.23,50.08],[8.26,50.08],[8.26,50.10],[8.23,50.10],[8.23,50.08]]\nNORDOST = [[8.26,50.10],[8.30,50.10],[8.30,50.13],[8.26,50.13],[8.26,50.10]]",
@@ -104,7 +104,7 @@
           { "call": "solve(FC, [8.10, 50.00])", "expected": "None" }
         ]
       },
-      "hints": ["feature 의 폴리곤 ring = f['geometry']['coordinates'][0]", "각 feature 에 point-in-polygon(g4) 적용", "포함되면 f['properties']['name'] 반환, 루프 끝나면 None"],
+      "hints": ["이 문제는 '한 점을 여러 구역과 차례로 대조하는 최소 공간조인' 패턴 — 포함 판정 함수를 하나 만들어 컬렉션 전체에 반복 적용하고, 처음 성공한 항목의 라벨을 돌려준다", "예: 공연장 좌석 배치도에서 특정 좌표가 어느 구역(Block)에 속하는지 찾는다고 하자 — 구역 목록을 순서대로 돌며 '이 좌표가 이 구역 도형 안인가'를 판정하고, 참이 나오는 즉시 그 구역의 라벨을 반환하며 탐색을 멈춘다. GeoJSON 폴리곤의 도형 좌표는 고리(ring)들의 목록이므로 바깥 고리는 그중 첫 번째 원소다", "함정: 끝까지 어느 구역에도 속하지 않았을 때의 반환값을 명세대로 처리하라 — 루프가 모두 끝난 뒤에야 '해당 없음'을 확정할 수 있다"],
       "explanation": "Zuständigkeitsfinder 완성형 — 주소(점)를 관할 구역(폴리곤 집합)과 대조해 담당 기관을 찾는다. Point-in-Polygon 을 FeatureCollection 전체에 돌리는 spatial join(공간조인)의 축소판. 실무는 PostGIS `SELECT name FROM bezirke WHERE ST_Contains(geom, punkt)` 한 줄이지만, 원리는 이것. 겹치는 구역·구멍은 규칙으로 처리.",
       "faq": [ { "q": "여러 구역이 겹치면?", "a": "행정 관할은 보통 배타적(한 점=한 구역)이지만, 데이터 오류·경계 중첩이 있으면 여럿 매칭될 수 있다. 실무는 우선순위(Ebene)나 면적 최소 규칙으로 결정하고 충돌을 로그한다(데이터 품질)." } ]
     },
@@ -121,7 +121,7 @@
           { "call": "solve([8.246, 50.084], POIS)", "expected": "'Kurhaus'" }
         ]
       },
-      "hints": ["이 문제는 '구면상 두 점의 대권거리(Haversine)로 최근접 후보 찾기' 패턴 — 거리 함수 하나를 만들고 여러 후보에 반복 적용해 최솟값을 고른다", "Haversine 자체는 표준 공식이니 암기해도 된다: 위경도를 라디안으로 바꾼 뒤 위도차·경도차의 반각 sin을 이용한 하버사인 공식(교재의 h, d 정의 그대로)으로 두 좌표 사이 거리를 km로 계산한다", "함정: 탐색으로 정말 필요한 건 최소 거리값 자체가 아니라, 그 최소 거리를 만든 후보가 가진 다른 정보(이 문제에서는 name)다 — 거리만 비교해서 최솟값을 찾은 뒤, 그 값을 낸 원본 후보가 무엇이었는지 놓치지 않도록 설계하라."],
+      "hints": ["이 문제는 '구면상 두 점의 대권거리(Haversine)로 최근접 후보 찾기' 패턴 — 거리 함수 하나를 만들고 여러 후보에 반복 적용해 최솟값을 고른다", "Haversine 자체는 표준 공식이니 암기해도 된다: 위경도를 라디안으로 바꾼 뒤 위도차·경도차의 반각 sin을 이용한 하버사인 공식(교재의 h, d 정의 그대로)으로 두 좌표 사이 거리를 km로 계산한다", "함정: 탐색으로 정말 필요한 건 최소 거리값 자체가 아니라, 그 최소 거리를 만든 후보가 가진 다른 식별 정보(라벨)다 — 거리만 비교해서 최솟값을 찾은 뒤, 그 값을 낸 원본 후보가 무엇이었는지 놓치지 않도록 설계하라."],
       "explanation": "Erreichbarkeit(도달성) 챌린지의 기본 벽돌 = 최근접 탐색. Haversine 은 구면 위 두 점의 대권거리(직선 근사). '가장 가까운 정류장·시설'을 찾는다. 실무 도달성은 여기서 나아가 도로·ÖPNV 네트워크의 이동시간(isochrone)까지 — 하지만 최근접·직선거리가 1차 근사이자 정합성 체크의 기준선.",
       "faq": [ { "q": "직선거리 vs 이동시간?", "a": "Haversine 은 새가 나는 직선. 실제 도달은 도로·환승·지연 때문에 훨씬 길다. hack4GDI Ch.6 은 GTFS(-RT) 실시간으로 multimodale Erreichbarkeit 를 본다. 직선거리는 상한 없는 하한(최소치)·이상치 탐지에 쓴다." } ]
     }

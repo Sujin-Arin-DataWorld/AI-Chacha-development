@@ -114,6 +114,24 @@
 - `faq`/`explanation` 에 정확한 예외 타입 나열 등 복붙 가능한 정답 재료
 - **판정 기준: 힌트들을 그대로 이어붙였을 때 이 문제의 정답이 완성되면 위반.**
 
+### prompt·starter 정답어 차등 규칙 (2026-07-05 — 함수명 노출 사각지대 보강)
+
+힌트 3단 규약은 `hints`/`starter` 주석/`faq`를 다루지만 **`prompt` 본문의 함수명 노출은
+비워 두었다** — 그래서 `prompt`가 "이산 중앙값(PERCENTILE_DISC)…"처럼 정답 함수를 직접
+명명하는 사각지대가 남았다(wiesbaden-pg-stats·advanced-ops 재발 원인). 아래로 메운다.
+
+- **`level == "기초"`**: `prompt`와 `starter` 주석에서 정답 함수/연산자/메서드명과 문법 토큰을
+  **직접 명명하지 않는다**(PERCENTILE_DISC·MODE·ROLLUP·LAG·NTILE·string_agg·EXCEPT·`->>`·`@>`·
+  generate_series·FILTER, "WITHIN GROUP"·"OVER"·np.polyfit·aggregate()·gsub() 등). 산출물의
+  **의미·형태**로만 서술한다(예 "이산 중앙값=실제 존재하는 값").
+- **`level == "심화"·"현업"`**: `prompt`에 함수명을 남겨도 된다("무엇을 쓰는지는 알고 조립을
+  연습"). 단 `starter` 주석은 **시그니처 + 목표 한 줄**만 두고 완성형 문법 골격(WITHIN GROUP·
+  ::numeric 캐스팅·소수 자리 순서·의사코드)은 넣지 않는다.
+- **전 난이도 공통**: `starter`가 `solution`과 표현식까지 사실상 같으면(완성 정답 프리필) 위반 —
+  핵심 표현식만 `/* ??? */`(SQL)·`# TODO`(Py/R)로 가린다. 리터럴 `\n`이 텍스트로 새면 실제 개행으로.
+- **자동 게이트**: `npm run chacha:audit:leakage` 가 계층1(starter≈solution)·계층2(prompt·starter
+  함수명, 난이도 반영)를 검출한다. 세트 추가·수정 후 반드시 통과(위반 0)시킨다.
+
 ### 힌트 운용 보강 (2026-07-05 — 튜터링 프롬프트 분석 반영)
 
 `docs/smarty-integration-analysis.md` 항목 1에서 확인한 튜터링 모드 원문 규칙을 코치 응대에 적용한다:
