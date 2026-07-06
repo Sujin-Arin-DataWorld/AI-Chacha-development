@@ -1,0 +1,427 @@
+{
+  "id": "py-stats-05-hypothesis-z",
+  "lang": "python",
+  "title": "Python 통계 ⓪-5 가설검정 입문 — 우연인가 신호인가",
+  "source": "기초⓪ 통계 사다리 — 가설검정 입문: 귀무·대립가설, z통계량 z=(x̄-μ0)/(σ/√n), 단측·양측 p값(statistics.NormalDist.cdf), 유의수준 α와 기각 판정, 비율 z검정, 1종 오류까지. 대표본·모표준편차 σ가 주어진 경우만(t분포·카이제곱·F는 다음 세트). stdlib(statistics·math)만.",
+  "schema_note": "이 세트는 표가 아니라 검정에 필요한 '숫자 재료'들을 함수 인자로 직접 받는다:\n· xbar — 관측된 표본평균, mu0 — 귀무가설이 주장하는 기준값\n· sigma — 모표준편차(대표본 가정으로 문제에서 주어진다), n — 표본크기\n· z — 검정통계량, alpha — 유의수준(보통 0.05), p0 — 비율검정의 기준 비율\n반환 규약: z통계량·p값 같은 float는 반드시 round(x, 4)로 고정하고, 기각 여부는 True/False(파이썬 bool)로 돌려준다.\n주의: 이 세트는 모표준편차 sigma를 아는 대표본 z검정만 다룬다 — t분포·카이제곱·F는 다음 세트다.",
+  "lessons": [
+    {
+      "title": "① 귀무가설은 '차이 없음'이 기본값이다",
+      "body": "가설검정은 법정과 닮았다. 피고인을 일단 '무죄'로 놓고 시작하듯, 통계는 '차이가 없다 / 효과가 없다'는 귀무가설(H0)을 기본값으로 놓는다. 대립가설(H1)은 우리가 증명하고 싶은 주장('차이가 있다')이다. 검정은 H1을 직접 증명하지 않는다 — 대신 'H0가 맞다면 이 데이터가 얼마나 이상한가'를 재서, 너무 이상하면 H0를 기각한다. 그래서 결론은 늘 'H0 기각' 또는 'H0 기각 못 함'이지, 'H0가 참임을 증명'이 아니다.",
+      "example": "예: '이 동전은 공정하다(앞면 확률 0.5)'가 H0, '공정하지 않다'가 H1. 앞면이 100번 중 68번 나오면 'H0가 맞다면 이건 너무 드물다'며 H0를 기각한다."
+    },
+    {
+      "title": "② p값은 '우연일 확률'이 아니다",
+      "body": "가장 흔한 오해가 'p값 = 귀무가설이 참일 확률'이다. 아니다. p값은 'H0가 참이라고 가정했을 때, 관측된 것만큼 또는 그보다 더 극단적인 결과가 나올 확률'이다. 조건이 반대로 걸려 있다 — 우리가 H0를 가정하고 데이터의 극단성을 재는 것이지, 데이터로 H0의 확률을 재는 게 아니다. p=0.03은 'H0가 참일 확률 3%'가 아니라 'H0가 참이어도 이 정도 극단은 100번에 3번쯤 우연히 생긴다'는 뜻이다.",
+      "example": "z=2.0의 양측 p ≈ 0.0455 → 'H0가 참이어도 |z|가 2 이상으로 벌어지는 일이 약 4.5% 생긴다'. H0가 참일 확률이 4.5%라는 뜻이 절대 아니다."
+    },
+    {
+      "title": "③ 유의수준으로 선을 긋는다 — 양측이냐 단측이냐",
+      "body": "얼마나 이상해야 'H0를 버리겠다'고 할지, 그 문턱을 데이터를 보기 전에 미리 정한다. 그것이 유의수준 alpha(보통 0.05)다. p < alpha면 기각한다. 방향도 미리 정한다: '다르기만 하면'(≠) 양측검정으로 양쪽 꼬리를 세고(p=2*(1-cdf(|z|))), '더 크다/작다'처럼 방향이 정해져 있으면 단측검정으로 한쪽 꼬리만 센다. 단측은 기각이 쉬운 대신 반대 방향 신호를 못 본다. 문턱과 방향을 결과를 보고 고르면 부정한 검정이다.",
+      "example": "alpha=0.05. 양측에서 z=1.96이면 p≈0.05로 경계선. 같은 z라도 (방향이 맞는) 단측이면 p≈0.025라 더 쉽게 기각된다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "표본평균의 표준오차(Standardfehler): 표본이 클수록 표본평균은 참값 근처에서 덜 흔들린다. 모표준편차 sigma와 표본크기 n을 받아 평균의 표준오차 SE = sigma / sqrt(n) 를 round(se, 4)로 반환하는 solve(sigma, n)를 작성하라.",
+      "starter": "from math import sqrt\n\ndef solve(sigma, n):\n    # 평균의 표준오차 = sigma / sqrt(n), round(se, 4)\n    ...",
+      "solution_code": "from math import sqrt\n\ndef solve(sigma, n):\n    return round(sigma / sqrt(n), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from math import sqrt",
+        "cases": [
+          {
+            "call": "solve(10, 100)",
+            "expected": "1.0"
+          },
+          {
+            "call": "solve(15, 25)",
+            "expected": "3.0"
+          },
+          {
+            "call": "solve(20, 16)",
+            "expected": "5.0"
+          },
+          {
+            "call": "solve(12, 36)",
+            "expected": "2.0"
+          }
+        ]
+      },
+      "hints": [
+        "표준오차(Standardfehler) — 표본평균이 표본마다 얼마나 흔들리는지의 크기다. 개별 값의 표준편차와 다르다.",
+        "다른 재료 예: 모표준편차가 6이고 표본이 9명이면 SE = 6 / sqrt(9) = 6/3 = 2.0 — 표본이 커지면 분모가 커져 SE가 줄어든다.",
+        "표준편차(sigma) 자체와 표준오차(SE)를 혼동하지 마라 — SE는 sigma를 sqrt(n)으로 나눈 값이다. n이 아니라 sqrt(n)으로 나눈다(n으로 나누면 과소평가)."
+      ],
+      "concept": {
+        "name": "평균의 표준오차 (Standardfehler des Mittelwerts)",
+        "summary": "표본을 새로 뽑을 때마다 표본평균은 조금씩 달라진다. 그 흔들림의 크기가 표준오차(SE)다. 개별 값의 퍼짐(표준편차 sigma)과 달리 SE는 sqrt(n)에 반비례해서, 표본이 클수록 평균 추정이 안정된다. 다음 문제의 z통계량의 분모가 바로 이 SE다.",
+        "example": "sigma=20, n=100이면 SE = 20/sqrt(100) = 2.0. n을 4배(400)로 늘리면 SE는 절반(1.0)이 된다."
+      },
+      "explanation": "가설검정의 z통계량은 '평균이 기준에서 얼마나 떨어졌나'를 SE 단위로 재는 것이다. SE를 먼저 이해해야 z가 왜 sqrt(n)을 품는지가 보인다 — 표본이 클수록 같은 크기의 평균 차이도 더 뚜렷한 신호가 된다.",
+      "faq": [
+        {
+          "q": "표준편차와 표준오차가 어떻게 다른가?",
+          "a": "표준편차 sigma는 개별 관측값이 평균에서 퍼진 정도이고, 표준오차 SE는 표본평균 자체가 표본마다 흔들리는 정도다. SE = sigma / sqrt(n)이라 n이 커지면 SE만 줄고 sigma는 그대로다."
+        }
+      ],
+      "de_terms": [
+        "Standardfehler"
+      ],
+      "de_phrase": "Der Standardfehler ist sigma geteilt durch die Wurzel aus n."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "z통계량(Teststatistik): 관측된 표본평균 xbar, 귀무가설의 기준값 mu0, 모표준편차 sigma, 표본크기 n을 받아 z = (xbar - mu0) / (sigma / sqrt(n)) 를 round(z, 4)로 반환하는 solve(xbar, mu0, sigma, n)를 작성하라. z는 '관측 평균이 기준에서 표준오차 몇 개만큼 떨어졌나'다.",
+      "starter": "from math import sqrt\n\ndef solve(xbar, mu0, sigma, n):\n    # z = (xbar - mu0) / (sigma / sqrt(n)), round(z, 4)\n    ...",
+      "solution_code": "from math import sqrt\n\ndef solve(xbar, mu0, sigma, n):\n    se = sigma / sqrt(n)\n    return round((xbar - mu0) / se, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from math import sqrt",
+        "cases": [
+          {
+            "call": "solve(105, 100, 20, 64)",
+            "expected": "2.0"
+          },
+          {
+            "call": "solve(98, 100, 10, 25)",
+            "expected": "-1.0"
+          },
+          {
+            "call": "solve(52, 50, 8, 16)",
+            "expected": "1.0"
+          },
+          {
+            "call": "solve(100, 100, 5, 25)",
+            "expected": "0.0"
+          }
+        ]
+      },
+      "hints": [
+        "z통계량(표준화된 검정통계량) — 관측 평균과 기준값의 차이를 표준오차 단위로 바꾼 값이다.",
+        "다른 재료 예: 기준 평균 500, 표본평균 535, sigma=70, n=49면 SE=70/7=10, z=(535-500)/10=3.5 — 기준보다 3.5표준오차 위다.",
+        "빼는 순서는 (xbar - mu0)다 — 뒤집으면 부호가 반대가 된다. 분모는 sigma가 아니라 SE=sigma/sqrt(n)임을 잊지 마라(개별 값의 z-점수와 달리 sqrt(n)이 들어간다)."
+      ],
+      "concept": {
+        "name": "z통계량 (z-Teststatistik)",
+        "summary": "가설검정은 '관측된 평균이 귀무가설의 기준값에서 얼마나 벗어났나'를 묻는다. 그 거리를 표준오차 단위로 잰 것이 z통계량이다. z가 0에 가까우면 기준과 잘 맞고, |z|가 크면(보통 2 이상) 기준값이 의심스러워진다. 대표본에서 모표준편차 sigma를 알 때 쓴다.",
+        "example": "기준 mu0=100, 표본평균 106, sigma=20, n=100 → SE=2, z=(106-100)/2=3.0."
+      },
+      "explanation": "개별 값의 z-점수(한 관측치의 위치)와 헷갈리기 쉽지만, z통계량은 '표본평균'의 위치를 잰다 — 그래서 분모가 sigma가 아니라 sigma/sqrt(n)이다. 이 하나의 숫자가 다음 단계인 p값의 입력이 된다.",
+      "faq": [
+        {
+          "q": "표본크기 n이 왜 분모에 들어가나?",
+          "a": "표본이 클수록 표본평균이 참값 근처에서 덜 흔들리기(SE가 작아지기) 때문이다. 같은 평균 차이라도 n이 크면 z가 커져 더 뚜렷한 신호가 된다."
+        }
+      ],
+      "de_terms": [
+        "Teststatistik",
+        "Nullhypothese"
+      ],
+      "de_phrase": "Die z-Teststatistik misst den Abstand in Standardfehlern."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "양측 p값(zweiseitiger p-Wert): 검정통계량 z를 받아 양측 p값 = 2 * (1 - NormalDist().cdf(|z|)) 를 round(p, 4)로 반환하는 solve(z)를 작성하라. NormalDist()는 평균 0·표준편차 1인 표준정규분포다.",
+      "starter": "from statistics import NormalDist\n\ndef solve(z):\n    # 양측 p값 = 2 * (1 - cdf(abs(z))), round(p, 4)\n    ...",
+      "solution_code": "from statistics import NormalDist\n\ndef solve(z):\n    p = 2 * (1 - NormalDist().cdf(abs(z)))\n    return round(p, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from statistics import NormalDist",
+        "cases": [
+          {
+            "call": "solve(2.0)",
+            "expected": "0.0455"
+          },
+          {
+            "call": "solve(1.0)",
+            "expected": "0.3173"
+          },
+          {
+            "call": "solve(0.0)",
+            "expected": "1.0"
+          },
+          {
+            "call": "solve(-2.0)",
+            "expected": "0.0455"
+          }
+        ]
+      },
+      "hints": [
+        "p값과 표준정규 CDF — '귀무가설이 맞다면 이만큼 극단적인 결과가 나올 확률'을 정규분포 꼬리 넓이로 잰다.",
+        "다른 재료 예: z=1.5면 한쪽 꼬리 1-cdf(1.5)=0.0668, 양측은 그 2배 = 0.1336.",
+        "양측은 절댓값 abs(z)를 넣고 2를 곱한다 — abs()를 빼먹으면 음수 z에서 p가 1을 넘거나 이상해진다. cdf는 '이하' 확률이므로 꼬리는 1-cdf로 뒤집는다."
+      ],
+      "concept": {
+        "name": "양측 p값 (zweiseitiger p-Wert)",
+        "summary": "p값은 '귀무가설이 참이라고 가정했을 때, 관측된 것만큼 또는 그보다 더 극단적인 결과가 나올 확률'이다. 방향을 미리 정하지 않은 양측검정에서는 양쪽 꼬리를 모두 세므로 2 * (1 - cdf(abs(z)))가 된다. p값이 작을수록 '우연치고는 너무 극단적'이라는 뜻이다.",
+        "example": "z=1.96이면 양측 p ≈ 0.05 — 그래서 1.96이 양측 5% 임계값으로 유명하다."
+      },
+      "explanation": "p값은 흔히 '귀무가설이 참일 확률'로 오해되지만 그게 아니다 — '귀무가설을 참이라 가정한 상태에서 이 데이터가 나올 확률'이다. 조건이 뒤집혀 있다. 이 구분이 가설검정 해석의 핵심이다.",
+      "faq": [
+        {
+          "q": "왜 하필 2를 곱하나?",
+          "a": "양측검정은 '기준보다 크든 작든 다르기만 하면' 신호로 본다. 그래서 위쪽 꼬리와 아래쪽 꼬리를 모두 세야 하고, 표준정규는 좌우 대칭이라 한쪽 꼬리의 2배가 된다."
+        }
+      ],
+      "de_terms": [
+        "p-Wert"
+      ],
+      "de_phrase": "Der p-Wert gilt unter der Annahme, dass H0 wahr ist."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "기각 판정(Entscheidung): 계산된 p값 p와 유의수준 alpha를 받아, 귀무가설을 기각하면 True, 못 하면 False를 반환하는 solve(p, alpha)를 작성하라. 판정 규칙은 'p < alpha이면 기각'이다.",
+      "starter": "def solve(p, alpha):\n    # p < alpha 이면 귀무가설 기각(True), 아니면 유지(False)\n    ...",
+      "solution_code": "def solve(p, alpha):\n    return p < alpha",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(0.0455, 0.05)",
+            "expected": "True"
+          },
+          {
+            "call": "solve(0.3173, 0.05)",
+            "expected": "False"
+          },
+          {
+            "call": "solve(0.01, 0.05)",
+            "expected": "True"
+          },
+          {
+            "call": "solve(0.08, 0.05)",
+            "expected": "False"
+          }
+        ]
+      },
+      "hints": [
+        "유의수준 alpha와 기각 결정 — 미리 정한 문턱보다 p값이 작으면 귀무가설을 버린다.",
+        "다른 재료 예: alpha=0.01(더 엄격)일 때 p=0.03이면 0.03 < 0.01이 거짓이라 기각하지 못한다 — 같은 데이터도 문턱을 낮추면 결론이 바뀐다.",
+        "alpha는 검정 전에 미리 정하는 값이다 — p값을 본 뒤 alpha를 조정하면 안 된다(사후 조작). 부등호 방향에 주의: 작은 p가 기각이다."
+      ],
+      "concept": {
+        "name": "유의수준과 기각 (Signifikanzniveau alpha)",
+        "summary": "유의수준 alpha는 '이 정도로 드문 일이면 우연이 아니라고 보겠다'는 문턱이다. 흔히 0.05를 쓴다. p값이 alpha보다 작으면 귀무가설을 기각하고 '유의한 차이'라 부르고, 크면 기각하지 못한다. alpha는 데이터를 보기 전에 미리 정해야 한다.",
+        "example": "alpha=0.05, p=0.02면 0.02<0.05라 기각. 같은 alpha에서 p=0.20이면 기각하지 못한다."
+      },
+      "explanation": "alpha는 '1종 오류를 감수할 최대 확률'이기도 하다(q8과 연결). 문턱을 낮추면(0.01) 헛발질은 줄지만 진짜 신호도 놓치기 쉽다. 문턱을 미리 못 박는 것이 정직한 검정의 조건이다.",
+      "faq": [
+        {
+          "q": "p가 alpha와 정확히 같으면?",
+          "a": "관례가 갈린다 — 어떤 책은 'p <= alpha면 기각'으로 등호를 포함한다. 이 문제는 'p < alpha'(엄격한 부등호)로 통일했으니 그 규칙을 따르면 된다."
+        }
+      ],
+      "de_terms": [
+        "Signifikanzniveau"
+      ],
+      "de_phrase": "Ist der p-Wert kleiner als alpha, wird H0 verworfen."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "단측 p값(einseitiger p-Wert): 검정통계량 z와 대립가설의 방향 richtung('rechts' 또는 'links')을 받아 단측 p값을 round(p, 4)로 반환하는 solve(z, richtung)를 작성하라. 오른쪽 검정('rechts', 대립가설 mu > mu0)은 p = 1 - cdf(z), 왼쪽 검정('links', 대립가설 mu < mu0)은 p = cdf(z)다.",
+      "starter": "from statistics import NormalDist\n\ndef solve(z, richtung):\n    # 'rechts' -> 1 - cdf(z), 'links' -> cdf(z), round(p, 4)\n    ...",
+      "solution_code": "from statistics import NormalDist\n\ndef solve(z, richtung):\n    N = NormalDist()\n    if richtung == 'rechts':\n        p = 1 - N.cdf(z)\n    else:\n        p = N.cdf(z)\n    return round(p, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from statistics import NormalDist",
+        "cases": [
+          {
+            "call": "solve(2.0, 'rechts')",
+            "expected": "0.0228"
+          },
+          {
+            "call": "solve(2.0, 'links')",
+            "expected": "0.9772"
+          },
+          {
+            "call": "solve(-1.5, 'links')",
+            "expected": "0.0668"
+          },
+          {
+            "call": "solve(1.645, 'rechts')",
+            "expected": "0.05"
+          }
+        ]
+      },
+      "hints": [
+        "단측(일방) 검정 — 대립가설이 한 방향만 볼 때, 그 방향 한쪽 꼬리만 p값으로 센다.",
+        "다른 재료 예: '새 약이 더 낫다(mu > 기준)'는 오른쪽 검정이다. z=1.0이면 p = 1 - cdf(1.0) = 0.1587로 위쪽 꼬리만 센다.",
+        "단측 p값은 (방향이 맞을 때만) 양측의 절반이다 — 오른쪽 검정인데 z가 음수면 p가 0.5를 넘어 절대 기각되지 않는다. 방향을 데이터를 보고 고르면 안 된다(미리 정한다)."
+      ],
+      "concept": {
+        "name": "단측 검정 (einseitiger Test)",
+        "summary": "대립가설이 '기준보다 크다' 또는 '작다'처럼 한 방향만 주장할 때 쓰는 검정이다. 관심 있는 쪽 꼬리 하나만 세므로 같은 z에서 양측보다 p값이 절반이 되어 기각하기 쉽다. 대신 방향은 반드시 데이터를 보기 전에 정해야 한다 — 결과를 본 뒤 유리한 쪽을 고르면 부정한 검정이다.",
+        "example": "오른쪽 검정에서 z=1.28이면 p = 1 - cdf(1.28) ≈ 0.1003 — 위쪽 꼬리 넓이만 센 값이다."
+      },
+      "explanation": "단측이 양측보다 검정력이 높은(기각하기 쉬운) 대가로, 반대 방향의 신호는 아예 못 본다. '차이가 있나?'면 양측, '더 큰가?'처럼 방향이 이론적으로 정해져 있으면 단측을 쓴다. 참고로 오른쪽 검정에서 z=1.645면 p≈0.05라 1.645가 단측 5% 임계값으로 유명하다.",
+      "faq": [
+        {
+          "q": "왼쪽 검정에서 z가 양수면?",
+          "a": "p = cdf(양수) > 0.5가 되어 절대 기각되지 않는다. 이는 '작아졌다'는 대립가설과 반대 방향으로 데이터가 움직였다는 뜻이니 당연한 결과다."
+        }
+      ],
+      "de_terms": [
+        "einseitiger Test"
+      ],
+      "de_phrase": "Der einseitige Test zählt nur einen Schwanz der Verteilung."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "완전한 z검정(양측): 표본평균 xbar, 기준값 mu0, 모표준편차 sigma, 표본크기 n, 유의수준 alpha를 받아 (z통계량, 양측 p값, 기각여부) 세 값을 튜플로 반환하는 solve(xbar, mu0, sigma, n, alpha)를 작성하라. z와 p는 round(x, 4), 기각여부는 (반올림 전 p) < alpha의 True/False. q2·q3·q4를 하나로 잇는 문제다.",
+      "starter": "from statistics import NormalDist\nfrom math import sqrt\n\ndef solve(xbar, mu0, sigma, n, alpha):\n    # (round(z,4), round(양측 p,4), p < alpha) 튜플\n    ...",
+      "solution_code": "from statistics import NormalDist\nfrom math import sqrt\n\ndef solve(xbar, mu0, sigma, n, alpha):\n    se = sigma / sqrt(n)\n    z = (xbar - mu0) / se\n    p = 2 * (1 - NormalDist().cdf(abs(z)))\n    return (round(z, 4), round(p, 4), p < alpha)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from statistics import NormalDist\nfrom math import sqrt",
+        "cases": [
+          {
+            "call": "solve(105, 100, 20, 64, 0.05)",
+            "expected": "(2.0, 0.0455, True)"
+          },
+          {
+            "call": "solve(98, 100, 10, 25, 0.05)",
+            "expected": "(-1.0, 0.3173, False)"
+          },
+          {
+            "call": "solve(112, 100, 30, 100, 0.05)",
+            "expected": "(4.0, 0.0001, True)"
+          }
+        ]
+      },
+      "hints": [
+        "z검정 파이프라인 — 표준오차→z통계량→p값→기각결정의 네 단계를 한 함수로 잇는다.",
+        "다른 재료 예: 기준 80, 표본평균 89, sigma=30, n=100 → SE=3, z=3.0, 양측 p≈0.0027 → (3.0, 0.0027, True).",
+        "기각여부는 반올림 전 p로 판정하라 — round된 p로 비교하면 경계 근처에서 결과가 뒤집힐 수 있다. 튜플 순서(z, p, 기각)와 각 자리의 round 여부를 지켜라."
+      ],
+      "concept": {
+        "name": "z검정 절차 (Ablauf des z-Tests)",
+        "summary": "실제 가설검정은 한 줄이 아니라 순서다: ①표준오차 SE 구하기 ②z = (xbar-mu0)/SE ③p값(여기선 양측) ④p와 alpha 비교해 기각 결정. 각 단계는 앞 단계의 출력을 받는다. 이 절차를 손에 익히면 어떤 z검정도 같은 뼈대로 푼다.",
+        "example": "xbar=212, mu0=200, sigma=40, n=100, alpha=0.05 → SE=4, z=3.0, 양측 p≈0.0027 → 기각 True."
+      },
+      "explanation": "검정을 통째로 짜 보면 각 조각이 왜 필요한지가 드러난다 — SE 없이는 z가 없고, z 없이는 p가 없고, p 없이는 결정이 없다. 실무 코드는 딱 이 네 줄이다.",
+      "faq": [
+        {
+          "q": "기각여부를 반올림한 p로 판정하면 안 되나?",
+          "a": "대개 결과는 같지만, p가 alpha에 아주 가까우면 반올림이 판정을 뒤집을 수 있다. 원자료(반올림 전) p로 비교하는 것이 안전하고, 이 문제의 채점도 그 기준이다."
+        }
+      ],
+      "de_terms": [
+        "z-Test"
+      ],
+      "de_phrase": "Der z-Test folgt vier Schritten: SE, z, p, Entscheidung."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "비율 z검정(Anteilstest): 성공 횟수 x, 시행 횟수 n, 귀무가설 비율 p0, 유의수준 alpha를 받아 (z통계량, 양측 p값, 기각여부)를 튜플로 반환하는 solve(x, n, p0, alpha)를 작성하라. 표본비율 phat = x/n, 표준오차 = sqrt(p0*(1-p0)/n), z = (phat - p0) / 표준오차. z와 p는 round(x, 4), 기각여부는 (반올림 전 p) < alpha.",
+      "starter": "from statistics import NormalDist\nfrom math import sqrt\n\ndef solve(x, n, p0, alpha):\n    # phat=x/n, se=sqrt(p0*(1-p0)/n), z=(phat-p0)/se, 양측 p, p<alpha\n    ...",
+      "solution_code": "from statistics import NormalDist\nfrom math import sqrt\n\ndef solve(x, n, p0, alpha):\n    phat = x / n\n    se = sqrt(p0 * (1 - p0) / n)\n    z = (phat - p0) / se\n    p = 2 * (1 - NormalDist().cdf(abs(z)))\n    return (round(z, 4), round(p, 4), p < alpha)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from statistics import NormalDist\nfrom math import sqrt",
+        "cases": [
+          {
+            "call": "solve(60, 100, 0.5, 0.05)",
+            "expected": "(2.0, 0.0455, True)"
+          },
+          {
+            "call": "solve(45, 100, 0.5, 0.05)",
+            "expected": "(-1.0, 0.3173, False)"
+          },
+          {
+            "call": "solve(30, 200, 0.1, 0.05)",
+            "expected": "(2.357, 0.0184, True)"
+          }
+        ]
+      },
+      "hints": [
+        "비율의 z검정 — 평균 대신 비율(성공률)이 기준값과 다른지 검정한다. 표준오차 공식이 다르다.",
+        "다른 재료 예: 동전 400번에 앞면 180번, p0=0.5면 phat=0.45, SE=sqrt(0.5*0.5/400)=0.025, z=(0.45-0.5)/0.025=-2.0.",
+        "비율검정의 표준오차는 p0*(1-p0)/n의 제곱근이다 — phat이 아니라 귀무가설 값 p0로 SE를 만드는 것이 표준이다. n은 관측 개수가 아니라 시행 횟수임에 주의."
+      ],
+      "concept": {
+        "name": "비율 z검정 (z-Test für Anteile)",
+        "summary": "'동전이 공정한가', '합격률이 10%와 다른가'처럼 비율을 검정할 때 쓴다. 표본비율 phat=x/n을 기준 비율 p0와 비교하되, 표준오차는 sqrt(p0*(1-p0)/n)로 만든다. 그 뒤로는 평균의 z검정과 똑같다 — z를 구하고 p값을 내고 alpha와 비교한다. n이 충분히 클 때(대표본) 정규근사가 성립한다.",
+        "example": "400명 중 220명 성공, p0=0.5 → phat=0.55, SE=sqrt(0.5*0.5/400)=0.025, z=(0.55-0.5)/0.025=2.0."
+      },
+      "explanation": "비율도 결국 0/1의 평균이라 같은 z검정 뼈대를 쓴다 — 달라지는 건 표준오차 공식뿐이다. 표준오차를 p0로 계산하는 이유는 '귀무가설이 참이라는 가정 하의' 흔들림을 재기 때문이다.",
+      "faq": [
+        {
+          "q": "표준오차를 phat으로 계산하면 안 되나?",
+          "a": "신뢰구간을 만들 때는 phat을 쓰지만, 가설검정의 검정통계량은 '귀무가설이 참일 때'의 분포를 기준으로 하므로 p0로 SE를 만드는 것이 표준이다. 대표본에서 둘의 차이는 작다."
+        },
+        {
+          "q": "왜 대표본이어야 하나?",
+          "a": "비율의 정규근사는 n*p0와 n*(1-p0)가 대략 10 이상일 때 잘 맞는다. 표본이 작으면 이 z검정 대신 이항검정을 써야 한다(이 세트 범위 밖)."
+        }
+      ],
+      "de_terms": [
+        "Anteilstest"
+      ],
+      "de_phrase": "Beim Anteilstest bildet p0 den Standardfehler, nicht phat."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "1종 오류가 한 번이라도 날 확률: 서로 독립인 검정을 m번 수행할 때, 유의수준 alpha에서 '적어도 한 번' 1종 오류(귀무가설이 참인데 기각)가 날 확률은 1 - (1 - alpha)^m 이다. 이 값을 round(x, 4)로 반환하는 solve(alpha, m)를 작성하라.",
+      "starter": "def solve(alpha, m):\n    # 적어도 한 번 1종 오류가 날 확률 = 1 - (1 - alpha) ** m, round(x, 4)\n    ...",
+      "solution_code": "def solve(alpha, m):\n    return round(1 - (1 - alpha) ** m, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(0.05, 1)",
+            "expected": "0.05"
+          },
+          {
+            "call": "solve(0.05, 20)",
+            "expected": "0.6415"
+          },
+          {
+            "call": "solve(0.01, 10)",
+            "expected": "0.0956"
+          },
+          {
+            "call": "solve(0.05, 3)",
+            "expected": "0.1426"
+          }
+        ]
+      },
+      "hints": [
+        "1종 오류(Fehler 1. Art)와 다중검정 — 검정을 여러 번 하면 우연히 기각되는 일이 쌓인다.",
+        "다른 재료 예: alpha=0.05로 검정 2번이면 한 번도 오류 안 날 확률이 0.95*0.95=0.9025, 적어도 한 번 오류날 확률은 1-0.9025=0.0975.",
+        "'적어도 한 번'은 여사건(한 번도 안 일어남)의 반대로 푼다 — alpha*m로 더하면 틀린다(중복 계산·1 초과 가능). 독립 가정이 필요하고, (1-alpha)^m에서 지수는 곱이 아니라 거듭제곱(**)이다."
+      ],
+      "concept": {
+        "name": "1종 오류와 다중검정 (Fehler 1. Art)",
+        "summary": "1종 오류는 '귀무가설이 참인데 잘못 기각하는' 헛발질이고, 그 확률이 바로 유의수준 alpha다. 문제는 검정을 여러 번 하면 우연한 기각이 누적된다는 것 — 독립 검정 m번이면 적어도 한 번 헛발질할 확률이 1-(1-alpha)^m로 빠르게 커진다. 그래서 여러 비교를 할 때는 문턱을 조정한다(예: Bonferroni 보정).",
+        "example": "alpha=0.05로 20번 검정하면 적어도 한 번 잘못 기각할 확률이 1-0.95^20 ≈ 0.6415 — 절반이 넘는다."
+      },
+      "explanation": "이것이 '데이터를 계속 뒤지면 뭔가는 유의하게 나온다'는 함정의 수학이다. p<0.05 하나만 보고 발견을 주장하기 전에, 검정을 몇 번 했는지를 반드시 따져야 한다. 1종 오류를 이해하면 alpha가 왜 '감수할 위험의 상한'인지가 분명해진다.",
+      "faq": [
+        {
+          "q": "2종 오류는 무엇인가?",
+          "a": "1종 오류가 '없는 신호를 있다고 하는 것'이라면, 2종 오류는 '있는 신호를 놓치는 것'(귀무가설이 거짓인데 기각 못 함)이다. 둘은 맞바꿈 관계라 alpha를 낮추면 2종 오류는 늘어난다."
+        },
+        {
+          "q": "왜 alpha*m가 아니라 1-(1-alpha)^m인가?",
+          "a": "alpha*m는 확률이 1을 넘을 수 있고 겹치는 경우를 중복해 센다. 여사건(모든 검정이 오류 없음 = (1-alpha)^m)의 반대로 계산해야 정확하다."
+        }
+      ],
+      "de_terms": [
+        "Fehler 1. Art"
+      ],
+      "de_phrase": "Bei vielen Tests häuft sich der Fehler 1. Art an."
+    }
+  ]
+}

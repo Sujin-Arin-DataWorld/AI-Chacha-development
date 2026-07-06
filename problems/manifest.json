@@ -387,6 +387,41 @@
       "count": 8,
       "stage": 0,
       "order": 6
+    },
+    {
+      "id": "py-stats-03-sampling-ci",
+      "lang": "python",
+      "title": "Python 통계 ⓪-3 표본과 신뢰구간 — 얼마나 믿을 수 있나",
+      "file": "python/py-stats-03-sampling-ci.json",
+      "count": 8
+    },
+    {
+      "id": "py-stats-04-correlation-regression",
+      "lang": "python",
+      "title": "Python 통계 ⓪-4 상관과 회귀 — 두 변수의 관계",
+      "file": "python/py-stats-04-correlation-regression.json",
+      "count": 8
+    },
+    {
+      "id": "py-stats-05-hypothesis-z",
+      "lang": "python",
+      "title": "Python 통계 ⓪-5 가설검정 입문 — 우연인가 신호인가",
+      "file": "python/py-stats-05-hypothesis-z.json",
+      "count": 8
+    },
+    {
+      "id": "py-stats-06-effect-size",
+      "lang": "python",
+      "title": "Python 통계 ⓪-6 표준화와 효과크기 — 얼마나 큰 차이인가",
+      "file": "python/py-stats-06-effect-size.json",
+      "count": 8
+    },
+    {
+      "id": "r-stats-01-correlation-regression",
+      "lang": "r",
+      "title": "R 통계 ⓪-1 상관과 회귀 — base R로",
+      "file": "r/r-stats-01-correlation-regression.json",
+      "count": 7
     }
   ]
 }

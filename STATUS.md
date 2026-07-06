@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T08:21:34.982Z · 브랜치 `claude/beginner-mastery-overhaul` · HEAD `de2069c feat(content): PostgreSQL 기초⓪ 사다리 6세트 + 워밍업 16문제 + 로드맵 활성화`
-- 동기화: `## claude/beginner-mastery-overhaul...origin/claude/beginner-mastery-overhaul [ahead 1]`
+- 생성: 2026-07-06T09:47:19.360Z · 브랜치 `claude/beginner-mastery-overhaul` · HEAD `6747f3e docs(status): 세션 R 트레이스 + STATUS 갱신 (초보자 마스터 개편)`
+- 동기화: `## claude/beginner-mastery-overhaul...origin/claude/beginner-mastery-overhaul`
 
 ## 최근 커밋
 
 ```
+6747f3e docs(status): 세션 R 트레이스 + STATUS 갱신 (초보자 마스터 개편)
 de2069c feat(content): PostgreSQL 기초⓪ 사다리 6세트 + 워밍업 16문제 + 로드맵 활성화
 c550674 feat(content): Phase 3 슬라이스 — Python 통계 2세트·GeoJSON 시각화·R 기초 (31문제)
 88c8b9b feat(ui): Meisterweg 로드맵 — 배우기→풀기→적용→엔지니어링 단계 카드 + 소프트 잠금
 106252b feat(verify): R 실행 검증기 추가 — Rscript 있으면 base R 케이스 실제 실행
 a597dd7 feat(verify): 실행 검증 하네스 + 하네스가 적발한 기존 결함 3건 수선
-56194bc feat(ui): 문제화면 전면 개편 — 스키마 탐색기·점진 힌트·정답 게이트·EXPLAIN 선생님
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -55,13 +55,15 @@ a597dd7 feat(verify): 실행 검증 하네스 + 하네스가 적발한 기존 �
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
-0. **초보자 마스터 개편 후속** (세션 R, 브랜치 claude/beginner-mastery-overhaul) — Phase 3 백로그:
-   - py-stats 03~08 (표본·신뢰구간·가설검정·상관/회귀·ANOVA/χ²·효과크기) — scipy 의존분은
-     pyodide `loadPackage('scipy')` 로드 검증 후 저작(python-runner.js lazy-load 배선 필요).
+0. **초보자 마스터 개편 후속** (세션 R+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
+   - ~~py-stats 03~06 (신뢰구간·상관/회귀·z검정·효과크기)~~ **완료** (세션 R-후속 — scipy 없이
+     stdlib statistics로 39문제, r-stats-01 포함, 전량 실행 검증)
+   - py-stats 07+ (t검정·카이제곱·ANOVA — **scipy 필수 잔여분**): python-runner.js에
+     pyodide `loadPackage('scipy')` lazy-load 배선 + 브라우저 로드 검증 후 저작.
      로컬 검증은 `.venv`에 scipy 설치 후 problems-verify로.
    - py-viz-geo 02+ (choropleth 색스케일·GeoJSON 병합·공간집계 데이터준비) — maplibre 자체는
      비채점 lessons로만(JS 러너 없음, 가짜 채점 금지).
-   - r-stats(회귀·상관·가중평균, base R) · sql(sqlite) 기초 fill-in.
+   - sql(sqlite) 기초 fill-in.
    - 저작 프로토콜: 인라인 또는 Workflow. **필수** `node scripts/problems-verify.js --file <경로>`
      위반 0 + concept·힌트3단·solution_code·placeholder-only starter. manifest 등록은 오케스트레이터.
    - 신규 세트가 postgres 로드맵 밖이면 stage 주석 없이 등록(python/r은 자체 트랙).
