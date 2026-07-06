@@ -15,20 +15,20 @@ JD(채용공고)·학습 주제·분석하고 싶은 내용을 주면 **기초 �
 
 ```bash
 cd Uebung-macht-Meister
-node server.js          # 또는: npm start
+npm install              # 프런트엔드가 React/Vite로 이전됨 — 최초 1회 필요
+npm run web:build        # web/ 소스를 dist-web/ 로 빌드 (트레이너·허브·chacha)
+node server.js           # 또는: npm start
 # → http://localhost:3000
-
-cd /Users/sujinpark/Developer/python-sql-trainer
-npm start
-
-node server.js
 ```
 
-> 의존성 없음(`npm install` 불필요). Node 18+ 면 됨.
-> 실행 엔진(sql.js·Pyodide)·에디터(CodeMirror)는 CDN에서 로드되므로 **인터넷 연결 필요**.
+> React/Vite 마이그레이션 이후 `npm install` + `npm run web:build` 가 최초 1회(또는 `web/` 변경 후) 필요.
+> Node 18+ 면 됨. 실행 엔진(sql.js·Pyodide)·에디터(CodeMirror)는 CDN에서 로드되므로 **인터넷 연결 필요**.
 > Pyodide+pandas는 최초 1회 수 초~십수 초 다운로드(이후 캐시).
 >
-> 트레이너·프로젝트·게이트·Power BI **전체 실행 방법**은 **[RUN.md](RUN.md)** 참고.
+> **프런트엔드 개발 중**에는 두 터미널로: `npm start` (API 서버, :3000) + `npm run web:dev`
+> (Vite dev 서버, :5173 — `/api`·`/ollama`·`/problems`·`/chacha/{data,office,problems}` 는
+> :3000 으로 프록시됨). 트레이너·프로젝트·게이트·Power BI **전체 실행 방법**은
+> **[RUN.md](RUN.md)** 참고.
 
 ### Chacha AI 코치 켜기 (선택)
 

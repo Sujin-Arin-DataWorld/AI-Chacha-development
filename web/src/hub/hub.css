@@ -1,0 +1,312 @@
+/* Ported verbatim from public/hub.html's inline <style> — hub.html has its OWN theme system
+   (different tokens/attribute values than the trainer's theme.css), independent on purpose.
+   Only progress data (pst-progress-v1) is shared with the trainer, not theme/color tokens. */
+:root {
+  --bg: #f4f1ea;
+  --surface: #fbf9f4;
+  --surface2: #efeadf;
+  --border: #e2dccd;
+  --text: #3b3a36;
+  --soft: #7a756c;
+  --accent: #4f7cff;
+  --sql: #4f7cff;
+  --python: #3fa66a;
+  --stats: #b8863c;
+  --geo: #e8825a;
+  --amt: #8a6fd6;
+  --hack: #d15b8f;
+  --shadow: 0 1px 3px rgba(60, 50, 30, 0.08), 0 8px 24px rgba(60, 50, 30, 0.06);
+  --radius: 16px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", Roboto, sans-serif;
+}
+.hub[data-theme="dark"] {
+  --bg: #1c1e22;
+  --surface: #24272c;
+  --surface2: #2b2f35;
+  --border: #363b42;
+  --text: #d7d3ca;
+  --soft: #8b8f96;
+  --accent: #6f96ff;
+  --sql: #6f96ff;
+  --python: #5fb886;
+  --stats: #d3a760;
+  --geo: #f0946e;
+  --amt: #a48ce6;
+  --hack: #e37bab;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+.hub * {
+  box-sizing: border-box;
+}
+.hub {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+.hub a {
+  color: inherit;
+}
+.hub .wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 26px 22px 60px;
+}
+
+header.top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+.logo {
+  font-size: 22px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.logo small {
+  font-weight: 500;
+  color: var(--soft);
+  font-size: 13px;
+}
+.spacer {
+  flex: 1;
+}
+.btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: var(--font);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn:hover {
+  background: var(--surface2);
+}
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.seg button {
+  border: 0;
+  background: var(--surface);
+  color: var(--soft);
+  padding: 7px 11px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.seg button.on {
+  background: var(--accent);
+  color: #fff;
+}
+
+.hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow);
+  margin-bottom: 26px;
+}
+.hero h1 {
+  margin: 0 0 4px;
+  font-size: 19px;
+}
+.hero p {
+  margin: 0 0 14px;
+  color: var(--soft);
+  font-size: 13.5px;
+}
+.bar {
+  height: 12px;
+  background: var(--surface2);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent), var(--geo));
+  transition: width 0.5s;
+}
+.hero .meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--soft);
+}
+
+.cat {
+  margin-bottom: 30px;
+  scroll-margin-top: 16px;
+}
+.cat-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 4px;
+}
+.cat-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.cat-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.cat-head .n {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--soft);
+}
+.cat-sub {
+  color: var(--soft);
+  font-size: 13px;
+  margin: 0 0 12px 23px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px 23px;
+}
+.chip {
+  font-size: 11.5px;
+  background: var(--surface2);
+  color: var(--soft);
+  border-radius: 99px;
+  padding: 3px 10px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 13px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 15px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.card .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: #fff;
+}
+.lvl {
+  font-size: 11px;
+  color: var(--soft);
+  margin-left: auto;
+}
+.card .ttl {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mini .bar {
+  flex: 1;
+  height: 7px;
+}
+.mini .pct {
+  font-size: 11px;
+  color: var(--soft);
+  min-width: 60px;
+  text-align: right;
+}
+.done .ttl::after {
+  content: " \2713";
+  color: var(--python);
+}
+
+.info-card {
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.info-card b {
+  display: block;
+  margin-bottom: 3px;
+}
+.info-card code {
+  background: var(--surface2);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 12.5px;
+}
+.foot {
+  color: var(--soft);
+  font-size: 12px;
+  margin-top: 30px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.nav {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  padding: 10px 0;
+  margin-bottom: 6px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  z-index: 5;
+  border-bottom: 1px solid var(--border);
+}
+.nav a {
+  font-size: 12.5px;
+  color: var(--soft);
+  text-decoration: none;
+  padding: 4px 9px;
+  border-radius: 8px;
+}
+.nav a:hover {
+  background: var(--surface2);
+  color: var(--text);
+}
+.loading {
+  color: var(--soft);
+  padding: 40px;
+  text-align: center;
+}
