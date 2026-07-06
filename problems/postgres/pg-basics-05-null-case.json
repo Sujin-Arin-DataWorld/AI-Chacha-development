@@ -1,0 +1,276 @@
+{
+  "id": "pg-basics-05-null-case",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 기초 ⓪-5 NULL · CASE · 타입 — 데이터의 함정",
+  "source": "기초⓪ 사다리 5단계 (Wiesbaden 환경측정 소재). NULL·타입·조건분기는 초보가 가장 자주 틀리는 함정 — 여기서 뿌리부터 잡는다.",
+  "seed_sql": "CREATE TABLE messungen (id int, station text, tag date, wert numeric, einheit text); CREATE TABLE bezirk_zahlen (bezirk text, einwohner int, haushalte int); INSERT INTO messungen VALUES (1,'Mitte','2024-06-01',22.5,'C'),(2,'Mitte','2024-06-02',NULL,'C'),(3,'Mitte','2024-06-03',24.1,'C'),(4,'Biebrich','2024-06-01',19.8,'C'),(5,'Biebrich','2024-06-02',21.3,'C'),(6,'Biebrich','2024-06-03',NULL,'C'),(7,'Dotzheim','2024-06-01',25.0,'C'),(8,'Dotzheim','2024-06-02',23.7,'C'),(9,'Dotzheim','2024-06-03',26.2,'C'),(10,'Sonnenberg','2024-06-01',NULL,'C'); INSERT INTO bezirk_zahlen VALUES ('Mitte',26450,14200),('Biebrich',38500,19800),('Dotzheim',24450,12100);",
+  "schema_note": "messungen(id, station, tag, wert, einheit)  — 구역별 날짜별 측정값. wert는 센서 결측이면 NULL\nbezirk_zahlen(bezirk, einwohner, haushalte)  — 구역별 인구·가구 수 (정수)\n엔진: PostgreSQL(PGlite). wert가 NULL인 행이 3건 있다 — NULL은 '아직 없음'이지 0이 아니다.",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "NULL은 '없음'이지 0이 아니다",
+      "body": "많은 초보가 NULL을 0이나 빈 문자열로 착각한다. NULL은 '값이 아직 없음/알 수 없음'을 뜻하는 특별한 표시다. 그래서 = 로는 절대 비교되지 않는다 — wert = NULL 은 참도 거짓도 아닌 '알 수 없음'이 되어 어떤 행도 걸러지지 않는다. 결측을 찾으려면 반드시 IS NULL, 있는 값만 보려면 IS NOT NULL 을 쓴다. 또 NULL은 계산에 '전염'된다: NULL + 5 는 NULL, 집계 AVG/SUM 은 NULL 행을 그냥 건너뛴다. NULL을 눈에 보이는 값으로 바꾸고 싶으면 COALESCE(값, 대체값) 을 쓴다.",
+      "example": "-- lager(artikel, menge) 표에서 menge가 비어 있는 품목 찾기\nSELECT artikel FROM lager WHERE menge IS NULL;"
+    },
+    {
+      "id": "l2",
+      "title": "정수 나눗셈 함정과 타입 캐스트",
+      "body": "PostgreSQL에서 정수(int) ÷ 정수(int) 는 결과도 정수로 잘려 소수가 사라진다 — 7 / 2 는 3.5가 아니라 3이 된다. 평균·비율·성장률처럼 소수가 필요한 계산에서는 한쪽을 numeric(실수)로 캐스트해야 한다: 7::numeric / 2 는 3.5가 된다. 자릿수를 맞추려면 ROUND(값, 자릿수) 로 감싼다. CASE WHEN 은 값에 따라 결과를 갈래로 나누는 if-then-else 이며, NULL 분기는 = 로 못 잡으니 CASE 안에서도 WHEN 컬럼 IS NULL 을 먼저 둔다.",
+      "example": "-- noten(schueler, punkte, max_punkte) 에서 정답률(%)을 소수 1자리로\nSELECT schueler, ROUND(punkte::numeric / max_punkte * 100, 1) AS quote FROM noten;"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "센서 결측을 찾자. 측정값(wert)이 비어 있는(NULL) 행의 id와 station을 조회하라. 컬럼: id, station. id 오름차순.",
+      "starter": "SELECT id, station\nFROM messungen\nWHERE /* ??? */   -- TODO: '값이 없음'을 판정하는 연산자 (= 로는 안 된다)\nORDER BY id;",
+      "solution_sql": "SELECT id, station FROM messungen WHERE wert IS NULL ORDER BY id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "IS NULL — 결측 판정",
+        "summary": "NULL은 '값이 없음'이라 = 로 비교되지 않는다. 어떤 컬럼이 비어 있는 행을 찾으려면 = NULL 이 아니라 IS NULL 을 쓴다. 데이터 품질 점검의 첫걸음이 바로 '어디가 비었나'를 세는 것이다.",
+        "example": "SELECT kunde FROM bestellungen WHERE lieferdatum IS NULL;"
+      },
+      "hints": [
+        "이 문제는 '결측(비어 있는 값) 찾기' 개념이다 — 값이 없는 행을 걸러낸다.",
+        "예를 들어 bestellungen(kunde, lieferdatum) 에서 배송일이 아직 안 잡힌 주문은 WHERE lieferdatum IS NULL 로 찾는다 — 같은 방식을 이 문제의 측정값 컬럼에 적용해 보라.",
+        "= NULL 이나 != NULL 은 절대 작동하지 않는다(항상 '알 수 없음'이 되어 0행). 오직 IS NULL / IS NOT NULL 만 판정한다."
+      ],
+      "explanation": "결측을 찾는 일은 통계·품질 업무의 출발점이다. NULL은 = 비교가 통하지 않으므로 IS NULL 이라는 전용 판정을 쓴다. 이 감각이 없으면 '왜 빈 행이 안 걸러지지?'로 오래 헤맨다.",
+      "faq": [
+        {
+          "q": "WHERE wert = NULL 로 하면 왜 0행인가요?",
+          "a": "SQL에서 NULL과의 모든 = / != 비교는 결과가 NULL(참도 거짓도 아님)이라 WHERE가 그 행을 통과시키지 않습니다. IS NULL 만 결측을 참으로 판정합니다."
+        }
+      ],
+      "de_terms": [
+        "fehlender Wert — 결측값",
+        "Datenqualität — 데이터 품질"
+      ],
+      "de_phrase": "Fehlende Werte prüfe ich zuerst mit IS NULL."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "유효한 측정값이 몇 건인지 세자. wert가 NULL이 아닌 행의 개수를 반환하라. 컬럼 1개: cnt.",
+      "starter": "SELECT COUNT(*) AS cnt\nFROM messungen\nWHERE /* ??? */;   -- TODO: '값이 있음'만 남기는 판정",
+      "solution_sql": "SELECT COUNT(*) AS cnt FROM messungen WHERE wert IS NOT NULL;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "concept": {
+        "name": "IS NOT NULL — 유효값만",
+        "summary": "IS NULL 의 반대. 값이 실제로 존재하는 행만 남길 때 쓴다. '전체 몇 건 중 유효 몇 건'을 세는 것은 데이터가 얼마나 채워졌는지 보는 기본 지표다.",
+        "example": "SELECT COUNT(*) FROM sensoren WHERE temperatur IS NOT NULL;"
+      },
+      "hints": [
+        "이 문제는 '값이 있는 행만 세기' 개념이다.",
+        "예: umfrage(person, alter) 에서 나이를 실제로 응답한 사람 수는 WHERE alter IS NOT NULL 로 센다.",
+        "COUNT(*) 는 조건을 통과한 행 수를 센다. 참고로 COUNT(wert) 처럼 컬럼을 넣으면 그 컬럼이 NULL인 행은 자동으로 빠진다 — 두 방식의 차이를 떠올려 보라."
+      ],
+      "explanation": "IS NOT NULL 은 '채워진 데이터만' 남긴다. 결측률(전체 대비 유효 비율)을 계산하는 분자가 바로 이 값이다. COUNT(*)+WHERE 와 COUNT(컬럼) 은 결과가 같아질 수 있지만 의미 전달이 다르다.",
+      "faq": [
+        {
+          "q": "COUNT(wert) 로 해도 되나요?",
+          "a": "됩니다. COUNT(컬럼) 은 그 컬럼이 NULL인 행을 자동으로 세지 않으므로 WHERE 없이도 유효값 수가 나옵니다. 다만 의도를 분명히 하려면 WHERE wert IS NOT NULL 이 더 읽기 쉽습니다."
+        }
+      ],
+      "de_terms": [
+        "gültiger Wert — 유효값"
+      ],
+      "de_phrase": "Ich zähle nur gültige, also nicht fehlende Werte."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "보고서용으로 결측을 0으로 채워 보여주자. 모든 행에 대해 id, station, 그리고 wert가 NULL이면 0으로 대체한 값을 wert_final 컬럼으로 반환하라. id 오름차순.",
+      "starter": "SELECT id, station,\n       /* ??? */ AS wert_final   -- TODO: wert가 NULL이면 0, 아니면 wert 그대로\nFROM messungen\nORDER BY id;",
+      "solution_sql": "SELECT id, station, COALESCE(wert, 0) AS wert_final FROM messungen ORDER BY id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "COALESCE — NULL 대체",
+        "summary": "COALESCE(a, b) 는 a가 NULL이 아니면 a를, NULL이면 b를 돌려준다. 결측을 화면·보고서에서 눈에 보이는 기본값(0, '미정' 등)으로 바꿀 때 쓴다. 원본을 바꾸는 게 아니라 조회 결과에서만 바꾸는 것이 핵심.",
+        "example": "SELECT artikel, COALESCE(lagerort, '미지정') AS ort FROM waren;"
+      },
+      "hints": [
+        "이 문제는 'NULL을 기본값으로 대체' 개념이다.",
+        "예: waren(artikel, rabatt) 에서 할인이 없는(NULL) 품목을 0으로 보이게 하려면 COALESCE(rabatt, 0) 을 쓴다 — 같은 패턴을 이 문제 측정값에 적용하라.",
+        "COALESCE는 표시용 변환이다. 실제 저장된 NULL이 0으로 바뀌는 게 아니라, 이 쿼리 결과에서만 0으로 보인다는 점에 주의."
+      ],
+      "explanation": "결측을 무작정 0으로 바꾸면 통계가 왜곡될 수 있지만, '표시용'으로는 유용하다. COALESCE는 첫 번째로 NULL이 아닌 값을 고르는 함수라 대체값을 여러 개 이어 쓸 수도 있다.",
+      "faq": [
+        {
+          "q": "NULL을 0으로 바꾸면 평균이 달라지지 않나요?",
+          "a": "달라집니다. 그래서 COALESCE-후-평균과 평균-후-표시는 의미가 다릅니다. 보고서 표시에는 유용하지만, 통계 계산 전에는 결측을 0으로 바꿔도 되는지 반드시 판단해야 합니다(뒤 심화 문제에서 다룹니다)."
+        }
+      ],
+      "de_terms": [
+        "Ersatzwert — 대체값"
+      ]
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "측정값을 등급으로 분류하자. 각 행을 wert 기준으로 나눠라: wert가 NULL이면 'fehlt', 24 이상이면 'warm', 그 외에는 'mild'. 컬럼: id, kategorie. id 오름차순.",
+      "starter": "SELECT id,\n       CASE\n         WHEN /* ??? */ THEN 'fehlt'   -- TODO: NULL 분기를 가장 먼저\n         WHEN /* ??? */ THEN 'warm'\n         ELSE 'mild'\n       END AS kategorie\nFROM messungen\nORDER BY id;",
+      "solution_sql": "SELECT id, CASE WHEN wert IS NULL THEN 'fehlt' WHEN wert >= 24 THEN 'warm' ELSE 'mild' END AS kategorie FROM messungen ORDER BY id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "CASE WHEN — 조건 분기",
+        "summary": "CASE WHEN 조건 THEN 결과 ... ELSE 기본 END 는 값에 따라 결과를 갈래로 나누는 if-then-else다. 위에서 아래로 처음 참인 WHEN이 선택된다. NULL은 비교로 못 잡으니 IS NULL 분기를 반드시 먼저 둔다.",
+        "example": "SELECT schueler, CASE WHEN punkte >= 90 THEN 'A' WHEN punkte >= 80 THEN 'B' ELSE 'C' END AS note FROM ergebnisse;"
+      },
+      "hints": [
+        "이 문제는 'CASE로 값을 범주로 나누기' 개념이다.",
+        "예: ergebnisse(schueler, punkte) 를 등급으로: CASE WHEN punkte >= 90 THEN 'A' WHEN punkte >= 80 THEN 'B' ELSE 'C' END — 위에서부터 처음 맞는 조건이 선택된다.",
+        "함정: NULL 분기를 빠뜨리면 결측 행이 ELSE로 새어 'mild'로 잘못 분류된다. wert IS NULL 을 맨 위 WHEN에 두어야 한다(NULL >= 24 는 참이 아니라 '알 수 없음')."
+      ],
+      "explanation": "CASE는 값을 사람이 읽는 범주로 바꾸는 도구다. 조건은 위에서 아래로 평가되어 처음 참인 것이 이긴다. NULL은 어떤 부등호에도 참이 되지 않으므로, 결측을 별도 범주로 빼려면 IS NULL 분기를 가장 먼저 두는 것이 핵심이다.",
+      "faq": [
+        {
+          "q": "NULL 분기를 맨 아래에 두면 안 되나요?",
+          "a": "안 됩니다. wert >= 24 같은 부등호는 NULL에 대해 '알 수 없음'이라 참이 아니므로 결국 ELSE로 갑니다. NULL을 따로 표시하려면 IS NULL 분기가 부등호 분기보다 위에 있어야 합니다."
+        }
+      ],
+      "de_terms": [
+        "Fallunterscheidung — 경우 나누기"
+      ]
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "측정값을 소수 없이 정수로 반올림해 보고하자. 유효한(NULL 아닌) 측정만 대상으로 id, station, 그리고 wert를 소수 0자리로 반올림한 값을 wert_gerundet 컬럼으로 반환하라. id 오름차순.",
+      "starter": "SELECT id, station,\n       /* ??? */ AS wert_gerundet   -- TODO: wert를 소수 0자리로 반올림\nFROM messungen\nWHERE /* ??? */   -- TODO: 결측 제외\nORDER BY id;",
+      "solution_sql": "SELECT id, station, ROUND(wert, 0) AS wert_gerundet FROM messungen WHERE wert IS NOT NULL ORDER BY id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "ROUND — 반올림",
+        "summary": "ROUND(값, 자릿수) 는 소수를 원하는 자리에서 반올림한다. 자릿수 0이면 정수로, 2면 소수 둘째 자리까지. 보고서에서 지저분한 소수를 깔끔하게 만들 때 필수다.",
+        "example": "SELECT stadt, ROUND(temperatur, 1) AS temp FROM wetter;"
+      },
+      "hints": [
+        "이 문제는 '반올림해서 자릿수 맞추기' 개념이다.",
+        "예: wetter(stadt, temperatur) 를 소수 1자리로: ROUND(temperatur, 1). 자릿수를 0으로 하면 정수가 된다.",
+        "결측 행을 함께 대상으로 하면 그 자리에 NULL이 남는다 — 이 문제는 유효값만 요구하므로 WHERE로 결측을 먼저 걸러야 한다."
+      ],
+      "explanation": "ROUND는 표시 자릿수를 통제한다. 두 번째 인자가 반올림 위치다. 결측을 제외하라는 요구가 있으므로 IS NOT NULL 필터를 함께 써야 결과에 NULL이 섞이지 않는다 — 함수와 필터를 조합하는 감각을 기른다.",
+      "faq": [
+        {
+          "q": "ROUND(wert) 처럼 자릿수를 생략하면?",
+          "a": "PostgreSQL에서 numeric에 대한 ROUND(값) 은 소수 0자리(정수)로 반올림합니다. 명시적으로 ROUND(wert, 0) 을 쓰면 의도가 분명해집니다."
+        }
+      ]
+    },
+    {
+      "id": "q6",
+      "level": "기초",
+      "prompt": "각 구의 가구당 평균 인원을 구하자. einwohner를 haushalte로 나눈 값을 소수 둘째 자리까지 반환하라. 정수끼리 나누면 소수가 사라지니 주의. 컬럼: bezirk, pro_haushalt. bezirk 오름차순.",
+      "starter": "SELECT bezirk,\n       /* ??? */ AS pro_haushalt   -- TODO: 정수÷정수 함정을 피해 소수 2자리로\nFROM bezirk_zahlen\nORDER BY bezirk;",
+      "solution_sql": "SELECT bezirk, ROUND(einwohner::numeric / haushalte, 2) AS pro_haushalt FROM bezirk_zahlen ORDER BY bezirk;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "타입 캐스트 — 정수 나눗셈 함정",
+        "summary": "정수 ÷ 정수는 결과도 정수로 잘린다(7/2=3). 소수가 필요하면 한쪽을 ::numeric 으로 캐스트한다(7::numeric/2=3.5). 평균·비율 계산에서 이 함정을 모르면 결과가 통째로 틀린다.",
+        "example": "SELECT team, ROUND(tore::numeric / spiele, 2) AS schnitt FROM statistik;"
+      },
+      "hints": [
+        "이 문제는 '정수 나눗셈 함정과 캐스트' 개념이다 — 두 정수를 그냥 나누면 소수가 사라진다.",
+        "예: statistik(team, tore, spiele) 에서 경기당 득점은 ROUND(tore::numeric / spiele, 2) — 한쪽을 numeric으로 바꿔야 소수가 살아난다.",
+        "einwohner / haushalte 처럼 정수끼리 나누면 postgres는 몫만 남기고 버린다. 한쪽만 ::numeric 으로 캐스트하면 전체가 실수 계산이 된다."
+      ],
+      "explanation": "이 함정은 실무에서 조용히 틀리기로 악명 높다 — 오류 없이 '그럴듯한 정수'가 나와서 놓치기 쉽다. 나눗셈의 한쪽을 numeric으로 캐스트하면 실수 나눗셈이 되고, ROUND로 자릿수를 맞춘다.",
+      "faq": [
+        {
+          "q": "einwohner * 1.0 / haushalte 도 되나요?",
+          "a": "됩니다. 1.0(실수)을 곱하면 그 시점부터 실수 계산이 되어 같은 효과입니다. ::numeric 캐스트가 의도를 더 분명히 보여줍니다."
+        }
+      ],
+      "de_terms": [
+        "Ganzzahldivision — 정수 나눗셈",
+        "Typumwandlung — 타입 변환"
+      ],
+      "de_phrase": "Bei Anteilen wandle ich vor der Division in numeric um."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "각 station의 평균 측정값을 구하되, 측정이 하나도 유효하지 않은(모두 NULL) station은 0.00으로 표시하라. 컬럼: station, avg_wert(소수 2자리). station 오름차순.",
+      "starter": "SELECT station,\n       /* ??? */ AS avg_wert   -- TODO: 평균이 NULL이면(전부 결측) 0으로 대체, 소수 2자리\nFROM messungen\nGROUP BY station\nORDER BY station;",
+      "solution_sql": "SELECT station, ROUND(COALESCE(AVG(wert), 0), 2) AS avg_wert FROM messungen GROUP BY station ORDER BY station;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "집계와 NULL — AVG는 결측을 건너뛴다",
+        "summary": "AVG/SUM 같은 집계는 NULL 행을 자동으로 무시하고 나머지로 계산한다. 그런데 그룹의 값이 전부 NULL이면 AVG 결과 자체가 NULL이 된다. 그 경우를 0 등으로 보이게 하려면 COALESCE로 감싼다.",
+        "example": "SELECT filiale, COALESCE(AVG(umsatz), 0) FROM verkauf GROUP BY filiale;"
+      },
+      "hints": [
+        "이 문제는 '집계가 NULL을 다루는 방식 + 대체' 개념이다.",
+        "예: verkauf(filiale, umsatz) 의 지점별 평균에서 매출 기록이 전무한 지점은 AVG가 NULL이 된다 — COALESCE(AVG(umsatz), 0) 으로 0을 보이게 한다.",
+        "함정: AVG는 NULL을 '0으로 치고 평균'하는 게 아니라 '아예 빼고 평균'한다. 그룹 전체가 NULL일 때만 결과가 NULL이 되고, 그때 COALESCE가 필요하다. 마지막에 ROUND로 자릿수를 맞춘다."
+      ],
+      "explanation": "집계 함수의 NULL 처리는 초보가 자주 오해하는 지점이다. AVG(wert)는 결측을 분모에서 빼고 계산하므로, 결측이 섞여 있어도 유효값만으로 평균이 나온다. 유효값이 하나도 없을 때만 NULL이 되며, 그 자리를 0으로 보이게 하려면 COALESCE로 감싼 뒤 ROUND한다.",
+      "faq": [
+        {
+          "q": "결측을 0으로 바꾼 뒤 평균 내면 같지 않나요?",
+          "a": "다릅니다. COALESCE(wert,0) 후 AVG는 결측을 0으로 '포함'해 평균을 끌어내리고, AVG(wert) 후 COALESCE는 결측을 '제외'하고 평균 낸 뒤 전부-결측인 그룹만 0으로 표시합니다. 이 문제는 후자를 요구합니다."
+        }
+      ],
+      "de_terms": [
+        "Aggregatfunktion — 집계 함수"
+      ]
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "각 station의 데이터 완전성을 점검하자. station별로 전체 측정 시도 횟수(모든 행)와 그중 결측(wert IS NULL) 횟수를 구하라. 컬럼: station, gesamt, fehlend. station 오름차순.",
+      "starter": "SELECT station,\n       COUNT(*) AS gesamt,\n       /* ??? */ AS fehlend   -- TODO: 결측만 세는 조건부 집계 (CASE를 집계 안에)\nFROM messungen\nGROUP BY station\nORDER BY station;",
+      "solution_sql": "SELECT station, COUNT(*) AS gesamt, SUM(CASE WHEN wert IS NULL THEN 1 ELSE 0 END) AS fehlend FROM messungen GROUP BY station ORDER BY station;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "조건부 집계 — CASE를 집계 함수 안에",
+        "summary": "SUM(CASE WHEN 조건 THEN 1 ELSE 0 END) 은 '조건을 만족하는 행 수'를 센다. 한 번의 그룹 집계로 '전체'와 '특정 조건'을 나란히 뽑을 때 쓰는 강력한 패턴이다.",
+        "example": "SELECT klasse, COUNT(*) AS alle, SUM(CASE WHEN bestanden THEN 1 ELSE 0 END) AS ok FROM pruefung GROUP BY klasse;"
+      },
+      "hints": [
+        "이 문제는 '조건부 집계(CASE를 집계 안에 넣기)' 개념이다 — 그룹마다 특정 조건의 개수를 센다.",
+        "예: pruefung(klasse, bestanden) 에서 반별 합격 수는 SUM(CASE WHEN bestanden THEN 1 ELSE 0 END) — 조건 참이면 1, 아니면 0을 더해 개수를 만든다.",
+        "COUNT(*) 는 그룹의 전체 행을 세고, 결측만 세려면 CASE로 'NULL이면 1'을 만들어 SUM한다. 두 집계를 한 SELECT에 나란히 두면 완전성 지표가 한 번에 나온다."
+      ],
+      "explanation": "조건부 집계는 '전체 대비 특정 부분'을 한 쿼리로 뽑는 실무 핵심 패턴이다. COUNT(*)로 전체를, SUM(CASE WHEN … THEN 1 ELSE 0 END)로 조건 충족 수를 세어 완전성·불량률·통과율을 동시에 계산한다. q4의 CASE와 집계가 여기서 결합된다.",
+      "faq": [
+        {
+          "q": "COUNT(CASE WHEN wert IS NULL THEN 1 END) 로도 되나요?",
+          "a": "됩니다. COUNT는 NULL을 세지 않으므로, 조건이 거짓일 때 ELSE 없이 NULL을 남기면 참인 것만 세어집니다. SUM(…1 ELSE 0…) 과 결과가 같습니다 — 둘 다 흔히 쓰는 관용구입니다."
+        }
+      ],
+      "de_terms": [
+        "bedingte Aggregation — 조건부 집계",
+        "Vollständigkeit — 완전성"
+      ]
+    }
+  ]
+}

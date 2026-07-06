@@ -8,15 +8,83 @@
   "schema_note": "Sternschema:\n  fakt_cpi(zeit_id, code, wert, q)  — 지수값 + 품질플래그(q: ''정상·'e'추정·'-'0)\n  dim_zeit(zeit_id, jahr, monat)\n  dim_coicop(code, label, ebene, parent)  — COICOP 계층: ebene A2(대분류)/A5(세부), parent=상위 code\n facts 는 A5 수준. A2 는 계층 조인으로 roll-up. 엔진 PostgreSQL(PGlite).",
   "problems": [
     {
+      "id": "wu1",
+      "level": "기초",
+      "prompt": "차원 모델을 다루기 전, 분류 차원을 보자. dim_coicop에서 대분류(ebene가 'A2')만 골라 code와 label을 조회하라. 컬럼: code, label. code 오름차순.",
+      "starter": "SELECT code, label\nFROM dim_coicop\nWHERE /* ??? */   -- TODO: ebene 가 'A2'인 행 (문자열은 따옴표)\nORDER BY code;",
+      "solution_sql": "SELECT code, label FROM dim_coicop WHERE ebene = 'A2' ORDER BY code;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "WHERE 문자열 비교",
+        "summary": "문자열 조건은 작은따옴표로 감싼다: WHERE ebene = 'A2'. 차원 표에서 특정 수준(대분류)만 골라 볼 때 쓴다.",
+        "example": "SELECT code, label FROM produktgruppen WHERE stufe = 'oben';"
+      },
+      "hints": [
+        "이 문제는 '문자열 값으로 거르기' 개념이다 — 차원의 특정 수준만 본다.",
+        "예: produktgruppen(code, label, stufe) 에서 상위 그룹만: WHERE stufe = 'oben' — 문자열은 작은따옴표로 감싼다.",
+        "따옴표를 빠뜨리면 컬럼 이름으로 오해돼 오류가 난다. 'A2' 처럼 반드시 따옴표로 감싼다."
+      ],
+      "explanation": "스타 스키마의 차원(dim_coicop)은 계층을 담는다. 대분류(A2)만 먼저 걸러 보면 이후 roll-up(계층 집계)의 구조가 눈에 들어온다. 문자열 = 비교가 핵심.",
+      "faq": [
+        {
+          "q": "큰따옴표를 쓰면 안 되나요?",
+          "a": "PostgreSQL에서 작은따옴표('A2')는 문자열 값, 큰따옴표(\"A2\")는 식별자(컬럼/표 이름)를 뜻합니다. 값 비교에는 반드시 작은따옴표를 씁니다."
+        }
+      ]
+    },
+    {
+      "id": "wu2",
+      "level": "기초",
+      "prompt": "이제 사실 표에서 한 항목의 시계열을 보자. fakt_cpi에서 code가 'CC13-011'인 행을 골라 zeit_id와 wert를 조회하라. 컬럼: zeit_id, wert. zeit_id 오름차순.",
+      "starter": "SELECT zeit_id, wert\nFROM fakt_cpi\nWHERE /* ??? */   -- TODO: code 가 'CC13-011'\nORDER BY zeit_id;",
+      "solution_sql": "SELECT zeit_id, wert FROM fakt_cpi WHERE code = 'CC13-011' ORDER BY zeit_id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "WHERE — 한 계열 추출",
+        "summary": "사실(fact) 표에는 여러 항목·여러 시점이 섞여 있다. 한 항목(code)만 걸러 시간순으로 보면 그 항목의 추이가 드러난다.",
+        "example": "SELECT tag, wert FROM messreihe WHERE sensor = 'S1' ORDER BY tag;"
+      },
+      "hints": [
+        "이 문제는 '사실 표에서 한 계열만 뽑기' 개념이다.",
+        "예: messreihe(sensor, tag, wert) 에서 센서 S1의 추이는 WHERE sensor = 'S1' ORDER BY tag.",
+        "code는 문자열이라 작은따옴표로 감싼다. 시간순 정렬(zeit_id)로 값의 흐름을 본다."
+      ],
+      "explanation": "팩트 표에서 한 항목의 시계열을 뽑는 것은 지수·추세 분석의 기본이다. 문자열 필터 + 시간 정렬로 한 계열을 분리하는 감각을 익힌다.",
+      "faq": [
+        {
+          "q": "여러 code를 한 번에 보려면?",
+          "a": "WHERE code IN ('CC13-011','CC13-071') 처럼 IN을 씁니다. 이 세트 뒤 문제에서 차원 조인으로 묶어 다룹니다."
+        }
+      ]
+    },
+    {
       "id": "s1",
       "level": "심화",
       "prompt": "fakt+dim 조인(slice): 2023년 각 세부항목(A5)의 label 과 지수값 wert 를 반환하라. 컬럼: label, wert. label 오름차순.",
       "starter": "SELECT c.label, f.wert\nFROM fakt_cpi f\nJOIN dim_coicop c ON /* ??? */  -- TODO: 팩트 code 를 dim_coicop 에 연결\nJOIN dim_zeit z ON /* ??? */    -- TODO: 팩트 zeit_id 를 dim_zeit 에 연결\nWHERE /* ??? */                 -- TODO: 2023년으로 시간 슬라이스\nORDER BY c.label;",
       "solution_sql": "SELECT c.label, f.wert FROM fakt_cpi f JOIN dim_coicop c ON f.code = c.code JOIN dim_zeit z ON f.zeit_id = z.zeit_id WHERE z.jahr = 2023 ORDER BY c.label;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 별 스키마의 'slice(단면 자르기)' 패턴 — 측정값 표를 여러 설명 표에 이어 붙인 뒤, 한 설명 축의 값을 하나로 고정해 그 단면만 남긴다", "예: 도서관 대출기록(책 식별자, 지점 식별자, 대출수)이 있다고 하자. 책 식별자를 '책→제목' 표에, 지점 식별자를 '지점→도시' 표에 각각 이어 붙이면 사람이 읽는 제목·도시가 붙는다. 여기서 도시 축을 한 도시로 고정하면 그 도시의 대출 단면이 나온다 — 같은 방식으로 측정값의 분류키를 이름 표에, 시간키를 시간 표에 이어 붙이고 한 해만 고정한다", "고정 조건은 측정값 표 자체가 아니라 설명 표 쪽의 값 컬럼(예시의 '도시', 이 문제라면 '해')에 건다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 별 스키마의 'slice(단면 자르기)' 패턴 — 측정값 표를 여러 설명 표에 이어 붙인 뒤, 한 설명 축의 값을 하나로 고정해 그 단면만 남긴다",
+        "예: 도서관 대출기록(책 식별자, 지점 식별자, 대출수)이 있다고 하자. 책 식별자를 '책→제목' 표에, 지점 식별자를 '지점→도시' 표에 각각 이어 붙이면 사람이 읽는 제목·도시가 붙는다. 여기서 도시 축을 한 도시로 고정하면 그 도시의 대출 단면이 나온다 — 같은 방식으로 측정값의 분류키를 이름 표에, 시간키를 시간 표에 이어 붙이고 한 해만 고정한다",
+        "고정 조건은 측정값 표 자체가 아니라 설명 표 쪽의 값 컬럼(예시의 '도시', 이 문제라면 '해')에 건다"
+      ],
       "explanation": "차원모델의 기본 동작 — 팩트(측정값)를 차원(코드→이름, 시간)과 조인해 사람이 읽는 결과로. GENESIS 는 코드(CC13-071)로 오지만 리포트엔 label(Kauf von Fahrzeugen)이 필요하다. WHERE 로 한 차원을 고정하는 게 OLAP 의 'slice'.",
-      "faq": [ { "q": "왜 코드/라벨을 나눠 저장하나?", "a": "정규화 — 라벨은 dim_coicop 한 곳에만. 팩트엔 코드만 두어 중복·표기 불일치를 막고, 계층(parent)도 dim 에서 관리한다." } ]
+      "faq": [
+        {
+          "q": "왜 코드/라벨을 나눠 저장하나?",
+          "a": "정규화 — 라벨은 dim_coicop 한 곳에만. 팩트엔 코드만 두어 중복·표기 불일치를 막고, 계층(parent)도 dim 에서 관리한다."
+        }
+      ]
     },
     {
       "id": "s2",
@@ -24,10 +92,22 @@
       "prompt": "계층 자기조인: 각 세부항목(A5)과 그 상위 대분류(A2)의 label 을 짝지어 반환하라. 컬럼: kategorie(세부), oberkategorie(상위). kategorie 오름차순.",
       "starter": "SELECT c.label AS kategorie, p.label AS oberkategorie\nFROM dim_coicop c\nJOIN dim_coicop p ON /* ??? */  -- TODO: 자식 c 의 상위코드를 부모 p 에 매칭\nORDER BY c.label;",
       "solution_sql": "SELECT c.label AS kategorie, p.label AS oberkategorie FROM dim_coicop c JOIN dim_coicop p ON c.parent = p.code ORDER BY c.label;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 한 표가 자기 자신을 참조하는 '자기참조 계층'을 펼치는 패턴 — 같은 표를 서로 다른 두 별칭으로 불러와 자식과 부모를 한 행에 나란히 놓는다", "예: 직원 표(사번, 이름, 상사의 사번)에서 각 직원 옆에 상사 이름을 붙이고 싶다면 같은 표를 '직원 역할'과 '상사 역할'로 두 번 불러온다. 그리고 '직원이 가리키는 상사 사번'과 '상사 역할의 사번'이 같은 행끼리 이어 붙이면 직원-상사 쌍이 한 줄에 생긴다 — 여기서도 세부 항목이 가리키는 상위 참조 값과 상위 항목의 키를 맞춰 이어 붙인다", "상위가 없는 최상위 행(예시의 사장)은 짝지을 부모가 없어 이 방식에서 자동으로 빠진다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 한 표가 자기 자신을 참조하는 '자기참조 계층'을 펼치는 패턴 — 같은 표를 서로 다른 두 별칭으로 불러와 자식과 부모를 한 행에 나란히 놓는다",
+        "예: 직원 표(사번, 이름, 상사의 사번)에서 각 직원 옆에 상사 이름을 붙이고 싶다면 같은 표를 '직원 역할'과 '상사 역할'로 두 번 불러온다. 그리고 '직원이 가리키는 상사 사번'과 '상사 역할의 사번'이 같은 행끼리 이어 붙이면 직원-상사 쌍이 한 줄에 생긴다 — 여기서도 세부 항목이 가리키는 상위 참조 값과 상위 항목의 키를 맞춰 이어 붙인다",
+        "상위가 없는 최상위 행(예시의 사장)은 짝지을 부모가 없어 이 방식에서 자동으로 빠진다"
+      ],
       "explanation": "COICOP 같은 계층은 한 테이블 안에서 parent 로 자기참조한다. 자기조인(self-join)으로 '세부↔대분류'를 한 행에 붙여 drill-down/roll-up 리포트의 뼈대를 만든다. 통계 분류(COICOP·WZ·NUTS)의 표준 패턴.",
-      "faq": [ { "q": "3단계 계층이면?", "a": "self-join 을 한 번 더(조부모) 하거나, WITH RECURSIVE 로 임의 깊이를 순회한다. GENESIS ebene(A2/A5)가 깊이를 나타낸다." } ]
+      "faq": [
+        {
+          "q": "3단계 계층이면?",
+          "a": "self-join 을 한 번 더(조부모) 하거나, WITH RECURSIVE 로 임의 깊이를 순회한다. GENESIS ebene(A2/A5)가 깊이를 나타낸다."
+        }
+      ]
     },
     {
       "id": "s3",
@@ -35,10 +115,22 @@
       "prompt": "Roll-up(집계 상향): 2024년 지수를 대분류(A2)별 평균으로 굴려 올려라(소수1자리). 컬럼: label(대분류), index_schnitt. label 오름차순.",
       "starter": "SELECT p.label, /* ??? */ AS index_schnitt  -- TODO: 평균지수를 소수1자리로\nFROM fakt_cpi f\nJOIN dim_coicop c ON /* ??? */    -- TODO: 팩트→세부(A5)\nJOIN dim_coicop p ON /* ??? */    -- TODO: 세부→상위(A2) 계층 조인\nJOIN dim_zeit z ON f.zeit_id = z.zeit_id\nWHERE /* ??? */                   -- TODO: 2024년\nGROUP BY /* ??? */                -- TODO: 대분류 단위로\nORDER BY p.label;",
       "solution_sql": "SELECT p.label, ROUND(AVG(f.wert), 1) AS index_schnitt FROM fakt_cpi f JOIN dim_coicop c ON f.code = c.code JOIN dim_coicop p ON c.parent = p.code JOIN dim_zeit z ON f.zeit_id = z.zeit_id WHERE z.jahr = 2024 GROUP BY p.label ORDER BY p.label;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 OLAP의 'roll-up(상향 집계)' 패턴 — 낮은 수준의 측정값을 상위 분류에 이어 붙인 뒤 그 상위 분류 단위로 묶어 대표값 하나로 요약한다", "예: 도시별 기온 기록을 '도시→지방' 표로 이어 붙인 다음 지방 단위로 묶어 각 지방의 평균 기온을 구한다고 하자. 낮은 알갱이(도시)가 상위 알갱이(지방)로 굴러 올라가며 여러 행이 대표값 한 줄로 줄어든다 — 여기서도 세부 항목을 상위 분류에 이어 붙이고 상위 분류로 묶어 평균을 낸다", "묶는 기준(상위 분류)과 대표값의 반올림 자리수를 문제가 요구한 형태(소수 한 자리)에 맞춘다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 OLAP의 'roll-up(상향 집계)' 패턴 — 낮은 수준의 측정값을 상위 분류에 이어 붙인 뒤 그 상위 분류 단위로 묶어 대표값 하나로 요약한다",
+        "예: 도시별 기온 기록을 '도시→지방' 표로 이어 붙인 다음 지방 단위로 묶어 각 지방의 평균 기온을 구한다고 하자. 낮은 알갱이(도시)가 상위 알갱이(지방)로 굴러 올라가며 여러 행이 대표값 한 줄로 줄어든다 — 여기서도 세부 항목을 상위 분류에 이어 붙이고 상위 분류로 묶어 평균을 낸다",
+        "묶는 기준(상위 분류)과 대표값의 반올림 자리수를 문제가 요구한 형태(소수 한 자리)에 맞춘다"
+      ],
       "explanation": "Roll-up = 낮은 수준(A5)을 상위 수준(A2)으로 집계해 올리는 OLAP 연산. 계층 조인으로 부모를 붙인 뒤 GROUP BY 부모. (지수 평균은 교육용 단순화 — 실제 상위지수는 가중치가 붙지만, 집계 상향의 구조는 동일.)",
-      "faq": [ { "q": "GROUPING SETS/ROLLUP 과 관계?", "a": "여기선 계층 조인으로 한 수준을 굴렸다. GROUP BY ROLLUP(...) 은 여러 수준의 소계를 한 결과에 자동 생성한다(pg-stats 세트 참고)." } ]
+      "faq": [
+        {
+          "q": "GROUPING SETS/ROLLUP 과 관계?",
+          "a": "여기선 계층 조인으로 한 수준을 굴렸다. GROUP BY ROLLUP(...) 은 여러 수준의 소계를 한 결과에 자동 생성한다(pg-stats 세트 참고)."
+        }
+      ]
     },
     {
       "id": "s4",
@@ -46,10 +138,22 @@
       "prompt": "전년比 급등 탐지(LAG): 2023→2024 지수 상승률이 5%를 초과한 세부항목(A5)의 label 을 반환하라. 컬럼: label. label 오름차순.",
       "starter": "WITH t AS (\n  SELECT c.label, z.jahr, f.wert,\n         /* ??? */ AS vorjahr  -- TODO: 각 항목별 직전 연도의 지수값\n  FROM fakt_cpi f\n  JOIN dim_coicop c ON f.code = c.code\n  JOIN dim_zeit z ON f.zeit_id = z.zeit_id\n)\nSELECT label FROM t\nWHERE jahr = 2024 AND vorjahr IS NOT NULL\n  AND /* ??? */  -- TODO: 전년 대비 상승률이 요구 기준을 초과하는 조건\nORDER BY label;",
       "solution_sql": "WITH t AS (SELECT c.label, z.jahr, f.wert, LAG(f.wert) OVER (PARTITION BY f.code ORDER BY z.jahr) AS vorjahr FROM fakt_cpi f JOIN dim_coicop c ON f.code = c.code JOIN dim_zeit z ON f.zeit_id = z.zeit_id) SELECT label FROM t WHERE jahr = 2024 AND vorjahr IS NOT NULL AND (wert - vorjahr) / vorjahr * 100 > 5 ORDER BY label;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 시간 축을 따라 '직전 기간과 비교'하는 오프셋 윈도우 패턴 — 각 그룹 안에서 시간 순으로 줄을 세운 뒤 바로 앞 줄의 값을 현재 줄 옆으로 끌어온다", "예: 매장별 월매출 표에서 매장마다 따로 달 순서대로 줄을 세우고 '지난달 매출'을 현재 행 옆에 붙인다고 하자. 그러면 지난달 대비 증감률을 한 행 안에서 바로 계산할 수 있다. 첫 달은 앞선 달이 없어 비교값이 비므로 그런 행은 걸러낸다", "이렇게 끌어온 값은 만들어지는 시점 때문에 같은 단계의 조건절에서 곧바로 거를 수 없다 — 결과를 한 번 감싼 뒤 바깥 단계에서 증감 기준으로 거른다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 시간 축을 따라 '직전 기간과 비교'하는 오프셋 윈도우 패턴 — 각 그룹 안에서 시간 순으로 줄을 세운 뒤 바로 앞 줄의 값을 현재 줄 옆으로 끌어온다",
+        "예: 매장별 월매출 표에서 매장마다 따로 달 순서대로 줄을 세우고 '지난달 매출'을 현재 행 옆에 붙인다고 하자. 그러면 지난달 대비 증감률을 한 행 안에서 바로 계산할 수 있다. 첫 달은 앞선 달이 없어 비교값이 비므로 그런 행은 걸러낸다",
+        "이렇게 끌어온 값은 만들어지는 시점 때문에 같은 단계의 조건절에서 곧바로 거를 수 없다 — 결과를 한 번 감싼 뒤 바깥 단계에서 증감 기준으로 거른다"
+      ],
       "explanation": "차원모델 + 윈도우의 결합 — 시간 차원을 따라 LAG 로 전년 대비를 계산하고, CTE 로 감싸 상승률 필터. 물가 급등 품목 탐지 같은 통계청 리포팅의 핵심(VPI). (071 +6.7%, 011 +7.1% 초과 / 072 +1.9% 미달.)",
-      "faq": [ { "q": "왜 CTE 로 감쌌나?", "a": "윈도우 함수(LAG)는 WHERE 에서 바로 못 쓴다(평가 순서). CTE/서브쿼리로 한 번 구체화한 뒤 바깥에서 상승률로 필터한다." } ]
+      "faq": [
+        {
+          "q": "왜 CTE 로 감쌌나?",
+          "a": "윈도우 함수(LAG)는 WHERE 에서 바로 못 쓴다(평가 순서). CTE/서브쿼리로 한 번 구체화한 뒤 바깥에서 상승률로 필터한다."
+        }
+      ]
     },
     {
       "id": "s5",
@@ -57,10 +161,22 @@
       "prompt": "품질플래그 감사(__q): 팩트의 품질플래그 q 별 셀 개수를 집계하라. 컬럼: q, anzahl. q 오름차순('' → '-' → 'e').",
       "starter": "SELECT q, /* ??? */ AS anzahl  -- TODO: 플래그별 셀 개수를 세는 집계식\nFROM fakt_cpi\nGROUP BY /* ??? */  -- TODO: 품질플래그 단위로 집계\nORDER BY q;",
       "solution_sql": "SELECT q, COUNT(*) AS anzahl FROM fakt_cpi GROUP BY q ORDER BY q;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 '범주별 개수 세기(빈도 집계)' 패턴 — 어떤 분류 컬럼을 기준으로 행을 묶고 각 묶음에 몇 개가 들어 있는지 센다", "예: 설문 응답 표에서 응답자의 거주 지역별로 묶어 지역마다 응답이 몇 건인지 센다고 하자. 같은 값을 가진 행들이 한 묶음이 되고 각 묶음의 행 수가 결과가 된다 — 여기서도 품질 표시가 같은 셀끼리 묶어 묶음별 개수를 낸다", "정렬은 그 분류 값 기준 오름차순이며, 빈 문자열이 가장 앞에 온다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 '범주별 개수 세기(빈도 집계)' 패턴 — 어떤 분류 컬럼을 기준으로 행을 묶고 각 묶음에 몇 개가 들어 있는지 센다",
+        "예: 설문 응답 표에서 응답자의 거주 지역별로 묶어 지역마다 응답이 몇 건인지 센다고 하자. 같은 값을 가진 행들이 한 묶음이 되고 각 묶음의 행 수가 결과가 된다 — 여기서도 품질 표시가 같은 셀끼리 묶어 묶음별 개수를 낸다",
+        "정렬은 그 분류 값 기준 오름차순이며, 빈 문자열이 가장 앞에 온다"
+      ],
       "explanation": "GENESIS 의 __q 는 값의 신뢰도를 담는다: 'e'(estimated/추정), '.'(vertraulich/비공개, Geheimhaltung), '-'(=0). 발행 전 '추정·비공개 셀이 몇 개인가'를 집계해 kennzeichnen(표시)·Geheimhaltung 판단의 근거로 삼는다. 데이터를 쓰기 전 품질 지형을 먼저 본다.",
-      "faq": [ { "q": "'.'(비공개)는 어떻게 다루나?", "a": "Geheimhaltung(통계비밀) 셀이라 값을 공개하면 안 된다. 집계에서 제외하거나 억제(suppression) 표시하고, 절대 0 으로 대체하지 않는다(null≠0)." } ]
+      "faq": [
+        {
+          "q": "'.'(비공개)는 어떻게 다루나?",
+          "a": "Geheimhaltung(통계비밀) 셀이라 값을 공개하면 안 된다. 집계에서 제외하거나 억제(suppression) 표시하고, 절대 0 으로 대체하지 않는다(null≠0)."
+        }
+      ]
     },
     {
       "id": "s6",
@@ -68,10 +184,22 @@
       "prompt": "Drill-down(하향 상세): 대분류 'Verkehr'(code CC13-07)의 2024년 하위 세부항목(A5)별 지수를 반환하라. 컬럼: label, wert. label 오름차순.",
       "starter": "SELECT c.label, f.wert\nFROM fakt_cpi f\nJOIN dim_coicop c ON /* ??? */  -- TODO: 팩트 code 를 dim_coicop 에 연결\nJOIN dim_zeit z ON /* ??? */    -- TODO: 팩트 zeit_id 를 dim_zeit 에 연결\nWHERE /* ??? */                 -- TODO: Verkehr 대분류의 하위 세부만 + 2024년으로 하향\nORDER BY c.label;",
       "solution_sql": "SELECT c.label, f.wert FROM fakt_cpi f JOIN dim_coicop c ON f.code = c.code JOIN dim_zeit z ON f.zeit_id = z.zeit_id WHERE c.parent = 'CC13-07' AND z.jahr = 2024 ORDER BY c.label;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 OLAP의 'drill-down(하향 상세)' 패턴 — 상위 분류 하나를 골라 그 아래 세부 항목들만 펼쳐 본다", "예: 대륙별로 묶인 인구 표에서 한 대륙만 골라 그 안의 나라별 인구를 펼쳐 본다고 하자. 상위 묶음 하나를 지정하고 그 상위를 가리키는 하위 행만 남기면 된다 — 여기서도 지정한 상위 분류를 가리키는 세부 항목만 남기고 함께 특정 해로 시점을 고정한다", "상위를 가리키는 참조 컬럼에 그 상위의 코드를 걸어 자식만 남긴다 — 상위 자신의 행은 결과에 넣지 않는다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 OLAP의 'drill-down(하향 상세)' 패턴 — 상위 분류 하나를 골라 그 아래 세부 항목들만 펼쳐 본다",
+        "예: 대륙별로 묶인 인구 표에서 한 대륙만 골라 그 안의 나라별 인구를 펼쳐 본다고 하자. 상위 묶음 하나를 지정하고 그 상위를 가리키는 하위 행만 남기면 된다 — 여기서도 지정한 상위 분류를 가리키는 세부 항목만 남기고 함께 특정 해로 시점을 고정한다",
+        "상위를 가리키는 참조 컬럼에 그 상위의 코드를 걸어 자식만 남긴다 — 상위 자신의 행은 결과에 넣지 않는다"
+      ],
       "explanation": "Drill-down = 상위(Verkehr)에서 하위(Kauf/Betrieb von Fahrzeugen)로 파고드는 OLAP 연산. parent 필터로 특정 대분류의 세부를 펼친다. 대시보드의 '클릭해서 자세히 보기'가 이 쿼리다.",
-      "faq": [ { "q": "roll-up(s3) 과 drill-down(s6) 관계?", "a": "반대 방향이다. roll-up 은 A5→A2 집계 상향, drill-down 은 A2→A5 상세 하향. 같은 계층을 위아래로 오가는 게 OLAP 탐색의 핵심." } ]
+      "faq": [
+        {
+          "q": "roll-up(s3) 과 drill-down(s6) 관계?",
+          "a": "반대 방향이다. roll-up 은 A5→A2 집계 상향, drill-down 은 A2→A5 상세 하향. 같은 계층을 위아래로 오가는 게 OLAP 탐색의 핵심."
+        }
+      ]
     }
   ]
 }

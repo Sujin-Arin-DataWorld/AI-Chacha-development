@@ -40,77 +40,99 @@
       "lang": "postgres",
       "title": "PostgreSQL 고급 ① 분석·대시보드 (Tier 1)",
       "file": "postgres/wiesbaden-pg-analytics.json",
-      "count": 6
+      "count": 8,
+      "stage": 1,
+      "order": 1
     },
     {
       "id": "wiesbaden-pg-stats",
       "lang": "postgres",
       "title": "PostgreSQL 고급 ② 통계·품질검증 (Tier 2)",
       "file": "postgres/wiesbaden-pg-stats.json",
-      "count": 6
+      "count": 8,
+      "stage": 1,
+      "order": 2
     },
     {
       "id": "wiesbaden-pg-window-functions",
       "lang": "postgres",
       "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5)",
       "file": "postgres/wiesbaden-pg-window-functions.json",
-      "count": 9
+      "count": 9,
+      "stage": 1,
+      "order": 3
     },
     {
       "id": "wiesbaden-pg-setops-audit",
       "lang": "postgres",
       "title": "PostgreSQL 고급 ④ 집합연산 · 출처 정합성 (Tier 2)",
       "file": "postgres/wiesbaden-pg-setops-audit.json",
-      "count": 6
+      "count": 8,
+      "stage": 1,
+      "order": 4
     },
     {
       "id": "wiesbaden-lagebild-kpi",
       "lang": "postgres",
       "title": "PostgreSQL 고급 ⑤ Lagebild KPI · 구역 vs 시평균 (분석)",
       "file": "postgres/wiesbaden-lagebild-kpi.json",
-      "count": 6
+      "count": 6,
+      "stage": 2,
+      "order": 1
     },
     {
       "id": "wiesbaden-pg-star-schema",
       "lang": "postgres",
       "title": "PostgreSQL 고급 ⑥ 차원모델·OLAP (GENESIS Sternschema)",
       "file": "postgres/wiesbaden-pg-star-schema.json",
-      "count": 6
+      "count": 8,
+      "stage": 1,
+      "order": 5
     },
     {
       "id": "wiesbaden-pg-recursive",
       "lang": "postgres",
       "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE)",
       "file": "postgres/wiesbaden-pg-recursive.json",
-      "count": 6
+      "count": 8,
+      "stage": 1,
+      "order": 6
     },
     {
       "id": "wiesbaden-pg-jsonb",
       "lang": "postgres",
       "title": "PostgreSQL 고급 ⑧ JSONB · 반정형 데이터",
       "file": "postgres/wiesbaden-pg-jsonb.json",
-      "count": 6
+      "count": 6,
+      "stage": 1,
+      "order": 7
     },
     {
       "id": "wiesbaden-pg-window-advanced",
       "lang": "postgres",
       "title": "PostgreSQL 고급 ⑨ 윈도우 심화 · FILTER·프레임·NTILE",
       "file": "postgres/wiesbaden-pg-window-advanced.json",
-      "count": 6
+      "count": 8,
+      "stage": 1,
+      "order": 8
     },
     {
       "id": "wiesbaden-pg-joins-subqueries",
       "lang": "postgres",
       "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우",
       "file": "postgres/wiesbaden-pg-joins-subqueries.json",
-      "count": 8
+      "count": 8,
+      "stage": 1,
+      "order": 9
     },
     {
       "id": "wiesbaden-pg-advanced-ops",
       "lang": "postgres",
       "title": "PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증",
       "file": "postgres/wiesbaden-pg-advanced-ops.json",
-      "count": 6
+      "count": 8,
+      "stage": 1,
+      "order": 10
     },
     {
       "id": "python-data-cleaning",
@@ -222,14 +244,18 @@
       "lang": "postgres",
       "title": "시나리오 · Kommunale Wärmeplanung 2026",
       "file": "postgres/wiesbaden-szenario-waerme.json",
-      "count": 6
+      "count": 8,
+      "stage": 2,
+      "order": 2
     },
     {
       "id": "wiesbaden-szenario-opendata",
       "lang": "postgres",
       "title": "시나리오 · Open Data & Geheimhaltung",
       "file": "postgres/wiesbaden-szenario-opendata.json",
-      "count": 6
+      "count": 6,
+      "stage": 2,
+      "order": 3
     },
     {
       "id": "wiesbaden-szenario-bevoelkerung",
@@ -279,6 +305,123 @@
       "title": "Wiesbaden 통계청 SQL 연습",
       "file": "sql/wiesbaden-sql-practice-001.json",
       "count": 3
+    },
+    {
+      "id": "py-stats-01-descriptive",
+      "lang": "python",
+      "title": "Python 통계 ⓪-1 기술통계 — 평균부터 IQR까지",
+      "file": "python/py-stats-01-descriptive.json",
+      "count": 8
+    },
+    {
+      "id": "py-stats-02-distributions",
+      "lang": "python",
+      "title": "Python 통계 ⓪-2 분포와 확률 — 도수에서 z-점수까지",
+      "file": "python/py-stats-02-distributions.json",
+      "count": 8
+    },
+    {
+      "id": "py-viz-geo-01-geojson",
+      "lang": "python",
+      "title": "시각화·Geodaten ⓪-1 GeoJSON 데이터 준비 — 지도에 올리기 전 단계",
+      "file": "python/py-viz-geo-01-geojson.json",
+      "count": 8
+    },
+    {
+      "id": "r-basics-01",
+      "lang": "r",
+      "title": "R 기초 ⓪-1 벡터·팩터·데이터프레임 — R다운 첫걸음",
+      "file": "r/r-basics-01.json",
+      "count": 7
+    },
+    {
+      "id": "pg-basics-01-select",
+      "lang": "postgres",
+      "title": "PostgreSQL 기초 ⓪-1 SELECT · WHERE — 처음 만나는 쿼리",
+      "file": "postgres/pg-basics-01-select.json",
+      "count": 8,
+      "stage": 0,
+      "order": 1
+    },
+    {
+      "id": "pg-basics-02-sort-limit",
+      "lang": "postgres",
+      "title": "PostgreSQL 기초 ⓪-2 ORDER BY · LIMIT · DISTINCT — 정렬과 상위 N",
+      "file": "postgres/pg-basics-02-sort-limit.json",
+      "count": 8,
+      "stage": 0,
+      "order": 2
+    },
+    {
+      "id": "pg-basics-03-aggregate",
+      "lang": "postgres",
+      "title": "PostgreSQL 기초 ⓪-3 집계 · GROUP BY · HAVING — 묶어서 세기",
+      "file": "postgres/pg-basics-03-aggregate.json",
+      "count": 8,
+      "stage": 0,
+      "order": 3
+    },
+    {
+      "id": "pg-basics-04-join",
+      "lang": "postgres",
+      "title": "PostgreSQL 기초 ⓪-4 JOIN — 두 테이블 연결하기",
+      "file": "postgres/pg-basics-04-join.json",
+      "count": 8,
+      "stage": 0,
+      "order": 4
+    },
+    {
+      "id": "pg-basics-05-null-case",
+      "lang": "postgres",
+      "title": "PostgreSQL 기초 ⓪-5 NULL · CASE · 타입 — 데이터의 함정",
+      "file": "postgres/pg-basics-05-null-case.json",
+      "count": 8,
+      "stage": 0,
+      "order": 5
+    },
+    {
+      "id": "pg-basics-06-subquery-cte",
+      "lang": "postgres",
+      "title": "PostgreSQL 기초 ⓪-6 서브쿼리 · WITH — 쿼리 안의 쿼리",
+      "file": "postgres/pg-basics-06-subquery-cte.json",
+      "count": 8,
+      "stage": 0,
+      "order": 6
+    },
+    {
+      "id": "py-stats-03-sampling-ci",
+      "lang": "python",
+      "title": "Python 통계 ⓪-3 표본과 신뢰구간 — 얼마나 믿을 수 있나",
+      "file": "python/py-stats-03-sampling-ci.json",
+      "count": 8
+    },
+    {
+      "id": "py-stats-04-correlation-regression",
+      "lang": "python",
+      "title": "Python 통계 ⓪-4 상관과 회귀 — 두 변수의 관계",
+      "file": "python/py-stats-04-correlation-regression.json",
+      "count": 8
+    },
+    {
+      "id": "py-stats-05-hypothesis-z",
+      "lang": "python",
+      "title": "Python 통계 ⓪-5 가설검정 입문 — 우연인가 신호인가",
+      "file": "python/py-stats-05-hypothesis-z.json",
+      "count": 8
+    },
+    {
+      "id": "py-stats-06-effect-size",
+      "lang": "python",
+      "title": "Python 통계 ⓪-6 표준화와 효과크기 — 얼마나 큰 차이인가",
+      "file": "python/py-stats-06-effect-size.json",
+      "count": 8
+    },
+    {
+      "id": "r-stats-01-correlation-regression",
+      "lang": "r",
+      "title": "R 통계 ⓪-1 상관과 회귀 — base R로",
+      "file": "r/r-stats-01-correlation-regression.json",
+      "count": 7
     }
   ]
 }

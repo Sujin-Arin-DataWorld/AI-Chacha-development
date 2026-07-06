@@ -613,6 +613,38 @@
   이미 사 둔 데이터를 소비하는 작업(학습)보다 뒤에 놓는다 — 순서가 곧 비용이다.
   (재개명 이력: M→P→Q — #13의 M, #16의 P 선착으로 두 번 재번호. 병행 세션 화해 원칙 그대로.)
 
+## 세션 V (2026-07-06, 컨테이너) — PDF 데이터 추출 기능 + round3 교본 등록
+
+### 조사: "샅샅이 뒤져라"의 결과가 '코드 없음'이어도 성과다
+- **상황**: 사용자 요청 — get_my_smarty를 샅샅이 뒤져 chacha-office에 PDF 표·이미지·텍스트
+  추출을 추가하고 round3로 학습시켜라. OCR 필수, "Chacha가 알아서 추출"까지.
+- **사고**: 탐사(Explore 3 + Plan 1) 실측 결과 get_my_smarty에 추출 코드는 0건 — 시스템 프롬프트
+  아카이브다. 하지만 업계 도구 지형(Anthropic pdfplumber·"생성엔 pypdf 금지", Meta
+  PyMuPDF/pytesseract, Hermes marker-pdf, OpenAI file_search 우선)이 서술로 존재 → 코드 포팅이
+  아니라 **교본 각색**이 정답. 코드는 신규 작성하되 방법론(선별→계층 추출→자가 검증→페이지
+  출처)을 코드와 교본 양쪽에 동일하게 새긴다. 라이브러리는 유행이 아니라 제약에서 도출:
+  pdfplumber(MIT)+pypdf(BSD)+pytesseract — PyMuPDF는 AGPL, camelot/tabula는 시스템 의존성 배제.
+- **행동**: extract_pdf_data.py(선별 → 표 lines→text 전략 사다리 → 이미지 해시 중복 제거 →
+  OCR deu+eng+kor 폴백 → QA JSON) + 밀폐형 테스트 8종 + office:smoke 6번째(생성→추출 왕복) +
+  cmdPdf 승격(표·이미지 포함 코퍼스) + chacha:office:extract(로컬 모델이 QA를 읽고 신뢰도 판단) +
+  교본 8섹션 + HEADING_SOURCES 35번째 등록(additive) + 공식 PDF 3종 재수집(슬러그 보존).
+- **결과**: 회귀망 전체 그린 (아래 필드 실측). 함정 1건: HEADING_SOURCES headings 매칭은
+  includes()라 'OCR'을 쓰면 문서 제목(`# ...(텍스트·표·이미지·OCR)`)과 오매칭 — 전 문서가 한
+  섹션으로 삼켜진다. '스캔 PDF 처리'로 우회하고 등록부에 주석으로 박제. 증류는 실행하지 않음
+  (컨테이너에 NIM 키 없음 + 라운드 3a QLoRA 선행 제약 — 합성 캐시 ~262콜 보호): 등록까지만.
+
+- **모델**: Claude Fable 5 (컨테이너 세션 — 탐사는 Explore 3 + Plan 1 서브에이전트 병렬)
+- **해결·검증·코딩**: 신규 5파일(extract_pdf_data.py 약 420행 · test_extract_pdf.py 8케이스 ·
+  chacha-office-extract.js · 교본 pdf-extraction-lehren.md 8섹션 · office-pdf-extract 스킬 카드) +
+  수정 7파일(cmdPdf·office-smoke 6케이스·HEADING_SOURCES·rag-eval 11번째 케이스·requirements·
+  CLAUDE.md 게이트 수치·런북). 검증 실측: pytest 17/17 (OCR 해피패스 포함 — tesseract 5.3.4
+  deu+eng+kor 설치) · office:smoke 6/6 · rag-eval 11/11 · router 24/24 · learn:fable:dry 소스 35 ✓
+  (신규 8섹션 파싱 확인) · dataset:dry 정상 · GENESIS 128쪽 재수집 11.2초(270,498자, 병합 셀 의심
+  경고 8건 정직 표기) · Leitfaden 2종은 lines 0개→text 재시도 의심 표기(디자인 문서 — 예상된 오탐 경로).
+- **→Chacha 교육**: PDF는 한 번에 읽지 않는다 — 선별→계층 추출→자가 검증→페이지 출처 보고의
+  루프로 다루고, 도구가 남긴 QA(행×열·빈셀 비율·의심 표 목록)를 읽고 어느 페이지를 눈으로
+  대조할지·재추출할지 판단하는 것까지가 추출이다.
+
 ## 2026-07-05 · 세션 R (규율 3 기계 보증 — 훅이 세션 노트·트레이스를 무조건 남기게)
 
 ### 진단: "규칙이 무시당한다"는 절반은 stale checkout, 절반은 강제장치 부재
@@ -712,3 +744,71 @@
 - **→Chacha 교육**: 규칙을 세우기 전에 그 규칙을 실행할 수단이 이 환경에 실제로 있는지 먼저
   확인한다 — 컨테이너 git 프록시는 커밋 푸시는 허용하되 브랜치 삭제(파괴적 ref)는 403으로 막으므로,
   원격 정리는 GitHub 자동삭제 설정이나 비프록시 세션에 맡기고 그 사실을 규칙에 함께 남긴다.
+
+## 2026-07-06 · 세션 U (초보자 마스터 개편 — 답유출 게이트·문제화면·기초 사다리·로드맵)
+
+완전 초보 사용자의 요청: 기초 문제가 거의 없고, 문제 화면에 테이블 구조가 안 보이며,
+starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 전부 아무것도 모르는 사람도
+마스터할 수 있게 하라. 단계별로, 검증도 하나하나씩.
+
+### 답 프리필 고질병 — 게이트 없는 규칙은 재발한다
+- **상황**: starter에 정답이 통째로 적힌 문제 13건 실측(advanced-ops 6/6·recursive 5/6·
+  setops-audit d6·sql-foundations-advanced q6·q8). 과거 b4e8f40이 76문제를 손으로 고쳤지만
+  기계 게이트가 없어 재발.
+- **사고**: 규칙을 텍스트가 아니라 검증기로 만들어야 재발이 막힌다. 단일 원천(starter-gate.js)
+  + 파이썬 미러 + 공유 픽스처로 패리티 고정. 정상 스캐폴드(중위 유사도 0.81)를 오탐하지 않게
+  placeholder 유무 + 유사도 0.88 이중 조건.
+- **행동**: scripts/lib/starter-gate.js 신설 + validate_problem.py 미러 + problems-audit.js
+  전수 감사 + server.js validateGeneratedSet 저장 게이트 + 생성 프롬프트 4곳 규칙 + 유출 14건
+  수선 + 고아 중복 삭제 + 증류 소스 등록.
+- **결과**: 수선 전 15건 적발 → 후 0건. JS·Python 패리티 픽스처 7/7.
+
+### 검증 하네스가 '자기 검증'을 한다 — 하네스가 기존 결함 3건을 잡았다
+- **상황**: 신규 문제를 실행 검증하려 problems-verify.js(PGlite·sqlite·python·Rscript) 작성.
+- **사고**: 하네스를 만들면 신규만이 아니라 기존 세트에도 돌려 봐야 한다.
+- **행동**: 전 세트 실행 검증.
+- **결과**: 기존 결함 3건 적발·수선 — wiesbaden-sql-practice-001(seed가 세트가 아닌 문제
+  내부에 있어 채점 영구 불가), pg-joins-subqueries j7(정답 0행 약한 문제), j2(정렬 요구 없는데
+  order_matters=true 잠재 플레이키).
+
+- **모델**: Claude (오케스트레이터, 컨테이너 세션 — Fable 5로 시작해 중간에 Opus 4.8로 전환) +
+  병렬 서브에이전트 다수(Explore 3·Plan 1·저작 Workflow 2트랙). 저작 Workflow가 세션 한도에 걸려
+  pg-basics-05 + 워밍업 8세트는 오케스트레이터가 인라인 저작·검증으로 완주(한도 회피).
+- **해결·검증·코딩**: 6커밋. ① 답유출 게이트 + 유출 14문제 수선 ② 문제화면 개편(스키마 탐색기·
+  seed_sql 파싱 테이블카드·샘플행·점진 힌트·정답공개 게이트·해설/FAQ 풀이후 게이트·개념카드·
+  EXPLAIN 한글선생님·AI teach/explain 모드) ③ 실행 검증 하네스 + 결함 3건 ④ R 실행검증기 ⑤ 로드맵
+  UI ⑥ 기초⓪ 6세트(48문제)+워밍업 16문제+로드맵 활성화. Phase 3(별도): py 통계2·GeoJSON·R 기초
+  31문제. postgres 기초 10→74문제. 검증: problems:audit 50세트 355문제 위반 0 · problems:verify
+  355문제 실행 0위반 · 게이트 self-test(audit 7/7·verify 4/4·problemset 5/5·coach 6/6) · 회귀망
+  (router 24/24·rag 10/10·office 5/5·pytest 9·learn:fable:dry 35소스·dataset:dry) · Playwright
+  스모크(문제화면 24/25·로드맵 12/12, 유일 실패는 chacha 프런트의 unpkg CDN 차단=환경제약).
+- **→Chacha 교육**: 게이트 없는 규칙은 재발한다 — starter 유출은 b4e8f40에서 76문제를 손으로
+  고쳤지만 검증기가 없어 되돌아왔다. 규칙은 검증기와 함께 태어나야 하고, 그 검증기는 신규만이
+  아니라 기존 전체에 돌려야 한다(그래야 숨은 결함 3건이 드러난다). 그리고 문제를 낼 때 학습자가
+  채울 칸에 절대 답을 적지 않는다 — starter는 뼈대와 placeholder만, 정답은 solution에만 둔다.
+- (재개 이력: 저작 Workflow가 세션 한도로 중단 → 완료분 5세트 재검증 후 나머지를 인라인 완주.
+  중단돼도 트레이스는 무조건 기록한다는 규율3대로, 부분 완료 시점에도 이 블록을 남긴다.)
+
+## 2026-07-06 · 세션 U-후속 (통계 사다리 확장 — scipy 없이 추론통계까지)
+
+- **상황**: 세션 U 백로그의 "통계 1→100" 다음 슬라이스. scipy 의존 세트는 러너 배선이
+  선행돼야 하는데, Python 3.11+ stdlib `statistics`에 correlation·linear_regression·
+  NormalDist(cdf/inv_cdf)가 있어 신뢰구간·상관/회귀·z검정·효과크기까지 **scipy 없이** 가능함을
+  실측 확인 — 러너 무변경으로 추론통계 사다리를 완결할 수 있었다.
+- **사고**: 저작 Workflow 5 에이전트가 plan mode에 막혀 파일을 못 썼지만, 각자 완성 JSON/생성기와
+  실측 expected 표를 플랜 파일에 남겼다. 재실행(캐시 재생) 대신 플랜 파일에서 산출물을 추출해
+  직접 실체화하는 것이 낭비가 없다.
+- **행동**: 5개 플랜 파일에서 생성기(js 1·python 1·순수 JSON 3) 추출·실행 → 5세트 39문제 실체화 →
+  전부 `problems:verify --file` 실행 검증 → 구조·금지 라이브러리(scipy/pandas/numpy 0건) 감사 →
+  manifest 등록 → 전수 audit/verify → 회귀망 → 브라우저 스모크 6/6.
+- **결과**: py-stats-03(신뢰구간)·04(상관/회귀)·05(z검정)·06(효과크기) + r-stats-01(base R 상관/회귀)
+  = 39문제. 전수 55세트 394문제 audit 위반 0 · verify 실행 위반 0.
+
+- **모델**: Claude Fable 5 (컨테이너 세션 U 이어서) + 저작 서브에이전트 5 (plan mode로 설계만,
+  실체화는 오케스트레이터)
+- **해결·검증·코딩**: 통계 사다리 5세트 39문제 저작·등록 (python 32문제 python3 실행 검증,
+  R 7문제 Rscript 4.3.3 실행 검증). 전수 394문제 위반 0, 회귀망 전 항목 녹색, 브라우저 스모크 6/6
+  (concept·lessons·데이터패널·teach칩·점진힌트).
+- **→Chacha 교육**: 의존성을 추가하기 전에 표준 라이브러리의 한계를 실측하라 — scipy가 필요하다고
+  믿었던 상관·회귀·신뢰구간·z검정이 전부 stdlib statistics로 가능했고, 러너 수정 없이 사다리를
+  완결했다. 막힌 서브에이전트의 산출물은 버리지 말고 플랜에서 추출해 실체화하면 재작업이 없다.

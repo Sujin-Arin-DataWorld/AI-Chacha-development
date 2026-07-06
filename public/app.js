@@ -25,6 +25,8 @@
     aiStatus: null,
     aiBusy: false,
     aiAskCounts: {},
+    schemaSamples: {}, // "setId::table" -> 샘플 행 HTML 캐시 (스키마 탐색기)
+    hintsRevealed: {}, // "setId::problemId" -> 공개된 힌트 수 (점진 힌트)
     lastAi: null, // 마지막 AI 답변 메타 (provider/model/routerIntent) — 라우터 피드백 전송용
     setGenBusy: false,
     setGenProgress: 0,
@@ -269,6 +271,8 @@
 
         <button id="today-session-btn" class="mw-session-btn">🎯 오늘의 세션 시작</button>
 
+        ${renderRoadmap()}
+
         <div class="mw-heatmap-wrap">
           <div class="mw-heatmap-title">최근 16주 활동</div>
           <div id="mw-heatmap" class="mw-heatmap"></div>
@@ -277,6 +281,9 @@
 
     const sessionBtn = $('today-session-btn');
     if (sessionBtn) sessionBtn.addEventListener('click', openTodaySession);
+    document.querySelectorAll('.rm-set').forEach((btn) => {
+      btn.addEventListener('click', () => selectSet(btn.dataset.id));
+    });
     renderHeatmap();
   }
 
@@ -719,6 +726,80 @@
 
   const LANG_GROUP_ORDER = ['python', 'postgres', 'sql', 'r'];
 
+  // ---- Meisterweg 로드맵 (manifest의 stage/order 주석 기반, postgres 마스터 여정) ----
+  // stage 0 배우기(기초⓪) → 1 풀기(고급) → 2 적용(실데이터·시나리오) → 3 엔지니어링(실 PG16 프로젝트)
+  const ROADMAP_STAGES = [
+    { stage: 0, icon: '⓪', name: '배우기 — PostgreSQL 기초', desc: 'SELECT부터 서브쿼리까지, 개념 카드와 함께' },
+    { stage: 1, icon: '①', name: '풀기 — 고급 문법', desc: '윈도우·재귀·JSONB·집합연산 (PGlite 실전)' },
+    { stage: 2, icon: '②', name: '적용 — 실무 시나리오', desc: 'KPI·시나리오 세트 + AI 코치 실데이터(mode:data) 미션' },
+    { stage: 3, icon: '③', name: '엔지니어링 — 실 PostgreSQL 16', desc: 'EXPLAIN·인덱스·트리거·RLS·파티셔닝·동시성' },
+  ];
+  const SOFT_LOCK_PCT = 70; // 이전 단계 권장 진도 (소프트 잠금 — 차단하지 않음)
+
+  function setsOfStage(stage) {
+    return ((state.manifest && state.manifest.sets) || []).filter((s) => s.stage === stage);
+  }
+
+  // stage 진도: state.index 기준 해당 세트들의 solved/total
+  function stageProgress(stage) {
+    const ids = new Set(setsOfStage(stage).map((s) => s.id));
+    if (!ids.size || !state.index || !state.index.sets) return { solved: 0, total: 0, pct: 0 };
+    let total = 0;
+    let solved = 0;
+    for (const s of state.index.sets) {
+      if (!ids.has(s.id)) continue;
+      for (const p of s.problems || []) {
+        total += 1;
+        if (Progress.isSolved(`${s.id}::${p.id}`)) solved += 1;
+      }
+    }
+    return { solved, total, pct: total ? Math.round((solved / total) * 100) : 0 };
+  }
+
+  function renderRoadmap() {
+    const anyStaged = ((state.manifest && state.manifest.sets) || []).some((s) => s.stage != null);
+    if (!anyStaged) return '';
+    let prevPct = 100;
+    const cards = ROADMAP_STAGES.map((st) => {
+      const sets = setsOfStage(st.stage);
+      const prog = stageProgress(st.stage);
+      const locked = prevPct < SOFT_LOCK_PCT;
+      const lockNote = locked
+        ? `<div class="rm-lock">🔒 이전 단계 ${SOFT_LOCK_PCT}% 권장 (지금 ${prevPct}%) — 그래도 열 수 있어요</div>`
+        : '';
+      const chips = sets
+        .map(
+          (s) =>
+            `<button type="button" class="rm-set" data-id="${escapeHtml(s.id)}">${escapeHtml(s.title.replace(/^PostgreSQL /, ''))}</button>`
+        )
+        .join('');
+      const body =
+        st.stage === 3
+          ? `<div class="rm-desc">${escapeHtml(st.desc)}</div>
+             <div class="rm-external">로컬 프로젝트 <code>projects/postgres-advanced/</code> — 실행법은 <code>RUN.md</code> ⑥. 브라우저 밖, 진짜 PostgreSQL 16으로 마무리합니다.</div>`
+          : `<div class="rm-desc">${escapeHtml(st.desc)}</div>
+             <div class="rm-sets">${chips || '<span class="muted">세트 준비 중</span>'}</div>`;
+      const progHtml =
+        st.stage === 3
+          ? ''
+          : `<div class="rm-prog"><span class="rm-prog-fill" style="width:${prog.pct}%"></span></div>
+             <div class="rm-count">${prog.solved} / ${prog.total} · ${prog.pct}%</div>`;
+      if (st.stage !== 3) prevPct = prog.pct;
+      return `
+        <div class="rm-card ${locked ? 'locked' : ''}">
+          <div class="rm-head"><span class="rm-icon">${st.icon}</span><span class="rm-name">${escapeHtml(st.name)}</span></div>
+          ${body}
+          ${progHtml}
+          ${lockNote}
+        </div>`;
+    }).join('');
+    return `
+      <div class="rm-wrap">
+        <div class="rm-title">🗺️ PostgreSQL Meisterweg — 배우기 → 풀기 → 적용 → 엔지니어링</div>
+        <div class="rm-grid">${cards}</div>
+      </div>`;
+  }
+
   function renderSets() {
     const sets = (state.manifest && state.manifest.sets) || [];
     if (!sets.length) {
@@ -728,9 +809,21 @@
 
     // lang 별로 그룹화. 그룹 순서: LANG_GROUP_ORDER 우선, manifest 에 존재하는 lang 만.
     // 목록에 없는 lang 은 뒤에(첫 등장 순서로) 붙인다.
+    // 그룹 안에서는 로드맵 (stage, order) 우선 정렬 — 주석 없는 세트는 manifest 순서 유지.
     const byLang = {};
-    sets.forEach((s) => {
-      (byLang[s.lang] = byLang[s.lang] || []).push(s);
+    sets.forEach((s, i) => {
+      (byLang[s.lang] = byLang[s.lang] || []).push({ ...s, _i: i });
+    });
+    Object.values(byLang).forEach((items) => {
+      items.sort((a, b) => {
+        const sa = a.stage != null ? a.stage : 99;
+        const sb = b.stage != null ? b.stage : 99;
+        if (sa !== sb) return sa - sb;
+        const oa = a.order != null ? a.order : 999;
+        const ob = b.order != null ? b.order : 999;
+        if (oa !== ob) return oa - ob;
+        return a._i - b._i;
+      });
     });
     const knownLangs = LANG_GROUP_ORDER.filter((l) => byLang[l]);
     const extraLangs = Object.keys(byLang).filter((l) => !LANG_GROUP_ORDER.includes(l));
@@ -739,11 +832,13 @@
     $('sets').innerHTML = orderedLangs
       .map((lang) => {
         const items = byLang[lang];
+        const STAGE_ICONS = ['⓪', '①', '②', '③'];
         const btns = items
           .map(
             (s) => `
         <button class="set-btn" data-id="${escapeHtml(s.id)}" data-title="${escapeHtml(s.title.toLowerCase())}">
           <span class="lang-tag ${s.lang}">${langLabel(s.lang)}</span>
+          ${s.stage != null ? `<span class="stage-tag" title="Meisterweg 단계 ${s.stage}">${STAGE_ICONS[s.stage] || s.stage}</span>` : ''}
           <span class="set-title">${escapeHtml(s.title)}</span>
         </button>`
           )
@@ -834,10 +929,25 @@
     const jd = s.source
       ? `<details class="jd"><summary>JD / 출처 보기</summary><div class="jd-body">${escapeHtml(s.source)}</div></details>`
       : '';
+    // 세트 수업 카드(lessons[]) — 기초 세트가 "먼저 배우고 풀기"를 담당 (첫 카드만 열어둠)
+    const lessons = Array.isArray(s.lessons) && s.lessons.length
+      ? `<div class="lessons">${s.lessons
+          .map(
+            (l, i) => `
+        <details class="lesson-card"${i === 0 ? ' open' : ''}>
+          <summary>📚 ${escapeHtml(l.title || `수업 ${i + 1}`)}</summary>
+          <div class="lesson-body">${escapeHtml(l.body || '')}${
+            l.example ? `<pre class="concept-example">${escapeHtml(l.example)}</pre>` : ''
+          }</div>
+        </details>`
+          )
+          .join('')}</div>`
+      : '';
     $('set-info').innerHTML = `
       <div class="set-info-card">
         <h2>${escapeHtml(s.title)} <span class="lang-tag ${s.lang}">${langLabel(s.lang)}</span></h2>
         ${schema}
+        ${lessons}
         ${jd}
       </div>`;
   }
@@ -915,15 +1025,6 @@
     const cached = state.code[keyOf(p)];
     const initial = cached != null ? cached : p.starter || '';
 
-    const hints = (p.hints || [])
-      .map((h, i) => `<div class="hint-item"><strong>힌트 ${i + 1}.</strong> ${escapeHtml(h)}</div>`)
-      .join('');
-    const faq = (p.faq || [])
-      .map(
-        (f) =>
-          `<div class="faq-q">Q. ${escapeHtml(f.q)}</div><div class="faq-a">A. ${escapeHtml(f.a)}</div>`
-      )
-      .join('');
     const aiChips = aiModeDefs(lang)
       .map(
         (m, i) =>
@@ -931,11 +1032,12 @@
       )
       .join('');
 
-    const schemaReminder =
-      lang === 'sql' && s.schema_note
-        ? `<details class="help-box"><summary>📋 스키마</summary><div class="help-body schema-box" style="margin:0">${escapeHtml(s.schema_note)}</div></details>`
-        : '';
     const deAssist = renderGermanAssist(p, s);
+    const conceptCard = renderConceptCard(p.concept);
+    const explainBtn =
+      lang === 'postgres'
+        ? `<button class="btn" id="btn-explain" title="EXPLAIN — 내 쿼리의 실행계획 보기 (실제 실행 아님)">🔍 실행계획</button>`
+        : '';
 
     $('problem-view').innerHTML = `
       <div class="problem-card">
@@ -943,12 +1045,15 @@
           <span class="badge level-${p.level}">${p.level}</span>
           <span class="qid">${escapeHtml(p.id)} · ${langLabel(lang)}</span>
         </div>
+        ${conceptCard}
         <div class="problem-prompt">${escapeHtml(p.prompt)}</div>
         ${deAssist}
+        ${renderSchemaPanel(s)}
         <div class="editor-wrap"><textarea id="editor"></textarea></div>
         <div class="toolbar">
           <button class="btn primary" id="btn-grade" title="⌘/Ctrl+Enter">✓ 채점 <span class="key-hint">⌘/Ctrl+Enter</span></button>
           <button class="btn" id="btn-run" title="Shift+Enter">▶ 실행 <span class="key-hint">Shift+Enter</span></button>
+          ${explainBtn}
           <button class="btn ghost" id="btn-reset">↺ 초기화</button>
         </div>
         <div class="output" id="output"></div>
@@ -972,10 +1077,8 @@
               </div>
             </div>
           </details>
-          ${schemaReminder}
-          ${hints ? `<details class="help-box"><summary>💡 힌트 (${p.hints.length})</summary><div class="help-body"><div class="spoiler-note">스스로 먼저 시도해 보세요.</div>${hints}</div></details>` : ''}
-          ${p.explanation ? `<details class="help-box"><summary>📖 해설</summary><div class="help-body">${escapeHtml(p.explanation)}</div></details>` : ''}
-          ${faq ? `<details class="help-box"><summary>❓ 예상 Q&A (${p.faq.length})</summary><div class="help-body">${faq}</div></details>` : ''}
+          <div id="hint-area"></div>
+          <div id="gated-help"></div>
         </div>
       </div>`;
 
@@ -1006,7 +1109,274 @@
       state.cm.setValue(p.starter || '');
       $('output').innerHTML = '';
     });
+    const explainEl = $('btn-explain');
+    if (explainEl) explainEl.addEventListener('click', onExplain);
+    bindSchemaPanel(s);
+    renderHintArea(p);
+    renderGatedHelp(s, p);
     bindAiCoach(s, p);
+  }
+
+  // ---- 개념 카드 (풀기 전 배움 — 기초 문제의 concept 필드) ----
+  function renderConceptCard(c) {
+    if (!c || typeof c !== 'object') return '';
+    const name = c.name ? `<div class="concept-name">📚 ${escapeHtml(c.name)}</div>` : '';
+    const summary = c.summary ? `<div class="concept-summary">${escapeHtml(c.summary)}</div>` : '';
+    // concept.example 은 비문제 소재(다른 테이블·값)만 담는다 — 정답 유출 금지 규약
+    const example = c.example ? `<pre class="concept-example">${escapeHtml(c.example)}</pre>` : '';
+    if (!name && !summary && !example) return '';
+    return `<div class="concept-card">${name}${summary}${example}</div>`;
+  }
+
+  // ---- 스키마 탐색기: seed_sql의 CREATE TABLE → 테이블·컬럼 카드 (엔진 없이 동작) ----
+  function parseSeedTables(seedSql) {
+    const tables = [];
+    const re = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[\w]+"?)\s*\(([^;]*?)\)\s*;/gi;
+    let m;
+    while ((m = re.exec(String(seedSql || '')))) {
+      const name = m[1].replaceAll('"', '');
+      // 컬럼 정의를 최상위 콤마로만 분리 — numeric(10,2) 같은 중첩 괄호 보호
+      const cols = [];
+      let depth = 0;
+      let cur = '';
+      for (const ch of m[2]) {
+        if (ch === '(') depth += 1;
+        if (ch === ')') depth -= 1;
+        if (ch === ',' && depth === 0) {
+          cols.push(cur);
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur.trim()) cols.push(cur);
+      const parsed = cols
+        .map((c) => c.trim())
+        .filter((c) => c && !/^(PRIMARY|FOREIGN|UNIQUE|CHECK|CONSTRAINT)\b/i.test(c))
+        .map((c) => {
+          const mm = c.match(/^"?(\w+)"?\s*(.*)$/);
+          if (!mm) return null;
+          const type = (mm[2] || '').trim().split(/\s+/).slice(0, 2).join(' ');
+          return { name: mm[1], type };
+        })
+        .filter(Boolean);
+      tables.push({ name, cols: parsed });
+    }
+    return tables;
+  }
+
+  function renderSchemaPanel(s) {
+    if (isSqlLike(s.lang)) {
+      const tables = parseSeedTables(s.seed_sql);
+      const note = s.schema_note
+        ? `<div class="schema-note-line">${escapeHtml(s.schema_note)}</div>`
+        : '';
+      if (!tables.length) {
+        return note
+          ? `<div class="schema-panel"><div class="schema-panel-head">📋 테이블 구조</div>${note}</div>`
+          : '';
+      }
+      const cards = tables
+        .map(
+          (t) => `
+        <div class="schema-table-card">
+          <div class="schema-table-head">
+            <span class="schema-table-name">${escapeHtml(t.name)}</span>
+            <button type="button" class="btn tiny sample-btn" data-table="${escapeHtml(t.name)}">예시 3행</button>
+          </div>
+          <div class="schema-cols">${t.cols
+            .map(
+              (c) =>
+                `<span class="schema-col"><strong>${escapeHtml(c.name)}</strong>${c.type ? ` <em>${escapeHtml(c.type)}</em>` : ''}</span>`
+            )
+            .join('')}</div>
+          <div class="sample-out" data-sample="${escapeHtml(t.name)}"></div>
+        </div>`
+        )
+        .join('');
+      return `
+      <div class="schema-panel">
+        <div class="schema-panel-head">📋 테이블 구조 <span class="schema-panel-sub">어떤 컬럼을 쓸지 여기서 확인 — ‘예시 3행’으로 실제 데이터를 봅니다</span></div>
+        <div class="schema-tables">${cards}</div>
+        ${note}
+      </div>`;
+    }
+    // python/r: 데이터 설명(schema_note)을 항상 보이게
+    return s.schema_note
+      ? `<div class="schema-panel"><div class="schema-panel-head">📋 데이터 구조</div><div class="schema-note-line">${escapeHtml(s.schema_note)}</div></div>`
+      : '';
+  }
+
+  function bindSchemaPanel(s) {
+    if (!isSqlLike(s.lang)) return;
+    document.querySelectorAll('.sample-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const table = btn.dataset.table;
+        const out = document.querySelector(`.sample-out[data-sample="${CSS.escape(table)}"]`);
+        if (!out) return;
+        const cacheKey = `${state.setId}::${table}`;
+        if (state.schemaSamples[cacheKey]) {
+          // 두 번째 클릭은 토글로 동작
+          out.innerHTML = out.innerHTML ? '' : state.schemaSamples[cacheKey];
+          return;
+        }
+        out.innerHTML = '<div class="muted">불러오는 중…</div>';
+        try {
+          const engine = s.lang === 'postgres' ? PgRunner : SqlRunner;
+          const r = await engine.runQuery(s.seed_sql, `SELECT * FROM ${table} LIMIT 3`, () => {});
+          const html = r.ok
+            ? sqlTable(r.result)
+            : `<div class="muted">샘플 조회 실패: ${escapeHtml(r.error || '')}</div>`;
+          if (r.ok) state.schemaSamples[cacheKey] = html;
+          out.innerHTML = html;
+        } catch (e) {
+          out.innerHTML = `<div class="muted">샘플 조회 실패: ${escapeHtml(e.message || e)}</div>`;
+        }
+      });
+    });
+  }
+
+  // ---- 점진 힌트: 한 번에 하나씩만 공개 (전체 공개는 스포일러) ----
+  function renderHintArea(p) {
+    const area = $('hint-area');
+    if (!area) return;
+    const hints = p.hints || [];
+    if (!hints.length) {
+      area.innerHTML = '';
+      return;
+    }
+    const key = keyOf(p);
+    const shown = Math.min(state.hintsRevealed[key] || 0, hints.length);
+    const items = hints
+      .slice(0, shown)
+      .map((h, i) => `<div class="hint-item"><strong>힌트 ${i + 1}.</strong> ${escapeHtml(h)}</div>`)
+      .join('');
+    const nextBtn =
+      shown < hints.length
+        ? `<button type="button" class="btn tiny" id="btn-next-hint">💡 ${shown ? '다음 힌트' : '첫 힌트'} 보기 (${shown + 1}/${hints.length})</button>`
+        : '';
+    const note = shown
+      ? ''
+      : '<div class="spoiler-note">스스로 먼저 시도해 보세요. 막히면 힌트를 하나씩 여세요.</div>';
+    area.innerHTML = `
+      <details class="help-box"${shown ? ' open' : ''}>
+        <summary>💡 힌트 (${shown}/${hints.length} 공개)</summary>
+        <div class="help-body">${note}${items}${nextBtn}</div>
+      </details>`;
+    const btn = $('btn-next-hint');
+    if (btn)
+      btn.addEventListener('click', () => {
+        state.hintsRevealed[key] = shown + 1;
+        renderHintArea(p);
+        const d = area.querySelector('details');
+        if (d) d.open = true;
+      });
+  }
+
+  // ---- 정답 공개 게이트 + 해설/FAQ 게이트 (풀이 성공 또는 정답 공개 후에만) ----
+  const REVEAL_AFTER_FAILS = 2;
+  const solutionOf = (p) => p.solution_sql || p.solution_code || '';
+
+  function renderGatedHelp(s, p, opts = {}) {
+    const area = $('gated-help');
+    if (!area) return;
+    const key = keyOf(p);
+    const solved = Progress.isSolved(key) || state.solved.has(key);
+    const revealed = Progress.isRevealed(key);
+    const entry = Progress.get(key);
+    const fails = (entry && entry.fails) || 0;
+    const sol = solutionOf(p);
+    const parts = [];
+
+    if (sol) {
+      if (solved || revealed) {
+        parts.push(
+          `<details class="help-box"${opts.openSolution ? ' open' : ''}><summary>🔓 정답 코드</summary><div class="help-body"><pre class="solution-code">${escapeHtml(sol)}</pre></div></details>`
+        );
+      } else if (fails >= REVEAL_AFTER_FAILS) {
+        parts.push(
+          `<div class="reveal-row"><button type="button" class="btn" id="btn-reveal">🔓 정답 보기</button><span class="muted">정답을 보면 ‘정답 봄’으로 기록됩니다 — 내일 복습에서 다시 풀어보세요.</span></div>`
+        );
+      } else {
+        parts.push(
+          `<div class="help-locked">🔒 정답 보기는 채점 ${REVEAL_AFTER_FAILS}회 실패 후 열립니다 (지금 ${fails}회). 먼저 힌트로 시도해 보세요.</div>`
+        );
+      }
+    }
+
+    const canSee = solved || revealed;
+    const faqHtml = (p.faq || [])
+      .map(
+        (f) =>
+          `<div class="faq-q">Q. ${escapeHtml(f.q)}</div><div class="faq-a">A. ${escapeHtml(f.a)}</div>`
+      )
+      .join('');
+    if (canSee) {
+      if (p.explanation)
+        parts.push(
+          `<details class="help-box" open><summary>📖 해설</summary><div class="help-body">${escapeHtml(p.explanation)}</div></details>`
+        );
+      if (faqHtml)
+        parts.push(
+          `<details class="help-box"><summary>❓ 예상 Q&A (${p.faq.length})</summary><div class="help-body">${faqHtml}</div></details>`
+        );
+    } else if (p.explanation || faqHtml) {
+      parts.push(
+        '<div class="help-locked">📖 해설·예상 Q&A는 풀이 성공 또는 정답 공개 후 열립니다.</div>'
+      );
+    }
+
+    area.innerHTML = parts.join('');
+    const revealBtn = $('btn-reveal');
+    if (revealBtn)
+      revealBtn.addEventListener('click', () => {
+        Progress.markRevealed(key);
+        renderGatedHelp(s, p, { openSolution: true });
+      });
+  }
+
+  // ---- EXPLAIN 한글 선생님 (postgres 전용) — 계획만 조회, ANALYZE 미사용 ----
+  async function onExplain() {
+    if (state.busy) return;
+    const s = state.set;
+    const p = s.problems[state.pIndex];
+    const code = state.cm.getValue().trim().replace(/;+\s*$/, '');
+    if (!code) {
+      setOutput(banner('info', '실행계획을 보려면 먼저 쿼리를 작성하세요.'));
+      return;
+    }
+    busy(true);
+    try {
+      setOutput(banner('info', 'EXPLAIN 실행 중…'));
+      const r = await PgRunner.runQuery(s.seed_sql, 'EXPLAIN ' + code, (m) => setOutput(banner('info', m)));
+      if (!r.ok) {
+        setOutput(
+          banner('err', '⚠ EXPLAIN 실패 — 쿼리가 먼저 실행 가능해야 합니다') +
+            `<pre class="errbox">${escapeHtml(r.error)}</pre>` +
+            sqlErrorHelp(r.error, code)
+        );
+      } else {
+        const planText = ((r.result && r.result.values) || []).map((row) => row.join(' ')).join('\n');
+        setOutput(
+          banner('info', '실행계획 (EXPLAIN — 계획만, 실제 실행 아님)') +
+            `<pre class="stdout">${escapeHtml(planText || '(계획 없음)')}</pre>` +
+            '<div class="reveal-row"><button type="button" class="btn tiny" id="btn-explain-teach">🧑‍🏫 이 계획을 한국어로 해설</button></div>'
+        );
+        const teach = $('btn-explain-teach');
+        if (teach)
+          teach.addEventListener('click', () => {
+            const q = $('ai-question');
+            if (q)
+              q.value =
+                '위 출력의 EXPLAIN 실행계획을 초보자에게 한국어로 해석해 주세요. 각 노드가 무슨 일을 하는지, cost와 rows가 무슨 뜻인지 알려주세요.';
+            askAi(s, p, 'explain');
+          });
+      }
+    } catch (e) {
+      setOutput(banner('err', '⚠ 오류') + `<pre class="errbox">${escapeHtml(e.message || e)}</pre>`);
+    } finally {
+      busy(false);
+    }
   }
 
   const GERMAN_TERM_BANK = [
@@ -1091,12 +1461,15 @@
     viz: '이 문제를 데이터 시각화 관점에서 설명해 주세요.',
     maplibre: '이 내용을 MapLibre 웹 지도 시각화와 연결해서 설명해 주세요.',
     interview: '이 접근을 데이터 직무 면접 답변처럼 정리해 주세요.',
+    teach: '이 문제를 풀기 위한 개념을 제가 아무것도 모른다고 가정하고 기초부터 차근차근 가르쳐 주세요.',
+    explain: '위 출력의 EXPLAIN 실행계획을 초보자에게 한국어로 해석해 주세요.',
   };
 
   function aiModeDefs(lang) {
     if (isSqlLike(lang)) {
-      return [
+      const defs = [
         { mode: 'hint', label: '힌트' },
+        { mode: 'teach', label: '기초 강의' },
         { mode: 'syntax', label: 'SQL 문법' },
         { mode: 'dialect', label: 'MySQL 차이' },
         { mode: 'opendata', label: 'DE Open Data' },
@@ -1113,10 +1486,13 @@
         { mode: 'concept', label: '개념' },
         { mode: 'interview', label: '면접 답변' },
       ];
+      if (lang === 'postgres') defs.splice(2, 0, { mode: 'explain', label: '실행계획 해설' });
+      return defs;
     }
 if (lang === 'python') {
       return [
         { mode: 'hint', label: '힌트' },
+        { mode: 'teach', label: '기초 강의' },
         { mode: 'function', label: '함수 설명' },
         { mode: 'opendata', label: 'DE Open Data' },
         { mode: 'pipeline', label: 'Pipeline' },
@@ -1135,6 +1511,7 @@ if (lang === 'python') {
     }
     return [
       { mode: 'hint', label: '힌트' },
+      { mode: 'teach', label: '기초 강의' },
       { mode: 'function', label: '함수 설명' },
       { mode: 'opendata', label: 'DE Open Data' },
       { mode: 'pipeline', label: 'Pipeline' },
@@ -1436,7 +1813,7 @@ if (lang === 'python') {
   }
   function busy(on) {
     state.busy = on;
-    ['btn-run', 'btn-grade'].forEach((id) => {
+    ['btn-run', 'btn-grade', 'btn-explain'].forEach((id) => {
       const b = $(id);
       if (b) b.disabled = on;
     });
@@ -1532,10 +1909,12 @@ if (lang === 'python') {
           setOutput(banner('err', '⚠ 문제 데이터 오류(정답 쿼리 실패) — 세트 점검 필요') + `<pre class="errbox">${escapeHtml(r.error)}</pre>`);
         } else if (r.ok) {
           markSolved(p);
-          setOutput(banner('pass', '✓ 통과! 결과가 기대값과 일치합니다.') + sqlTable(r.got));
+          renderGatedHelp(s, p); // 풀이 성공 → 해설·FAQ·정답 열림
+          setOutput(banner('pass', '✓ 통과! 결과가 기대값과 일치합니다. 아래 📖 해설이 열렸습니다.') + sqlTable(r.got));
         } else {
           Progress.record(keyOf(p), false);
           refreshProgressUI();
+          renderGatedHelp(s, p); // 실패 누적 → 정답 보기 버튼 게이트 갱신
           setOutput(
             banner('fail', '✗ 불일치 — 내 결과와 기대 결과를 비교해 보세요') +
               `<div class="cmp-grid">
@@ -1570,10 +1949,12 @@ if (lang === 'python') {
             .join('');
           if (r.ok) {
             markSolved(p);
-            setOutput(banner('pass', `✓ 통과! ${cases.length}개 케이스 모두 일치.`) + rows);
+            renderGatedHelp(s, p); // 풀이 성공 → 해설·FAQ·정답 열림
+            setOutput(banner('pass', `✓ 통과! ${cases.length}개 케이스 모두 일치. 아래 📖 해설이 열렸습니다.`) + rows);
           } else {
             Progress.record(keyOf(p), false);
             refreshProgressUI();
+            renderGatedHelp(s, p); // 실패 누적 → 정답 보기 버튼 게이트 갱신
             setOutput(banner('fail', '✗ 일부 케이스 불일치') + rows);
           }
         }

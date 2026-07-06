@@ -32,6 +32,7 @@
     "chacha:session:harvest:dry": "node scripts/chacha-session-harvest.js --dry-run",
     "chacha:data": "node scripts/chacha-data.js",
     "chacha:office": "node scripts/chacha-office.js",
+    "chacha:office:extract": "node scripts/chacha-office-extract.js",
     "office:smoke": "node scripts/office-smoke.js",
     "skills:doctor": "node scripts/nvidia-skills-runtime.js doctor",
     "skills:route": "node scripts/nvidia-skills-runtime.js route",
@@ -41,6 +42,9 @@
     "coach:data": "node scripts/lib/run-python.js scripts/coach/make_training_data.py",
     "coach:gate": "node scripts/coach/eval_model.js --self-test",
     "coach:eval": "node scripts/coach/eval_model.js",
+    "problems:audit": "node scripts/problems-audit.js",
+    "problems:verify": "node scripts/problems-verify.js",
+    "problems:audit:self-test": "node scripts/problems-audit.js --self-test",
     "problemset:data": "node scripts/lib/run-python.js scripts/problemset/make_training_data.py",
     "problemset:gate": "node scripts/problemset/eval_model.js --self-test",
     "problemset:eval": "node scripts/problemset/eval_model.js",
@@ -54,5 +58,8 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.4"
   }
 }

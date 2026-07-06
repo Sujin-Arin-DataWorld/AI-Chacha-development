@@ -1,0 +1,377 @@
+{
+  "id": "r-basics-01",
+  "lang": "r",
+  "title": "R 기초 ⓪-1 벡터·팩터·데이터프레임 — R다운 첫걸음",
+  "source": "기초⓪ 사다리 — R을 처음 보는 학습자용: 벡터 생성(c·seq)·산술, 논리 필터, NA·na.rm, factor·table, data.frame 필터·정렬(order), sapply 맛보기. base R만(webR 호환).",
+  "schema_note": "이 세트에는 SQL 같은 고정 테이블이 없다 — 데이터는 각 채점 케이스 안에 리터럴 벡터/리스트로 들어 있다.\n벡터: c(10, 20, 30) 처럼 같은 타입 값들의 나열 — R의 기본 단위이고, 숫자 하나도 길이 1 벡터다.\nfactor: 'Bus', 'Rad' 같은 범주(종류값)를 담는 벡터. data.frame: 같은 길이의 벡터들을 열로 묶은 표(SQL 테이블에 해당).\n각 문제는 solve <- function(...) { ... } 를 정의하고 벡터/스칼라를 반환한다 (q6만 data.frame 반환).\n채점은 isTRUE(all.equal(결과, 기대값)) — 부동소수는 반드시 round(값, 자리수)로 고정해 반환한다.",
+  "lessons": [
+    {
+      "id": "vektor-grundeinheit",
+      "title": "R은 벡터가 기본 단위 — 스칼라도 길이 1 벡터",
+      "body": "R에는 '숫자 하나'라는 별도 타입이 없다 — 5도 길이 1짜리 벡터다(length(5)는 1). 값 묶음은 c()로 나열해 만들고, 규칙적인 나열은 seq()가 만들어 준다. 핵심은 연산이 벡터 전체에 원소별로 한꺼번에 적용된다는 것(벡터화)이다: c(10, 20, 30) / 10 은 세 원소를 각각 나눈다. 다른 언어에서 for 루프로 하던 일을 R은 한 줄 벡터 연산으로 한다 — 이 감각이 이 세트 전체, 그리고 R 전체의 출발점이다.",
+      "example": "length(5)           # 1 — 숫자 하나도 길이 1 벡터\nc(10, 20, 30) / 10  # c(1, 2, 3) — 원소별 연산(벡터화)"
+    },
+    {
+      "id": "na-ansteckung",
+      "title": "NA는 전염된다 — na.rm 습관",
+      "body": "NA는 '값이 없다'가 아니라 '모른다'이다. 모르는 값이 하나라도 섞이면 합계·평균도 알 수 없다는 논리로, sum()·mean()은 NA 하나에도 NA를 돌려준다 — NA는 전염된다. 결측을 제외하고 계산하려면 na.rm = TRUE 인자를 명시한다. 또 하나: NA == NA 조차 NA라서 결측은 비교로 못 찾고 is.na()로 확인한다. 실무 데이터에는 결측이 늘 있으니, 통계 함수를 부를 때마다 'NA가 있으면 어떻게 되지?'를 생각하는 습관이 R 사용자의 기본기다.",
+      "example": "mean(c(4, NA, 8))                # NA — 전염\nmean(c(4, NA, 8), na.rm = TRUE)  # 6\nis.na(c(4, NA))                  # c(FALSE, TRUE)"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "연도 벡터 만들기: 시작연도 von부터 끝연도 bis까지 1씩 증가하는 연도 벡터를 반환하는 solve <- function(von, bis) 를 작성하라. seq()를 사용한다. von과 bis가 같으면 결과는 그 값 하나(길이 1 벡터)다.",
+      "starter": "solve <- function(von, bis) {\n  # 목표: von부터 bis까지 1씩 증가하는 연도 벡터를 반환\n}",
+      "solution_code": "solve <- function(von, bis) {\n  seq(von, bis)\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(2020, 2023)",
+            "expected": "c(2020, 2021, 2022, 2023)"
+          },
+          {
+            "call": "solve(1998, 2000)",
+            "expected": "c(1998, 1999, 2000)"
+          },
+          {
+            "call": "solve(7, 7)",
+            "expected": "7"
+          }
+        ]
+      },
+      "concept": {
+        "name": "seq() — 등차 벡터 생성",
+        "summary": "여러 해의 통계를 다루려면 '2020년부터 2023년까지' 같은 연속 값 묶음이 먼저 필요하다. R에서 값 묶음은 벡터이고, c(2020, 2021, ...)처럼 손으로 나열할 수도 있지만 seq(시작, 끝)이 1씩 증가하는 벡터를 만들어 준다. 시작:끝 (콜론) 표기도 같은 일을 한다.",
+        "example": "seq(3, 6)  # c(3, 4, 5, 6)   ·   1:4  # c(1, 2, 3, 4)"
+      },
+      "hints": [
+        "개념: seq(시작, 끝) — 시작부터 끝까지 1씩 증가하는 벡터를 만든다 (시작:끝 콜론 표기도 동일).",
+        "다른 재료 예시: seq(3, 6) → c(3, 4, 5, 6) · 달 번호가 필요하면 1:12 가 1부터 12까지의 벡터다.",
+        "함정: R 함수는 마지막 표현식의 값을 자동 반환한다 — 마지막 줄에 반환할 값(seq 결과)을 그대로 두어라. seq(큰값, 작은값)은 거꾸로 내려가는 벡터가 되니 인자 순서에도 주의."
+      ],
+      "explanation": "통계 작업의 첫 재료는 거의 항상 연도·월·구간 같은 규칙적인 나열이고, 손으로 치면 빠뜨리거나 오타가 난다. seq(와 콜론)는 규칙만 선언하면 R이 나열을 만들어 준다. 결과가 '벡터'라는 점이 핵심이다 — 다음 문제부터 이 벡터 위에 산술과 필터를 얹는다. von과 bis가 같으면 길이 1 벡터가 나오는데, 레슨①처럼 R에서는 숫자 하나도 벡터라서 특별 취급이 필요 없다.",
+      "faq": [
+        {
+          "q": "c()와 seq()는 뭐가 다른가요?",
+          "a": "c()는 손으로 나열해 묶는 도구, seq()는 규칙(시작·끝·간격)으로 만들어 내는 도구다. c(2020, 2021, 2022, 2023)과 seq(2020, 2023)은 같은 벡터다."
+        },
+        {
+          "q": "간격을 바꿀 수도 있나요?",
+          "a": "seq(2020, 2024, by = 2)처럼 by로 간격을 준다(결과 c(2020, 2022, 2024)). 이 문제는 기본 간격 1만 쓴다."
+        }
+      ],
+      "de_terms": [
+        "der Vektor — 벡터",
+        "die Jahresreihe — 연도열"
+      ],
+      "de_phrase": "In R ist der Vektor die Grundeinheit — auch eine einzelne Zahl."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "천 명 단위 변환: 구역별 주민 수 벡터 einwohner를 받아 각 값을 1000으로 나눠 천 명 단위로 바꾸고, 소수 1자리로 반올림한 벡터를 반환하는 solve <- function(einwohner) 를 작성하라. 루프 없이 벡터 산술로 한 줄이면 된다.",
+      "starter": "solve <- function(einwohner) {\n  # 목표: 각 값을 1000으로 나눠 소수 1자리로 반올림한 벡터를 반환\n}",
+      "solution_code": "solve <- function(einwohner) {\n  round(einwohner / 1000, 1)\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(c(22400, 39100, 10000))",
+            "expected": "c(22.4, 39.1, 10)"
+          },
+          {
+            "call": "solve(c(500, 1300))",
+            "expected": "c(0.5, 1.3)"
+          },
+          {
+            "call": "solve(c(1234))",
+            "expected": "1.2"
+          },
+          {
+            "call": "solve(c(70600, 8100))",
+            "expected": "c(70.6, 8.1)"
+          }
+        ]
+      },
+      "concept": {
+        "name": "벡터 산술 (벡터화 연산)",
+        "summary": "'모든 값에 같은 계산'은 데이터 작업의 기본 동작이다 — 단위 변환, 세율 적용, 비율 계산이 다 이 모양이다. 다른 언어라면 루프를 돌지만, R은 벡터 / 숫자 를 쓰면 각 원소에 자동으로 적용된다(벡터화). round() 같은 함수도 벡터 전체에 한 번에 동작한다.",
+        "example": "c(200, 350) / 100        # c(2, 3.5)\nround(c(2.44, 3.66), 1)  # c(2.4, 3.7)"
+      },
+      "hints": [
+        "개념: 벡터 산술 — 벡터 / 1000 은 모든 원소를 각각 나눈다. 루프가 필요 없다.",
+        "다른 재료 예시: c(200, 350) / 100 → c(2, 3.5) · round(c(2.44, 3.66), 1) → c(2.4, 3.7) — round도 벡터 함수다.",
+        "함정: round(값, 1)을 잊으면 긴 소수가 그대로 나가 채점에 실패한다 — 반환 직전에 자릿수를 고정하라. round(x)처럼 자릿수를 빼면 정수로 반올림된다."
+      ],
+      "explanation": "벡터화는 R의 표현 방식 그 자체다 — 코드가 수식처럼 읽히고, 원소가 4개든 4만 개든 같은 한 줄이다. 천 명 단위(Tsd.)는 독일 통계 보고서 표의 단골 단위라 이 변환은 실무 동작 그대로다. 반올림을 함수 안에서 고정하는 이유는 부동소수 오차 때문이다: 자릿수를 고정해야 채점 비교가 안정된다.",
+      "faq": [
+        {
+          "q": "for 루프로 풀면 틀리나요?",
+          "a": "값이 같으면 채점은 통과한다. 하지만 R에서는 벡터 연산이 표준 문법이고 더 빠르며 읽기 쉽다 — 루프 버릇은 R다운 코드로 가는 길을 막는다."
+        }
+      ],
+      "de_terms": [
+        "die Einwohnerzahl — 주민 수",
+        "runden — 반올림하다"
+      ],
+      "de_phrase": "R rechnet elementweise — ganz ohne Schleife."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "기준 초과만 남기기: 측정값 벡터 werte와 기준값 grenze를 받아, grenze보다 큰 값만 원래 순서대로 반환하는 solve <- function(werte, grenze) 를 작성하라. 대괄호 논리 인덱싱을 사용한다.",
+      "starter": "solve <- function(werte, grenze) {\n  # 목표: grenze보다 큰 값만 원래 순서대로 반환\n}",
+      "solution_code": "solve <- function(werte, grenze) {\n  werte[werte > grenze]\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(c(5, 12, 8, 20), 10)",
+            "expected": "c(12, 20)"
+          },
+          {
+            "call": "solve(c(1, 2, 3), 0)",
+            "expected": "c(1, 2, 3)"
+          },
+          {
+            "call": "solve(c(30.5, 29.9, 31.2), 30)",
+            "expected": "c(30.5, 31.2)"
+          }
+        ]
+      },
+      "concept": {
+        "name": "논리 인덱싱 (벡터[조건])",
+        "summary": "전체가 아니라 조건에 맞는 값만 필요할 때가 대부분이다 — SQL의 WHERE에 해당하는 R의 기본 동작이 논리 인덱싱이다. 비교식은 원소별 TRUE/FALSE 벡터를 만들고, 그것을 대괄호에 넣으면 TRUE 위치의 값만 남는다.",
+        "example": "x <- c(3, 9, 6)\nx > 5     # c(FALSE, TRUE, TRUE)\nx[x > 5]  # c(9, 6)"
+      },
+      "hints": [
+        "개념: 논리 인덱싱 — 벡터[논리조건] 은 조건이 TRUE인 위치의 원소만 남긴다.",
+        "다른 재료 예시: temp <- c(3, 9, 6); temp[temp > 5] → c(9, 6). 비교식 temp > 5 자체가 c(FALSE, TRUE, TRUE) 벡터다.",
+        "함정: 대괄호에 숫자를 넣으면 위치 인덱싱이 된다 — werte[grenze]는 'grenze번째 원소'라는 전혀 다른 뜻이다. 조건 필터에는 반드시 비교식을 넣어라."
+      ],
+      "explanation": "두 단계로 나눠 이해하면 평생 안 헷갈린다: ① 비교식(werte > grenze)이 원소별 TRUE/FALSE 벡터를 만든다 — 이것도 q2와 같은 벡터화다. ② 대괄호가 TRUE 자리의 값만 통과시킨다. 이 패턴은 그대로 data.frame 행 필터(q6)로 확장된다 — R에서 '거르기'는 전부 이 한 가지 원리다.",
+      "faq": [
+        {
+          "q": "'이상'과 '초과'는 어떻게 구분하나요?",
+          "a": "R 비교연산자는 >, >=, <, <=, ==, != — '보다 큰(초과)'은 >, '이상'은 >= 다. 채점은 경계값을 정확히 보므로 문제 문구를 그대로 연산자로 옮겨라."
+        }
+      ],
+      "de_terms": [
+        "der Grenzwert — 기준값",
+        "filtern — 거르다"
+      ],
+      "de_phrase": "Nur die Werte über dem Grenzwert bleiben übrig."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "결측 있는 평균: 측정값 벡터 werte에는 NA(결측)가 섞여 있을 수 있다. NA를 제외한 평균을 round(값, 4)로 소수 4자리 고정해 반환하는 solve <- function(werte) 를 작성하라.",
+      "starter": "solve <- function(werte) {\n  # 목표: NA를 제외한 평균을 소수 4자리로 반환\n}",
+      "solution_code": "solve <- function(werte) {\n  round(mean(werte, na.rm = TRUE), 4)\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(c(10, NA, 20))",
+            "expected": "15"
+          },
+          {
+            "call": "solve(c(1, 2, NA, NA, 3))",
+            "expected": "2"
+          },
+          {
+            "call": "solve(c(2.5, NA, 3.6))",
+            "expected": "3.05"
+          },
+          {
+            "call": "solve(c(7, 8, 9))",
+            "expected": "8"
+          }
+        ]
+      },
+      "concept": {
+        "name": "NA와 na.rm",
+        "summary": "실무 데이터에는 측정 실패·미응답 같은 결측이 늘 있고, R은 이를 NA('모름')로 표시한다. 모르는 값이 하나라도 섞이면 평균도 알 수 없다는 논리로 mean()은 NA를 돌려준다 — 전염이다. 결측을 빼고 계산하려면 na.rm = TRUE 인자를 명시한다.",
+        "example": "mean(c(4, NA, 8))                # NA\nmean(c(4, NA, 8), na.rm = TRUE)  # 6"
+      },
+      "hints": [
+        "개념: na.rm — mean(x, na.rm = TRUE)는 NA를 빼고 남은 값으로만 평균을 낸다.",
+        "다른 재료 예시: sum(c(4, NA, 8)) → NA · sum(c(4, NA, 8), na.rm = TRUE) → 12 — sum·mean·median 모두 같은 인자를 받는다.",
+        "함정: NA == NA 조차 NA다 — 결측은 비교로 못 잡고 is.na()로 확인한다. 그리고 na.rm을 넣어도 반환 직전 round(값, 4)를 잊으면 소수 케이스에서 채점에 실패할 수 있다."
+      ],
+      "explanation": "NA 전염은 버그가 아니라 정직함이다 — '모름이 섞였으면 결과도 모름'. na.rm = TRUE는 '알려진 값만으로 계산한다'는 명시적 결정이고, 실무 보고서라면 몇 건을 제외했는지 함께 적는다 — 제외가 많으면 평균 자체가 대표성을 잃기 때문이다. 레슨②가 이 규칙의 배경이다.",
+      "faq": [
+        {
+          "q": "na.rm = TRUE를 아예 습관으로 항상 넣으면 안 되나요?",
+          "a": "손버릇으로는 좋지만 '무조건 자동'은 위험하다 — 결측이 절반인 데이터의 평균은 의미가 없다. 먼저 sum(is.na(x))로 결측 규모를 확인하고 제외를 결정하는 것이 순서다."
+        },
+        {
+          "q": "NULL과 NA는 다른가요?",
+          "a": "다르다. NA는 '자리는 있는데 값을 모름'(길이 1), NULL은 '아예 없음'(길이 0)이다. 벡터 안의 결측은 NA다."
+        }
+      ],
+      "de_terms": [
+        "der fehlende Wert — 결측값",
+        "der Mittelwert — 평균"
+      ],
+      "de_phrase": "Ein einziges NA steckt die ganze Rechnung an."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "범주 세기: 설문 응답(예: 통근 수단)이 담긴 문자 벡터 antworten에서 각 범주가 몇 번 나왔는지 세어, 범주 이름의 알파벳순으로 이름 없는 수치 벡터를 반환하는 solve <- function(antworten) 를 작성하라. factor()와 table()을 쓰고, as.numeric()으로 이름을 벗긴다.",
+      "starter": "solve <- function(antworten) {\n  # 목표: 범주별 등장 횟수를 (범주명 알파벳순) 이름 없는 수치 벡터로 반환\n}",
+      "solution_code": "solve <- function(antworten) {\n  f <- factor(antworten)\n  as.numeric(table(f))\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(c('Bus', 'Rad', 'Bus', 'Auto'))",
+            "expected": "c(1, 2, 1)"
+          },
+          {
+            "call": "solve(c('ja', 'nein', 'ja', 'ja'))",
+            "expected": "c(3, 1)"
+          },
+          {
+            "call": "solve(c('Mitte'))",
+            "expected": "1"
+          }
+        ]
+      },
+      "concept": {
+        "name": "factor와 table() — 범주 세기",
+        "summary": "'Bus', 'Rad' 같은 종류값(범주형 데이터)은 평균을 낼 수 없다 — 대신 '무엇이 몇 번'을 센다. R의 factor는 범주형 전용 타입으로 가능한 값 목록(level)을 함께 기억하고, table()이 level별 등장 횟수를 세어 준다. level의 기본 순서는 알파벳순이다.",
+        "example": "table(factor(c('rot', 'blau', 'rot')))\n# blau  rot\n#    1    2"
+      },
+      "hints": [
+        "개념: factor(범주형 변환) + table(level별 개수 세기) — 범주형 데이터의 기본 요약.",
+        "다른 재료 예시: as.numeric(table(factor(c('rot', 'blau', 'rot')))) → c(1, 2) — level이 알파벳순(blau, rot)이라 blau의 1이 앞에 온다.",
+        "함정: table()의 결과는 범주명이 이름으로 붙은 table 객체라서 그대로 반환하면 수치 벡터와 타입이 다르다 — as.numeric()으로 벗겨야 한다. level 순서는 입력 등장 순서가 아니라 알파벳순이다."
+      ],
+      "explanation": "구역명·성별·설문 항목 — 통계 데이터의 절반은 범주형이다. factor는 '이 벡터는 종류값'이라는 선언이고, table은 그 도수분포(Häufigkeitstabelle)를 만든다. 마지막의 as.numeric은 '계산용 순수 숫자만 남기는' 동작으로, 이후 시각화나 검정에 값을 넘길 때 반복해서 쓰게 된다.",
+      "faq": [
+        {
+          "q": "factor() 없이 table(antworten)만 써도 되나요?",
+          "a": "된다 — table이 내부에서 factor로 변환한다. 이 문제에서 factor()를 명시하는 이유는 '범주형 타입'이라는 개념을 눈에 보이게 연습하기 위해서다."
+        },
+        {
+          "q": "level 순서를 직접 정할 수 있나요?",
+          "a": "factor(x, levels = c('Rad', 'Bus'))처럼 levels 인자로 지정한다. 설문 척도(낮음<중간<높음)처럼 순서 자체가 의미 있으면 ordered factor를 쓴다."
+        }
+      ],
+      "de_terms": [
+        "die Häufigkeit — 빈도",
+        "die Umfrage — 설문"
+      ],
+      "de_phrase": "table() zählt, wie oft jede Kategorie vorkommt."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "구역 표 만들기·거르기·정렬: 구역 이름 벡터 namen, 주민 수 벡터 einwohner, 기준값 grenze를 받아 ① data.frame(name = namen, einwohner = einwohner)로 표를 만들고 ② einwohner가 grenze 이상인 행만 남긴 뒤 ③ einwohner 내림차순으로 정렬한 data.frame(컬럼 name, einwohner)을 반환하는 solve <- function(namen, einwohner, grenze) 를 작성하라.",
+      "starter": "solve <- function(namen, einwohner, grenze) {\n  # 목표: 표 만들기 → grenze 이상 행만 남기기 → einwohner 내림차순 정렬해 반환\n  # 1) df <- data.frame(...)\n  # 2) 행 필터: df[조건, ]\n  # 3) 정렬: df[order(...), ]\n}",
+      "solution_code": "solve <- function(namen, einwohner, grenze) {\n  df <- data.frame(name = namen, einwohner = einwohner)\n  df <- df[df$einwohner >= grenze, ]\n  df[order(df$einwohner, decreasing = TRUE), ]\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(c('Mitte', 'Biebrich', 'Sonnenberg'), c(22400, 39100, 8150), 10000)",
+            "expected": "data.frame(name = c('Biebrich', 'Mitte'), einwohner = c(39100, 22400))"
+          },
+          {
+            "call": "solve(c('A', 'B'), c(5, 7), 1)",
+            "expected": "data.frame(name = c('B', 'A'), einwohner = c(7, 5))"
+          },
+          {
+            "call": "solve(c('X', 'Y', 'Z'), c(3, 9, 6), 5)",
+            "expected": "data.frame(name = c('Y', 'Z'), einwohner = c(9, 6))"
+          }
+        ]
+      },
+      "concept": {
+        "name": "data.frame — 벡터를 열로 묶은 표",
+        "summary": "실무 데이터는 '이름·주민 수'처럼 여러 속성이 짝을 이룬 표다. data.frame은 같은 길이의 벡터들을 열로 묶은 R의 표 타입으로, SQL 테이블·엑셀 시트에 해당한다. 행 필터는 벡터의 논리 인덱싱을 df[조건, ]로 확장한 것이고, 정렬은 order()가 만들어 준 '정렬된 행 위치'를 대괄호에 넣는다.",
+        "example": "d <- data.frame(stadt = c('Kiel', 'Ulm'), plz = c(24103, 89073))\nd[d$plz > 50000, ]  # 행 필터\nd[order(d$plz), ]   # plz 오름차순 정렬"
+      },
+      "hints": [
+        "개념: data.frame 생성 → df[논리조건, ] 행 필터 → df[order(열, decreasing = TRUE), ] 정렬. order는 값이 아니라 '정렬된 행 번호'를 준다.",
+        "다른 재료 예시: d <- data.frame(stadt = c('Kiel', 'Ulm', 'Hof'), plz = c(24103, 89073, 95028)) 에서 d[d$plz > 50000, ] 는 Ulm·Hof 행만 남기고, d[order(d$plz, decreasing = TRUE), ] 는 plz 큰 순서로 재배열한다.",
+        "함정: 행 필터·정렬의 대괄호에서 쉼표를 빠뜨리면(df[df$x > 3]) 행이 아니라 열을 고르게 된다 — 행 선택은 반드시 df[조건, ] 처럼 쉼표 뒤를 비운다. '이상'은 >= 이고, 내림차순은 decreasing = TRUE 다."
+      ],
+      "explanation": "이 한 문제가 SQL 문장 하나에 대응한다: data.frame이 FROM, 논리 인덱싱이 WHERE, order()가 ORDER BY다. sort()가 아니라 order()를 쓰는 이유가 핵심이다 — sort(x)는 정렬된 '값'을 줘서 열 하나에만 쓸 수 있지만, order(x)는 정렬된 '행 번호'를 주기 때문에 name과 einwohner 두 열이 짝을 유지한 채 함께 재배열된다. 표를 다룰 때 행 순서를 바꾸는 도구는 언제나 order다.",
+      "faq": [
+        {
+          "q": "subset(df, einwohner >= grenze)를 써도 되나요?",
+          "a": "된다 — subset은 같은 일을 하는 편의 함수로, $ 없이 열 이름을 바로 쓴다. 다만 함수 안 프로그래밍 용도로는 df[조건, ] 쪽이 표준이라 이 세트에서는 대괄호를 연습한다."
+        },
+        {
+          "q": "sort()와 order()는 뭐가 다른가요?",
+          "a": "sort(x)는 정렬된 값 자체를, order(x)는 정렬된 위치(행 번호)를 돌려준다. 표는 여러 열이 함께 움직여야 하므로 위치로 재배열하는 order가 필요하다."
+        }
+      ],
+      "de_terms": [
+        "die Tabelle — 표",
+        "absteigend — 내림차순",
+        "der Stadtteil — 구역"
+      ],
+      "de_phrase": "Erst filtern, dann absteigend sortieren."
+    },
+    {
+      "id": "q7",
+      "level": "기초",
+      "prompt": "그룹별 중앙값: 여러 구역의 측정값 벡터를 담은 리스트 gruppen을 받아, 각 벡터의 중앙값을 순서대로 담은 수치 벡터를 반환하는 solve <- function(gruppen) 를 작성하라. 리스트의 각 원소에 같은 계산을 적용한 뒤 결과를 하나의 벡터로 모으는 방식을 쓴다.",
+      "starter": "solve <- function(gruppen) {\n  # 목표: 리스트의 각 벡터에 median을 적용한 결과를 수치 벡터로 반환\n}",
+      "solution_code": "solve <- function(gruppen) {\n  sapply(gruppen, median)\n}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(list(c(1, 2, 3), c(10, 20)))",
+            "expected": "c(2, 15)"
+          },
+          {
+            "call": "solve(list(c(5, 1, 9)))",
+            "expected": "5"
+          },
+          {
+            "call": "solve(list(c(2, 4), c(7, 7, 7), c(1, 100)))",
+            "expected": "c(3, 7, 50.5)"
+          }
+        ]
+      },
+      "concept": {
+        "name": "sapply — 각 원소에 같은 함수 적용",
+        "summary": "리스트는 길이가 서로 다른 벡터들을 칸칸이 담는 그릇이다 — 구역마다 측정 횟수가 다르면 표 대신 리스트가 어울린다. '각 칸에 같은 계산'을 루프 없이 하는 도구가 sapply(리스트, 함수)다: 함수를 원소마다 한 번씩 적용하고 결과를 벡터로 모아 준다.",
+        "example": "sapply(list(c(1, 3), c(2, 8, 2)), max)  # c(3, 8)"
+      },
+      "hints": [
+        "개념: sapply(리스트, 함수) — 리스트의 각 원소에 함수를 한 번씩 적용해 결과를 벡터로 모은다.",
+        "다른 재료 예시: sapply(list(c(1, 3), c(2, 8, 2)), max) → c(3, 8) · sapply(list(c(4, 6)), mean) → 5.",
+        "함정: sapply에는 함수 '이름'만 넘긴다 — sapply(x, median())처럼 괄호를 붙이면 그 자리에서 호출돼 에러가 난다. median 뒤에 괄호를 붙이지 마라."
+      ],
+      "explanation": "sapply는 '반복'을 문장 하나로 접는 R의 함수형 도구다. q2의 벡터 산술이 원소 단위 반복을 없앴다면, sapply는 '벡터 여러 개' 단위의 반복을 없앤다. 중앙값을 고른 이유는 q4의 평균과 짝을 이루기 때문이다 — 극단값이 섞인 그룹에서는 median이 더 안전한 대표값이다. 참고로 벡터 하나를 훑어볼 때는 summary(x) 한 번이면 최소·사분위·중앙값·평균을 한눈에 볼 수 있다.",
+      "faq": [
+        {
+          "q": "lapply와는 뭐가 다른가요?",
+          "a": "lapply는 결과를 항상 리스트로 돌려주고, sapply는 가능하면 벡터로 단순화(simplify)해 준다. 이 문제처럼 원소별 결과가 숫자 하나면 sapply가 깔끔하다."
+        }
+      ],
+      "de_terms": [
+        "der Median — 중앙값",
+        "die Gruppe — 그룹"
+      ],
+      "de_phrase": "sapply wendet dieselbe Funktion auf jedes Element an."
+    }
+  ]
+}

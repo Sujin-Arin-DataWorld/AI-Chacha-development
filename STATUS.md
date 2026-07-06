@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T10:39:43.174Z · 브랜치 `claude/chacha-answers-hints-perf-58njxl` · HEAD `a6e1e51 feat: 문제 정답 노출 전수 제거 완주 — 37세트 재작성 + 감사 게이트 버그 수정`
-- 동기화: `## claude/chacha-answers-hints-perf-58njxl...origin/claude/chacha-answers-hints-perf-58njxl`
+- 생성: 2026-07-06T11:12:13.674Z · 브랜치 `claude/chacha-pdf-extraction-kp16u5` · HEAD `d819d33 docs(status): 노트북 PDF 추출 셋업 체크리스트를 다음 할 일 3번으로 고정`
+- 동기화: `## claude/chacha-pdf-extraction-kp16u5...origin/claude/chacha-pdf-extraction-kp16u5`
 
 ## 최근 커밋
 
 ```
-a6e1e51 feat: 문제 정답 노출 전수 제거 완주 — 37세트 재작성 + 감사 게이트 버그 수정
-8538684 feat: 문제 정답 노출 제거(힌트 3단 규약) 착수 + AI 스트리밍 + 재발방지 감사
+d819d33 docs(status): 노트북 PDF 추출 셋업 체크리스트를 다음 할 일 3번으로 고정
+4622304 docs: 회귀망 수치 실측 갱신 + PDF 추출 세션 기록 (traces 세션 R)
+680e48a feat(learn): PDF 추출 교본 round3 증류 소스 등록 (additive, 신규 8섹션)
+8ad8f59 feat(corpus): PDF 수집을 표·이미지 포함 추출로 승격 + Chacha 자율 추출 CLI
+1ac26d0 feat(office): PDF 데이터 추출기 — 선별→추출→검증 루프 (표·이미지·OCR)
 37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5
-f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블록 P→Q 재개명
-4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합
-44bf915 Merge pull request #16 from Sujin-Arin-DataWorld/claude/sql-coaching-wiring
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -36,7 +36,7 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
 | 자산 | 수치 |
 |---|---|
 | 행동 픽스처 | 14개 (eval/fable_behavior_fixtures.json) |
-| RAG 평가 케이스 | 10개 · 라우터 평가 24개 |
+| RAG 평가 케이스 | 11개 · 라우터 평가 24개 |
 | 로컬 힌트 | 14개 · exemplar 268건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
@@ -55,20 +55,38 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
+0. **초보자 마스터 개편 후속** (세션 U+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
+   - ~~py-stats 03~06 (신뢰구간·상관/회귀·z검정·효과크기)~~ **완료** (세션 S-후속 — scipy 없이
+     stdlib statistics로 39문제, r-stats-01 포함, 전량 실행 검증)
+   - py-stats 07+ (t검정·카이제곱·ANOVA — **scipy 필수 잔여분**): python-runner.js에
+     pyodide `loadPackage('scipy')` lazy-load 배선 + 브라우저 로드 검증 후 저작.
+     로컬 검증은 `.venv`에 scipy 설치 후 problems-verify로.
+   - py-viz-geo 02+ (choropleth 색스케일·GeoJSON 병합·공간집계 데이터준비) — maplibre 자체는
+     비채점 lessons로만(JS 러너 없음, 가짜 채점 금지).
+   - sql(sqlite) 기초 fill-in.
+   - 저작 프로토콜: 인라인 또는 Workflow. **필수** `node scripts/problems-verify.js --file <경로>`
+     위반 0 + concept·힌트3단·solution_code·placeholder-only starter. manifest 등록은 오케스트레이터.
+   - 신규 세트가 postgres 로드맵 밖이면 stage 주석 없이 등록(python/r은 자체 트랙).
 1. **라운드 3a: 첫 QLoRA 실행** (docs/chacha-round3-plan.md) — 노트북에서 라운드2 `--synthesize`
    완주 확인 → `chacha:self-update -- --snapshot`(v2, origin 집계+시드 46 단언) → 새 브랜치로
    커밋·푸시 → Colab behavior 트랙 (베이스 `qwen3-8b` — Qwen3.5-9B 아님, 알려진 함정; 노트북 v2,
    학습 셀 SFTConfig API) → **같은 런·같은 judge** 게이트 (`--models=qwen35,qwen35ft`) +
    coach 6/6 · problemset 4/4 → 통과 시에만 .env 교체 + finetune.md 표 기록.
    **재증류보다 먼저** — 재증류는 합성 캐시 ~262콜을 무효화한다.
-2. 라운드 3b (라운드3 PR #17 머지 후, 런북 5.5절): `chacha:learn:round3:distill` 34소스
-   (순증 ~18섹션 ≈ +27~30분) → `chacha:session:harvest` 초안 큐레이션 →
+2. 라운드 3b (라운드3 PR #17 머지 후, 런북 5.5절): `chacha:learn:round3:distill` **36소스**
+   (PDF 추출 교본 `pdf-extraction-lesson` 8섹션 + `problemset-authoring` 포함, PR 미머지 시 pull 선행)
+   → `chacha:session:harvest` 초안 큐레이션 →
    `chacha:dataset -- --synthesize --nvidia-evals` → 스냅샷 v3 → QLoRA 2차 → 게이트.
-3. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
-4. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
-5. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
-6. 정답 노출 제거+스트리밍 PR 머지 판단 (사용자) — 41세트 hints/starter/prompt 재작성(채점 0 diff),
-   `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 R). 머지 후 노트북에서 스트리밍 체감 실측 권장
+3. **노트북: PDF 추출 셋업 (PR #20)** — pull → `.venv\Scripts\pip install -r requirements-office.txt`
+   재실행(pdfplumber·pytesseract 추가됨) → `npm run office:smoke`(6/6)·pytest(17) 재확인 →
+   스캔 PDF 다룰 때만 tesseract 설치(UB-Mannheim, deu+kor 언어팩 —
+   `.agents/skills/office-pdf-extract/SKILL.md` 절차). 컨테이너는 원격으로 노트북을 못 만진다 —
+   이 항목은 노트북 세션/사람 몫.
+4. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
+5. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
+6. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
+7. 정답 노출 제거+스트리밍 PR 머지 판단 (사용자) — 41세트 hints/starter/prompt 재작성(채점 0 diff),
+   `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 U). 머지 후 노트북에서 스트리밍 체감 실측 권장
 
 ### 상시 루틴
 - 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
@@ -77,6 +95,13 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **PDF 데이터 추출은 pdfplumber+pypdf+pytesseract** (사용자 확정 2026-07-05, OCR 필수) —
+  PyMuPDF는 AGPL, camelot/tabula는 시스템 의존성(ghostscript/java)으로 배제. 방법론은
+  선별→계층 추출→자가 검증(QA JSON)→페이지 출처 루프 (`scripts/office/extract_pdf_data.py`,
+  교본 `reference/office-extraction/pdf-extraction-lehren.md`). get_my_smarty엔 추출 코드 없음
+  (프롬프트 아카이브) — 업계 서술만 교본에 각색. 증류는 **등록만**(35번째 소스, additive) —
+  실행은 라운드 3b에서 (3a QLoRA 선행 제약 준수). 회귀망 수치 실측 갱신: office:smoke 6 ·
+  pytest 17 · rag-eval 11 — traces.md 세션 R
 - 모델·노력 배분 규칙 신설 (사용자 지시 2026-07-05) — `.agents/skills/chacha-process/escalate.md`:
   난이도 L0–L3 판정이 먼저, 기계적 위임은 haiku, ultracode는 L3+사용자 opt-in 전용.
   CLAUDE.md 규율 7로 전 세션 자동 적용, 증류 소스(process-escalate) 등록 — traces.md 세션 O
@@ -107,6 +132,22 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
   (필수 4필드 — 모델 / 해결·검증·코딩 과정 / **교육(→chacha)** 한 줄 / 교훈). `교육(→chacha)`이
   round3 재증류의 직접 입력. round3 진입점 = `chacha:learn:round3:distill`→`:finish`(round2 미러,
   process-* 소스·특히 traces.md 흡수). 상세: docs/chacha-self-learning.md "페르소나 재증류 라운드"
+- **스타터 유출 근절 기계 게이트**(세션 U, 사용자 강력 지시 — 고질병): starter(학습자가 채울 칸)에
+  정답 금지. 단일 원천 `scripts/lib/starter-gate.js` + `validate_problem.py` 미러 + 공유 픽스처로
+  JS·Python 패리티. 3중 강제 — `problems:audit`(전수) · `server.js validateGeneratedSet`(생성 저장) ·
+  `problemset:gate`(LoRA). 규칙: sql/pg는 placeholder 없이 solution 유사도 0.88↑ 또는 포함 시 위반,
+  python/r은 stub 필수 + expected 리터럴 금지, **결정판은 problems-verify(starter가 채점 통과=유출)**.
+  b4e8f40이 76문제 손수선했지만 게이트 없어 재발한 교훈 — 규칙은 검증기와 함께 태어난다.
+- **실행 검증 하네스**(세션 U): `scripts/problems-verify.js`(npm `problems:verify`) — 해답을 실제
+  엔진에서 실행(postgres=PGlite devDep · sql=sqlite3 · python=grader.cases · r=Rscript, 없으면 SKIP).
+  신규 문제 필수 게이트. 전 세트에 돌려 기존 결함 3건도 적발·수선(seed 오배치·0행 문제·플레이키 정렬).
+- **문제화면 개편 + Meisterweg 로드맵**(세션 U): 클래식 프런트(app.js)에 스키마 탐색기(seed_sql 파싱
+  테이블카드+샘플행)·점진 힌트·정답공개 게이트(2실패 후)·해설/FAQ 풀이후 게이트·개념카드(concept)·
+  세트 수업(lessons)·EXPLAIN 한글선생님·AI teach/explain 모드. manifest `stage`/`order` 주석으로
+  로드맵 렌더(기초⓪→고급①→실무②→PG16③), 소프트잠금(70% 권장, 하드차단 없음). chacha 프런트는
+  어댑터 호환만(새 필드는 additive라 무해). 신규 JSON 필드: concept·lessons·solution_code·allow_empty.
+- **postgres 기초 10→74문제**(세션 U): 기초⓪ 6세트(48) + 기초 0개였던 고급 8세트에 wu1/wu2 워밍업
+  (16, 기존 무변경·id 충돌회피 wu 접두어). Phase 3 py통계2·GeoJSON·R기초 31문제. 전량 엔진 실행 검증.
 - 정답 노출 규칙 확장 (사용자 확정 2026-07-06, 세션 R): 수정 범위 **전수** · 함수명은 **난이도
   차등**(기초=prompt·starter 전면 개념어화, 심화·현업=prompt 함수명 허용+starter 주석은 목표
   한 줄만) · hints는 3단 규약 그대로. 규약이 명시 허용하는 "다른 데이터 완성 예시"(함수명 포함)는

@@ -1,0 +1,286 @@
+{
+  "id": "pg-basics-01-select",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 기초 ⓪-1 SELECT · WHERE — 처음 만나는 쿼리",
+  "source": "기초⓪ 사다리 1단 — SQL을 처음 보는 학습자용. 소재: Wiesbaden 구역(Stadtteil) 면적·주민 수 미니 데이터.",
+  "seed_sql": "CREATE TABLE stadtteile (id int, name text, flaeche_qm numeric); INSERT INTO stadtteile VALUES (1, 'Mitte', 1550000), (2, 'Biebrich', 13020000), (3, 'Sonnenberg', 8890000), (4, 'Klarenthal', 4370000); CREATE TABLE einwohner (stadtteil_id int, jahr int, anzahl int); INSERT INTO einwohner VALUES (1, 2023, 22000), (1, 2024, 22400), (2, 2023, 38500), (2, 2024, 39100), (3, 2023, 8200), (3, 2024, 8150), (4, 2023, 9800), (4, 2024, 10050);",
+  "schema_note": "stadtteile(id, name, flaeche_qm)\n  — Wiesbaden 구역(Stadtteil) 4곳: 고유번호, 이름, 면적(제곱미터, numeric).\neinwohner(stadtteil_id, jahr, anzahl)\n  — 구역별·연도별 주민 수(2023·2024, 구역당 2행). stadtteil_id 는 stadtteile.id 를 가리킨다.\n엔진: PostgreSQL(PGlite).",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "테이블·행·열 — 데이터가 사는 모양",
+      "body": "데이터베이스는 데이터를 표(테이블) 형태로 보관한다. 표의 가로 한 줄이 행(row)이고, 하나의 사물이나 사건에 대한 기록 하나다. 세로 방향의 칸 묶음은 열(column)이고, 모든 행이 공유하는 속성 이름과 타입을 갖는다. 예를 들어 과일 가게 표라면 행 하나가 \"사과 한 품목\"의 기록이고, 열은 \"품종\"과 \"가격\" 같은 속성이다. 이 세트의 두 표도 마찬가지다 — 한 표는 구역 자체를, 다른 표는 \"어느 구역의 어느 해 주민 수\"라는 기록을 행으로 담는다. SQL을 배운다는 것은 이 표에서 원하는 행과 열을 정확히 지목하는 법을 배우는 것이다.",
+      "example": "-- obst 표 (예시)\n-- sorte  | preis\n-- Apfel  | 2\n-- Birne  | 3\n-- 행 = 과일 하나의 기록, 열 = sorte·preis 같은 속성"
+    },
+    {
+      "id": "l2",
+      "title": "SELECT의 최소 형태 — 무엇을, 어디서",
+      "body": "SQL로 데이터를 꺼내는 문장은 SELECT로 시작한다. 최소 형태는 \"SELECT 무엇을 FROM 어디서\"의 두 부분이다. \"무엇을\" 자리에는 컬럼 이름들을 쉼표로 나열하거나, 전부라는 뜻의 별표(*)를 쓴다. \"어디서\" 자리에는 표 이름이 온다. 문장 끝의 세미콜론(;)은 마침표 역할이다. 이 두 단어만 알아도 표 안의 데이터를 직접 눈으로 확인할 수 있다.",
+      "example": "SELECT sorte, preis FROM obst;\nSELECT * FROM obst;"
+    },
+    {
+      "id": "l3",
+      "title": "WHERE로 걸러내기 — 조건에 맞는 행만",
+      "body": "표 전체가 아니라 일부 행만 필요할 때 WHERE를 쓴다. WHERE 뒤에는 참/거짓으로 판정되는 조건을 적고, 참인 행만 결과에 남는다. 조건의 기본형은 \"컬럼 비교연산자 값\"이고, 비교연산자에는 =, >, <, >=, <= 가 있다. 문자값은 작은따옴표로 감싸고(예: 'Apfel') 숫자는 그대로 쓴다. 조건이 여러 개면 AND(모두 참)나 OR(하나라도 참)로 잇는다. WHERE는 행을 거르는 것이지 열을 고르는 것이 아니다 — 열은 여전히 SELECT가 담당한다.",
+      "example": "SELECT sorte FROM obst WHERE preis >= 3;\nSELECT sorte FROM obst WHERE sorte = 'Apfel' OR preis < 2;"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "stadtteile 표에 무엇이 들어 있는지 전부 확인해 보세요. 별표(*) 하나로 모든 컬럼(id, name, flaeche_qm 순)과 모든 행을 조회합니다. 정렬은 요구하지 않습니다(순서 무관 채점).",
+      "starter": "-- 표 전체를 눈으로 확인하는 첫 쿼리입니다.\nSELECT /* ??? */\nFROM stadtteile;",
+      "solution_sql": "SELECT * FROM stadtteile;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "concept": {
+        "name": "SELECT * — 전체 컬럼 조회",
+        "summary": "처음 보는 표는 무엇이 들었는지부터 눈으로 확인해야 한다. SELECT는 데이터베이스에서 데이터를 꺼내는 명령이고, 별표(*)는 \"지금 있는 모든 컬럼\"을 뜻한다. 그래서 별표 하나면 컬럼 이름을 외우기 전이라도 표 전체 모양을 훑어볼 수 있다.",
+        "example": "SELECT * FROM obst;"
+      },
+      "hints": [
+        "이 문제는 \"별표(애스터리스크)로 전체 컬럼 선택\" 개념을 연습한다 — 표 전체를 한눈에 확인할 때 쓰는 가장 짧은 SELECT다.",
+        "예를 들어 obst(sorte, preis) 표라면 SELECT * FROM obst; 한 줄이 sorte와 preis 두 컬럼을 모두 보여준다 — 컬럼 이름을 하나도 몰라도 표 전체가 나온다.",
+        "별표는 \"지금 존재하는 모든 컬럼\"이라는 뜻이라 편하지만, 나중에 표에 컬럼이 추가되면 결과 모양이 바뀐다 — 보고서·프로그램용 쿼리에서는 컬럼을 명시하는 습관이 안전하다."
+      ],
+      "explanation": "표를 다루기 전 첫 행동은 \"무엇이 들었는지 눈으로 확인\"이다. 컬럼 이름을 외우기 전이라도 별표 하나로 표 전체 모양(컬럼 수·값의 생김새·행 수)을 파악할 수 있고, 그것이 이후 문제에서 어떤 컬럼을 골라 쓸지 판단하는 근거가 된다. 다만 이 방식은 탐색용이지 납품용이 아니라는 점이 개념의 핵심이다.",
+      "faq": [
+        {
+          "q": "별표와 컬럼 나열 중 뭐가 좋은가요?",
+          "a": "탐색할 땐 별표가 빠르다. 하지만 보고서·프로그램처럼 결과 모양이 고정되어야 하는 곳에서는 컬럼을 명시해야 한다 — 표에 컬럼이 추가되면 별표 결과는 모양이 바뀌기 때문이다."
+        },
+        {
+          "q": "세미콜론(;)은 꼭 써야 하나요?",
+          "a": "한 문장만 실행할 땐 없어도 도는 환경이 많지만, 문장의 끝을 표시하는 표준 마침표라 항상 붙이는 습관이 좋다."
+        }
+      ],
+      "de_terms": [
+        "die Abfrage — 쿼리/질의",
+        "die Tabelle — 표"
+      ],
+      "de_phrase": "Ich schaue mir zuerst die ganze Tabelle an."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "stadtteile 표에서 이름과 면적만 골라 보세요. 반환 컬럼: name, flaeche_qm (이 순서). 정렬: name 오름차순 — ORDER BY 절은 스타터에 미리 채워져 있습니다.",
+      "starter": "SELECT /* ??? */   -- TODO: 필요한 두 컬럼만 쉼표로 나열\nFROM stadtteile\nORDER BY name;   -- 정렬은 미리 채워 두었습니다",
+      "solution_sql": "SELECT name, flaeche_qm FROM stadtteile ORDER BY name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "컬럼 목록 선택",
+        "summary": "표에는 지금 필요 없는 컬럼도 많아서, 전부 가져오면 결과가 읽기 어렵고 낭비다. SELECT 뒤에 필요한 컬럼 이름만 쉼표로 나열하면 그 컬럼만, 나열한 순서대로 반환된다. 보고서나 프로그램에 넘길 결과는 이렇게 명시적으로 고르는 것이 기본이다.",
+        "example": "SELECT titel, preis FROM buecher;"
+      },
+      "hints": [
+        "이 문제는 \"컬럼 목록 선택\" 개념을 연습한다 — SELECT 뒤에 원하는 컬럼 이름을 쉼표로 나열하면 그 컬럼만, 그 순서대로 나온다.",
+        "buecher(titel, seiten, preis) 표에서 제목과 가격만 필요하면 SELECT titel, preis FROM buecher; 처럼 쓴다 — 나열한 순서가 곧 결과 컬럼 순서다.",
+        "쉼표를 빠뜨리면 두 번째 이름이 첫 컬럼의 별칭(alias)으로 해석되어, 에러 없이 엉뚱한 모양의 결과가 나올 수 있다 — 쉼표를 꼭 확인하라."
+      ],
+      "explanation": "필요한 두 컬럼만 고르는 이유는 결과를 \"읽을 수 있는 크기\"로 줄이고 결과 모양을 고정하기 위해서다. 채점은 컬럼 개수·순서·값을 비교하므로, 문제에 적힌 순서대로 나열하는 것 자체가 요구사항의 일부다.",
+      "faq": [
+        {
+          "q": "컬럼 순서를 바꾸면 왜 틀리나요?",
+          "a": "결과 집합 비교는 컬럼 위치 기준이다. 사람 눈에는 같은 정보여도 (면적, 이름) 순서와 (이름, 면적) 순서는 다른 모양의 결과다."
+        }
+      ]
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "einwohner 표에서 jahr 가 2024 인 행만 걸러 보세요. 반환 컬럼: stadtteil_id, anzahl (이 순서). 정렬: stadtteil_id 오름차순 — ORDER BY 절은 스타터에 미리 채워져 있습니다.",
+      "starter": "SELECT stadtteil_id, anzahl\nFROM einwohner\nWHERE /* ??? */   -- TODO: 연도 등호 조건\nORDER BY stadtteil_id;   -- 정렬은 미리 채워 두었습니다",
+      "solution_sql": "SELECT stadtteil_id, anzahl FROM einwohner WHERE jahr = 2024 ORDER BY stadtteil_id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "WHERE = (등호 필터)",
+        "summary": "표 전체가 아니라 조건에 맞는 행만 필요할 때가 대부분이다. WHERE는 행을 거르는 문지기로, \"컬럼 = 값\" 비교가 참인 행만 통과시킨다. 문자값은 작은따옴표로 감싸고 숫자는 그대로 쓴다.",
+        "example": "SELECT titel FROM filme WHERE genre = 'Drama';"
+      },
+      "hints": [
+        "이 문제는 \"WHERE 등호 비교\" 개념을 연습한다 — WHERE 컬럼 = 값 형태로 조건에 맞는 행만 남긴다. SQL의 비교 등호는 = 하나다(== 가 아니다).",
+        "filme(titel, laenge_min, genre) 표에서 장르가 Drama 인 행만 보려면 SELECT titel FROM filme WHERE genre = 'Drama'; — 숫자 조건이면 WHERE laenge_min = 90 처럼 따옴표 없이 쓴다.",
+        "숫자 값에 따옴표를 붙이면 문자 비교가 되어 타입에 따라 에러가 나거나 의도와 달라질 수 있다 — 숫자는 따옴표 없이 쓴다."
+      ],
+      "explanation": "필터는 \"가져온 다음 골라내기\"가 아니라 \"가져올 때 걸러내기\"다. WHERE가 행을 먼저 줄여 주기 때문에 큰 표에서도 필요한 부분만 다룰 수 있다 — 조건 필터는 이후 배우는 모든 SQL의 뼈대가 된다.",
+      "faq": [
+        {
+          "q": "== 를 썼더니 에러가 나요.",
+          "a": "SQL의 비교 등호는 = 하나다. == 는 파이썬 같은 프로그래밍 언어의 문법이라 SQL에서는 문법 오류가 된다."
+        },
+        {
+          "q": "WHERE는 SELECT보다 먼저 적나요?",
+          "a": "쓰는 순서는 SELECT → FROM → WHERE 지만, 실행은 FROM(표를 편다) → WHERE(행을 거른다) → SELECT(열을 고른다) 순으로 이해하면 헷갈리지 않는다."
+        }
+      ],
+      "de_terms": [
+        "die Bedingung — 조건",
+        "filtern — 거르다"
+      ],
+      "de_phrase": "Diese Bedingung filtert die Zeilen."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "stadtteile 표에서 면적(flaeche_qm)이 5,000,000 제곱미터보다 큰(초과) 구역만 조회하세요. 반환 컬럼: name, flaeche_qm (이 순서). 정렬은 요구하지 않습니다(순서 무관 채점).",
+      "starter": "SELECT name, flaeche_qm\nFROM stadtteile\nWHERE /* ??? */;   -- TODO: 면적 크기 비교 조건",
+      "solution_sql": "SELECT name, flaeche_qm FROM stadtteile WHERE flaeche_qm > 5000000;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "concept": {
+        "name": "크기 비교 연산자 (>, <, >=)",
+        "summary": "\"~보다 큰/작은 것만\"은 데이터를 다룰 때 가장 흔한 질문이다. WHERE에 >, <, >=, <= 를 쓰면 숫자 컬럼을 기준값과 비교해 행을 거른다. 초과(>)와 이상(>=)은 경계값 포함 여부가 다르므로 문구를 정확히 읽어야 한다.",
+        "example": "SELECT art FROM tiere WHERE gewicht_kg >= 200;"
+      },
+      "hints": [
+        "이 문제는 \"크기 비교 연산자\" 개념을 연습한다 — >, <, >=, <= 로 숫자 컬럼을 기준값과 비교해 행을 거른다.",
+        "tiere(art, gewicht_kg) 표에서 무게가 100kg 넘는 동물만 보려면 SELECT art FROM tiere WHERE gewicht_kg > 100; 처럼 쓴다.",
+        "\"보다 크다(초과)\"는 >, \"이상\"은 >= — 경계값이 결과에 포함되는지가 두 연산자의 차이다. 문제 문구의 경계 포함 여부를 다시 확인하라."
+      ],
+      "explanation": "\"~보다 큰\"이라는 자연어를 연산자로 옮길 때 핵심 판단은 경계 포함 여부다. 초과이므로 경계를 제외하는 연산자를 고르는 것이고, \"이상\"이었다면 경계의 행이 결과에 들어왔을 것이다 — 연산자 선택이 곧 요구사항 해석이다.",
+      "faq": [
+        {
+          "q": "숫자에 쉼표(5,000,000)를 그대로 쓰면 되나요?",
+          "a": "안 된다. SQL의 숫자 리터럴에는 자릿수 구분 쉼표가 없다 — 붙여서 쓴다. 쉼표를 넣으면 다른 의미(값 나열)로 해석되어 에러가 난다."
+        }
+      ]
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "einwohner 표에서 jahr 가 2024 이면서 동시에 anzahl 이 10,000 이상인 행을 조회하세요. 반환 컬럼: stadtteil_id, jahr, anzahl (이 순서). 정렬: anzahl 내림차순 — ORDER BY 절은 스타터에 미리 채워져 있습니다.",
+      "starter": "SELECT stadtteil_id, jahr, anzahl\nFROM einwohner\nWHERE /* ??? */   -- TODO: 두 조건을 모두 만족하도록 하나의 WHERE 안에서 연결\nORDER BY anzahl DESC;   -- 정렬은 미리 채워 두었습니다",
+      "solution_sql": "SELECT stadtteil_id, jahr, anzahl FROM einwohner WHERE jahr = 2024 AND anzahl >= 10000 ORDER BY anzahl DESC;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "AND — 조건 모두 만족",
+        "summary": "현실의 질문은 조건 하나로 끝나지 않는다 — \"이 연도의, 이 규모 이상\" 같은 식이다. AND로 조건을 이으면 양쪽이 모두 참인 행만 남는다. WHERE는 한 번만 쓰고 그 안에서 조건들을 연결한다.",
+        "example": "SELECT vorname FROM schueler WHERE klasse = 3 AND punkte >= 80;"
+      },
+      "hints": [
+        "이 문제는 \"AND 조건 결합\" 개념을 연습한다 — 두 조건을 AND로 이으면 둘 다 참인 행만 남는다.",
+        "schueler(vorname, klasse, punkte) 표에서 3반이면서 80점 이상인 학생만 보려면 SELECT vorname FROM schueler WHERE klasse = 3 AND punkte >= 80; 처럼 쓴다.",
+        "AND는 WHERE를 두 번 쓰는 것이 아니라 하나의 WHERE 안에서 조건을 잇는다. 그리고 \"이상\"과 \"초과\"의 경계 포함 여부를 다시 확인하라."
+      ],
+      "explanation": "두 조건이 동시에 성립해야 하는 질문이므로 교집합을 만드는 AND가 답의 구조다. 조건을 따로 두 쿼리로 돌리면 \"둘 다 만족\"이라는 의미가 사라진다 — 하나의 WHERE 안에서 결합하는 이유가 그것이다.",
+      "faq": [
+        {
+          "q": "WHERE를 두 번 쓰면 안 되나요?",
+          "a": "한 SELECT에 WHERE는 한 번만 온다. 조건이 여러 개면 AND/OR로 그 안에서 연결한다."
+        }
+      ]
+    },
+    {
+      "id": "q6",
+      "level": "기초",
+      "prompt": "stadtteile 표에서 면적(flaeche_qm)이 2,000,000 보다 작거나 또는 10,000,000 보다 큰 — 양 극단의 구역 이름을 조회하세요. 반환 컬럼: name (1개). 정렬은 요구하지 않습니다(순서 무관 채점).",
+      "starter": "SELECT name\nFROM stadtteile\nWHERE /* ??? */;   -- TODO: 둘 중 하나만 맞아도 통과하도록 두 조건을 연결",
+      "solution_sql": "SELECT name FROM stadtteile WHERE flaeche_qm < 2000000 OR flaeche_qm > 10000000;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "concept": {
+        "name": "OR — 조건 하나라도 만족",
+        "summary": "\"A이거나 B\"처럼 어느 한쪽만 맞아도 되는 질문이 있다. OR로 이은 조건은 하나만 참이어도 그 행이 결과에 남는다. AND(교집합)와 OR(합집합)의 차이를 구분하는 것이 초보 단계의 핵심 관문이다.",
+        "example": "SELECT art FROM tiere WHERE gewicht_kg < 1 OR gewicht_kg > 500;"
+      },
+      "hints": [
+        "이 문제는 \"OR 조건 결합\" 개념을 연습한다 — 둘 중 하나만 참이어도 행이 남는다. \"양 극단만 골라내기\" 같은 조건에 쓴다.",
+        "tiere(art, gewicht_kg) 표에서 아주 가볍거나 아주 무거운 동물만 보려면 SELECT art FROM tiere WHERE gewicht_kg < 1 OR gewicht_kg > 500; 처럼 쓴다.",
+        "OR의 양쪽은 각각 완전한 조건이어야 한다 — 컬럼 이름을 한쪽에서 생략하면 에러다. 양쪽 모두에 컬럼 이름을 쓴다."
+      ],
+      "explanation": "\"아주 작거나 아주 크거나\"는 한 컬럼에 대해 서로 겹치지 않는 두 구간을 고르는 질문이라, 합집합을 만드는 OR가 구조적으로 맞다. AND로 이으면 \"작으면서 동시에 큰\" 불가능한 조건이 되어 0행이 나온다 — 접속사 선택이 결과를 좌우한다.",
+      "faq": [
+        {
+          "q": "OR 대신 AND를 쓰면 에러가 나나요?",
+          "a": "에러는 나지 않고 조용히 0행이 나온다. 문법이 아니라 논리가 틀린 경우라 더 위험하다 — 결과 행 수가 예상과 다르면 접속사부터 의심하라."
+        }
+      ]
+    },
+    {
+      "id": "q7",
+      "level": "기초",
+      "prompt": "stadtteile 표에서 이름(name)에 글자 'en' 이 포함된 구역을 찾아보세요. 반환 컬럼: name (1개). 정렬: name 오름차순 — ORDER BY 절은 스타터에 미리 채워져 있습니다.",
+      "starter": "SELECT name\nFROM stadtteile\nWHERE /* ??? */   -- TODO: 문자열 패턴 비교 조건\nORDER BY name;   -- 정렬은 미리 채워 두었습니다",
+      "solution_sql": "SELECT name FROM stadtteile WHERE name LIKE '%en%' ORDER BY name;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "LIKE — 문자열 패턴 비교",
+        "summary": "이름의 일부만 알 때 등호(=)로는 찾을 수 없다. LIKE는 %(아무 글자 0개 이상)와 _(아무 글자 1개) 와일드카드로 패턴 검색을 해 준다. \"~로 시작 / ~로 끝 / ~ 포함\"을 %의 위치로 표현한다.",
+        "example": "SELECT titel FROM buecher WHERE titel LIKE '%SQL%';"
+      },
+      "hints": [
+        "이 문제는 \"LIKE 패턴 비교\" 개념을 연습한다 — 문자열이 특정 패턴과 맞는지 검사하며, %는 \"아무 글자 0개 이상\"을 뜻하는 와일드카드다.",
+        "buecher(titel, preis) 표에서 제목에 SQL이 들어간 책만 보려면 SELECT titel FROM buecher WHERE titel LIKE '%SQL%'; — 양쪽의 %는 앞뒤에 무엇이 와도 좋다는 뜻이다.",
+        "PostgreSQL의 LIKE는 대소문자를 구분한다 — 패턴에 %를 어디에 두느냐로 \"시작/끝/포함\"이 갈리고, 대소문자 무시 검색은 ILIKE라는 변형이 따로 있다."
+      ],
+      "explanation": "\"이름 일부 포함\"은 등호로 표현할 수 없는 요구라서 패턴 비교가 필요하다. 포함 검색은 앞뒤에 무엇이 와도 되므로 패턴 양쪽에 %를 두는 형태가 된다 — %의 위치가 곧 \"시작/끝/포함\"이라는 요구사항의 번역이다.",
+      "faq": [
+        {
+          "q": "대문자·소문자가 섞여 있으면 어떻게 하나요?",
+          "a": "PostgreSQL의 LIKE는 대소문자를 구분한다. 구분 없이 찾아야 하면 ILIKE(PostgreSQL 확장)를 쓰거나 LOWER()로 양쪽을 통일한 뒤 비교한다."
+        }
+      ],
+      "de_terms": [
+        "das Muster — 패턴",
+        "enthalten — 포함하다"
+      ],
+      "de_phrase": "Wir suchen nach einem Textmuster."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "einwohner 표에서 stadtteil_id 가 2, 3, 4 중 하나이면서 anzahl 이 9,000 보다 큰(초과) 행을 조회하세요. 반환 컬럼: stadtteil_id, jahr, anzahl (이 순서). 정렬: stadtteil_id 오름차순, 같으면 jahr 오름차순 — ORDER BY 절은 스타터에 미리 채워져 있습니다.",
+      "starter": "SELECT stadtteil_id, jahr, anzahl\nFROM einwohner\nWHERE /* ??? */   -- TODO: 목록 소속 조건 + 크기 비교 조건, 두 가지를 조합\nORDER BY stadtteil_id, jahr;   -- 정렬은 미리 채워 두었습니다",
+      "solution_sql": "SELECT stadtteil_id, jahr, anzahl FROM einwohner WHERE stadtteil_id IN (2, 3, 4) AND anzahl > 9000 ORDER BY stadtteil_id, jahr;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "IN(목록 소속) + AND 조합",
+        "summary": "\"값이 이 목록 중 하나\"라는 조건을 등호와 OR로 늘어놓으면 길고 실수하기 쉽다. IN (a, b, c)는 그것을 한 번에 쓰는 문법이다. 실무 쿼리는 이런 소속 조건과 크기 비교를 AND로 조합하는 형태가 기본형이다.",
+        "example": "SELECT vorname FROM schueler WHERE klasse IN (1, 2) AND punkte > 90;"
+      },
+      "hints": [
+        "이 문제는 \"IN 목록 비교 + AND 조합\" 개념을 연습한다 — IN (a, b, c)는 \"목록 중 하나와 같다\"를 짧게 쓰는 법이고, 여기에 크기 비교를 AND로 결합한다.",
+        "schueler(vorname, klasse, punkte) 표에서 1·2반이면서 90점 초과인 학생만 보려면 SELECT vorname FROM schueler WHERE klasse IN (1, 2) AND punkte > 90; 처럼 쓴다.",
+        "IN (a, b)는 \"= a OR = b\"와 같지만, OR로 풀어 쓴 것을 AND와 섞으면 우선순위 때문에 괄호가 필요해진다 — IN을 쓰면 그 괄호 실수를 원천 차단할 수 있다."
+      ],
+      "explanation": "\"여러 구역 중 하나\"는 목록 소속(IN)으로, \"규모 조건\"은 크기 비교로 옮긴 뒤 AND로 묶는다. IN을 등호와 OR로 풀어 쓸 수도 있지만 AND와 섞이는 순간 우선순위 실수가 생기기 쉽다 — 목록 소속을 IN 하나로 표현하면 조건의 의도가 그대로 코드 구조가 된다.",
+      "faq": [
+        {
+          "q": "OR로 풀어 쓰면 왜 결과가 달라질 수 있나요?",
+          "a": "AND가 OR보다 먼저 묶이기 때문이다. \"a = 1 OR a = 2 AND b > 9\"는 \"a = 1 OR (a = 2 AND b > 9)\"로 해석된다. IN을 쓰거나 괄호를 명시해야 의도대로 된다."
+        },
+        {
+          "q": "IN 목록 안의 순서도 중요한가요?",
+          "a": "아니다. IN은 소속 여부만 본다 — 목록의 순서는 결과에 영향이 없다."
+        }
+      ],
+      "de_terms": [
+        "die Liste — 목록"
+      ],
+      "de_phrase": "Der Wert muss in der Liste enthalten sein."
+    }
+  ]
+}

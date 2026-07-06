@@ -1,0 +1,413 @@
+{
+  "id": "py-stats-03-sampling-ci",
+  "lang": "python",
+  "title": "Python 통계 ⓪-3 표본과 신뢰구간 — 얼마나 믿을 수 있나",
+  "source": "기초⓪ 사다리 세 번째 계단 — 표본평균·표준오차(SE=stdev/sqrt(n))·오차한계(z·SE)·평균과 비율의 신뢰구간·표본크기와 정밀도·95% vs 99% 폭 비교를 statistics와 NormalDist만으로(scipy 없이) 다룬다: stdlib만/base R만 원칙.",
+  "schema_note": "이 세트는 표(테이블)가 아니라 파이썬 기본 자료구조를 쓴다:\n· stichprobe — 표본(뽑아 관측한 값들의 리스트), 예: [10, 12, 14, 16, 18]\n· n = len(stichprobe) — 표본 크기. SE의 분모 sqrt(n)에 들어가 표본이 클수록 추정이 안정된다.\n· 비율 문제는 (erfolge, n) — 성공 횟수와 전체 시행 횟수, 표본비율 p̂ = erfolge / n.\n· z — 신뢰수준이 정하는 상수(95%→1.96, 99%→2.576). 문제에서 주거나 NormalDist().inv_cdf로 유도한다.\n반환은 스칼라이면 round(x, 4), 신뢰구간이면 (하한, 상한) 튜플(각 원소 round(x, 4))이다 — 부동소수 오차로 채점이 흔들리지 않게 하는 규약이다.",
+  "lessons": [
+    {
+      "title": "① 표본은 모집단의 그림자 — 표준오차가 흔들림의 크기",
+      "body": "우리는 보통 모집단 전체(모든 유권자, 모든 제품)를 조사할 수 없어 일부만 뽑는다 — 이것이 표본이다. 표본에서 구한 평균(표본평균)은 모집단의 진짜 평균과 조금씩 다르고, 다른 표본을 뽑으면 또 다른 값이 나온다. 이 \"표본마다 평균이 흔들리는 정도\"를 숫자로 잡은 것이 표준오차(SE)다. SE = 표본표준편차 / sqrt(n). 핵심은 분모의 sqrt(n) — 표본을 키우면 SE가 줄어 추정이 안정된다. 단, sqrt 때문에 표본을 4배로 키워야 SE가 절반이 된다.",
+      "example": "표준편차가 6으로 고정일 때: n=4 → SE = 6/sqrt(4) = 3.0. n을 16으로 4배 늘리면 SE = 6/sqrt(16) = 1.5로 절반. 정밀도 2배의 값은 표본 4배다."
+    },
+    {
+      "title": "② 신뢰구간의 뜻 — '95%'는 무엇의 95%인가",
+      "body": "표본평균 하나만 보고하면 \"얼마나 믿을 만한지\"가 빠진다. 신뢰구간은 추정값에 오차의 폭을 붙여 [하한, 상한]으로 답한다. 95% 신뢰구간은 표본평균 ± 1.96×SE로 만든다(1.96은 표준정규분포에서 가운데 95%를 감싸는 경계). 흔한 오해: \"참값이 이 구간에 있을 확률이 95%\"가 아니다. 참값은 고정된 수라 확률로 말할 수 없다. 정확히는 \"같은 방식으로 표본을 반복해 구간을 만들면 그중 약 95%가 참값을 포함한다\"는 뜻이다. 더 확신하려면(99%) z=2.576으로 구간이 넓어진다 — 확신과 정밀함은 맞바꾼다.",
+      "example": "표본평균 50, SE=2 → 95% 구간 = 50 ± 1.96×2 = [46.08, 53.92]. 같은 데이터로 99%로 올리면 50 ± 2.576×2 = [44.85, 55.15]로 더 넓어진다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "표본평균(Stichprobenmittel): 표본(관측값 리스트) stichprobe를 받아 표본평균을 round(x, 4)로 반환하는 solve(stichprobe)를 작성하라. statistics.mean을 쓰면 된다. 표본평균은 모집단 평균을 추정하는 출발점이다.",
+      "starter": "from statistics import mean\n\ndef solve(stichprobe):\n    # 표본의 평균을 round(x, 4)로\n    ...",
+      "solution_code": "from statistics import mean\n\ndef solve(stichprobe):\n    return round(mean(stichprobe), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([10, 12, 14, 16, 18])",
+            "expected": "14.0"
+          },
+          {
+            "call": "solve([2, 4, 6, 8])",
+            "expected": "5.0"
+          },
+          {
+            "call": "solve([100, 100, 100])",
+            "expected": "100.0"
+          },
+          {
+            "call": "solve([1, 2, 2, 3, 5, 8])",
+            "expected": "3.5"
+          }
+        ]
+      },
+      "hints": [
+        "표본평균(sample mean)과 statistics.mean — 뽑은 값들의 산술평균이다.",
+        "다른 재료 예: [3, 7, 8]의 평균은 (3+7+8)/3 = 6.0. mean([3, 7, 8])이 그대로 6.0을 준다.",
+        "정수만 든 표본이면 mean이 정수를 돌려줄 수 있다 — round(x, 4)로 감싸 항상 같은 형식으로 맞춰라. 빈 리스트는 평균이 없어 오류가 난다(이 문제 입력엔 없음)."
+      ],
+      "concept": {
+        "name": "표본평균 (Stichprobenmittel)",
+        "summary": "모집단 전체를 다 조사할 수 없을 때, 일부를 뽑아(표본) 그 평균으로 모집단 평균을 추정한다. 이 표본의 평균이 표본평균이다. 표본을 다시 뽑으면 값이 조금 달라지지만, 표본이 클수록 모집단 평균에 가까워진다.",
+        "example": "제품 5개 무게 [98, 101, 99, 102, 100]g → 표본평균 100.0g. 이 값으로 전체 생산품의 평균 무게를 추정한다."
+      },
+      "explanation": "표본평균은 이 세트 전체의 출발점이다 — 표준오차(q2)는 이 표본평균이 얼마나 흔들리는지, 신뢰구간(q4)은 그 흔들림을 폭으로 표현한 것이다. 추정의 첫 숫자가 바로 표본평균이다.",
+      "faq": [
+        {
+          "q": "표본평균과 모평균은 다른가?",
+          "a": "다르다. 모평균(μ)은 모집단 전체의 진짜 평균으로 보통 모른다. 표본평균(x̄)은 뽑은 표본으로 계산한 값으로, 모평균의 추정치다. 표본이 클수록 둘은 가까워진다."
+        }
+      ],
+      "de_terms": [
+        "Stichprobe",
+        "Mittelwert"
+      ],
+      "de_phrase": "Der Stichprobenmittelwert schätzt den Mittelwert der Grundgesamtheit."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "표준오차(Standardfehler, SE): 표본 stichprobe의 표준오차 SE = 표본표준편차 ÷ sqrt(n) 을 round(x, 4)로 반환하는 solve(stichprobe)를 작성하라. statistics.stdev와 math.sqrt를 쓴다. SE는 \"표본평균이 표본마다 얼마나 흔들리는지\"의 크기다.",
+      "starter": "from statistics import stdev\nfrom math import sqrt\n\ndef solve(stichprobe):\n    # SE = 표본표준편차 / sqrt(n), round(x, 4)\n    ...",
+      "solution_code": "from statistics import stdev\nfrom math import sqrt\n\ndef solve(stichprobe):\n    return round(stdev(stichprobe) / sqrt(len(stichprobe)), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([10, 12, 14, 16, 18])",
+            "expected": "1.4142"
+          },
+          {
+            "call": "solve([2, 4, 6, 8])",
+            "expected": "1.291"
+          },
+          {
+            "call": "solve([5, 5, 5, 5, 5])",
+            "expected": "0.0"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])",
+            "expected": "0.9574"
+          }
+        ]
+      },
+      "hints": [
+        "표준오차(standard error, SE) — 표본표준편차를 sqrt(n)으로 나눈 값. 표준편차와 헷갈리지 말 것.",
+        "다른 재료 예: 표준편차가 6이고 n=9라면 SE = 6 / sqrt(9) = 6 / 3 = 2.0. 표본이 커질수록(분모 sqrt(n)↑) SE는 작아진다.",
+        "statistics.stdev는 표본표준편차(분모 n−1)다 — pstdev(분모 n)와 다르다. SE는 표준편차 자체가 아니라 그것을 sqrt(n)으로 나눈 것 — 이 나눗셈을 빼먹는 실수가 가장 흔하다."
+      ],
+      "concept": {
+        "name": "표준오차 (Standardfehler)",
+        "summary": "표본을 뽑을 때마다 표본평균은 조금씩 다른 값이 나온다. 표준오차는 이 \"표본평균의 흔들림\"의 크기를 재는 숫자로, 표본표준편차를 sqrt(n)으로 나눠 구한다. 표준편차가 \"값들의 퍼짐\"이라면, 표준오차는 \"평균 추정치의 퍼짐\"이다. 표본을 키우면 작아진다.",
+        "example": "표준편차 10, n=4 → SE = 10/2 = 5.0. n을 16으로 4배 늘리면 SE = 10/4 = 2.5로 절반이 된다."
+      },
+      "explanation": "SE는 신뢰구간의 재료다 — 오차한계(q3)는 SE에 z를 곱한 것이고, 신뢰구간(q4)은 평균 ± 오차한계다. SE가 작을수록 구간이 좁아 추정이 정밀하다. sqrt(n)이 분모라 표본을 4배 키워야 정밀도가 2배가 된다는 점이 표본설계의 핵심이다.",
+      "faq": [
+        {
+          "q": "표준편차와 표준오차가 왜 다른가?",
+          "a": "표준편차는 개별 값들이 평균에서 얼마나 흩어졌는지이고, 표준오차는 표본평균이라는 추정치가 얼마나 흔들리는지다. 표준오차 = 표준편차 / sqrt(n)이라, n이 커지면 표준편차는 그대로여도 표준오차는 줄어든다."
+        }
+      ],
+      "de_terms": [
+        "Standardfehler",
+        "Stichprobengröße"
+      ],
+      "de_phrase": "Der Standardfehler ist die Standardabweichung geteilt durch Wurzel n."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "오차한계(Fehlermarge): 표본 stichprobe와 z값을 받아 오차한계 = z × SE 를 round(x, 4)로 반환하는 solve(stichprobe, z)를 작성하라. SE = 표본표준편차 ÷ sqrt(n). 95% 신뢰수준이면 z=1.96, 99%면 z=2.576을 넣는다.",
+      "starter": "from statistics import stdev\nfrom math import sqrt\n\ndef solve(stichprobe, z):\n    # 오차한계 = z * SE, SE = stdev / sqrt(n), round(x, 4)\n    ...",
+      "solution_code": "from statistics import stdev\nfrom math import sqrt\n\ndef solve(stichprobe, z):\n    se = stdev(stichprobe) / sqrt(len(stichprobe))\n    return round(z * se, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([10, 12, 14, 16, 18], 1.96)",
+            "expected": "2.7719"
+          },
+          {
+            "call": "solve([2, 4, 6, 8], 1.96)",
+            "expected": "2.5303"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 2.576)",
+            "expected": "2.4663"
+          },
+          {
+            "call": "solve([5, 5, 5, 5, 5], 1.96)",
+            "expected": "0.0"
+          }
+        ]
+      },
+      "hints": [
+        "오차한계(margin of error) — 신뢰구간의 \"± 뒤에 붙는 폭\"이다. z × 표준오차로 구한다.",
+        "다른 재료 예: SE가 4이고 95% 신뢰수준(z=1.96)이면 오차한계 = 1.96 × 4 = 7.84. 같은 SE라도 99%(z=2.576)로 올리면 10.304로 커진다.",
+        "z를 SE 계산에 섞지 말 것 — SE는 데이터에서만(stdev/sqrt(n)), z는 신뢰수준에서 온다. 둘을 곱하는 마지막 단계에서만 z가 등장한다."
+      ],
+      "concept": {
+        "name": "오차한계 (Fehlermarge, margin of error)",
+        "summary": "추정에는 오차가 따르고, 오차한계는 그 오차의 폭을 z × SE로 나타낸 값이다. 여기서 z는 신뢰수준이 정하는 상수(95%→1.96, 99%→2.576)이고, SE는 데이터가 정하는 흔들림의 크기다. 신뢰구간은 이 오차한계를 평균 양옆에 붙인 것이다.",
+        "example": "여론조사 '지지율 52%, 오차한계 ±3%p'에서 3%p가 바로 z×SE다 — 실제 지지율은 대략 49%~55% 사이로 읽는다."
+      },
+      "explanation": "오차한계는 SE(q2)와 신뢰구간(q4)을 잇는 다리다. z를 키우면(더 확신) 오차한계가 커져 구간이 넓어지고, n을 키우면 SE가 줄어 오차한계가 작아진다 — 정밀도를 조절하는 두 손잡이가 여기서 만난다.",
+      "faq": [
+        {
+          "q": "z값 1.96과 2.576은 어디서 왔나?",
+          "a": "표준정규분포에서 가운데 95%를 감싸는 경계가 ±1.96, 99%를 감싸는 경계가 ±2.576이다. NormalDist().inv_cdf(0.975)=1.96, inv_cdf(0.995)=2.576으로 직접 확인할 수 있다(q8에서 유도한다)."
+        }
+      ],
+      "de_terms": [
+        "Fehlermarge"
+      ],
+      "de_phrase": "Die Fehlermarge ist z mal Standardfehler."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "평균의 95% 신뢰구간: 표본 stichprobe로 95% 신뢰구간 (하한, 상한)을 반환하는 solve(stichprobe)를 작성하라. 구간 = 표본평균 ± 1.96 × SE, SE = 표본표준편차 ÷ sqrt(n). 하한·상한 각각 round(x, 4)로 고정하고 튜플 (lo, hi)로 반환한다. (z=1.96은 상수로 사용)",
+      "starter": "from statistics import mean, stdev\nfrom math import sqrt\n\ndef solve(stichprobe):\n    # (평균 - 1.96*SE, 평균 + 1.96*SE), 각 round(x, 4)\n    ...",
+      "solution_code": "from statistics import mean, stdev\nfrom math import sqrt\n\ndef solve(stichprobe):\n    m = mean(stichprobe)\n    se = stdev(stichprobe) / sqrt(len(stichprobe))\n    marge = 1.96 * se\n    return (round(m - marge, 4), round(m + marge, 4))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([10, 12, 14, 16, 18])",
+            "expected": "(11.2281, 16.7719)"
+          },
+          {
+            "call": "solve([2, 4, 6, 8])",
+            "expected": "(2.4697, 7.5303)"
+          },
+          {
+            "call": "solve([20, 22, 24, 26, 28])",
+            "expected": "(21.2281, 26.7719)"
+          }
+        ]
+      },
+      "hints": [
+        "평균의 신뢰구간 — 표본평균을 가운데 두고 양옆으로 오차한계만큼 벌린 구간이다.",
+        "다른 재료 예: 표본평균 30, SE=5라면 95% 구간 = 30 ± 1.96×5 = 30 ± 9.8 = (20.2, 39.8).",
+        "튜플 두 원소를 각각 round(x, 4) 하라 — 튜플 전체엔 round를 못 건다. 하한이 상한보다 커지면 부호(±)를 뒤집은 것이다."
+      ],
+      "concept": {
+        "name": "평균의 신뢰구간 (Konfidenzintervall)",
+        "summary": "표본평균 하나만 보고하면 \"얼마나 정확한지\"가 빠진다. 신뢰구간은 표본평균 ± 오차한계로 [하한, 상한]을 만들어 추정에 폭을 붙인다. 95% 신뢰구간은 평균 ± 1.96×SE로, \"이 방식으로 구간을 반복해 만들면 약 95%가 참 평균을 포함한다\"는 뜻이다.",
+        "example": "제품 무게 표본평균 100g, SE=1.5g → 95% 구간 = 100 ± 1.96×1.5 = (97.06, 102.94)g."
+      },
+      "explanation": "신뢰구간은 이 세트의 목적지다. 표본평균(q1)·SE(q2)·오차한계(q3)가 전부 여기로 모인다. 폭이 좁을수록 정밀한 추정이고, 폭을 줄이려면 n을 키우거나(SE↓) 신뢰수준을 낮춘다(z↓).",
+      "faq": [
+        {
+          "q": "'95%'가 참값이 구간에 있을 확률이라는 말이 왜 틀리나?",
+          "a": "참 평균은 고정된 값이라 \"확률\"로 말할 수 없다. 확률은 구간을 만드는 절차에 있다 — 표본을 반복해 100개 구간을 만들면 그중 약 95개가 참 평균을 덮는다는 뜻이다. lessons ②에서 자세히 다룬다."
+        }
+      ],
+      "de_terms": [
+        "Konfidenzintervall"
+      ],
+      "de_phrase": "Das 95%-Konfidenzintervall ist der Mittelwert plus/minus 1,96 mal SE."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "비율의 신뢰구간: 성공 횟수 erfolge, 전체 시행 n, z값을 받아 표본비율 p̂ = erfolge/n 의 신뢰구간을 반환하는 solve(erfolge, n, z)를 작성하라. 구간 = p̂ ± z × sqrt(p̂(1−p̂)/n). 하한·상한 각각 round(x, 4)로 고정해 튜플 (lo, hi)로 반환한다.",
+      "starter": "from math import sqrt\n\ndef solve(erfolge, n, z):\n    # p_hat = erfolge/n; (p_hat - z*sqrt(p_hat*(1-p_hat)/n), p_hat + ...), 각 round(x, 4)\n    ...",
+      "solution_code": "from math import sqrt\n\ndef solve(erfolge, n, z):\n    p = erfolge / n\n    se = sqrt(p * (1 - p) / n)\n    marge = z * se\n    return (round(p - marge, 4), round(p + marge, 4))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(50, 100, 1.96)",
+            "expected": "(0.402, 0.598)"
+          },
+          {
+            "call": "solve(120, 200, 1.96)",
+            "expected": "(0.5321, 0.6679)"
+          },
+          {
+            "call": "solve(40, 50, 2.576)",
+            "expected": "(0.6543, 0.9457)"
+          },
+          {
+            "call": "solve(30, 60, 1.96)",
+            "expected": "(0.3735, 0.6265)"
+          }
+        ]
+      },
+      "hints": [
+        "비율의 신뢰구간 — 평균 대신 비율(성공률) p̂를 추정할 때 쓴다. SE 공식이 sqrt(p̂(1−p̂)/n)로 바뀐다.",
+        "다른 재료 예: 200명 중 140명 찬성 → p̂ = 0.7, SE = sqrt(0.7×0.3/200) = sqrt(0.00105) ≈ 0.0324. 95% 구간 = 0.7 ± 1.96×0.0324.",
+        "비율은 데이터에서 직접 p̂ = erfolge/n을 먼저 구해야 한다 — SE 공식 안의 p̂도 이 값이다. 평균의 SE(stdev/sqrt(n))와 공식이 다르다는 점을 혼동하지 말 것."
+      ],
+      "concept": {
+        "name": "비율의 신뢰구간 (Konfidenzintervall für Anteile)",
+        "summary": "찬성/반대, 합격/불합격처럼 \"예/아니오\"를 세면 관심사는 평균이 아니라 비율 p̂다. 이때 표준오차는 sqrt(p̂(1−p̂)/n)로 구하고, 신뢰구간은 p̂ ± z×SE로 만든다. 여론조사의 \"지지율 ±오차범위\"가 바로 이 구간이다.",
+        "example": "1000명 중 520명 지지 → p̂ = 0.52, SE = sqrt(0.52×0.48/1000) ≈ 0.0158, 95% 구간 = 0.52 ± 1.96×0.0158 ≈ (0.489, 0.551)."
+      },
+      "explanation": "비율 신뢰구간은 평균 신뢰구간(q4)과 뼈대가 같다 — 추정치 ± z×SE. 다른 것은 SE 공식뿐이다. p̂가 0.5에 가까울 때 SE가 최대라 구간이 가장 넓고, 0이나 1에 가까우면 좁아진다.",
+      "faq": [
+        {
+          "q": "왜 비율의 SE는 표준편차를 안 쓰나?",
+          "a": "예/아니오 데이터(베르누이)에서는 비율 p̂만 알면 퍼짐이 자동으로 정해진다 — 분산이 p̂(1−p̂)로 공식화된다. 그래서 원자료 없이 성공 횟수와 n만으로 SE를 계산할 수 있다."
+        }
+      ],
+      "de_terms": [
+        "Anteil",
+        "Konfidenzintervall"
+      ],
+      "de_phrase": "Der Standardfehler eines Anteils ist die Wurzel aus p·(1−p)/n."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "표본크기 정하기: 목표 오차한계 E를 넘지 않으려면 표본이 최소 몇 개 필요한가? 모표준편차 sigma, z값, 목표 오차한계 E를 받아 n = (z × sigma / E)² 을 올림한 정수를 반환하는 solve(sigma, z, E)를 작성하라. math.ceil로 올림한다(모자란 표본은 안 되므로 항상 위로 올림).",
+      "starter": "from math import ceil\n\ndef solve(sigma, z, E):\n    # 필요한 최소 표본크기 = ceil((z*sigma/E)^2)\n    ...",
+      "solution_code": "from math import ceil\n\ndef solve(sigma, z, E):\n    return ceil((z * sigma / E) ** 2)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(10, 1.96, 2)",
+            "expected": "97"
+          },
+          {
+            "call": "solve(15, 1.96, 5)",
+            "expected": "35"
+          },
+          {
+            "call": "solve(20, 2.576, 4)",
+            "expected": "166"
+          },
+          {
+            "call": "solve(8, 1.96, 2)",
+            "expected": "62"
+          }
+        ]
+      },
+      "hints": [
+        "표본크기 산정 — 오차한계 공식 E = z×sigma/sqrt(n)을 n에 대해 뒤집어 푼 것이다.",
+        "다른 재료 예: sigma=12, z=1.96, 목표 E=3이면 n = (1.96×12/3)² = 7.84² = 61.4656 → 올림해서 62개.",
+        "반드시 올림(ceil)이다 — 61.46개를 내림하면 오차한계가 목표를 넘는다. 표본 개수는 정수여야 하고 모자라면 안 되므로 위로 올린다. round(반올림)와 헷갈리지 말 것."
+      ],
+      "concept": {
+        "name": "표본크기 산정 (Stichprobenumfang)",
+        "summary": "조사를 설계할 때 \"몇 명을 조사해야 하나?\"는 오차한계 공식을 거꾸로 풀면 나온다. E = z×sigma/sqrt(n)을 n에 대해 풀면 n = (z×sigma/E)²다. 목표 오차를 절반으로 줄이려면 표본은 4배가 필요하다 — 정밀도의 비용이 제곱으로 붙는다.",
+        "example": "표준편차 20, 95%(z=1.96)에서 오차한계를 ±5로 맞추려면 n = (1.96×20/5)² = 7.84² ≈ 61.5 → 62명."
+      },
+      "explanation": "이 문제는 SE와 n의 관계(lessons ①)를 역방향으로 쓴다. q2에서 n을 알고 SE를 구했다면, 여기서는 목표 SE(오차한계)를 정해 놓고 필요한 n을 역산한다. sqrt(n)이 분모였으므로 n은 제곱으로 커진다 — 정밀도를 2배로 올리는 값이 4배 표본이다.",
+      "faq": [
+        {
+          "q": "모표준편차 sigma를 아직 모르면?",
+          "a": "실무에서는 예비조사나 과거 자료로 sigma를 추정해 넣는다. 비율 조사라면 p̂=0.5(SE 최대)를 가정해 가장 보수적인(가장 큰) 표본크기를 잡는 방법을 쓴다."
+        }
+      ],
+      "de_terms": [
+        "Stichprobenumfang"
+      ],
+      "de_phrase": "Für die halbe Fehlermarge braucht man den vierfachen Stichprobenumfang."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "95% vs 99% 신뢰구간 폭 비교: 표본 stichprobe로 95% 신뢰구간의 폭과 99% 신뢰구간의 폭을 계산해 (폭95, 폭99) 튜플로 반환하는 solve(stichprobe)를 작성하라. 폭 = 상한 − 하한 = 2 × z × SE, z95=1.96, z99=2.576. 각 폭은 round(x, 4)로 고정한다.",
+      "starter": "from statistics import stdev\nfrom math import sqrt\n\ndef solve(stichprobe):\n    # 폭 = 2*z*SE; (2*1.96*SE, 2*2.576*SE), 각 round(x, 4)\n    ...",
+      "solution_code": "from statistics import stdev\nfrom math import sqrt\n\ndef solve(stichprobe):\n    se = stdev(stichprobe) / sqrt(len(stichprobe))\n    breite95 = 2 * 1.96 * se\n    breite99 = 2 * 2.576 * se\n    return (round(breite95, 4), round(breite99, 4))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([10, 12, 14, 16, 18])",
+            "expected": "(5.5437, 7.286)"
+          },
+          {
+            "call": "solve([2, 4, 6, 8])",
+            "expected": "(5.0607, 6.6512)"
+          },
+          {
+            "call": "solve([5, 5, 5, 5, 5])",
+            "expected": "(0.0, 0.0)"
+          }
+        ]
+      },
+      "hints": [
+        "신뢰구간의 폭 = 상한 − 하한 = 2 × z × SE. 신뢰수준(z)만 바꿔 폭을 비교한다.",
+        "다른 재료 예: SE=3이면 95% 폭 = 2×1.96×3 = 11.76, 99% 폭 = 2×2.576×3 = 15.456 — 더 확신할수록 구간이 넓어진다.",
+        "폭은 평균과 무관하다 — 평균이 얼마든 z와 SE만으로 정해진다. 99% 폭이 95% 폭보다 항상 커야 한다(2.576 > 1.96). 반대로 나오면 z를 바꿔 넣은 것이다."
+      ],
+      "concept": {
+        "name": "신뢰수준과 구간 폭의 맞바꿈 (Konfidenzniveau)",
+        "summary": "더 확신하려면(95%→99%) 구간을 넓혀야 한다. 폭은 2×z×SE인데 z가 1.96에서 2.576으로 커지기 때문이다. 즉 \"확신\"과 \"정밀함(좁은 폭)\"은 맞바꾸는 관계다 — 표본을 그대로 두고 신뢰수준만 올리면 반드시 폭이 넓어진다.",
+        "example": "SE=2일 때 95% 폭 = 7.84, 99% 폭 = 10.304. 폭 비율 10.304/7.84 = 2.576/1.96 ≈ 1.31 — 데이터와 무관하게 항상 이 비율이다."
+      },
+      "explanation": "이 문제는 신뢰수준의 \"값\"을 눈으로 보게 한다. 같은 데이터에서 z만 바꿔 두 폭을 나란히 내면, 99%가 왜 항상 넓은지가 숫자로 드러난다. 폭을 넓히지 않고 확신을 올리는 유일한 길은 SE를 줄이는 것 — 즉 표본을 키우는 것(q6)이다.",
+      "faq": [
+        {
+          "q": "그럼 항상 99%를 쓰면 안전하지 않나?",
+          "a": "구간이 넓어질수록 \"실제 지지율은 20%~80% 사이\"처럼 쓸모없어진다. 확신과 정밀함은 맞바꿈이라, 목적에 맞는 신뢰수준(보통 95%)을 고른다. 더 확신하면서 좁히려면 표본을 늘리는 수밖에 없다."
+        }
+      ],
+      "de_terms": [
+        "Konfidenzniveau"
+      ],
+      "de_phrase": "Ein höheres Konfidenzniveau macht das Intervall breiter."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "임의 신뢰수준의 평균 신뢰구간: 표본 stichprobe와 신뢰수준 konfidenz(예: 0.95, 0.99, 0.90)를 받아 신뢰구간 (하한, 상한)을 반환하는 solve(stichprobe, konfidenz)를 작성하라. z는 상수로 외우지 말고 NormalDist().inv_cdf((1 + konfidenz) / 2)로 유도한다. 구간 = 표본평균 ± z × SE, 각 round(x, 4).",
+      "starter": "from statistics import mean, stdev, NormalDist\nfrom math import sqrt\n\ndef solve(stichprobe, konfidenz):\n    # z = NormalDist().inv_cdf((1+konfidenz)/2); 평균 ± z*SE, 각 round(x, 4)\n    ...",
+      "solution_code": "from statistics import mean, stdev, NormalDist\nfrom math import sqrt\n\ndef solve(stichprobe, konfidenz):\n    z = NormalDist().inv_cdf((1 + konfidenz) / 2)\n    m = mean(stichprobe)\n    se = stdev(stichprobe) / sqrt(len(stichprobe))\n    marge = z * se\n    return (round(m - marge, 4), round(m + marge, 4))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([10, 12, 14, 16, 18], 0.95)",
+            "expected": "(11.2282, 16.7718)"
+          },
+          {
+            "call": "solve([2, 4, 6, 8], 0.99)",
+            "expected": "(1.6746, 8.3254)"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.90)",
+            "expected": "(3.9252, 7.0748)"
+          }
+        ]
+      },
+      "hints": [
+        "신뢰수준 → z 변환 — 표준정규분포에서 가운데 konfidenz만큼을 감싸는 경계 z를 inv_cdf로 구한다.",
+        "다른 재료 예: 90% 신뢰수준이면 양쪽 꼬리에 5%씩 남으므로 z = inv_cdf((1+0.90)/2) = inv_cdf(0.95) ≈ 1.645. 95%면 inv_cdf(0.975) ≈ 1.96이 나온다.",
+        "inv_cdf에 konfidenz를 그대로(0.95) 넣으면 틀린다 — 한쪽 꼬리까지의 누적확률 (1+konfidenz)/2를 넣어야 한다. NormalDist()는 인자 없이 표준정규(평균 0, 표준편차 1)다."
+      ],
+      "concept": {
+        "name": "신뢰수준에서 z 유도 (inv_cdf)",
+        "summary": "1.96과 2.576은 외운 상수가 아니라 표준정규분포에서 계산되는 값이다. 신뢰수준이 c면 양쪽 꼬리에 (1−c)/2씩 남으므로, 경계 z는 inv_cdf((1+c)/2)로 구한다. 이렇게 하면 92%든 97%든 어떤 신뢰수준도 표를 외우지 않고 처리할 수 있다.",
+        "example": "95% → inv_cdf(0.975)=1.96, 99% → inv_cdf(0.995)=2.576, 90% → inv_cdf(0.95)=1.645. z 상수의 정체가 여기서 드러난다."
+      },
+      "explanation": "이 문제는 세트의 종합이다: 표본평균(q1)·SE(q2)·오차한계(q3)·신뢰구간(q4)을 한 함수에 모으되, z를 상수로 넣는 대신 NormalDist.inv_cdf로 신뢰수준에서 직접 유도한다. q4의 1.96이 어디서 왔는지가 여기서 닫힌다 — 앞 세트(py-stats-02)의 inv_cdf가 신뢰구간으로 이어지는 지점이다.",
+      "faq": [
+        {
+          "q": "왜 (1+konfidenz)/2인가?",
+          "a": "신뢰수준 0.95는 가운데 95%를 뜻하고, 남은 5%는 양쪽 꼬리에 2.5%씩 갈린다. 아래 꼬리 2.5% + 가운데 95% = 누적 97.5%가 상한 경계이므로 inv_cdf(0.975)다. 일반화하면 (1+c)/2다."
+        }
+      ],
+      "de_terms": [
+        "Konfidenzniveau",
+        "Quantil"
+      ],
+      "de_phrase": "Der z-Wert folgt aus inv_cdf von (1 plus Konfidenzniveau) durch 2."
+    }
+  ]
+}
