@@ -137,8 +137,6 @@ function solutionIdentifiers(solution) {
 // ── 검사 ──────────────────────────────────────────────────────────────────────
 function auditProblem(p, lang, seedIdents) {
   const findings = [];
-  const level = p.level || '';
-  const isBasic = level === '기초';
   const solution = p.solution_sql || p.solution || '';
   const starter = p.starter || '';
   const prompt = p.prompt || '';
@@ -154,11 +152,11 @@ function auditProblem(p, lang, seedIdents) {
     }
   }
 
-  // 계층2p — prompt에 정답 함수/연산자명 (기초만 위반)
-  if (isBasic && prompt) {
+  // 계층2p — prompt에 정답 함수/연산자명 (전 난이도 위반 — 2026-07-06 차등 철회)
+  if (prompt) {
     const hit = tokensPresent(prompt, tokenDef);
     if (hit.length) {
-      findings.push({ layer: '2p', kind: 'prompt-함수명(기초)', detail: hit.join(', ') });
+      findings.push({ layer: '2p', kind: 'prompt-함수명', detail: hit.join(', ') });
     }
   }
 
