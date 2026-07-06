@@ -22,198 +22,266 @@
     {
       "id": "q1",
       "level": "기초",
-      "prompt": "전체 대출 기록의 평균 대출 수보다 anzahl 이 큰 행을 반환하라 — 평균은 스칼라 서브쿼리로 구한다. 컬럼: bib_id, monat, anzahl. 대출 수(anzahl) 내림차순 정렬.",
+      "prompt": "전체 대출 기록의 평균 대출 수보다 anzahl 이 큰 행을 반환하라. 컬럼: bib_id, monat, anzahl. 대출 수(anzahl) 내림차순 정렬.",
       "concept": {
         "name": "스칼라 서브쿼리 — 값 하나를 계산해 오는 안쪽 쿼리",
         "summary": "'평균보다 큰 행'을 찾으려면 비교 기준인 평균을 먼저 알아야 하는데, 평균은 쿼리를 실행해야 나오는 값이라 미리 적어 둘 수 없다(데이터가 바뀌면 틀려진다). 괄호로 감싼 안쪽 쿼리가 값 하나(스칼라)를 계산해 돌려주면, 바깥 쿼리는 그 값을 숫자 리터럴처럼 비교에 쓴다. 안쪽이 먼저, 바깥이 나중 — 이 순서가 서브쿼리의 전부다.",
         "example": "-- 평균 가격보다 비싼 상품\nSELECT produktname, preis\nFROM produkte\nWHERE preis > (SELECT AVG(preis) FROM produkte);"
       },
-      "starter": "-- 비교 기준(평균)은 안쪽 쿼리가 먼저 계산한다\nSELECT bib_id, monat, anzahl\nFROM ausleihen\n-- TODO: 괄호 안에 '평균 하나를 구하는 쿼리'를 넣는다\nWHERE anzahl > (/* ??? */)\nORDER BY anzahl DESC;",
+      "starter": "-- 여기에 평균 대출 수보다 큰 행을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT bib_id, monat, anzahl FROM ausleihen WHERE anzahl > (SELECT AVG(anzahl) FROM ausleihen) ORDER BY anzahl DESC;",
-      "grader": { "type": "result_set", "order_matters": true },
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
       "hints": [
-        "이 문제는 스칼라 서브쿼리 — 괄호 안의 안쪽 쿼리가 값 하나를 계산해 주면, 바깥 쿼리가 그 값을 비교 기준으로 쓰는 개념이다.",
-        "예: 평균 가격보다 비싼 상품을 찾으려면 SELECT produktname, preis FROM produkte WHERE preis > (SELECT AVG(preis) FROM produkte); — 안쪽 쿼리가 평균 하나를 돌려주고, 바깥 WHERE 가 그 값과 비교한다.",
-        "함정: WHERE 에 집계 함수를 직접 쓸 수는 없다 — WHERE 는 행을 하나씩 검사하는 자리라 '전체의 평균'을 모른다. 그리고 스칼라 자리에 여러 행을 돌려주는 쿼리를 넣으면 실행 오류가 난다 — 안쪽 쿼리가 정말 값 하나만 내는지 확인하라."
+        "이 문제는 비교 기준(평균)을 안쪽 쿼리가 먼저 계산해 바깥 쿼리가 그 값 하나로 비교하는 스칼라 서브쿼리 패턴이다."
       ],
       "explanation": "기준을 숫자로 박아 넣으면 그 순간의 데이터에만 맞는 쿼리가 된다 — 행이 하나만 추가돼도 평균이 변해 답이 틀려진다. 기준 계산을 안쪽 쿼리에 맡기면 실행할 때마다 그 시점의 데이터로 기준을 다시 구하므로 쿼리가 데이터 변화에도 항상 옳다. '안쪽이 먼저 계산되고 바깥이 그 값을 받아 쓴다'는 실행 순서 감각이 이 단원 전체의 기초가 된다.",
       "faq": [
-        { "q": "평균을 따로 실행해 보고 그 숫자를 WHERE 에 적으면 안 되나요?", "a": "그 순간에는 같은 답이 나온다. 하지만 데이터가 바뀌면 낡은 숫자가 되어 조용히 틀린다 — 기준이 데이터에서 나오는 질문은 기준 계산도 쿼리 안에 넣어야 한다." },
-        { "q": "WHERE 에 AVG 를 바로 쓰면 왜 안 되나요?", "a": "WHERE 는 행을 하나씩 검사하는 단계라 그 시점에는 전체 집계값이 존재하지 않는다. 집계값과 비교하려면 안쪽 쿼리로 먼저 계산해 와야 한다." }
+        {
+          "q": "평균을 따로 실행해 보고 그 숫자를 WHERE 에 적으면 안 되나요?",
+          "a": "그 순간에는 같은 답이 나온다. 하지만 데이터가 바뀌면 낡은 숫자가 되어 조용히 틀린다 — 기준이 데이터에서 나오는 질문은 기준 계산도 쿼리 안에 넣어야 한다."
+        },
+        {
+          "q": "WHERE 에 AVG 를 바로 쓰면 왜 안 되나요?",
+          "a": "WHERE 는 행을 하나씩 검사하는 단계라 그 시점에는 전체 집계값이 존재하지 않는다. 집계값과 비교하려면 안쪽 쿼리로 먼저 계산해 와야 한다."
+        }
       ],
-      "de_terms": ["die Unterabfrage — 서브쿼리", "der Durchschnitt — 평균"],
+      "de_terms": [
+        "die Unterabfrage — 서브쿼리",
+        "der Durchschnitt — 평균"
+      ],
       "de_phrase": "Die innere Abfrage liefert zuerst einen Wert."
     },
     {
       "id": "q2",
       "level": "기초",
-      "prompt": "대출 수(anzahl)가 가장 큰 기록을 반환하라 — 최대값은 스칼라 서브쿼리로 구해 = 로 비교한다. 컬럼: bib_id, monat, anzahl. 정렬은 필요 없다.",
+      "prompt": "대출 수(anzahl)가 가장 큰 기록을 반환하라. 컬럼: bib_id, monat, anzahl. 정렬은 필요 없다.",
       "concept": {
         "name": "최대값의 '행' 찾기 — 집계는 값만 주고, 행은 서브쿼리로 되찾는다",
         "summary": "SELECT MAX(...) 는 최대값 하나만 돌려줄 뿐 '그 값이 어느 행이었는지'는 함께 주지 않는다 — 집계는 여러 행을 값 하나로 뭉개면서 행의 정체를 잃는다. 그래서 최대값을 가진 행 전체가 필요하면 두 단계로 나눈다: 안쪽 쿼리로 최대값을 구하고, 바깥 쿼리에서 그 값과 같은 행을 찾는다. 같은 최대값이 여러 행이면 전부 나온다 — 그것이 이 방식의 정직한 답이다.",
         "example": "-- 급여가 가장 높은 직원(들)\nSELECT mitarbeitername, gehalt\nFROM mitarbeiter\nWHERE gehalt = (SELECT MAX(gehalt) FROM mitarbeiter);"
       },
-      "starter": "-- MAX 는 '값'만 준다 — 그 값을 가진 '행'은 비교로 되찾는다\nSELECT bib_id, monat, anzahl\nFROM ausleihen\n-- TODO: 괄호 안에 최대값을 구하는 안쪽 쿼리\nWHERE anzahl = (/* ??? */);",
+      "starter": "-- 여기에 대출 수가 가장 큰 기록을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT bib_id, monat, anzahl FROM ausleihen WHERE anzahl = (SELECT MAX(anzahl) FROM ausleihen);",
-      "grader": { "type": "result_set", "order_matters": false },
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
       "hints": [
-        "이 문제도 스칼라 서브쿼리다 — 집계가 주는 '값'과 그 값을 가진 '행'은 별개라서, 안쪽 쿼리로 최대값을 구하고 바깥 쿼리가 = 비교로 행을 되찾는다.",
-        "예: 급여가 가장 높은 직원을 찾으려면 SELECT mitarbeitername, gehalt FROM mitarbeiter WHERE gehalt = (SELECT MAX(gehalt) FROM mitarbeiter); — 안쪽이 최대값 하나, 바깥이 그 값과 같은 행이다.",
-        "함정: 내림차순 정렬 + LIMIT 1 로도 비슷한 답이 나오지만, 최대값이 여러 행에 있으면 한 행만 남기고 나머지를 조용히 버린다. 또 SELECT 목록에 집계 함수와 일반 컬럼을 나란히 쓰면 오류다 — 집계와 행 컬럼은 한 층에서 섞이지 않는다."
+        "이 문제는 집계가 돌려준 값과 같은 행을 안쪽 쿼리로 되찾는 스칼라 서브쿼리 패턴이다."
       ],
       "explanation": "집계는 여러 행을 값 하나로 요약하는 도구라서, 요약값과 원래 행을 동시에 달라고 하면 층이 충돌한다. 층을 나누면 충돌이 사라진다 — 안쪽 층은 요약(최대값)만, 바깥 층은 행 찾기만 담당한다. 이렇게 '집계 결과를 기준 삼아 행을 되찾는' 이단 구성은 최소값·평균·합계 등 어떤 집계에도 그대로 통하는 범용 패턴이다.",
       "faq": [
-        { "q": "내림차순 정렬 후 LIMIT 1 과는 뭐가 다른가요?", "a": "최대값이 유일하면 결과가 같다. 하지만 최대값이 두 행 이상이면 LIMIT 1 은 그중 하나만(그것도 어느 행일지 보장 없이) 남긴다. '가장 큰 값을 가진 모든 행'이 정답이어야 하면 스칼라 서브쿼리 방식이 정확하다." }
+        {
+          "q": "내림차순 정렬 후 LIMIT 1 과는 뭐가 다른가요?",
+          "a": "최대값이 유일하면 결과가 같다. 하지만 최대값이 두 행 이상이면 LIMIT 1 은 그중 하나만(그것도 어느 행일지 보장 없이) 남긴다. '가장 큰 값을 가진 모든 행'이 정답이어야 하면 스칼라 서브쿼리 방식이 정확하다."
+        }
       ],
-      "de_terms": ["der Höchstwert — 최대값"],
+      "de_terms": [
+        "der Höchstwert — 최대값"
+      ],
       "de_phrase": "Der Höchstwert ist ein Wert, keine Zeile."
     },
     {
       "id": "q3",
       "level": "기초",
-      "prompt": "'Mitte' 구역에 있는 도서관들의 대출 기록을 반환하라 — 해당 도서관의 id 목록을 IN 서브쿼리로 구해 거른다. 컬럼: monat, anzahl. 대출 수(anzahl) 내림차순 정렬.",
+      "prompt": "'Mitte' 구역에 있는 도서관들의 대출 기록을 반환하라. 컬럼: monat, anzahl. 대출 수(anzahl) 내림차순 정렬.",
       "concept": {
         "name": "IN 서브쿼리 — 목록을 만들어 그 안에 있는지 본다",
         "summary": "'어느 그룹에 속한 것들만'이라는 조건은 값 하나가 아니라 값 여러 개(목록)와의 비교다. IN 은 '이 목록 중 하나와 같은가'를 묻는 연산자이고, 그 목록을 손으로 적는 대신 안쪽 쿼리가 만들어 줄 수 있다. 안쪽 쿼리는 컬럼 하나짜리 결과를 돌려줘야 하며, 그 결과가 IN 의 목록이 된다.",
         "example": "-- 'Krimi' 장르 작가들의 책\nSELECT titel\nFROM buecher\nWHERE autor_nr IN (SELECT autor_nr FROM autoren WHERE genre = 'Krimi');"
       },
-      "starter": "-- ① 안쪽: 'Mitte' 구역 도서관의 번호 목록 ② 바깥: 그 목록에 드는 기록만\nSELECT monat, anzahl\nFROM ausleihen\n-- TODO: 괄호 안에 '번호 목록을 만드는 쿼리'\nWHERE bib_id IN (/* ??? */)\nORDER BY anzahl DESC;",
+      "starter": "-- 여기에 'Mitte' 구역 도서관들의 대출 기록을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT monat, anzahl FROM ausleihen WHERE bib_id IN (SELECT id FROM bibliotheken WHERE bezirk = 'Mitte') ORDER BY anzahl DESC;",
-      "grader": { "type": "result_set", "order_matters": true },
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
       "hints": [
-        "이 문제는 IN 서브쿼리 — 안쪽 쿼리가 컬럼 하나짜리 목록을 만들고, 바깥 쿼리가 '그 목록에 속한 행만' 남기는 개념이다.",
-        "예: 'Berlin' 고객들의 주문만 보려면 SELECT bestell_nr, menge FROM bestellungen WHERE kunden_nr IN (SELECT kunden_nr FROM kunden WHERE stadt = 'Berlin'); — 안쪽 쿼리의 SELECT 에는 비교할 그 컬럼 하나만 둔다.",
-        "함정: 안쪽 쿼리의 SELECT 에 컬럼을 두 개 이상 넣으면 오류다 — IN 의 목록은 한 컬럼이어야 한다. 그리고 여러 행이 나올 수 있는 자리에는 = 를 쓸 수 없다 — 목록과의 비교는 IN 이다."
+        "이 문제는 안쪽 쿼리가 만든 번호 목록에 속한 행만 남기는 목록 대조 서브쿼리 패턴이다."
       ],
       "explanation": "조건('Mitte' 구역)과 대상(대출 기록)이 서로 다른 테이블에 있어서, 두 테이블을 잇지 않고는 답이 안 나온다. IN 서브쿼리는 이 연결을 '먼저 목록을 만들고, 그 목록으로 거른다'는 두 단계로 나눠 질문을 읽히는 그대로 옮긴다. JOIN 으로도 풀리지만, '~에 속한 것만'이라는 소속 질문은 IN 이 의도를 더 직접적으로 표현하고 바깥 결과의 행 수를 불리지도 않는다.",
       "faq": [
-        { "q": "JOIN 으로 풀어도 되나요?", "a": "된다 — 결과도 같은 경우가 많다. 차이는 의도 표현이다: IN 은 '속하는가'만 묻고 상대 테이블의 컬럼을 결과에 가져오지 않는다. 상대 컬럼이 결과에 필요하면 JOIN, 소속 검사만 필요하면 IN 이 자연스럽다." },
-        { "q": "안쪽 쿼리를 따로 실행해 봐도 되나요?", "a": "그게 정석이다. 안쪽만 떼어 실행하면 목록이 눈으로 확인되고, 그다음 바깥에 끼우면 된다 — 서브쿼리는 항상 안쪽부터 검증한다." }
+        {
+          "q": "JOIN 으로 풀어도 되나요?",
+          "a": "된다 — 결과도 같은 경우가 많다. 차이는 의도 표현이다: IN 은 '속하는가'만 묻고 상대 테이블의 컬럼을 결과에 가져오지 않는다. 상대 컬럼이 결과에 필요하면 JOIN, 소속 검사만 필요하면 IN 이 자연스럽다."
+        },
+        {
+          "q": "안쪽 쿼리를 따로 실행해 봐도 되나요?",
+          "a": "그게 정석이다. 안쪽만 떼어 실행하면 목록이 눈으로 확인되고, 그다음 바깥에 끼우면 된다 — 서브쿼리는 항상 안쪽부터 검증한다."
+        }
       ],
-      "de_terms": ["die Liste — 목록", "enthalten — 포함하다"],
+      "de_terms": [
+        "die Liste — 목록",
+        "enthalten — 포함하다"
+      ],
       "de_phrase": "IN prüft, ob ein Wert in einer Liste steht."
     },
     {
       "id": "q4",
       "level": "기초",
-      "prompt": "대출 기록이 한 건이라도 있는 도서관의 이름을 반환하라 — 기록에 등장하는 도서관 번호 목록을 IN 서브쿼리로 구한다. 컬럼: name(도서관 이름). 이름 오름차순 정렬.",
+      "prompt": "대출 기록이 한 건이라도 있는 도서관의 이름을 반환하라. 컬럼: name(도서관 이름). 이름 오름차순 정렬.",
       "concept": {
         "name": "IN 으로 '기록이 있는 쪽' 찾기 — 등장 목록과 대조",
         "summary": "'~한 적이 있는 대상'을 찾으려면, 행위(기록) 테이블에 등장한 번호 목록을 안쪽 쿼리로 만들고, 대상 테이블에서 그 목록에 드는 행만 남긴다. 목록에 같은 번호가 여러 번 나와도 IN 은 '있는가'만 보므로 결과 행이 불어나지 않는다 — 조인으로 풀면 기록 수만큼 행이 불어나 중복 제거가 따로 필요해지는 것과 대비된다.",
         "example": "-- 주문한 적이 있는 고객\nSELECT kundenname\nFROM kunden\nWHERE kunden_nr IN (SELECT kunden_nr FROM bestellungen);"
       },
-      "starter": "SELECT name\nFROM bibliotheken\n-- TODO: 대출 기록에 등장하는 도서관 번호의 목록 (안쪽 쿼리)\nWHERE id IN (/* ??? */)\nORDER BY name;",
+      "starter": "-- 여기에 대출 기록이 있는 도서관 이름을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name FROM bibliotheken WHERE id IN (SELECT bib_id FROM ausleihen) ORDER BY name;",
-      "grader": { "type": "result_set", "order_matters": true },
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
       "hints": [
-        "이 문제는 IN 서브쿼리를 반대 방향으로 쓴다 — 행위(기록) 테이블에서 등장 번호 목록을 만들고, 대상 테이블에서 그 목록과 대조한다.",
-        "예: 댓글을 단 적 있는 회원을 찾으려면 SELECT mitgliedsname FROM mitglieder WHERE mitglied_nr IN (SELECT mitglied_nr FROM kommentare); — 안쪽 쿼리는 '누가 등장했는지'의 목록이고, 같은 번호가 반복돼도 상관없다.",
-        "함정: 방향을 헷갈리지 마라 — 목록을 만드는 쪽은 '기록' 테이블, 최종으로 남기는 쪽은 '대상' 테이블이다. 어느 테이블에서 SELECT 하고 어느 테이블로 목록을 만드는지 먼저 정하고 쓰기 시작하라."
+        "이 문제는 행위 기록에 등장한 번호 목록을 만들어 대상 쪽을 거르는, 방향을 뒤집은 목록 대조 서브쿼리 패턴이다."
       ],
       "explanation": "'기록이 있다'는 사실은 대상 테이블에는 없고 기록 테이블에만 흔적으로 남아 있다 — 그래서 흔적(등장한 번호들)을 목록으로 만들어 대상과 대조하는 우회가 필요하다. IN 이 존재 여부만 보기 때문에 한 도서관에 기록이 몇 건이든 결과에는 한 번만 나온다는 점이 이 방향 풀이의 핵심 장점이고, 다음 문제의 '기록이 없는 쪽 찾기'(NOT IN)와 정확히 대칭을 이룬다.",
       "faq": [
-        { "q": "안쪽 쿼리에 DISTINCT 를 넣어야 하지 않나요?", "a": "필수가 아니다. IN 은 '목록에 있는가'만 판정하므로 목록의 중복이 결과에 영향을 주지 않는다. 넣어도 답은 같다." }
+        {
+          "q": "안쪽 쿼리에 DISTINCT 를 넣어야 하지 않나요?",
+          "a": "필수가 아니다. IN 은 '목록에 있는가'만 판정하므로 목록의 중복이 결과에 영향을 주지 않는다. 넣어도 답은 같다."
+        }
       ],
-      "de_terms": ["vorkommen — 등장하다"],
+      "de_terms": [
+        "vorkommen — 등장하다"
+      ],
       "de_phrase": "Wer in der Liste vorkommt, bleibt im Ergebnis."
     },
     {
       "id": "q5",
       "level": "기초",
-      "prompt": "대출 기록이 한 건도 없는 도서관의 이름을 반환하라 — NOT IN 서브쿼리를 쓰되, 안쪽 쿼리에서 NULL 인 도서관 번호를 걸러내야 한다(ausleihen 에는 bib_id 가 NULL 인 행이 있다). 컬럼: name(도서관 이름). 정렬은 필요 없다.",
+      "prompt": "대출 기록이 한 건도 없는 도서관의 이름을 반환하라. 컬럼: name(도서관 이름). 정렬은 필요 없다.",
       "concept": {
         "name": "NOT IN 과 NULL — 목록에 NULL 이 섞이면 전부 '알 수 없음'",
         "summary": "NOT IN 은 '목록의 어느 값과도 같지 않다'는 뜻인데, SQL 에서 NULL 과의 비교는 참도 거짓도 아닌 '알 수 없음'이다. 목록에 NULL 이 하나라도 있으면 '어느 값과도 같지 않다'를 끝까지 확정할 수 없어서 모든 행이 탈락하고, 결과가 오류 메시지도 없이 통째로 0행이 된다. 그래서 NOT IN 의 안쪽 쿼리에서는 NULL 을 반드시 걸러낸다.",
         "example": "-- 주문한 적 없는 고객 (기록의 고객 번호에 NULL 이 있을 수 있음)\nSELECT kundenname\nFROM kunden\nWHERE kunden_nr NOT IN (\n  SELECT kunden_nr FROM bestellungen WHERE kunden_nr IS NOT NULL\n);"
       },
-      "starter": "-- 목록에 NULL 이 섞이면 NOT IN 은 소리 없이 0행이 된다\nSELECT name\nFROM bibliotheken\n-- TODO: 안쪽 쿼리 끝에 NULL 을 걸러내는 조건을 붙인다\nWHERE id NOT IN (SELECT bib_id FROM ausleihen WHERE /* ??? */);",
+      "starter": "-- 여기에 대출 기록이 없는 도서관 이름을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name FROM bibliotheken WHERE id NOT IN (SELECT bib_id FROM ausleihen WHERE bib_id IS NOT NULL);",
-      "grader": { "type": "result_set", "order_matters": false },
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
       "hints": [
-        "이 문제는 NOT IN 의 NULL 함정 — 비교 목록에 NULL 이 하나라도 있으면 모든 비교가 '알 수 없음'이 되어 결과가 0행이 되는 개념이다. 안쪽 쿼리에서 NULL 을 걸러야 한다.",
-        "예: 한 번도 대출되지 않은 책을 찾으려면 SELECT titel FROM buecher WHERE buch_nr NOT IN (SELECT buch_nr FROM leihvorgaenge WHERE buch_nr IS NOT NULL); — 안쪽 쿼리 끝의 IS NOT NULL 이 함정 제거 장치다.",
-        "함정: 0행이 나와도 오류가 없어서 '기록 없는 대상이 없구나'라고 오독하기 쉽다 — NOT IN 결과가 뜻밖에 비면 목록의 NULL 부터 의심하라. NULL 검사는 = 비교가 아니라 IS NULL / IS NOT NULL 문법이다."
+        "이 문제는 '목록에 없는 대상'(안티) 찾기 패턴이다."
       ],
       "explanation": "SQL 의 비교는 참/거짓 둘이 아니라 참/거짓/알 수 없음 셋이다 — NOT IN 은 목록의 값 전부와 '다르다'가 확정되어야 참인데, NULL 과의 비교가 '알 수 없음'을 만들면 전체 판정도 '알 수 없음'이 되어 행이 남지 않는다. 오류 없이 조용히 틀리는 것이 이 함정의 무서운 점이라, NOT IN 을 쓸 때 안쪽에서 NULL 을 걸러내는 것은 선택이 아니라 방어 습관이다.",
       "faq": [
-        { "q": "IN(앞 문제)에서는 왜 문제가 안 됐나요?", "a": "IN 은 '하나라도 같으면 참'이라 같은 값을 찾는 순간 확정된다. NULL 은 못 찾은 행의 판정만 '거짓 대신 알 수 없음'으로 바꾸는데, 그 행은 어차피 결과에서 빠지므로 겉보기 답이 같다. NOT IN 은 '전부 다르다'를 확정해야 해서 NULL 하나에 전체가 무너진다." },
-        { "q": "NOT IN 말고 다른 방법은 없나요?", "a": "있다 — NOT EXISTS, 그리고 LEFT JOIN + IS NULL(조인 단원에서 배운 안티 조인)은 NULL 함정이 없어 실무에서 더 선호된다. 다만 NOT IN 의 작동 방식을 이해해야 남의 쿼리에 숨은 이 버그를 알아볼 수 있다." }
+        {
+          "q": "IN(앞 문제)에서는 왜 문제가 안 됐나요?",
+          "a": "IN 은 '하나라도 같으면 참'이라 같은 값을 찾는 순간 확정된다. NULL 은 못 찾은 행의 판정만 '거짓 대신 알 수 없음'으로 바꾸는데, 그 행은 어차피 결과에서 빠지므로 겉보기 답이 같다. NOT IN 은 '전부 다르다'를 확정해야 해서 NULL 하나에 전체가 무너진다."
+        },
+        {
+          "q": "NOT IN 말고 다른 방법은 없나요?",
+          "a": "있다 — NOT EXISTS, 그리고 LEFT JOIN + IS NULL(조인 단원에서 배운 안티 조인)은 NULL 함정이 없어 실무에서 더 선호된다. 다만 NOT IN 의 작동 방식을 이해해야 남의 쿼리에 숨은 이 버그를 알아볼 수 있다."
+        }
       ],
-      "de_terms": ["unbekannt — 알 수 없음", "die Falle — 함정"],
+      "de_terms": [
+        "unbekannt — 알 수 없음",
+        "die Falle — 함정"
+      ],
       "de_phrase": "Ein NULL in der Liste macht NOT IN wirkungslos."
     },
     {
       "id": "q6",
       "level": "기초",
-      "prompt": "WITH 로 'Jan' 월의 대출 기록만 담는 중간 결과 jan_ausleihen 을 만들고, 그 중간 결과에서 조회하라. 컬럼: bib_id, anzahl. 대출 수(anzahl) 내림차순 정렬.",
+      "prompt": "'Jan' 월의 대출 기록만 담는 중간 결과 jan_ausleihen 을 만들고, 그 중간 결과에서 조회하라. 컬럼: bib_id, anzahl. 대출 수(anzahl) 내림차순 정렬.",
       "concept": {
         "name": "WITH(CTE) — 중간 결과에 이름을 붙인다",
         "summary": "쿼리가 길어지면 괄호 속 서브쿼리를 안에서 밖으로 읽어야 해서 이해가 어려워진다. WITH 이름 AS (쿼리) 는 안쪽 쿼리의 결과에 이름을 붙여 두는 문법이다 — 그 아래 본 쿼리에서 그 이름을 진짜 테이블처럼 FROM 에 쓸 수 있다. '먼저 이걸 구하고, 그다음 이걸 본다'는 생각의 순서와 코드의 순서가 같아져 위에서 아래로 읽힌다.",
         "example": "-- 재고가 있는 상품만 이름 붙여 두고, 아래에서 조회\nWITH verfuegbar AS (\n  SELECT produktname, preis FROM produkte WHERE bestand > 0\n)\nSELECT produktname, preis\nFROM verfuegbar\nORDER BY preis;"
       },
-      "starter": "-- WITH 이름 AS ( 안쪽 쿼리 ) 그리고 그 아래에 본 쿼리\nWITH jan_ausleihen AS (\n  -- TODO: 'Jan' 월의 기록만 고르는 안쪽 쿼리\n  /* ??? */\n)\nSELECT bib_id, anzahl\nFROM jan_ausleihen\nORDER BY anzahl DESC;",
+      "starter": "-- 여기에 'Jan' 월 기록만 담는 중간 결과를 만들어 조회하는 쿼리를 작성하세요",
       "solution_sql": "WITH jan_ausleihen AS (SELECT bib_id, anzahl FROM ausleihen WHERE monat = 'Jan') SELECT bib_id, anzahl FROM jan_ausleihen ORDER BY anzahl DESC;",
-      "grader": { "type": "result_set", "order_matters": true },
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
       "hints": [
-        "이 문제는 WITH(공통 테이블 표현식, CTE) — 안쪽 쿼리의 결과에 이름을 붙여 두고, 본 쿼리의 FROM 에서 그 이름을 테이블처럼 쓰는 개념이다.",
-        "예: WITH teuer AS (SELECT titel, preis FROM buecher WHERE preis > 30) SELECT titel FROM teuer ORDER BY titel; — WITH 블록이 먼저 계산되고, 아래 본 쿼리가 그 결과를 읽는다.",
-        "함정: WITH 블록과 본 쿼리 사이에 세미콜론을 찍으면 문장이 거기서 끝나 버린다 — WITH 는 문장의 앞부분일 뿐 독립 문장이 아니다. 그리고 CTE 이름은 그 문장 안에서만 살아 있다 — 다음 문장에서는 사라진다."
+        "이 문제는 중간 결과에 이름을 붙여 아래 본 쿼리가 그 이름을 진짜 테이블처럼 읽는 CTE 패턴이다."
       ],
       "explanation": "서브쿼리와 WITH 는 같은 계산의 두 표기다 — 다른 것은 읽는 방향뿐이다. 괄호 중첩은 안에서 밖으로 읽어야 하지만, WITH 는 '중간 결과를 먼저 정의하고 그다음 쓴다'는 생각의 순서를 코드 순서로 그대로 옮긴다. 지금은 한 단계라 이득이 작아 보여도, 단계가 둘 셋으로 늘면 이름 붙은 중간 결과가 복잡성을 층별로 끊어 주는 유일한 수단이 된다.",
       "faq": [
-        { "q": "WITH 로 만든 결과는 데이터베이스에 저장되나요?", "a": "아니다. 그 문장이 실행되는 동안만 존재하는 이름이고, 문장이 끝나면 사라진다. 테이블을 실제로 만드는 명령(CREATE TABLE)과는 전혀 다르다." },
-        { "q": "그냥 서브쿼리로 쓰는 것과 결과가 다른가요?", "a": "같다. WITH 는 성능 도구가 아니라 읽기 도구다 — 결과가 같은 두 표기 중 사람이 읽기 쉬운 쪽을 고르는 문제다." }
+        {
+          "q": "WITH 로 만든 결과는 데이터베이스에 저장되나요?",
+          "a": "아니다. 그 문장이 실행되는 동안만 존재하는 이름이고, 문장이 끝나면 사라진다. 테이블을 실제로 만드는 명령(CREATE TABLE)과는 전혀 다르다."
+        },
+        {
+          "q": "그냥 서브쿼리로 쓰는 것과 결과가 다른가요?",
+          "a": "같다. WITH 는 성능 도구가 아니라 읽기 도구다 — 결과가 같은 두 표기 중 사람이 읽기 쉬운 쪽을 고르는 문제다."
+        }
       ],
-      "de_terms": ["benennen — 이름 붙이다", "das Zwischenergebnis — 중간 결과"],
+      "de_terms": [
+        "benennen — 이름 붙이다",
+        "das Zwischenergebnis — 중간 결과"
+      ],
       "de_phrase": "WITH gibt einem Zwischenergebnis einen Namen."
     },
     {
       "id": "q7",
       "level": "심화",
-      "prompt": "월별 총 대출 수 중 '월평균 총 대출 수'보다 큰 달만 반환하라 — WITH 로 월별 합계 monats_summe(monat, gesamt = SUM(anzahl)) 를 만들고, 같은 CTE 를 본 쿼리의 FROM 과 스칼라 서브쿼리(평균 계산) 양쪽에서 사용한다. 컬럼: monat, gesamt. 총 대출 수(gesamt) 내림차순 정렬.",
+      "prompt": "월별 총 대출 수 중 '월별 총 대출 수의 평균'보다 큰 달만 반환하라. 각 달의 총 대출 수는 gesamt 컬럼으로 낸다. 컬럼: monat, gesamt. 총 대출 수(gesamt) 내림차순 정렬.",
       "concept": {
         "name": "CTE 재사용 — 이름 붙인 결과는 한 문장에서 여러 번 쓴다",
         "summary": "중간 결과에 이름을 붙이는 순간 얻는 가장 큰 이득이 재사용이다 — 같은 계산을 본 쿼리의 FROM 에서 한 번, 비교 기준을 구하는 스칼라 서브쿼리에서 또 한 번 쓸 수 있다. 서브쿼리로만 짜면 같은 집계 쿼리를 두 번 복사해 붙여야 하고, 나중에 한쪽만 고치는 실수가 생긴다. '한 번 정의, 여러 번 사용'이 CTE 의 힘이다.",
         "example": "-- 도시별 매출 중, 도시 평균 매출을 넘는 도시 (CTE 를 두 번 사용)\nWITH stadt_umsatz AS (\n  SELECT stadt, SUM(betrag) AS umsatz\n  FROM verkaeufe\n  GROUP BY stadt\n)\nSELECT stadt, umsatz\nFROM stadt_umsatz\nWHERE umsatz > (SELECT AVG(umsatz) FROM stadt_umsatz);"
       },
-      "starter": "-- ① WITH: 월별 합계 ② 본 쿼리: 같은 CTE 를 FROM 과 스칼라 서브쿼리에서 재사용\nWITH monats_summe AS (\n  -- TODO: 월별 합계 — 집계 함수 자리\n  SELECT monat, /* ??? */ AS gesamt\n  FROM ausleihen\n  GROUP BY monat\n)\nSELECT monat, gesamt\nFROM monats_summe\n-- TODO: 기준 = 이 CTE 의 gesamt 평균 (스칼라 서브쿼리)\nWHERE gesamt > (/* ??? */)\nORDER BY gesamt DESC;",
+      "starter": "-- 여기에 월별 총 대출 수가 그 평균보다 큰 달을 구하는 쿼리를 작성하세요",
       "solution_sql": "WITH monats_summe AS (SELECT monat, SUM(anzahl) AS gesamt FROM ausleihen GROUP BY monat) SELECT monat, gesamt FROM monats_summe WHERE gesamt > (SELECT AVG(gesamt) FROM monats_summe) ORDER BY gesamt DESC;",
-      "grader": { "type": "result_set", "order_matters": true },
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
       "hints": [
-        "이 문제는 CTE + 스칼라 서브쿼리의 조합이다 — WITH 로 이름 붙인 중간 결과를 본 쿼리의 FROM 과 비교 기준(스칼라 서브쿼리) 양쪽에서 재사용한다.",
-        "예: 부서별 인건비 중 평균을 넘는 부서: WITH abt_kosten AS (SELECT abteilung, SUM(gehalt) AS kosten FROM mitarbeiter GROUP BY abteilung) SELECT abteilung, kosten FROM abt_kosten WHERE kosten > (SELECT AVG(kosten) FROM abt_kosten); — 스칼라 서브쿼리도 같은 CTE 이름을 그대로 읽는다.",
-        "함정: '집계의 집계'(합계의 평균)는 한 층에서 한 번에 못 구한다 — 집계 함수 안에 집계 함수를 겹칠 수 없어서 층을 나누는 것이 정석이다. 그리고 CTE 가 이미 집계를 끝냈으므로, 그 결과를 거르는 바깥은 HAVING 이 아니라 평범한 WHERE 다."
+        "이 문제는 이름 붙인 중간 결과 하나를 한 문장 안에서 본문과 비교 기준 양쪽에 재사용하는 CTE 패턴이다."
       ],
       "explanation": "'합계의 평균'은 집계를 두 번 겹쳐야 하는 질문인데 SQL 은 한 층에서 집계 중첩을 허용하지 않는다 — 그래서 1층(월별 합계)을 CTE 로 먼저 굳히고, 2층(평균과 비교)은 그 결과 위에서 계산한다. 같은 1층 결과가 FROM 과 비교 기준 양쪽에 필요하다는 점이 CTE 를 고르는 결정적 이유다: 이름 하나로 두 번 쓰면 복사-수정 불일치가 원천적으로 사라진다.",
       "faq": [
-        { "q": "AVG(SUM(anzahl)) 처럼 한 번에 쓰면 안 되나요?", "a": "안 된다 — 집계 함수 안에 집계 함수를 겹쳐 쓸 수 없다는 오류가 난다. 안쪽 집계를 한 층(CTE 나 서브쿼리)으로 먼저 굳힌 뒤, 그 결과에 바깥 집계를 적용해야 한다." },
-        { "q": "WHERE 대신 HAVING 을 써야 하는 것 아닌가요?", "a": "HAVING 은 GROUP BY 가 있는 그 층에서 집계 결과를 거를 때 쓴다. 여기 본 쿼리에는 GROUP BY 가 없다 — CTE 가 만들어 준 표를 행 단위로 거르는 것이므로 WHERE 가 맞다." }
+        {
+          "q": "AVG(SUM(anzahl)) 처럼 한 번에 쓰면 안 되나요?",
+          "a": "안 된다 — 집계 함수 안에 집계 함수를 겹쳐 쓸 수 없다는 오류가 난다. 안쪽 집계를 한 층(CTE 나 서브쿼리)으로 먼저 굳힌 뒤, 그 결과에 바깥 집계를 적용해야 한다."
+        },
+        {
+          "q": "WHERE 대신 HAVING 을 써야 하는 것 아닌가요?",
+          "a": "HAVING 은 GROUP BY 가 있는 그 층에서 집계 결과를 거를 때 쓴다. 여기 본 쿼리에는 GROUP BY 가 없다 — CTE 가 만들어 준 표를 행 단위로 거르는 것이므로 WHERE 가 맞다."
+        }
       ],
-      "de_terms": ["wiederverwenden — 재사용하다", "die Summe — 합계"],
+      "de_terms": [
+        "wiederverwenden — 재사용하다",
+        "die Summe — 합계"
+      ],
       "de_phrase": "Einmal benannt, mehrfach verwendet."
     },
     {
       "id": "q8",
       "level": "심화",
-      "prompt": "전체 평균 대출 수보다 큰 기록을 한 건이라도 낸 도서관의 이름을 반환하라 — 가장 안쪽에 스칼라 서브쿼리(평균), 그 바깥에 IN 서브쿼리(도서관 번호 목록)를 겹쳐 쓴다. 컬럼: name(도서관 이름). 이름 오름차순 정렬.",
+      "prompt": "전체 평균 대출 수보다 큰 기록을 한 건이라도 낸 도서관의 이름을 반환하라. 컬럼: name(도서관 이름). 이름 오름차순 정렬.",
       "concept": {
         "name": "서브쿼리 중첩 — 안쪽부터 층층이 계산된다",
         "summary": "서브쿼리 안에 또 서브쿼리를 둘 수 있다. 실행은 가장 안쪽부터다: 제일 안쪽이 기준값 하나를 만들고, 중간 쿼리가 그 기준으로 거른 목록을 만들고, 바깥 쿼리가 그 목록과 대조한다. 겹쳐 보여도 각 층은 이미 배운 부품 그대로다 — 안쪽부터 한 층씩 따로 실행해 보면 전체가 읽힌다.",
         "example": "-- 평균 주문액보다 큰 주문을 한 적 있는 고객\nSELECT kundenname\nFROM kunden\nWHERE kunden_nr IN (\n  SELECT kunden_nr FROM bestellungen\n  WHERE betrag > (SELECT AVG(betrag) FROM bestellungen)\n);"
       },
-      "starter": "-- 3층 구조: [평균 하나] → [평균 넘는 기록의 도서관 번호 목록] → [이름]\nSELECT name\nFROM bibliotheken\nWHERE id IN (\n  SELECT bib_id\n  FROM ausleihen\n  -- TODO: 스칼라 서브쿼리로 구한 전체 평균과 비교하는 조건\n  WHERE /* ??? */\n)\nORDER BY name;",
+      "starter": "-- 여기에 평균보다 큰 기록을 낸 도서관 이름을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name FROM bibliotheken WHERE id IN (SELECT bib_id FROM ausleihen WHERE anzahl > (SELECT AVG(anzahl) FROM ausleihen)) ORDER BY name;",
-      "grader": { "type": "result_set", "order_matters": true },
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
       "hints": [
-        "이 문제는 IN 서브쿼리와 스칼라 서브쿼리의 중첩이다 — 가장 안쪽이 기준값 하나를 만들고, 중간이 그 기준으로 거른 목록을 만들고, 바깥이 목록과 대조하는 3층 구조다.",
-        "예: 평균 평점보다 높은 평가를 받은 적 있는 영화: SELECT titel FROM filme WHERE film_nr IN (SELECT film_nr FROM bewertungen WHERE punkte > (SELECT AVG(punkte) FROM bewertungen)); — 안쪽 괄호부터 바깥으로 한 층씩 읽는다.",
-        "함정: 층마다 자리가 다르다 — 비교 연산자 뒤(스칼라 자리)에는 값 하나짜리 쿼리, IN 뒤에는 한 컬럼 목록 쿼리가 와야 한다. 막히면 가장 안쪽 쿼리만 떼어 혼자 실행해 보라 — 층별 검증이 중첩 디버깅의 기본이다."
+        "이 문제는 서브쿼리 중첩 패턴이다."
       ],
       "explanation": "질문을 분해하면 층이 저절로 나온다: '평균보다 큰'(기준값 하나) → '그런 기록을 낸'(번호 목록) → '도서관의 이름'(최종 행). 각 층은 이 세트에서 이미 따로 연습한 부품이라, 중첩은 새 문법이 아니라 배운 부품의 조립이다. 안쪽부터 한 층씩 실행해 결과를 확인하며 조립하는 습관이 중첩 쿼리를 읽고 쓰는 유일하게 믿을 만한 방법이다.",
       "faq": [
-        { "q": "이걸 WITH 로도 쓸 수 있나요?", "a": "있다. 중첩이 깊어져 읽기 힘들면 안쪽 층부터 CTE 로 꺼내 이름을 붙이면 된다 — 바로 앞 문제의 방식이다. 서브쿼리와 CTE 는 같은 생각의 두 표기라서, 층 분해가 되면 표기는 취향이다." }
+        {
+          "q": "이걸 WITH 로도 쓸 수 있나요?",
+          "a": "있다. 중첩이 깊어져 읽기 힘들면 안쪽 층부터 CTE 로 꺼내 이름을 붙이면 된다 — 바로 앞 문제의 방식이다. 서브쿼리와 CTE 는 같은 생각의 두 표기라서, 층 분해가 되면 표기는 취향이다."
+        }
       ],
-      "de_terms": ["verschachtelt — 중첩된"],
+      "de_terms": [
+        "verschachtelt — 중첩된"
+      ],
       "de_phrase": "Verschachtelte Abfragen liest man von innen nach außen."
     }
   ]

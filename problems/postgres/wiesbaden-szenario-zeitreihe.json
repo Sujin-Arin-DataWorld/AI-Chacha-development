@@ -36,16 +36,14 @@
         "summary": "월별 데이터를 연도별로 합치려면 날짜에서 연도를 뽑아 그 기준으로 GROUP BY 한다. EXTRACT(YEAR FROM 날짜) 는 연도를 숫자로 준다. 시계열 보고서의 가장 큰 단위 요약이다 — 연 단위 총량으로 큰 흐름을 먼저 본다.",
         "example": "SELECT EXTRACT(YEAR FROM tag)::int AS jahr, sum(wert) AS summe\nFROM ereignis GROUP BY 1 ORDER BY 1;"
       },
-      "starter": "-- 연도별 총 다운로드: 날짜에서 연도를 뽑아 그 기준으로 합계\nSELECT /* ??? 날짜에서 연도 숫자 */ AS jahr,\n       /* ??? anzahl 합계 */ AS gesamt\nFROM download\nGROUP BY 1\nORDER BY 1;",
+      "starter": "-- 여기에 연도별 총 다운로드 수를 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT EXTRACT(YEAR FROM monat)::int AS jahr, sum(anzahl)::int AS gesamt FROM download GROUP BY 1 ORDER BY 1;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "이 문제는 '월별 24행을 연 단위 2행으로 접기'다 — 날짜에서 연도만 꺼내 그 값으로 묶고 합을 낸다.",
-        "예: 일별 매출을 연 매출로 접으려면 날짜에서 연도를 뽑아 GROUP BY 하고 sum 한다. 정렬은 연도 오름차순으로 둔다.",
-        "함정: GROUP BY 에 연도 표현식(또는 그 순번 1)을 넣어야 한다 — SELECT 에만 쓰고 GROUP BY 를 빠뜨리면 집계 오류가 난다."
+        "이 문제는 '여러 행을 하나의 시간 단위로 묶어 합계를 내는' 그룹 집계 패턴이다."
       ],
       "explanation": "2023년 12,102 → 2024년 14,262 로 연간 총량이 늘었다. 연 단위 요약은 계절 변동을 지워 '해가 갈수록 커지는가'라는 큰 추세를 먼저 확인시켜 준다. 다음 문제부터 분기·월로 단위를 좁혀 들어간다.",
       "faq": [
@@ -63,22 +61,20 @@
     {
       "id": "q2",
       "level": "기초",
-      "prompt": "분기별 평균 다운로드 수를 구하라. 컬럼 2개: quartal(분기 시작일 date — date_trunc 사용), mittel(그 분기 anzahl 평균, 소수 첫째 자리 반올림). 분기 오름차순 정렬. (총 8개 분기)",
+      "prompt": "분기별 평균 다운로드 수를 구하라. 컬럼 2개: quartal(분기 시작일 date), mittel(그 분기 anzahl 평균, 소수 첫째 자리 반올림). 분기 오름차순 정렬. (총 8개 분기)",
       "concept": {
         "name": "분기로 접기 — date_trunc('quarter')",
         "summary": "date_trunc('quarter', 날짜) 는 각 달을 그 분기의 시작일(1·4·7·10월 1일)로 통일한다. 이를 GROUP BY 하면 분기별 집계가 된다. 연 단위보다 촘촘해 계절성(분기별 등락)을 볼 수 있다.",
         "example": "SELECT date_trunc('quarter', tag)::date AS q, round(avg(wert),1) AS m\nFROM ereignis GROUP BY 1 ORDER BY 1;"
       },
-      "starter": "-- 분기별 평균: 날짜를 분기 시작일로 접어 GROUP BY, 평균을 첫째 자리로\nSELECT /* ??? 분기 시작일 */ AS quartal,\n       round(/* ??? anzahl 평균 */, 1) AS mittel\nFROM download\nGROUP BY 1\nORDER BY 1;",
+      "starter": "-- 여기에 분기별 평균 다운로드 수를 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT date_trunc('quarter', monat)::date AS quartal, round(avg(anzahl), 1) AS mittel FROM download GROUP BY 1 ORDER BY 1;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "이 문제는 '월을 분기로 묶기'다 — 각 달을 그 분기의 시작일로 통일한 뒤 그 값으로 그룹을 만든다.",
-        "예: 월 매출을 분기 평균으로 볼 때 날짜를 분기 단위로 자르고 GROUP BY 한 뒤 평균을 낸다. 정렬은 분기 시작일 오름차순.",
-        "함정: date_trunc 의 첫 인자는 문자열 단위명('quarter')이다 — 따옴표를 빠뜨리거나 'Q' 같은 약어를 쓰면 안 된다. 결과를 date 로 캐스팅하면 시간 부분 없이 깔끔하다."
+        "이 문제는 '월을 더 큰 시간 구간으로 접어 평균을 내는' 그룹 집계 패턴이다."
       ],
       "explanation": "분기 평균은 연 단위보다 촘촘해 '연말(4분기)에 다운로드가 몰리는' 계절 패턴을 드러낸다. date_trunc 는 시계열 분석의 핵심 도구 — 같은 문법으로 'month'·'week'·'day' 로 바꾸면 원하는 해상도로 접을 수 있다.",
       "faq": [
@@ -102,16 +98,14 @@
         "summary": "lag(anzahl) OVER (ORDER BY monat) 는 시간순 바로 앞 달의 값을 현재 행에 붙인다. 이번 값에서 그걸 빼면 전월대비 증감이다. 첫 행은 앞이 없어 NULL — 이게 정상이며, 시계열에서 '기준점 없음'을 뜻한다.",
         "example": "SELECT monat, wert - lag(wert) OVER (ORDER BY monat) AS delta\nFROM reihe ORDER BY monat;"
       },
-      "starter": "-- 전월 대비 증감: 이번 달 - 지난 달. 지난 달 값은 시간순 바로 앞 행에서 당겨온다.\nSELECT monat, anzahl,\n       anzahl - /* ??? 지난 달 anzahl 을 시간순으로 */ AS veraenderung\nFROM download\nORDER BY monat;",
+      "starter": "-- 여기에 전월 대비 다운로드 증감을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT monat, anzahl, anzahl - lag(anzahl) OVER (ORDER BY monat) AS veraenderung FROM download ORDER BY monat;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "이 문제는 '바로 앞 시점과의 차이'다 — 시간순으로 이전 행의 값을 가져와 지금 값에서 뺀다.",
-        "예: 이번 주 방문자에서 지난 주 방문자를 빼려면, 이전 값을 당겨오는 윈도우 함수에 ORDER BY 시간 을 준 뒤 뺄셈한다.",
-        "함정: 앞 행을 당기는 이 윈도우 함수에는 ORDER BY 가 반드시 필요하다 — 시간 순서를 주지 않으면 '이전'이 무의미해진다. 첫 행이 NULL 로 나오는 건 오류가 아니라 기준점이 없다는 뜻이다."
+        "이 문제는 '바로 앞 시점의 값을 나란히 붙여 차이를 보는' 시계열 비교 패턴이다."
       ],
       "explanation": "전월대비 증감은 단기 변동을 그대로 보여 준다 — 예컨대 2월은 대개 감소(짧은 달·연초 비수기), 연말은 증가가 잦다. 다만 절대 증감은 규모에 좌우되므로, 다음 문제에서 증감'률'(%)로 바꿔 규모 차이를 지운다.",
       "faq": [
@@ -135,16 +129,14 @@
         "summary": "절대 증감은 원래 크기에 좌우된다(1000에서 +50 과 100에서 +50 은 체감이 다르다). 증감률 = (현재 − 이전)/이전 × 100 은 이전 값 대비 비율이라 규모가 달라도 변화의 세기를 비교할 수 있다. 분모(이전 값)를 lag 로 가져와 나눈다.",
         "example": "SELECT monat, round(100.0*(wert - lag(wert) OVER (ORDER BY monat))\n                    / lag(wert) OVER (ORDER BY monat), 2) AS pct\nFROM reihe ORDER BY monat;"
       },
-      "starter": "-- 전월 대비 증감률(%) = (이번-지난)/지난 * 100. 지난 달 값은 시간순 앞 행에서.\nSELECT monat,\n       round(100.0 * (anzahl - /* ??? 지난 달 */) / /* ??? 지난 달 */, 2) AS wachstum_pct\nFROM download\nORDER BY monat;",
+      "starter": "-- 여기에 전월 대비 증감률(%)을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT monat, round((100.0 * (anzahl - lag(anzahl) OVER (ORDER BY monat)) / lag(anzahl) OVER (ORDER BY monat))::numeric, 2) AS wachstum_pct FROM download ORDER BY monat;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "이 문제는 '변화를 비율로 바꾸기'다 — 증감을 이전 값으로 나눠 100 을 곱한다.",
-        "예: 매출이 어느 달에 몇 % 늘었나 보려면 (이번−지난)/지난×100 을 계산한다. 지난 값은 시간순 이전 행을 당기는 윈도우 함수로 두 번(분자·분모) 쓴다.",
-        "함정: 정수끼리 나누면 소수가 잘릴 수 있어 100.0 처럼 소수를 곱하거나 ::numeric 캐스팅으로 실수 나눗셈을 강제한다. 분모(지난 달)가 NULL 인 첫 행은 결과도 NULL 이 된다."
+        "이 문제는 '변화량을 이전 값 대비 비율(%)로 바꾸는' 상대변화 패턴이다."
       ],
       "explanation": "증감률은 규모가 다른 시점·지표를 공정하게 비교한다 — '몇 건 늘었나'가 아니라 '몇 % 늘었나'. 통계청 월간 브리핑의 표준 지표다. 다만 이전 값이 작으면 작은 변화도 큰 %로 튀므로, 절대 증감과 함께 읽는 습관이 안전하다.",
       "faq": [
@@ -168,16 +160,14 @@
         "summary": "OVER (ORDER BY monat ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) 는 각 행에서 '자신과 앞 2행'만 창으로 삼는다. 그 창의 평균이 3개월 이동평균이다. 월값의 들쭉날쭉함(잡음)을 눌러 추세를 드러낸다. 프레임(ROWS BETWEEN …)이 없으면 창이 처음부터 현재까지로 넓어져 이동평균이 아니게 된다.",
         "example": "SELECT monat, avg(wert) OVER (ORDER BY monat ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS ma3\nFROM reihe;"
       },
-      "starter": "-- 3개월 이동평균: 현재 + 앞 2개월을 창으로. 프레임(ROWS BETWEEN)을 꼭 지정.\nSELECT monat,\n       round(avg(anzahl) OVER (ORDER BY monat /* ??? 앞 2행~현재 프레임 */), 1) AS gleitend_3\nFROM download\nORDER BY monat;",
+      "starter": "-- 여기에 3개월 이동평균을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT monat, round(avg(anzahl) OVER (ORDER BY monat ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 1) AS gleitend_3 FROM download ORDER BY monat;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "이 문제는 '들쭉날쭉한 월값을 3개월 창으로 평균 내 매끄럽게 하기'다 — 각 달에서 자신과 앞 두 달만 본다.",
-        "예: 일별 주가의 3일 이동평균처럼, 정렬된 창에 '앞 2행부터 현재까지'라는 프레임을 지정하고 그 안에서 평균을 낸다.",
-        "함정: ORDER BY 만 있고 프레임(ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)을 빼면 기본 프레임이 '처음~현재'가 되어 누적평균이 되어 버린다 — 이동평균에는 프레임 지정이 필수다."
+        "이 문제는 '정렬된 창에 프레임을 지정해 부분 평균을 내는' 이동평균 패턴이다."
       ],
       "explanation": "이동평균은 단월의 튐(예: 우연히 낮은 2월)을 눌러 '올라가는 추세인가'를 눈에 보이게 한다. 통계청 그래프에서 원계열과 이동평균을 겹쳐 그리는 이유다. 창을 3 대신 12로 넓히면 계절성까지 걷어낸 장기추세가 된다.",
       "faq": [
@@ -201,16 +191,14 @@
         "summary": "sum(anzahl) OVER (ORDER BY monat ROWS UNBOUNDED PRECEDING) 은 처음부터 현재까지 누적한다. 연도별로 리셋하려면 PARTITION BY 연도 를 더한다 — 창이 '같은 해 안'으로 좁혀져 1월마다 누적이 0부터 다시 시작한다. 보고서의 '올해 누적(year-to-date)' 수치가 이것이다.",
         "example": "SELECT monat,\n       sum(wert) OVER (PARTITION BY EXTRACT(YEAR FROM monat) ORDER BY monat) AS ytd\nFROM reihe;"
       },
-      "starter": "-- 연도별 누적(YTD): 같은 해 안에서만 처음부터 현재까지 누적, 새해에 리셋\nSELECT monat,\n       sum(anzahl) OVER (/* ??? 연도별로 나누고 monat 순서로 */)::int AS kumuliert\nFROM download\nORDER BY monat;",
+      "starter": "-- 여기에 연도별 누적(YTD) 다운로드를 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT monat, sum(anzahl) OVER (PARTITION BY EXTRACT(YEAR FROM monat) ORDER BY monat)::int AS kumuliert FROM download ORDER BY monat;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "이 문제는 '올해 들어 지금까지 몇 건 쌓였나'를 매 달 붙이는 것이다 — 같은 해 안에서만 누적하고 새해엔 0부터 다시.",
-        "예: 연간 목표 대비 진행률을 볼 때 '올해 누적'을 쓴다. 누적 합계 윈도우에 '연도별로 창을 가르는 절'과 '월 순서'를 함께 준다.",
-        "함정: 연도로 창을 가르는 절을 빼면 2024년 1월이 2023년 총합 위에 계속 쌓여 리셋되지 않는다 — '올해 누적'이 되려면 연도별로 창을 갈라야 한다."
+        "이 문제는 '그룹이 바뀔 때마다 처음부터 다시 쌓는' 누적합 패턴이다."
       ],
       "explanation": "YTD(year-to-date)는 계획 대비 진척을 볼 때 표준이다 — 각 달에 '올 들어 누적 몇 건'을 보여 주고 12월 값이 그 해 총합과 같아진다. PARTITION BY 는 윈도우를 그룹으로 쪼개는 스위치라, 연도·부서·카테고리별 누적을 한 줄로 만들어 낸다.",
       "faq": [
@@ -228,22 +216,20 @@
     {
       "id": "q7",
       "level": "현업",
-      "prompt": "전년 동월 대비(YoY) 증감률(%)을 2024년 각 달에 대해 구하라. YoY% = (이번 달 − 12개월 전 같은 달) ÷ 12개월 전 × 100. 컬럼 2개: monat, yoy_pct(소수 둘째 자리). 2024-01 ~ 2024-12 만 출력, monat 오름차순. (힌트: lag 는 24개월 전체에서 계산한 뒤 2024만 걸러야 한다.)",
+      "prompt": "전년 동월 대비(YoY) 증감률(%)을 2024년 각 달에 대해 구하라. YoY% = (이번 달 − 12개월 전 같은 달) ÷ 12개월 전 × 100. 컬럼 2개: monat, yoy_pct(소수 둘째 자리). 2024-01 ~ 2024-12 만 출력, monat 오름차순. (참고: 12개월 전 값은 24개월 전체에서 계산한 뒤 2024만 걸러야 한다.)",
       "concept": {
         "name": "전년동월대비 — 창 계산 먼저, 필터는 나중",
         "summary": "YoY 는 12개월 전 같은 달과 비교라 lag(anzahl, 12) 를 쓴다. 함정: WHERE 로 2024만 먼저 거르면 2023 행이 사라져 lag(12) 가 전부 NULL 이 된다. 윈도우 함수는 WHERE 이후 단계라, 반드시 전체 24개월에서 lag 를 계산하는 하위질의를 만든 뒤 바깥에서 2024만 걸러야 한다.",
         "example": "SELECT monat, yoy FROM (\n  SELECT monat, 100.0*(wert - lag(wert,12) OVER (ORDER BY monat))\n                / lag(wert,12) OVER (ORDER BY monat) AS yoy\n  FROM reihe) t\nWHERE monat >= DATE '2024-01-01';"
       },
-      "starter": "-- 전년동월대비(YoY): 12개월 전과 비교. 12개월 전 값은 24개월 전체에서 계산하고,\n-- 바깥 질의에서 2024년만 걸러라(WHERE 가 윈도우보다 먼저라 순서가 중요).\nSELECT monat, round(yoy, 2) AS yoy_pct\nFROM (\n  SELECT monat,\n         100.0 * (anzahl - /* ??? 12개월 전 */) / /* ??? 12개월 전 */ AS yoy\n  FROM download\n) t\nWHERE /* ??? 2024년 이후만 */\nORDER BY monat;",
+      "starter": "-- 여기에 2024년 전년 동월 대비(YoY) 증감률을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT monat, round(yoy, 2) AS yoy_pct FROM (SELECT monat, (100.0 * (anzahl - lag(anzahl, 12) OVER (ORDER BY monat)) / lag(anzahl, 12) OVER (ORDER BY monat))::numeric AS yoy FROM download) t WHERE monat >= DATE '2024-01-01' ORDER BY monat;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "이 문제는 '작년 같은 달과 비교'다 — 12칸 뒤 값을 당겨 증감률을 내되, 그 계산을 데이터 전체에서 먼저 끝내야 한다.",
-        "예: 매출 YoY 를 볼 때 12개월 전 값을 offset 12 로 당긴다. 핵심은 순서 — 전체 기간에서 그 값을 계산한 하위질의를 만들고, 그 바깥에서 원하는 해만 거른다.",
-        "함정: WHERE 로 2024를 먼저 거르면 2023 행이 없어져 12개월 전 값이 모두 NULL 이 된다. 윈도우 계산은 필터보다 나중이라, 필터를 하위질의 바깥으로 빼야 12칸 뒤를 당기는 계산이 2023을 볼 수 있다."
+        "이 문제는 '창 계산을 먼저 끝내고 필터는 바깥에서 거는' 실행 순서 패턴이다."
       ],
       "explanation": "YoY 는 계절성을 제거한 비교다 — 12월과 12월을 견주니 '연말 성수기' 효과가 상쇄되고 순수 성장만 남는다. 이 문제의 핵심 교훈은 실행 순서: WHERE 는 윈도우 함수보다 먼저 평가되므로, 창 계산에 필요한 과거 행을 지우지 않도록 '계산 먼저, 필터 나중' 구조(하위질의/CTE)를 쓴다. 표준편차 표준화·잔차 문제와 같은 패턴이다.",
       "faq": [
@@ -261,22 +247,20 @@
     {
       "id": "q8",
       "level": "현업",
-      "prompt": "2024년 장애 건수를 결측 없는 12개월 표로 만들어라. stoerung 에 기록이 없는 달은 0 으로 채운다. 컬럼 2개: monat(2024-01-01 ~ 2024-12-01 매월 1일 date), faelle(그 달 건수, 기록 없으면 0, 정수). monat 오름차순(12행). (힌트: generate_series 로 달의 뼈대를 만들고 LEFT JOIN.)",
+      "prompt": "2024년 장애 건수를 결측 없는 12개월 표로 만들어라. stoerung 에 기록이 없는 달은 0 으로 채운다. 컬럼 2개: monat(2024-01-01 ~ 2024-12-01 매월 1일 date), faelle(그 달 건수, 기록 없으면 0, 정수). monat 오름차순(12행). (참고: 12개월 전체의 뼈대를 먼저 만든 뒤 실제 기록을 붙여 빈 달을 채운다.)",
       "concept": {
         "name": "결측 월 채우기 — generate_series + LEFT JOIN",
         "summary": "데이터에 없는 달은 그냥 빠져 표에 구멍이 난다. generate_series(시작, 끝, interval '1 month') 로 '모든 달'의 뼈대를 먼저 만들고, 실제 데이터를 LEFT JOIN 한 뒤 COALESCE(값, 0) 로 빈 달을 0 으로 메운다. 시계열은 '없음=0'을 명시해야 추세·합계가 왜곡되지 않는다.",
         "example": "SELECT g::date AS monat, COALESCE(d.wert, 0) AS wert\nFROM generate_series(DATE '2024-01-01', DATE '2024-12-01', INTERVAL '1 month') g\nLEFT JOIN daten d ON d.monat = g::date\nORDER BY g;"
       },
-      "starter": "-- 12개월 전체의 뼈대를 먼저 만들고, 실제 기록을 LEFT JOIN, 빈 달은 0 으로.\nSELECT g::date AS monat,\n       /* ??? 기록 없으면 0 */ AS faelle\nFROM /* ??? 2024년 매월 1일 생성 */ AS g\nLEFT JOIN stoerung s ON s.monat = g::date\nORDER BY g;",
+      "starter": "-- 여기에 결측 없는 2024년 12개월 장애 건수 표를 만드는 쿼리를 작성하세요",
       "solution_sql": "SELECT g::date AS monat, COALESCE(s.faelle, 0)::int AS faelle FROM generate_series(DATE '2024-01-01', DATE '2024-12-01', INTERVAL '1 month') g LEFT JOIN stoerung s ON s.monat = g::date ORDER BY g;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
       "hints": [
-        "이 문제는 '빠진 달을 0 으로 채운 완전한 달력 만들기'다 — 먼저 모든 달을 만들고, 실제 기록을 옆에 붙이되 없으면 0.",
-        "예: 매출이 없는 날도 0 으로 채운 일별 표를 만들 때, 날짜 뼈대를 생성해 실제 매출을 LEFT JOIN 하고 빈 칸을 기본값으로 메운다.",
-        "함정: 달의 뼈대를 왼쪽 테이블로 두고 LEFT JOIN 해야 모든 달이 남는다 — stoerung 을 왼쪽에 두면 기록 있는 달만 나와 결측이 그대로 구멍으로 남는다. 빈 값은 기본값 0 으로 메운다."
+        "이 문제는 '완전한 시간 뼈대를 먼저 만들고 실제 값을 채워 결측을 메우는' 패턴이다."
       ],
       "explanation": "시계열에서 '데이터 없음'과 '0'은 다르다. 장애가 0건인 달과 기록을 안 한 달을 구분 못 하면 월평균·추세가 왜곡된다. generate_series 로 완전한 달력 뼈대를 만들고 LEFT JOIN + COALESCE 로 메우는 이 패턴은 방문자·매출·센서 등 모든 규칙적 시계열 보정의 표준이다.",
       "faq": [
