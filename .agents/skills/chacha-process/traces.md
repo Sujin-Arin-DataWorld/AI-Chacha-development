@@ -904,3 +904,20 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   단일 사용자에겐 파일 백업 하나가 정답이다. 그리고 잘린 검색(head 제한)을 "없음"의 근거로
   삼지 말 것 — 있는 것을 못 보고 새로 만들 뻔했다. · 타깃: coding
   (rebase 화해: main이 세션 V를 이미 두 번 선점(PDF·scipy) → 이 블록은 세션 W로 재번호.)
+
+### chacha:office:extract가 미설치 모델에 죽었다 — 부가 단계는 본체를 죽이면 안 된다
+- **상황**: 노트북에서 GENESIS 128쪽 추출 성공(표 87·이미지 26·QA 정상 출력)했는데 맨 끝에
+  `오류: model 'qwen2.5-coder:3b' not found`로 exit 1. 기본 모델(맥 시절 값)이 그 Ollama에 없었다.
+- **사고**: 추출은 이미 다 끝났고(마크다운·이미지·QA 출력 완료) 마지막 AI 코멘트 단계만 실패한 것.
+  부가 단계의 실패가 완료된 본체 산출을 exit 1로 덮으면 안 된다. 게다가 하드코딩 기본 모델은
+  기기마다 다르다 — public 프록시엔 이미 '미설치 모델 자동대체' 방침이 있으니 그걸 따른다.
+- **행동**: `pickModel(requested, installed)` 추가 — 요청값 있으면 그대로(:latest 정규화 매칭),
+  없으면 chacha-office→chacha→qwen/llama→아무거나 순으로 설치된 것 대체, 0개면 null로 조용히 생략.
+  AI 리포트 호출을 try/catch로 감싸 실패해도 경고만. main()을 require.main 가드로 감싸고 pickModel export.
+- **결과**: pickModel 단위검증 6/6, 컨테이너 실행(Ollama 없음) exit 0 + "미가용 생략" 확인.
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — CLI 견고화)
+- **해결·검증·코딩**: chacha-office-extract.js에 모델 자동대체 + AI단계 try/catch + 테스트 가드/export.
+  검증: `node --check` · pickModel 6/6 · 실추출 exit 0(graceful skip). 추출기 코드 무변경.
+- **→Chacha 교육**: 선택적 부가 단계(AI 코멘트·통계 등)는 try/catch로 감싸 실패해도 이미 만든
+  결과물을 죽이지 않는다. 그리고 하드코딩된 모델·경로 기본값은 기기마다 없을 수 있으니 실제
+  설치된 것으로 자동 대체하고, 대체했다는 사실을 알린다.
