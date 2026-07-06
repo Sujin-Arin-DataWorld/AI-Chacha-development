@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T11:33:57.860Z · 브랜치 `claude/stats-scipy-hypothesis-tests` · HEAD `137d6ee feat(content): 통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드`
-- 동기화: `## claude/stats-scipy-hypothesis-tests...origin/claude/stats-scipy-hypothesis-tests`
+- 생성: 2026-07-06T12:26:26.425Z · 브랜치 `claude/viz-geo-sql-basics` · HEAD `4400b6d feat(content): 고급 세트 심화 4차 완료 — concept·lessons (recursive)`
+- 동기화: `## claude/viz-geo-sql-basics...origin/claude/viz-geo-sql-basics`
 
 ## 최근 커밋
 
 ```
-137d6ee feat(content): 통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드
-adc0a91 Merge PR #21: 초보자 마스터 개편 — 답유출 게이트·문제화면·기초 사다리·통계·로드맵
-02a20e8 Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
-aceb1db Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
-ea6dadc Merge pull request #24 from Sujin-Arin-DataWorld/claude/honesty-no-search-fabrication
-1a1e87c fix(dataset): 위조-검색 방어 3겹 — v3 QLoRA 환각 실패 근원 수정 (v4)
+4400b6d feat(content): 고급 세트 심화 4차 완료 — concept·lessons (recursive)
+74f0cc0 feat(content): 고급 세트 심화 3차 — concept·lessons (analytics·window-functions)
+578f594 feat(content): 고급 세트 심화 2차 — concept·lessons (jsonb·star-schema·setops-audit)
+45a7926 feat(content): 고급 세트 심화 1차 — concept 카드·lessons 추가 (stats·joins·window-adv·advanced-ops)
+9a25ff8 feat(content): 중급 다리 완성(다중JOIN·문자열/날짜) + GeoJSON 공간집계 세트
+e60d3b6 feat(content): 중급 다리 2세트(CTE·윈도우입문) + 코로플레스 색스케일 세트
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -61,9 +61,12 @@ ea6dadc Merge pull request #24 from Sujin-Arin-DataWorld/claude/honesty-no-searc
    - ~~py-stats 07 (t검정·카이제곱·ANOVA — scipy)~~ **완료** (세션 V — python-runner.js scipy
      지연로드 배선 + 8문제, .venv scipy로 기대값 전수 실측. 브라우저 wheel 다운로드는 egress
      정책(jsdelivr 403)으로 이 샌드박스 실측 불가 — 매니페스트 확인+로컬 실행으로 대체).
-   - py-viz-geo 02+ (choropleth 색스케일·GeoJSON 병합·공간집계 데이터준비) — maplibre 자체는
-     비채점 lessons로만(JS 러너 없음, 가짜 채점 금지).
-   - sql(sqlite) 기초 fill-in.
+   - ~~py-viz-geo 02·03 (choropleth 색스케일·GeoJSON 병합·공간집계)~~ **완료** (세션 W —
+     순수 파이썬 채점, maplibre/PostGIS는 비채점 lessons)
+   - ~~PostgreSQL 마스터 로드맵 심화~~ **완료** (세션 W — 중급 다리 4세트 신설[다중JOIN·CTE/뷰·
+     윈도우입문·문자열/날짜]로 기초→고급 절벽 해소 + 고급 10세트 concept 68·lessons 30 보강 +
+     로드맵 5단계 UI[⓪기초→①중급→②고급→③실무→④PG16]·추천 다음·완료 배지)
+   - sql(sqlite) 기초 fill-in (잔여).
    - 저작 프로토콜: 인라인 또는 Workflow. **필수** `node scripts/problems-verify.js --file <경로>`
      위반 0 + concept·힌트3단·solution_code·placeholder-only starter. manifest 등록은 오케스트레이터.
    - 신규 세트가 postgres 로드맵 밖이면 stage 주석 없이 등록(python/r은 자체 트랙).

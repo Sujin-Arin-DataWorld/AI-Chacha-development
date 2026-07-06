@@ -845,3 +845,35 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **→Chacha 교육**: 못 하는 검증은 정직하게 못 한다고 적고, 할 수 있는 검증으로 최대한 좁혀라 —
   브라우저 wheel 다운로드는 egress로 막혔지만 "scipy 실존(매니페스트)+기대값 실측(로컬 scipy)+
   러너 로직 단위검증"으로 검증 가능한 부분을 전부 닫았다. 환경 제약을 결함처럼 숨기지 않는다.
+
+## 2026-07-06 · 세션 W (PostgreSQL 마스터 로드맵 심화 + 시각화/Geodaten 확장)
+
+- **상황**: 사용자 — "postgresql 마스터 로드맵이랑 시각화/Geodaten 먼저 하자, 1·2·3 전부."
+  로드맵 실측: 기초⓪ 6세트(48문제) → 고급①(윈도우·재귀·JSONB) 사이가 절벽(중급 부재),
+  고급 세트는 concept 카드가 워밍업 2개뿐(핵심 문제 68개 무개념), lessons 전무.
+- **사고**: "마스터 로드맵" 방향이 갈려 AskUserQuestion으로 확인 → "1·2·3 전부"(중급 신설+고급
+  심화+UI). 4개 Phase로 분해. 콘텐츠 저작은 병렬 에이전트(ultracode off라 Workflow 대신 Agent
+  fan-out), UI는 직접. 기존 파일 편집(Phase B)은 채점 필드 HEAD 대조 무변경을 에이전트 자기검증에
+  강제. 세션 한도·동시성 대비 완료분 즉시 커밋(성공 저장).
+- **행동**: (A) 중급 다리 4세트 저작 — pg-mid-01 다중JOIN·자기조인, 02 CTE/뷰, 03 윈도우입문
+  (ROW_NUMBER·누적·RANK/DENSE_RANK), 04 문자열/날짜/CASE. (B) 고급 10세트에 concept 68개 +
+  lessons 30개 additive(채점 필드 무변경). (C) 로드맵 5단계 확장(⓪기초→①중급→②고급→③실무→
+  ④PG16, external 플래그 일반화) + 추천 다음 문제 + 완료 배지 + manifest stage 재번호(고급1→2·
+  실무2→3). (D) 시각화 2세트 — py-viz-geo-02 코로플레스 색스케일·정규화, 03 GeoJSON 병합·공간집계
+  (PostGIS/maplibre는 비채점 lessons, 순수 파이썬 채점).
+- **결과**: 62세트 450문제(세션 시작 56세트 402 → +6세트 48문제 + concept 68·lessons 30).
+  전수 audit 위반 0 · problems:verify 실행 위반 0 · chacha:audit:leakage exit 0 · 회귀망 · 브라우저
+  스모크(로드맵 5단계·중급 4세트·개념카드·데이터패널). Phase A·C·D·B 순차 커밋 8개.
+
+- **모델**: Claude Fable 5 (컨테이너 오케스트레이터, 일부 Opus 4.8 구간) + 저작 에이전트 10
+  (Agent fan-out — 중급4·viz2·Phase B 4그룹). 각 에이전트 problems:verify --file + 채점필드 무변경
+  자기검증 후 반환.
+- **해결·검증·코딩**: 중급 4세트(32문제)·viz 2세트(16문제) 신규 저작 + 고급 10세트 concept 68·
+  lessons 30 보강 + 로드맵 5단계 UI + manifest stage 재번호. 검증: 전수 62세트 450문제 audit 위반 0·
+  verify 실행 위반 0(중급 postgres는 PGlite·viz는 python3 실측)·두 유출 게이트 녹색·회귀망
+  (problemset 5/5·coach 6/6·router 24/24)·브라우저 스모크(중급 로드맵·개념카드·스키마패널).
+- **→Chacha 교육**: 기존 콘텐츠를 편집할 땐 '무엇을 바꾸지 않는지'를 기계로 못박아라 — Phase B는
+  concept·lessons만 additive하되 채점 필드(prompt/starter/solution/grader/hints)를 HEAD와 바이트
+  대조해 무변경을 증명했다. 스테일 읽기 함정도 다시 나왔다(에이전트가 이미 커밋된 파일을 옛
+  스냅샷으로 읽음 → git diff HEAD로 실제 상태 확인). 학습 사다리는 절벽이 없어야 한다 — 기초와
+  고급 사이 중급 다리를 놓아 완전 초보가 끊김 없이 오르게 했다.
