@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T19:43:03.684Z · 브랜치 `claude/rule3-hook-enforce` · HEAD `37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5`
-- 동기화: `## claude/rule3-hook-enforce...origin/main`
+- 생성: 2026-07-06T08:41:45.908Z · 브랜치 `main` · HEAD `937a063 Merge pull request #22 from Sujin-Arin-DataWorld/claude/seed-fixture-decontamination`
+- 동기화: `## main...origin/main`
 
 ## 최근 커밋
 
 ```
+937a063 Merge pull request #22 from Sujin-Arin-DataWorld/claude/seed-fixture-decontamination
+a6610bc fix(dataset): 시드 3건 표현 교체 — fixture 프롬프트의 학습셋 유출 제거
+20f1a8f feat: SFT 데이터셋 v2 (합성 포함)
+b52cba5 Merge pull request #18 from Sujin-Arin-DataWorld/claude/rule3-hook-enforce
+182a8c6 feat(discipline): 규율 3 기계 보증 — 훅이 세션 노트·트레이스를 무조건 남긴다
 37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5
-f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블록 P→Q 재개명
-4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합
-44bf915 Merge pull request #16 from Sujin-Arin-DataWorld/claude/sql-coaching-wiring
-540c5f7 docs(status): STATUS 재생성 — 세션 P(mode:"data" 코칭 배선)·escalate 규칙 반영, 상시 루틴에 매일 컨테이너 Routine 추가
-6fe44a6 feat(data): mode:"data" 실데이터 코칭 배선 — 채점·EXPLAIN 수업·즉석 사실확인
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -29,7 +29,7 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-05T14-51-24-283Z — 마지막 이벤트 2026-07-05T15:10:21.043Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
+- 증류 캐시: 47개 섹션 저장됨 (재실행 시 재사용)
 
 ## 자산 수치 (실측)
 
