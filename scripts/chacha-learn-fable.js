@@ -569,6 +569,53 @@ const HEADING_SOURCES = [
     target: 'coach',
     headings: ['힌트 3단 규약', '스타터 유출 금지'],
   },
+  // ---- v5 능력 확장 (2026-07-06) — 리서치·글쓰기·시각화 방법론 4종. additive:
+  // 기존 key·clip 계약 불변, 신규 4섹션만 원격콜 ≈ +6~8분. 소스는 get_my_smarty 발굴.
+  // 도메인 특화(비스바덴 파이프라인·자기소개서·maplibre)는 프롬프트가 없어 seed_dataset로 앵커링하고,
+  // 여기서는 재사용 가능한 "방법론"만 증류한다 (리서치 절차·리포트 포맷·시각화 형태선택·격식 글쓰기).
+  {
+    key: 'cc-deep-research',
+    label: 'Claude Code 딥리서치 하네스 (분해→병렬검색→적대적검증→인용합성 절차)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'deep-research', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'openai-deep-research',
+    label: 'OpenAI 딥리서치 리포트 포맷 (범위 확인 질문·마크다운 구조·인용 보존)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'tool-deep-research.md'),
+    target: 'research',
+  },
+  {
+    key: 'dataviz-choosing-form',
+    label: '데이터시각화 형태 선택 (차트인가 아닌가·job→type·시리즈 수 사다리)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'choosing-a-form.md'),
+    target: 'design',
+  },
+  {
+    key: 'writing-styles',
+    label: '격식 글쓰기 스타일 (이력서·자기소개서·번역용 Formal·Concise 레지스터)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'default-styles.md'),
+    target: 'office',
+    headings: ['Formal', 'Concise'],
+  },
+  // ---- taste-skill 발굴 (2026-07-06) — Sujin-Arin-DataWorld/taste-skill (MIT, © Leonxlnx)의
+  // 안티-슬롭 프론트엔드 스킬에서 "재사용 가능한 craft"만 각색해 vendored (reference/taste-skill/).
+  // 랜딩페이지 전용 규칙(em-dash 금지·hero/bento/marquee)은 의도적으로 제외 — Chacha(코치·오피스·
+  // 리서치·시각화)에 일반화되지 않고 한국어 산문에 em-dash 금지는 오히려 틀리다. additive: 신규 4섹션.
+  {
+    key: 'taste-design',
+    label: '안티-슬롭 디자인 (브리핑 파악·기본값 저항·슬롭 콘텐츠 규율·감사-우선 리디자인)',
+    file: () => path.join(ROOT, 'reference', 'taste-skill', 'anti-slop.md'),
+    target: 'design',
+    headings: ['Read the room before generating', 'Anti-slop content discipline', 'Redesign audit-first process'],
+  },
+  {
+    key: 'taste-craft',
+    label: '완결 출력·프리플라이트 자기점검 (플레이스홀더 금지·완료 전 체크리스트)',
+    file: () => path.join(ROOT, 'reference', 'taste-skill', 'anti-slop.md'),
+    target: 'coding',
+    headings: ['Complete output, no placeholders', 'Pre-flight self-check'],
+  },
 ];
 
 function parseSections(text) {
