@@ -1,0 +1,433 @@
+{
+  "id": "py-viz-geo-01-geojson",
+  "lang": "python",
+  "title": "시각화·Geodaten ⓪-1 GeoJSON 데이터 준비 — 지도에 올리기 전 단계",
+  "source": "기초⓪ 사다리 — 순수 파이썬 dict/list 로 GeoJSON 데이터 준비: property 읽기·FeatureCollection 조립·[lng,lat] 좌표 순서·bbox·단순 centroid·등간격 binning·step 색 매핑·Top-N. 지도 렌더링(MapLibre)은 JS 라 비채점 — 레슨으로만 다룬다.",
+  "schema_note": "이 세트의 공용 데이터는 BEZIRKE — Wiesbaden 구역 4개(연습용 값)의 GeoJSON FeatureCollection dict 다.\n각 Feature 의 properties = {name(구역명), einwohner(인구), miete(㎡당 임대료 €)}, geometry 는 Point 이고 coordinates = [경도, 위도].\n좌표 순서가 [경도(lng), 위도(lat)] 라는 것이 이 세트 전체의 핵심 함정이다 — 사람이 말하는 \"위도, 경도\"와 반대.\n일부 케이스는 BEZIRKE 대신 케이스 안 리터럴 dict/리스트를 쓴다. q7 의 ring 은 첫 점과 끝 점이 같은 닫힌 [lng, lat] 리스트다.\n모든 문제는 def solve(...) 를 정의하고 dict/list/tuple/수치를 반환한다. 부동소수는 문제가 지시한 자리수로 round(…) 해 고정한다.",
+  "lessons": [
+    {
+      "id": "geojson-struktur",
+      "title": "GeoJSON 구조 — Feature·geometry·properties, 그리고 좌표 순서 함정",
+      "body": "GeoJSON 은 지도 데이터의 표준 포장법이고, 정체는 그냥 JSON — 파이썬으로 보면 dict 와 list 다. 바깥 봉투가 FeatureCollection({\"type\": \"FeatureCollection\", \"features\": [...]}), 그 안의 낱개 데이터 한 건이 Feature 다. Feature 는 딱 두 칸으로 나뉜다: geometry(어디에 — {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]} 같은 도형)와 properties(무엇이 — 이름·인구·임대료 같은 속성 dict). 지도가 그리는 위치는 geometry 에서, 색·팝업·순위는 properties 에서 나온다.\n\n최대 함정은 좌표 순서다: coordinates 는 [경도(lng), 위도(lat)] — 수학의 (x, y) 관례다. 사람이 말하는 \"위도 50.08, 경도 8.24\" 와 반대라서, 뒤집어 넣으면 에러 한 줄 없이 Wiesbaden 이 인도양 어딘가에 찍힌다. 독일 근처라면 위도(≈47~55)가 경도(≈6~15)보다 항상 크다 — 이 감각으로 자가 점검하라. 이 세트의 문제들은 전부 이 구조를 읽고 조립하는 순수 파이썬이다 — 지도에 올리기 전 단계의 데이터 준비."
+    },
+    {
+      "id": "maplibre-skelett",
+      "title": "MapLibre 최소 뼈대 — source(geojson) → layer(fill) → paint (비채점 수업)",
+      "body": "이 수업은 비채점 — 문제는 지도에 올릴 데이터를 만드는 파이썬이다. MapLibre GL JS 는 브라우저에서 도는 JS 라이브러리라 이 앱에서 실행·채점할 수 없지만, 뼈대가 얼마나 짧은지는 봐 두자. 순서는 셋: source(데이터 등록) → layer(그리는 방식) → paint(색·투명도).\n\nconst map = new maplibregl.Map({\n  container: 'map',\n  style: 'https://demotiles.maplibre.org/style.json',\n  center: [8.24, 50.08],   // 주의: [경도, 위도] — 레슨① 함정 그대로\n  zoom: 11\n});\nmap.on('load', () => {\n  map.addSource('bezirke', { type: 'geojson', data: bezirkeFC });  // ← 파이썬으로 조립한 FeatureCollection (q3)\n  map.addLayer({\n    id: 'bezirke-fill',\n    type: 'fill',\n    source: 'bezirke',\n    paint: {\n      'fill-color': ['step', ['get', 'miete'], '#fee8c8', 11, '#fdbb84', 12.5, '#e34a33'],  // q6 의 규칙 그대로\n      'fill-opacity': 0.7\n    }\n  });\n  map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]]);  // q4 의 bbox 로 카메라 맞춤\n});\n\n파이썬에서 만든 것이 어디에 꽂히는지 보라: q3 의 FeatureCollection 은 addSource 의 data, q4 의 bbox 는 fitBounds, q6 의 경계·색은 'step' 표현식, q7 의 centroid 는 라벨(symbol 레이어) 좌표, q8 의 Top-N 은 지도 옆 순위 패널. 데이터 준비(파이썬)와 렌더링(JS)의 분업 — 그래서 이 세트는 파이썬만으로 지도의 8할을 끝낸다."
+    },
+    {
+      "id": "choropleth-ehrlichkeit",
+      "title": "Choropleth 설계 — 구간화와 색 스케일이 지도의 정직성을 좌우한다",
+      "body": "choropleth(구역 색칠 지도)는 같은 데이터로도 전혀 다른 이야기를 만들 수 있다 — 구간(계급) 경계와 색이 메시지를 결정하기 때문이다. 첫째, 구간화 방법: 등간격(q5 — 범위를 같은 폭으로, 설명이 쉽지만 치우친 분포에선 대부분 구역이 한 구간에 몰림) vs 분위(quantile — 구간마다 구역 수가 비슷, 경계 값은 어중간) vs 자연 분류(Jenks). 방법을 바꾸면 \"위험해 보이는 구역\"의 개수가 달라진다 — 범례에 방법과 경계를 반드시 명시하라. 둘째, 색 스케일: 크기 비교는 순차 스케일(밝음→어두움 한 방향), 기준점 위/아래를 나누는 값은 발산 스케일. 단계는 3~7개면 충분하고, 색맹 안전 팔레트(ColorBrewer 계열)를 쓴다. 셋째, 가장 흔한 왜곡: 절대값(인구 수)을 칠하면 그냥 \"큰 구역 지도\"가 된다 — 비율·밀도(인구밀도, 1인당 값)로 칠해야 구역 크기 효과가 빠진다. 구간과 색은 장식이 아니라 통계적 주장이다 — 지도의 정직성이 여기서 결정된다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "Feature 에서 property 읽기: GeoJSON Feature dict 하나와 속성 이름 key 를 받아 그 속성 값을 반환하는 solve(feature, key) 를 작성하라. 지도 팝업·색칠에 쓰는 값은 전부 properties 안에 들어 있다.",
+      "starter": "def solve(feature, key):\n    # 목표: feature 의 properties 에서 key 의 값을 꺼내 반환\n    ...",
+      "solution_code": "def solve(feature, key):\n    return feature[\"properties\"][key]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "BEZIRKE = {\n    \"type\": \"FeatureCollection\",\n    \"features\": [\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Mitte\", \"einwohner\": 21000, \"miete\": 12.4}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Biebrich\", \"einwohner\": 39000, \"miete\": 10.9}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.23, 50.04]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Nordost\", \"einwohner\": 25000, \"miete\": 11.6}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.26, 50.10]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"miete\": 13.2}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.29, 50.10]}}\n    ]\n}",
+        "cases": [
+          {
+            "call": "solve(BEZIRKE[\"features\"][0], \"name\")",
+            "expected": "'Mitte'"
+          },
+          {
+            "call": "solve(BEZIRKE[\"features\"][1], \"einwohner\")",
+            "expected": "39000"
+          },
+          {
+            "call": "solve(BEZIRKE[\"features\"][3], \"miete\")",
+            "expected": "13.2"
+          },
+          {
+            "call": "solve({\"type\": \"Feature\", \"properties\": {\"farbe\": \"rot\"}, \"geometry\": None}, \"farbe\")",
+            "expected": "'rot'"
+          }
+        ]
+      },
+      "concept": {
+        "name": "GeoJSON Feature — properties 와 geometry",
+        "summary": "지도에 올리는 데이터 한 건(구역 하나, 지점 하나)이 Feature 다. Feature 는 두 칸으로 나뉜다: geometry(어디에 있나 — 좌표·도형)와 properties(무엇인가 — 이름·인구 같은 속성 dict). 팝업 문구·색칠 기준값처럼 지도가 보여줄 내용은 전부 properties 라는 평범한 dict 에서 꺼낸다.",
+        "example": "f = {\"type\": \"Feature\", \"properties\": {\"stadt\": \"Mainz\"}} 일 때 f[\"properties\"][\"stadt\"] → 'Mainz'"
+      },
+      "hints": [
+        "개념: Feature 의 두 칸 — geometry(위치)와 properties(속성 dict)",
+        "다른 재료 예시: f = {\"properties\": {\"stadt\": \"Mainz\"}} 이면 f[\"properties\"][\"stadt\"] → 'Mainz' — dict 안의 dict 는 대괄호 두 번",
+        "함정: feature[key] 로 바로 꺼내면 KeyError — 값은 한 층 아래, properties dict 안에 있다"
+      ],
+      "explanation": "지도 라이브러리는 geometry 로 '어디'를 그리고 properties 로 '무엇'(색·팝업·필터)을 정한다. 그래서 지도 데이터 준비의 절반은 properties 를 올바르게 채우고 꺼내는 일이다. 코드는 dict 인덱싱 두 번이 전부지만, 이 이중 구조가 손에 익어야 뒤의 bbox·binning·Top-N 문제가 전부 자연스러워진다.",
+      "faq": [
+        {
+          "q": "properties 에 없는 key 를 달라고 하면?",
+          "a": "feature[\"properties\"][key] 는 KeyError 를 낸다. 실무에서 결측을 허용하려면 feature[\"properties\"].get(key) — 없으면 None 이 돌아온다. 이 문제의 케이스는 항상 존재하는 key 만 준다."
+        }
+      ],
+      "de_terms": [
+        "die Eigenschaft — 속성(property)",
+        "die Sachdaten — 속성 데이터"
+      ],
+      "de_phrase": "Die Sachdaten eines Features stehen im Feld properties."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "좌표 순서 [경도, 위도]: Point Feature 하나를 받아 좌표를 (위도, 경도) 튜플로 반환하는 solve(feature) 를 작성하라. GeoJSON 은 좌표를 [경도(lng), 위도(lat)] 순서로 저장한다 — 사람이 말하는 '위도, 경도' 순서로 바꿔 돌려줘야 한다.",
+      "starter": "def solve(feature):\n    # 목표: geometry 의 coordinates [lng, lat] 를 (lat, lng) 튜플로 반환\n    ...",
+      "solution_code": "def solve(feature):\n    lng, lat = feature[\"geometry\"][\"coordinates\"]\n    return (lat, lng)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "BEZIRKE = {\n    \"type\": \"FeatureCollection\",\n    \"features\": [\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Mitte\", \"einwohner\": 21000, \"miete\": 12.4}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Biebrich\", \"einwohner\": 39000, \"miete\": 10.9}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.23, 50.04]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Nordost\", \"einwohner\": 25000, \"miete\": 11.6}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.26, 50.10]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"miete\": 13.2}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.29, 50.10]}}\n    ]\n}",
+        "cases": [
+          {
+            "call": "solve(BEZIRKE[\"features\"][0])",
+            "expected": "(50.08, 8.24)"
+          },
+          {
+            "call": "solve(BEZIRKE[\"features\"][1])",
+            "expected": "(50.04, 8.23)"
+          },
+          {
+            "call": "solve({\"type\": \"Feature\", \"properties\": {}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [13.4, 52.52]}})",
+            "expected": "(52.52, 13.4)"
+          }
+        ]
+      },
+      "concept": {
+        "name": "좌표 순서 — [경도, 위도]",
+        "summary": "사람은 \"위도 50.08, 경도 8.24\"라고 말하지만, GeoJSON 좌표는 수학의 (x, y) 관례를 따라 [경도, 위도] 로 저장된다. 이 순서를 뒤집어 넣으면 에러 없이 지도의 엉뚱한 바다에 점이 찍힌다 — 지도 데이터에서 가장 흔한 사고라서, 변환은 한 곳에서 명시적으로 한다.",
+        "example": "로마 Point 의 coordinates 가 [12.5, 41.9] 라면 앞이 경도(동서), 뒤가 위도(남북) — (위도, 경도)로는 (41.9, 12.5)."
+      },
+      "hints": [
+        "개념: GeoJSON 좌표 순서 — coordinates = [경도(lng), 위도(lat)]",
+        "다른 재료 예시: 파리 Point 의 coordinates 가 [2.35, 48.86] 이면 경도 2.35·위도 48.86 — (위도, 경도) 튜플로는 (48.86, 2.35)",
+        "함정: 순서를 안 바꾸고 tuple(...) 로 감싸기만 하면 위도 자리에 경도가 들어간다 — 독일 근처는 위도(≈50)가 경도(≈8)보다 크다는 것으로 자가 점검"
+      ],
+      "explanation": "GeoJSON 은 수학 관례 (x, y) = (경도, 위도)를 따르고, 사람 말과 여러 API(Leaflet, Google Maps)는 (위도, 경도)를 쓴다. 뒤집힌 좌표는 예외를 던지지 않고 '조용히' 엉뚱한 위치에 그려져 가장 늦게 발견되는 버그가 된다 — 그래서 변환을 담당하는 함수를 하나 두고 그 안에서만 순서를 바꾸는 습관이 사고를 막는다.",
+      "faq": [
+        {
+          "q": "왜 GeoJSON 은 [경도, 위도] 인가?",
+          "a": "경도는 동서 방향(x축), 위도는 남북 방향(y축)이라 수학 좌표 (x, y) 관례를 따른 것이다. 명세(RFC 7946)에 고정되어 있어 선택의 여지가 없다."
+        },
+        {
+          "q": "모든 지도 도구가 이 순서인가?",
+          "a": "아니다 — MapLibre/Mapbox·GeoJSON 은 [lng, lat], Leaflet·Google Maps API 는 (lat, lng) 다. 도구를 바꿀 때마다 문서에서 순서부터 확인하는 것이 규율이다."
+        }
+      ],
+      "de_terms": [
+        "der Längengrad — 경도",
+        "der Breitengrad — 위도"
+      ],
+      "de_phrase": "GeoJSON speichert zuerst den Längengrad, dann den Breitengrad."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "FeatureCollection 조립: 구역 이름 리스트 namen 과 [경도, 위도] 좌표 리스트 koords(같은 길이)를 받아 GeoJSON FeatureCollection dict 를 반환하는 solve(namen, koords) 를 작성하라. 각 Feature 는 {\"type\": \"Feature\", \"properties\": {\"name\": 이름}, \"geometry\": {\"type\": \"Point\", \"coordinates\": 좌표}} 형태이고, 입력이 비면 features 는 빈 리스트다.",
+      "starter": "def solve(namen, koords):\n    # 목표: 이름·좌표 쌍마다 Point Feature 를 만들어 FeatureCollection 으로 감싸 반환\n    ...",
+      "solution_code": "def solve(namen, koords):\n    features = []\n    for name, koord in zip(namen, koords):\n        features.append({\n            \"type\": \"Feature\",\n            \"properties\": {\"name\": name},\n            \"geometry\": {\"type\": \"Point\", \"coordinates\": koord},\n        })\n    return {\"type\": \"FeatureCollection\", \"features\": features}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "BEZIRKE = {\n    \"type\": \"FeatureCollection\",\n    \"features\": [\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Mitte\", \"einwohner\": 21000, \"miete\": 12.4}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Biebrich\", \"einwohner\": 39000, \"miete\": 10.9}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.23, 50.04]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Nordost\", \"einwohner\": 25000, \"miete\": 11.6}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.26, 50.10]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"miete\": 13.2}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.29, 50.10]}}\n    ]\n}",
+        "cases": [
+          {
+            "call": "solve([\"Mitte\"], [[8.24, 50.08]])",
+            "expected": "{\"type\": \"FeatureCollection\", \"features\": [{\"type\": \"Feature\", \"properties\": {\"name\": \"Mitte\"}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]}}]}"
+          },
+          {
+            "call": "solve([\"Nord\", \"Sued\"], [[8.1, 50.0], [8.2, 50.1]])",
+            "expected": "{\"type\": \"FeatureCollection\", \"features\": [{\"type\": \"Feature\", \"properties\": {\"name\": \"Nord\"}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.1, 50.0]}}, {\"type\": \"Feature\", \"properties\": {\"name\": \"Sued\"}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.2, 50.1]}}]}"
+          },
+          {
+            "call": "solve([], [])",
+            "expected": "{\"type\": \"FeatureCollection\", \"features\": []}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "FeatureCollection — Feature 를 담는 봉투",
+        "summary": "지도 라이브러리에 데이터를 넘길 때는 Feature 를 낱개로 주지 않고 FeatureCollection 하나로 묶어 준다. 형태는 {\"type\": \"FeatureCollection\", \"features\": [Feature, ...]} — 파이썬에서는 그냥 dict 와 list 의 조립이다. 그래서 지도 데이터 준비는 지도 라이브러리 없이 순수 파이썬으로 끝낼 수 있다.",
+        "example": "측정소 하나짜리 컬렉션: {\"type\": \"FeatureCollection\", \"features\": [{\"type\": \"Feature\", \"properties\": {\"id\": 7}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [7.1, 51.5]}}]}"
+      },
+      "hints": [
+        "개념: FeatureCollection = {\"type\": \"FeatureCollection\", \"features\": [...]} — Feature 리스트를 담는 dict",
+        "다른 재료 예시: zip([\"x\", \"y\"], [7, 9]) 는 (\"x\", 7), (\"y\", 9) 를 차례로 준다 — 쌍마다 dict 를 만들어 리스트에 append 한 뒤 마지막에 봉투 dict 로 감싼다",
+        "함정: \"type\" 값의 철자·대소문자까지 정확해야 한다 — \"featureCollection\" 이나 \"Features\" 로 쓰면 지도 라이브러리가 에러 대신 조용히 아무것도 안 그린다"
+      ],
+      "explanation": "FeatureCollection 은 지도 라이브러리와의 계약이다 — MapLibre 의 addSource({type: 'geojson', data: ...}) 에 들어가는 것이 정확히 이 dict 다(레슨②). 파이썬 쪽에서 구조를 규격대로 조립해 두면 JS 쪽은 받아서 그리기만 하면 된다. 데이터 준비(파이썬)와 렌더링(JS)의 분업이 이 세트의 큰 그림이다.",
+      "faq": [
+        {
+          "q": "json.dumps 로 문자열로 만들어야 하지 않나?",
+          "a": "파이썬 안에서는 dict 로 두는 것이 맞다 — 계산·검증이 쉽다. 파일로 저장하거나 웹앱에 넘기는 마지막 순간에만 json.dumps(fc) 로 직렬화한다."
+        }
+      ],
+      "de_terms": [
+        "die Sammlung — 모음(컬렉션)",
+        "zusammenbauen — 조립하다"
+      ],
+      "de_phrase": "Eine FeatureCollection bündelt viele Features in einem Objekt."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "bbox(경계 상자): Point Feature 들로 이루어진 FeatureCollection fc 를 받아 GeoJSON bbox 관례인 [최소 경도, 최소 위도, 최대 경도, 최대 위도] 리스트를 반환하는 solve(fc) 를 작성하라. 지도를 데이터에 맞춰 확대(fitBounds)할 때 쓰는 값이다. fc 에는 Feature 가 최소 1개 있다.",
+      "starter": "def solve(fc):\n    # 목표: 모든 Point 좌표의 min/max 로 [서, 남, 동, 북] bbox 반환\n    ...",
+      "solution_code": "def solve(fc):\n    lngs = [f[\"geometry\"][\"coordinates\"][0] for f in fc[\"features\"]]\n    lats = [f[\"geometry\"][\"coordinates\"][1] for f in fc[\"features\"]]\n    return [min(lngs), min(lats), max(lngs), max(lats)]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "BEZIRKE = {\n    \"type\": \"FeatureCollection\",\n    \"features\": [\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Mitte\", \"einwohner\": 21000, \"miete\": 12.4}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Biebrich\", \"einwohner\": 39000, \"miete\": 10.9}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.23, 50.04]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Nordost\", \"einwohner\": 25000, \"miete\": 11.6}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.26, 50.10]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"miete\": 13.2}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.29, 50.10]}}\n    ]\n}",
+        "cases": [
+          {
+            "call": "solve(BEZIRKE)",
+            "expected": "[8.23, 50.04, 8.29, 50.1]"
+          },
+          {
+            "call": "solve({\"type\": \"FeatureCollection\", \"features\": [{\"type\": \"Feature\", \"properties\": {}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [10.0, 45.0]}}]})",
+            "expected": "[10.0, 45.0, 10.0, 45.0]"
+          },
+          {
+            "call": "solve({\"type\": \"FeatureCollection\", \"features\": [{\"type\": \"Feature\", \"properties\": {}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [6.9, 51.2]}}, {\"type\": \"Feature\", \"properties\": {}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [7.6, 50.4]}}]})",
+            "expected": "[6.9, 50.4, 7.6, 51.2]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "bbox (경계 상자)",
+        "summary": "지도를 열었을 때 데이터가 화면에 다 들어오려면, 데이터가 차지하는 직사각형 범위가 필요하다 — 그것이 bbox 다. GeoJSON 관례는 [서, 남, 동, 북] = [minLng, minLat, maxLng, maxLat] 순서이고, MapLibre 의 fitBounds 에 이 값을 그대로 넣는다.",
+        "example": "점 [1, 4] 와 [3, 2] 의 bbox → x 의 min/max 는 1·3, y 의 min/max 는 2·4 → [1, 2, 3, 4]"
+      },
+      "hints": [
+        "개념: bbox = [minLng, minLat, maxLng, maxLat] — 서·남·동·북 순서",
+        "다른 재료 예시: 점 [2, 8] 과 [5, 3] 의 bbox 는 [2, 3, 5, 8] — x 끼리의 min/max 와 y 끼리의 min/max 를 따로 구한다",
+        "함정: 순서가 [min경도, max경도, min위도, max위도] 가 아니다 — min 두 개(서·남)가 먼저 오고 max 두 개(동·북)가 나중이다"
+      ],
+      "explanation": "지도의 첫 화면이 데이터를 못 담으면 사용자는 빈 배경만 본다. bbox 는 fitBounds 로 카메라를 데이터에 맞추는 근거값이고, 타일 요청·공간 검색에도 같은 관례가 쓰인다. [서, 남, 동, 북] 순서는 GeoJSON 명세(RFC 7946)의 bbox 정의 그대로다 — 경도 리스트와 위도 리스트를 분리해 min/max 를 각각 구하면 끝난다.",
+      "faq": [
+        {
+          "q": "폴리곤 Feature 가 섞여 있으면?",
+          "a": "원리는 같다 — 모든 도형의 모든 꼭짓점 좌표를 한 데 모아 같은 min/max 를 구한다. 이 문제는 Point 만 다뤄 리스트 컴프리헨션 한 줄로 좌표를 모을 수 있게 했다."
+        }
+      ],
+      "de_terms": [
+        "der Begrenzungsrahmen — 경계 상자(bbox)"
+      ],
+      "de_phrase": "Die bbox umschließt alle Geometrien: West, Süd, Ost, Nord."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "choropleth 준비 — 등간격 구간화(binning): 값 wert 와 전체 범위 [minimum, maximum], 구간 개수 n 을 받아 wert 가 속하는 구간 번호(0 부터 n−1)를 반환하는 solve(wert, minimum, maximum, n) 를 작성하라. 구간 폭은 (maximum − minimum) / n 이고, wert 가 정확히 maximum 이면 마지막 구간 n−1 에 넣는다. 이 번호가 choropleth 지도의 색 단계가 된다.",
+      "starter": "def solve(wert, minimum, maximum, n):\n    # 목표: 등간격 구간 번호(0..n-1) 반환 — maximum 은 마지막 구간에 포함\n    ...",
+      "solution_code": "def solve(wert, minimum, maximum, n):\n    breite = (maximum - minimum) / n\n    stufe = int((wert - minimum) / breite)\n    return min(stufe, n - 1)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "BEZIRKE = {\n    \"type\": \"FeatureCollection\",\n    \"features\": [\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Mitte\", \"einwohner\": 21000, \"miete\": 12.4}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Biebrich\", \"einwohner\": 39000, \"miete\": 10.9}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.23, 50.04]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Nordost\", \"einwohner\": 25000, \"miete\": 11.6}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.26, 50.10]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"miete\": 13.2}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.29, 50.10]}}\n    ]\n}",
+        "cases": [
+          {
+            "call": "solve(15, 0, 30, 3)",
+            "expected": "1"
+          },
+          {
+            "call": "solve(30, 0, 30, 3)",
+            "expected": "2"
+          },
+          {
+            "call": "solve(0, 0, 30, 3)",
+            "expected": "0"
+          },
+          {
+            "call": "solve(12.5, 10, 14, 4)",
+            "expected": "2"
+          },
+          {
+            "call": "solve(8300, 8000, 40000, 4)",
+            "expected": "0"
+          }
+        ]
+      },
+      "concept": {
+        "name": "등간격 구간화 (binning)",
+        "summary": "choropleth 지도는 임대료 같은 연속값을 바로 색으로 못 만든다 — 먼저 몇 개의 구간(계급)으로 나누고 구간마다 한 색을 준다. 가장 단순한 방법이 등간격: 전체 범위를 같은 폭 n 개로 자른다. 구간 번호는 (값 − 최소) ÷ 구간폭 의 정수부다.",
+        "example": "0~20 을 2구간으로 → 폭 10. 값 7 은 int(7/10) = 0번 구간, 값 13 은 int(13/10) = 1번 구간."
+      },
+      "hints": [
+        "개념: 등간격 binning — 구간폭 = (max − min) / n, 번호 = int((값 − min) / 구간폭)",
+        "다른 재료 예시: 0~100 을 4구간으로 → 폭 25. 값 60 은 int(60 / 25) = 2번 구간",
+        "함정: 값이 정확히 maximum 이면 int(...) 가 n 이 되어 범위를 벗어난다 — min(번호, n − 1) 로 마지막 구간에 밀어 넣어야 한다"
+      ],
+      "explanation": "연속값을 색으로 바꾸는 첫 결정이 '몇 단계로, 어디서 자를지'다. 등간격은 계산과 범례 설명이 가장 쉬운 기본기다 — 다만 치우친 분포에서는 대부분 구역이 한 구간에 몰려 지도가 단색이 된다(대안 비교는 레슨③). 그리고 최대값 처리는 모든 binning 구현이 명시해야 하는 경계 규칙이다: 마지막 구간은 닫힌 구간으로 두어 maximum 을 포함시킨다.",
+      "faq": [
+        {
+          "q": "등간격이면 항상 괜찮은 지도가 되나?",
+          "a": "아니다 — 값이 한쪽에 몰린 분포(임대료·소득)는 구역 대부분이 같은 색이 된다. 구간마다 구역 수를 비슷하게 맞추는 분위(quantile) 구간화 등 대안과 비교해 고르는 것이 설계다(레슨③)."
+        },
+        {
+          "q": "왜 0번부터 세나?",
+          "a": "이 번호가 색 리스트의 인덱스로 바로 쓰이기 때문이다(q6). 파이썬 리스트 인덱스가 0부터라서 구간 번호도 0..n−1 로 맞춘다."
+        }
+      ],
+      "de_terms": [
+        "die Klasseneinteilung — 구간화",
+        "die Klassenbreite — 구간 폭"
+      ],
+      "de_phrase": "Gleiche Klassenbreite: Spannweite geteilt durch Klassenzahl."
+    },
+    {
+      "id": "q6",
+      "level": "기초",
+      "prompt": "구간 → 색 매핑: 값 wert, 오름차순 경계 리스트 grenzen, 색 리스트 farben(길이는 len(grenzen) + 1)을 받아 wert 가 속하는 구간의 색을 반환하는 solve(wert, grenzen, farben) 를 작성하라. 규칙: 앞에서부터 wert 가 grenzen[i] 보다 작으면(미만) farben[i] 를 반환하고, 어떤 경계보다도 작지 않으면 마지막 색을 반환한다. MapLibre 의 'step' 표현식과 같은 규칙이다.",
+      "starter": "def solve(wert, grenzen, farben):\n    # 목표: wert 미만인 첫 경계의 색을, 없으면 마지막 색을 반환\n    ...",
+      "solution_code": "def solve(wert, grenzen, farben):\n    for grenze, farbe in zip(grenzen, farben):\n        if wert < grenze:\n            return farbe\n    return farben[-1]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "BEZIRKE = {\n    \"type\": \"FeatureCollection\",\n    \"features\": [\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Mitte\", \"einwohner\": 21000, \"miete\": 12.4}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Biebrich\", \"einwohner\": 39000, \"miete\": 10.9}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.23, 50.04]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Nordost\", \"einwohner\": 25000, \"miete\": 11.6}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.26, 50.10]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"miete\": 13.2}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.29, 50.10]}}\n    ]\n}",
+        "cases": [
+          {
+            "call": "solve(10.9, [11, 12.5], [\"#fee8c8\", \"#fdbb84\", \"#e34a33\"])",
+            "expected": "'#fee8c8'"
+          },
+          {
+            "call": "solve(11.6, [11, 12.5], [\"#fee8c8\", \"#fdbb84\", \"#e34a33\"])",
+            "expected": "'#fdbb84'"
+          },
+          {
+            "call": "solve(13.2, [11, 12.5], [\"#fee8c8\", \"#fdbb84\", \"#e34a33\"])",
+            "expected": "'#e34a33'"
+          },
+          {
+            "call": "solve(11, [11, 12.5], [\"#fee8c8\", \"#fdbb84\", \"#e34a33\"])",
+            "expected": "'#fdbb84'"
+          }
+        ]
+      },
+      "concept": {
+        "name": "단계 색 매핑 (step)",
+        "summary": "choropleth 의 심장은 \"값 → 색\" 함수다. 오름차순 경계 k 개와 색 k+1 개로 계단(step) 함수를 만든다: 값이 어떤 경계보다 작으면 그 앞의 색, 모든 경계를 넘으면 마지막 색. MapLibre 는 같은 규칙을 [\"step\", ...] 표현식으로 내장하고 있어, 파이썬으로 로직을 이해하면 JS 쪽 표현식도 그대로 읽힌다.",
+        "example": "경계 [50] 과 색 ['hell', 'dunkel'] → 값 42 는 'hell', 값 50 이나 77 은 'dunkel'."
+      },
+      "hints": [
+        "개념: step 매핑 — 경계 k 개에 색 k+1 개, 첫 '미만' 경계에서 멈춘다",
+        "다른 재료 예시: 성적 경계 [60, 80] 과 색 [\"rot\", \"gelb\", \"gruen\"] → 59 는 'rot', 60 은 'gelb', 95 는 'gruen'",
+        "함정: 경계값 자신은 다음 구간이다(미만 비교) — 그리고 아무 경계에도 안 걸리면 farben[-1] 을 반환해야지, return 을 빠뜨려 None 이 새어 나가면 지도가 투명해진다"
+      ],
+      "explanation": "값→색이 결정적인 함수여야 지도가 재현 가능하고 범례와 일치한다. 경계 k 개가 수직선을 k+1 조각으로 자르므로 색이 하나 더 필요하다는 것이 이 규칙의 전부다. 이 함수는 MapLibre 의 ['step', ['get', 'miete'], 색0, 경계0, 색1, 경계1, 색2] 표현식과 1:1 이라(레슨②), 파이썬에서 경계·색을 검증한 뒤 JS 로 그대로 옮길 수 있다.",
+      "faq": [
+        {
+          "q": "색이 왜 경계보다 하나 많나?",
+          "a": "경계 k 개는 수직선을 k+1 구간으로 자른다. 구간마다 색이 하나씩 필요하니 색은 k+1 개 — 개수가 안 맞으면 마지막 구간이 색을 잃는다."
+        }
+      ],
+      "de_terms": [
+        "die Farbskala — 색 스케일",
+        "die Stufe — 단계"
+      ],
+      "de_phrase": "Jede Klasse bekommt genau eine Farbe der Farbskala."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "폴리곤 중심점(단순 centroid): 닫힌 링 ring — 첫 꼭짓점과 마지막 꼭짓점이 같은 [경도, 위도] 리스트 — 를 받아 꼭짓점 평균으로 중심점을 구해 [round(경도, 4), round(위도, 4)] 로 반환하는 solve(ring) 를 작성하라. 평균에는 중복된 마지막 꼭짓점을 넣지 않는다. 구역 이름 라벨이나 마커를 가운데 찍을 때 쓰는 값이다.",
+      "starter": "def solve(ring):\n    # 목표: 마지막 중복 꼭짓점을 뺀 좌표 평균 [lng, lat] — 각각 소수 4자리\n    ...",
+      "solution_code": "def solve(ring):\n    punkte = ring[:-1]\n    lng = sum(p[0] for p in punkte) / len(punkte)\n    lat = sum(p[1] for p in punkte) / len(punkte)\n    return [round(lng, 4), round(lat, 4)]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "BEZIRKE = {\n    \"type\": \"FeatureCollection\",\n    \"features\": [\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Mitte\", \"einwohner\": 21000, \"miete\": 12.4}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Biebrich\", \"einwohner\": 39000, \"miete\": 10.9}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.23, 50.04]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Nordost\", \"einwohner\": 25000, \"miete\": 11.6}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.26, 50.10]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"miete\": 13.2}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.29, 50.10]}}\n    ]\n}",
+        "cases": [
+          {
+            "call": "solve([[8.2, 50.0], [8.3, 50.0], [8.3, 50.1], [8.2, 50.1], [8.2, 50.0]])",
+            "expected": "[8.25, 50.05]"
+          },
+          {
+            "call": "solve([[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]])",
+            "expected": "[5.0, 5.0]"
+          },
+          {
+            "call": "solve([[8.1, 50.0], [8.2, 50.0], [8.3, 50.1], [8.1, 50.0]])",
+            "expected": "[8.2, 50.0333]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "꼭짓점 평균 centroid (단순 근사)",
+        "summary": "구역 이름 라벨이나 마커에는 폴리곤 '가운데' 한 점이 필요하다. 가장 단순한 근사가 꼭짓점 좌표의 평균이다. GeoJSON 폴리곤의 링은 첫 점과 마지막 점이 같게 '닫혀' 있으므로, 평균을 내기 전에 중복된 끝 점 하나를 빼야 한쪽으로 치우치지 않는다.",
+        "example": "삼각형 링 [[0, 0], [6, 0], [0, 6], [0, 0]] → 중복 제외 3점 평균 → [2.0, 2.0]"
+      },
+      "hints": [
+        "개념: 단순 centroid — 링 꼭짓점(끝 중복 제외)의 lng 평균과 lat 평균",
+        "다른 재료 예시: 정사각형 링 [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]] → 마지막 [0, 0] 을 빼고 4점 평균 = [1.0, 1.0]",
+        "함정: 닫힌 링의 마지막 점을 안 빼면 첫 꼭짓점이 두 번 세어져 중심이 그쪽으로 끌린다 — ring[:-1] 로 자른 뒤 평균, 반환 전 round(…, 4)"
+      ],
+      "explanation": "라벨·마커 위치가 필요해서 중심점을 계산한다. 꼭짓점 평균은 코드 세 줄짜리 근사로, 닫힌 링의 중복점 제거가 정확성의 관건이다. 한계도 알아두자: 꼭짓점이 촘촘한 변 쪽으로 중심이 끌리고, 오목한 폴리곤에서는 중심이 도형 밖에 떨어질 수도 있다. 정밀한 용도는 면적 가중 centroid(신발끈 공식)를 쓰지만, 구역 라벨 근사로는 꼭짓점 평균이면 충분한 경우가 많다.",
+      "faq": [
+        {
+          "q": "진짜(면적 기반) centroid 와 뭐가 다른가?",
+          "a": "꼭짓점 평균은 점들의 평균일 뿐이라 꼭짓점 밀도에 끌린다. 면적 가중 centroid 는 신발끈(shoelace) 공식으로 도형의 넓이를 반영해 더 정확하다 — 라벨용 근사는 평균, 분석용은 면적 가중이 기본이다."
+        },
+        {
+          "q": "왜 GeoJSON 링은 첫 점을 끝에서 반복하나?",
+          "a": "명세가 '닫힌 도형'임을 표현하는 방식으로 반복을 요구한다(RFC 7946). 그래서 꼭짓점 개수를 쓰는 계산은 항상 중복 한 점을 빼고 시작해야 한다."
+        }
+      ],
+      "de_terms": [
+        "der Schwerpunkt — 중심점",
+        "der Eckpunkt — 꼭짓점"
+      ],
+      "de_phrase": "Der einfache Schwerpunkt ist der Mittelwert der Eckpunkte."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "상위 N 지역: FeatureCollection fc 와 속성 이름 key, 개수 n 을 받아 properties[key] 값이 큰 순서로 상위 n 개를 (이름, 값) 튜플의 리스트로 반환하는 solve(fc, key, n) 를 작성하라. 이름은 properties[\"name\"] 이다. 값이 같으면 이름 오름차순으로 정렬해 결과를 결정적으로 만들고, n 이 전체 개수보다 커도 동작해야 한다. 지도 옆 '순위 패널'에 그대로 쓰는 데이터다.",
+      "starter": "def solve(fc, key, n):\n    # 목표: (name, 값) 을 값 내림차순(동률은 이름 오름차순)으로 상위 n개 반환\n    ...",
+      "solution_code": "def solve(fc, key, n):\n    paare = [(f[\"properties\"][\"name\"], f[\"properties\"][key]) for f in fc[\"features\"]]\n    paare.sort(key=lambda p: (-p[1], p[0]))\n    return paare[:n]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "BEZIRKE = {\n    \"type\": \"FeatureCollection\",\n    \"features\": [\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Mitte\", \"einwohner\": 21000, \"miete\": 12.4}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.24, 50.08]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Biebrich\", \"einwohner\": 39000, \"miete\": 10.9}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.23, 50.04]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Nordost\", \"einwohner\": 25000, \"miete\": 11.6}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.26, 50.10]}},\n        {\"type\": \"Feature\", \"properties\": {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"miete\": 13.2}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [8.29, 50.10]}}\n    ]\n}",
+        "cases": [
+          {
+            "call": "solve(BEZIRKE, \"einwohner\", 2)",
+            "expected": "[('Biebrich', 39000), ('Nordost', 25000)]"
+          },
+          {
+            "call": "solve(BEZIRKE, \"miete\", 3)",
+            "expected": "[('Sonnenberg', 13.2), ('Mitte', 12.4), ('Nordost', 11.6)]"
+          },
+          {
+            "call": "solve({\"type\": \"FeatureCollection\", \"features\": [{\"type\": \"Feature\", \"properties\": {\"name\": \"West\", \"wert\": 5}, \"geometry\": None}, {\"type\": \"Feature\", \"properties\": {\"name\": \"Ost\", \"wert\": 5}, \"geometry\": None}, {\"type\": \"Feature\", \"properties\": {\"name\": \"Sued\", \"wert\": 9}, \"geometry\": None}]}, \"wert\", 3)",
+            "expected": "[('Sued', 9), ('Ost', 5), ('West', 5)]"
+          },
+          {
+            "call": "solve(BEZIRKE, \"einwohner\", 10)",
+            "expected": "[('Biebrich', 39000), ('Nordost', 25000), ('Mitte', 21000), ('Sonnenberg', 8300)]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "정렬 key 튜플과 Top-N",
+        "summary": "\"인구 상위 3 구역\" 같은 요약은 (이름, 값) 쌍을 뽑아 값 기준 내림차순으로 정렬한 뒤 앞에서 n 개를 자르면 된다. sort 의 key 에 튜플 (-값, 이름) 을 주면 내림차순 정렬과 동률일 때의 이름순 정렬이 한 번에 해결된다 — 결과가 항상 같아지는(결정적) 정렬 관용구다.",
+        "example": "[(\"y\", 1), (\"x\", 8)] 을 key=lambda p: (-p[1], p[0]) 로 정렬 → [(\"x\", 8), (\"y\", 1)] — 상위 1개는 [(\"x\", 8)]"
+      },
+      "hints": [
+        "개념: sort(key=lambda p: (-값, 이름)) — 값 내림차순 + 동률 tie-break 를 튜플 하나로",
+        "다른 재료 예시: [(\"b\", 2), (\"a\", 2), (\"c\", 7)] 을 key=lambda p: (-p[1], p[0]) 로 정렬하면 [(\"c\", 7), (\"a\", 2), (\"b\", 2)] — 동률 2 끼리는 이름순",
+        "함정: reverse=True 로 전체를 뒤집으면 동률의 이름 순서까지 뒤집혀 결과가 요구와 달라진다 — 값에만 마이너스를 붙여라. n 이 개수보다 커도 슬라이스 [:n] 은 안전하다"
+      ],
+      "explanation": "지도는 '어디가'를 보여주고 순위표는 '얼마나'를 보여준다 — 대시보드에서 늘 함께 다니는 쌍이라 Top-N 추출은 지도 데이터 준비의 단골 마무리다. 동률 처리 규칙을 명시하지 않으면 실행·환경에 따라 순서가 흔들려 테스트(채점)가 불가능해진다. (-값, 이름) 튜플 key 는 그 결정성을 한 줄로 보장하는 파이썬 관용구다.",
+      "faq": [
+        {
+          "q": "값이 문자열이면 -p[1] 이 안 되지 않나?",
+          "a": "맞다 — 마이너스는 수치에만 통한다. 문자열 값 내림차순 + 이름 오름차순처럼 방향이 갈리면 안정 정렬을 이용해 이름으로 먼저 sort 하고 값으로 reverse=True sort 를 한 번 더 한다. 이 문제의 값은 전부 수치다."
+        }
+      ],
+      "de_terms": [
+        "die Rangliste — 순위표",
+        "absteigend — 내림차순의"
+      ],
+      "de_phrase": "Die Rangliste zeigt die größten Werte zuerst."
+    }
+  ]
+}

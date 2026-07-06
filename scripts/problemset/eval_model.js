@@ -17,7 +17,9 @@ const SYSTEM =
   '너는 문제세트 생성기다. 요청에 맞는 연습 문제 1개를 JSON 객체 하나로만 출력한다. ' +
   '필수 필드: id, level(기초|심화|현업), prompt, grader. ' +
   'SQL/Postgres는 solution_sql과 grader.type=result_set, Python/R은 grader.type=io_cases와 cases[](call/expected). ' +
-  'hints는 2~4개, 점진적으로. 힌트에 이 문제의 정답 조각을 넣지 않는다. JSON 밖 텍스트 금지.';
+  'hints는 2~4개, 점진적으로. 힌트에 이 문제의 정답 조각을 넣지 않는다. ' +
+  'starter는 학습자가 채울 빈칸이다: 뼈대 + placeholder(/* ??? */, -- TODO, ..., ____)만 담고, ' +
+  '정답 코드를 미리 적지 않는다 (그대로 실행해 정답이 나오는 starter는 위반). JSON 밖 텍스트 금지.';
 
 // 학습 세트에 없는 주제로 구성한 held-out 요청들
 const CASES = [
@@ -96,6 +98,19 @@ const SELF_TEST = [
       solution_sql: 'SELECT monat, SUM(x) FROM t GROUP BY monat',
       grader: { type: 'result_set' },
       hints: ['정답: SELECT monat, SUM(x) FROM t GROUP BY monat'],
+    }),
+  },
+  {
+    // b4e8f40 재발 방지: starter에 정답이 미리 적힌 문제는 게이트가 거부해야 한다
+    name: 'starter-prefills-solution',
+    level: '기초',
+    expect: false,
+    text: JSON.stringify({
+      id: 'q3', level: '기초', prompt: '2024년 방문 행 수를 구하세요.',
+      starter: "SELECT COUNT(*) AS n\nFROM besuch\nWHERE tag >= '2024-01-01';",
+      solution_sql: "SELECT COUNT(*) AS n FROM besuch WHERE tag >= '2024-01-01';",
+      grader: { type: 'result_set' },
+      hints: ['집계 함수 개념을 떠올려 보세요.'],
     }),
   },
 ];

@@ -1,0 +1,431 @@
+{
+  "id": "py-stats-06-effect-size",
+  "lang": "python",
+  "title": "Python 통계 ⓪-6 표준화와 효과크기 — 얼마나 큰 차이인가",
+  "source": "기초⓪ 사다리 — z-점수 표준화((x-mean)/stdev)·NormalDist.zscore·경험적/이론적 백분위·pooled_sd·Cohen's d·효과크기 해석(0.2/0.5/0.8): 표준 라이브러리(statistics/math)만으로 '차이의 크기'를 재는 파이썬 통계 여섯 번째 계단. stdlib만/base R만.",
+  "schema_note": "이 세트는 표가 아니라 파이썬 기본 자료구조를 쓴다:\n· werte — 수치 관측값 리스트, 예: [2, 4, 6, 8] (한 집단의 원자료)\n· gruppe1, gruppe2 — 비교할 두 집단의 수치 리스트 (효과크기 계산용)\n· mu, sigma — 정규분포의 평균과 표준편차(모수); n1, s1, n2, s2 — 두 표본의 크기와 표준편차\n문제마다 solve(...) 함수 하나를 정의하면 채점기가 여러 입력으로 호출해 반환값을 비교한다.\nfloat를 반환할 때는 반드시 round(x, 4) — 부동소수 오차로 채점이 흔들리지 않게 하는 규약이다.",
+  "lessons": [
+    {
+      "title": "① 표준화는 '단위를 지운다'",
+      "body": "175cm는 큰 키인가? 90점은 잘한 시험인가? 원래 값만으로는 답할 수 없다 — 집단의 평균과 퍼짐을 알아야 한다. 표준화(z-점수)는 값에서 평균을 빼고 표준편차로 나눠, 모든 값을 \"평균에서 표준편차 몇 개 거리\"라는 단위 없는 숫자로 바꾼다. 그러면 cm로 잰 키와 점수로 잰 시험처럼 단위가 다른 값도 같은 자로 비교할 수 있다. 표준화한 데이터의 평균은 0, 표준편차는 1이 된다 — 이것이 '단위를 지운다'는 말의 뜻이다.",
+      "example": "키 z=+1.2, 같은 사람의 시험 z=+0.5 → 이 사람은 시험보다 키에서 집단 대비 더 앞선다. 원점수(178cm vs 85점)로는 비교 자체가 불가능하다."
+    },
+    {
+      "title": "② 유의성과 효과크기는 다르다",
+      "body": "\"차이가 있나?\"(유의성)와 \"차이가 얼마나 크나?\"(효과크기)는 다른 질문이다. 유의성(p-값)은 표본이 커지면 아주 작고 실질적으로 무의미한 차이도 '통계적으로 유의'하게 만든다 — 큰 표본은 우연을 걷어내기 때문이다. 그래서 유의성만으로는 \"그래서 중요한가?\"에 답하지 못한다. 효과크기(Cohen's d)는 두 집단 차이를 표준편차 단위로 재므로 표본 크기와 무관하게 차이의 크기를 말해 준다. 관례상 0.2는 작음, 0.5는 중간, 0.8은 큼으로 읽는다. 논문은 둘을 함께 보고한다.",
+      "example": "표본 10,000명이면 평균 0.1점 차이도 p<0.05로 유의하게 나올 수 있지만, Cohen's d = 0.02라면 실질적으로는 무시할 차이다 — 유의하지만 중요하지 않다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "z-점수 표준화: 관측값 x, 평균 mu, 표준편차 sigma를 받아 z = (x − mu) ÷ sigma 를 round(z, 4)로 반환하는 solve(x, mu, sigma)를 작성하라. z는 \"x가 평균에서 표준편차 몇 개만큼 떨어졌나\"이고, 단위가 사라진 숫자다.",
+      "starter": "def solve(x, mu, sigma):\n    # 평균에서 표준편차 몇 개 거리인지(z), round(z, 4)\n    ...",
+      "solution_code": "def solve(x, mu, sigma):\n    return round((x - mu) / sigma, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(85, 70, 10)",
+            "expected": "1.5"
+          },
+          {
+            "call": "solve(55, 70, 10)",
+            "expected": "-1.5"
+          },
+          {
+            "call": "solve(70, 70, 10)",
+            "expected": "0.0"
+          },
+          {
+            "call": "solve(92, 80, 6)",
+            "expected": "2.0"
+          }
+        ]
+      },
+      "hints": [
+        "z-점수 표준화 — 값을 '평균에서 표준편차 몇 개 거리'로 바꾸는 개념이다.",
+        "다른 재료 예: 평균 50, 표준편차 5인 시험에서 60점이면 z = (60 − 50) / 5 = 2.0 — 평균보다 2시그마 위다.",
+        "빼는 순서에 주의: (x − mu)다. 뒤집으면 부호가 반대가 된다. 평균보다 작은 값의 z가 음수인 것은 정상이다."
+      ],
+      "concept": {
+        "name": "z-점수 표준화 (Standardisierung)",
+        "summary": "값 하나만 봐서는 그게 큰지 작은지 알 수 없다 — 기준(평균)과 퍼짐(표준편차)이 있어야 한다. z-점수는 값에서 평균을 빼고 표준편차로 나눠 '평균에서 표준편차 몇 개 거리'로 번역한 것이다. 이렇게 하면 단위(cm·점·초)가 지워져서 서로 다른 척도의 값도 같은 자로 비교할 수 있다.",
+        "example": "평균 50·표준편차 10인 분포에서 35의 z = (35 − 50) / 10 = -1.5 (평균보다 1.5시그마 아래)"
+      },
+      "explanation": "표준화는 이 세트 전체의 출발점이다 — 백분위·효과크기가 모두 '표준편차 몇 개'라는 이 눈금 위에 선다. 값 자체 대신 z로 말하면 어떤 정규분포든 표준정규분포 하나로 환원된다.",
+      "faq": [
+        {
+          "q": "sigma가 0이면?",
+          "a": "모든 값이 똑같은 퇴화 분포라 z가 정의되지 않는다(0으로 나누기). 실전 코드는 sigma == 0 가드를 두지만, 이 문제의 입력에는 없다."
+        }
+      ],
+      "de_terms": [
+        "Standardisierung",
+        "z-Wert"
+      ],
+      "de_phrase": "Der z-Wert misst den Abstand vom Mittelwert in Standardabweichungen."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "라이브러리로 같은 z: statistics.NormalDist(mu, sigma).zscore(x)는 (x − mu) / sigma 와 똑같은 z-점수를 준다. 이 값을 round(z, 4)로 반환하는 solve(x, mu, sigma)를 작성하라. 직접 계산(q1)과 결과가 같은지 눈으로 확인하는 문제다.",
+      "starter": "from statistics import NormalDist\n\ndef solve(x, mu, sigma):\n    # NormalDist(mu, sigma).zscore(x) 를 round(x, 4)로\n    ...",
+      "solution_code": "from statistics import NormalDist\n\ndef solve(x, mu, sigma):\n    return round(NormalDist(mu, sigma).zscore(x), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(120, 100, 15)",
+            "expected": "1.3333"
+          },
+          {
+            "call": "solve(100, 100, 15)",
+            "expected": "0.0"
+          },
+          {
+            "call": "solve(85, 100, 15)",
+            "expected": "-1.0"
+          },
+          {
+            "call": "solve(130, 100, 15)",
+            "expected": "2.0"
+          }
+        ]
+      },
+      "hints": [
+        "NormalDist.zscore — 표준편차 몇 개 거리를 라이브러리가 대신 계산해 주는 메서드다.",
+        "다른 재료 예: NormalDist(0, 1).zscore(2) = 2.0 — 표준정규에서 값 2는 그대로 2시그마다.",
+        "인자 순서는 NormalDist(mu, sigma) — (sigma, mu)로 바꿔 넣으면 조용히 틀린 값이 나온다. zscore의 인자는 관측값 x다."
+      ],
+      "concept": {
+        "name": "NormalDist.zscore",
+        "summary": "z-점수 공식 (x − mu)/sigma 는 자주 쓰여서 표준 라이브러리가 메서드로 제공한다. NormalDist(mu, sigma)로 분포를 만들고 .zscore(x)를 부르면 손계산과 정확히 같은 값이 나온다. 공식을 이해한 뒤에는 이렇게 검증된 한 줄로 쓰는 것이 실수를 줄인다.",
+        "example": "NormalDist(70, 5).zscore(80) = (80 − 70) / 5 = 2.0"
+      },
+      "explanation": "직접 나눗셈(q1)과 라이브러리 메서드(q2)가 같은 값을 준다는 것을 확인하면, 앞으로 NormalDist를 믿고 쓸 수 있다. cdf·inv_cdf와 같은 객체에서 나오므로 표준화와 확률을 한 도구로 다룰 수 있다.",
+      "faq": [
+        {
+          "q": "q1과 뭐가 다른가?",
+          "a": "계산 자체는 같다. q1은 공식을 손으로 굴려 원리를 익히고, q2는 그 공식이 라이브러리 메서드로 검증돼 있음을 보여 준다 — 실무에서는 q2를 쓴다."
+        }
+      ],
+      "de_terms": [
+        "Normalverteilung",
+        "z-Wert"
+      ],
+      "de_phrase": "NormalDist(mu, sigma).zscore(x) liefert denselben z-Wert wie die Formel."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "리스트 전체를 표준화: 수치 리스트 werte의 각 값을 z-점수로 바꾼 리스트를 반환하는 solve(werte)를 작성하라. 평균은 statistics.mean, 표준편차는 모표준편차 statistics.pstdev를 쓴다. 각 z는 round(z, 4)로 고정한다. (모든 값이 같은 입력은 오지 않는다.)",
+      "starter": "from statistics import mean, pstdev\n\ndef solve(werte):\n    # 각 값을 (x - mean) / pstdev 로, 각 원소 round(x, 4)\n    ...",
+      "solution_code": "from statistics import mean, pstdev\n\ndef solve(werte):\n    m = mean(werte)\n    sd = pstdev(werte)\n    return [round((x - m) / sd, 4) for x in werte]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([2, 4, 6, 8, 10])",
+            "expected": "[-1.4142, -0.7071, 0.0, 0.7071, 1.4142]"
+          },
+          {
+            "call": "solve([5, 10, 15])",
+            "expected": "[-1.2247, 0.0, 1.2247]"
+          },
+          {
+            "call": "solve([4, 8, 8, 12])",
+            "expected": "[-1.4142, 0.0, 0.0, 1.4142]"
+          }
+        ]
+      },
+      "hints": [
+        "z-변환(표준화) — 데이터 전체를 평균 0·표준편차 1의 눈금으로 옮기는 작업이다.",
+        "다른 재료 예: [1, 3]은 평균 2, 모표준편차 1 → [(1−2)/1, (3−2)/1] = [-1.0, 1.0].",
+        "mean과 pstdev를 리스트 컴프리헨션 안에서 부르면 원소마다 다시 계산된다 — 루프 밖 변수로 빼라. 표본 표준편차 stdev(분모 n−1)와 모표준편차 pstdev(분모 n)를 헷갈리지 말 것: 이 문제는 pstdev다."
+      ],
+      "concept": {
+        "name": "z-변환 (Standardisierung einer Liste)",
+        "summary": "한 값이 아니라 데이터 전체를 표준화하면, 결과 리스트의 평균은 0, 표준편차는 1이 된다. 서로 다른 단위의 변수들을 이렇게 z-변환해 두면 같은 눈금 위에서 비교하거나 합칠 수 있다. 머신러닝 전처리의 표준 스케일링(StandardScaler)이 바로 이 작업이다.",
+        "example": "[10, 20, 30] → 평균 20, 모표준편차 8.1650 → [-1.2247, 0.0, 1.2247]"
+      },
+      "explanation": "표준화는 '비교 가능하게 만들기'다. min-max 정규화가 0~1 범위를 보장하지만 이상치에 민감한 반면, z-변환은 범위 보장은 없어도 이상치에 덜 눌리고 평균·표준편차 감각을 그대로 유지한다. 여러 지표를 하나로 합칠 때 흔히 이 방식을 쓴다.",
+      "faq": [
+        {
+          "q": "왜 stdev가 아니라 pstdev인가?",
+          "a": "주어진 리스트를 '그 자체로 완결된 데이터(모집단)'로 보고 표준편차 1로 정확히 맞추려면 분모 n인 pstdev가 자연스럽다. 표본으로 보고 모집단을 추정하는 맥락이면 stdev(n−1)를 쓴다 — 문제마다 어느 관점인지 명시된다."
+        }
+      ],
+      "de_terms": [
+        "Standardisierung"
+      ],
+      "de_phrase": "Nach der z-Transformation hat die Liste Mittelwert 0 und Standardabweichung 1."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "경험적 백분위: 관측값 리스트 werte와 값 x를 받아, x 이하(≤)인 값이 전체의 몇 %인지를 반환하는 solve(werte, x)를 작성하라. 백분위 = 100 × (x 이하 개수) ÷ 전체 개수, round(x, 4)로 고정한다. \"내 점수가 상위 몇 %\"를 데이터로 직접 세는 방식이다.",
+      "starter": "def solve(werte, x):\n    # 100 * (x 이하인 값의 개수) / 전체 개수, round(x, 4)\n    ...",
+      "solution_code": "def solve(werte, x):\n    n = len(werte)\n    unter = sum(1 for v in werte if v <= x)\n    return round(100 * unter / n, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([10, 20, 30, 40, 50], 30)",
+            "expected": "60.0"
+          },
+          {
+            "call": "solve([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 8)",
+            "expected": "80.0"
+          },
+          {
+            "call": "solve([5, 5, 5, 10], 5)",
+            "expected": "75.0"
+          },
+          {
+            "call": "solve([100], 100)",
+            "expected": "100.0"
+          }
+        ]
+      },
+      "hints": [
+        "경험적 백분위 — 분포를 가정하지 않고 데이터에서 직접 '이 값 이하 비율'을 세는 방법이다.",
+        "다른 재료 예: [3, 5, 8, 8, 9]에서 값 8의 백분위 = 8 이하가 4개 / 5개 × 100 = 80.0.",
+        "'이하'(≤)와 '미만'(<)을 구분하라 — 이 문제는 이하다. sum(1 for v in werte if 조건)으로 개수를 세고, 정수 나눗셈이 되지 않도록 100을 float로 곱하거나 / 를 쓴다(파이썬3에서는 / 가 항상 float)."
+      ],
+      "concept": {
+        "name": "경험적 백분위 (empirisches Perzentil)",
+        "summary": "백분위는 '하위 몇 %가 이 값 이하인가'라는 위치 표현이다. 경험적 백분위는 정규분포 같은 모형을 가정하지 않고 실제 데이터에서 직접 개수를 세어 구한다. 시험 성적표의 '상위 12%' 같은 표현이 바로 이것이다.",
+        "example": "점수 [60, 70, 80, 90, 100]에서 80의 백분위 = 80 이하 3개 / 5 × 100 = 60.0"
+      },
+      "explanation": "경험적 백분위는 데이터가 곧 답이다 — 모형이 틀릴 위험이 없다. 대신 표본이 작으면 값이 거칠게 뛴다. 다음 문제(q5)의 이론적 백분위는 정규분포를 가정해 매끄러운 값을 주는데, 둘을 나란히 보면 '데이터 vs 모형'의 차이가 보인다.",
+      "faq": [
+        {
+          "q": "statistics.quantiles와 무엇이 다른가?",
+          "a": "quantiles(data, n=100)은 절단점(경계값)을 준다 — '백분위 값'. 이 문제는 반대로 '어떤 값의 백분위(순위 %)'를 센다. 둘은 서로 역방향이다."
+        }
+      ],
+      "de_terms": [
+        "Perzentil"
+      ],
+      "de_phrase": "Das empirische Perzentil wird direkt aus den Daten gezählt."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "이론적 백분위: 정규분포 NormalDist(mu, sigma)를 가정할 때 값 x의 백분위(하위 몇 %)를 반환하는 solve(x, mu, sigma)를 작성하라. cdf(x)는 'x 이하일 확률'(0~1)이므로 100을 곱하면 백분위다. round(x, 4)로 고정한다.",
+      "starter": "from statistics import NormalDist\n\ndef solve(x, mu, sigma):\n    # NormalDist(mu, sigma).cdf(x) * 100, round(x, 4)\n    ...",
+      "solution_code": "from statistics import NormalDist\n\ndef solve(x, mu, sigma):\n    return round(NormalDist(mu, sigma).cdf(x) * 100, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(170, 170, 10)",
+            "expected": "50.0"
+          },
+          {
+            "call": "solve(180, 170, 10)",
+            "expected": "84.1345"
+          },
+          {
+            "call": "solve(160, 170, 10)",
+            "expected": "15.8655"
+          },
+          {
+            "call": "solve(76, 60, 8)",
+            "expected": "97.725"
+          }
+        ]
+      },
+      "hints": [
+        "이론적 백분위와 CDF — cdf(x)는 '값이 x 이하일 확률'을 주고, ×100 하면 백분위가 된다.",
+        "다른 재료 예: 표준정규 NormalDist(0, 1)에서 cdf(0)=0.5 → 백분위 50 (평균이 곧 중앙값).",
+        "cdf는 '이하' 확률이라 결과는 0~100 사이다. 인자 순서 NormalDist(mu, sigma)에 주의하고, 확률(0~1)에 100을 곱하는 것을 잊지 말 것 — 안 곱하면 0.84 같은 값이 나온다."
+      ],
+      "concept": {
+        "name": "이론적 백분위 (CDF 기반)",
+        "summary": "데이터가 정규분포를 따른다고 가정하면, 값 하나의 백분위를 개수 세기 없이 cdf로 바로 계산할 수 있다. cdf(x)는 x 이하일 확률이고, ×100이 백분위다. IQ 130이 상위 몇 %인가 같은 질문에 표 없이 답하는 도구다.",
+        "example": "IQ가 NormalDist(100, 15)라면 130의 백분위 = cdf(130) × 100 ≈ 97.72 (상위 약 2.3%)"
+      },
+      "explanation": "경험적 백분위(q4)가 데이터를 직접 세는 반면, 이론적 백분위는 분포 모형이 매끄러운 곡선으로 답한다. 표본이 작아 경험값이 들쭉날쭉할 때 유용하지만, 정규분포 가정이 틀리면 값도 틀린다 — 그래서 둘을 비교하는 습관이 중요하다.",
+      "faq": [
+        {
+          "q": "cdf(x)는 '정확히 x일 확률'인가?",
+          "a": "아니다 — 연속분포에서 정확히 x일 확률은 0이다. cdf(x)는 'x 이하일 확률'이고, 백분위는 그 확률을 퍼센트로 읽은 것이다."
+        }
+      ],
+      "de_terms": [
+        "Perzentil",
+        "Wahrscheinlichkeit"
+      ],
+      "de_phrase": "Die CDF liefert das theoretische Perzentil unter Normalverteilungsannahme."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "합동 표준편차(pooled_sd): 두 표본의 크기 n1, n2와 표준편차 s1, s2를 받아 pooled_sd = sqrt(((n1−1)·s1² + (n2−1)·s2²) / (n1+n2−2)) 를 반환하는 solve(n1, s1, n2, s2)를 작성하라. math.sqrt를 쓰고 결과는 round(x, 4)로 고정한다. Cohen's d의 분모가 되는 값이다.",
+      "starter": "import math\n\ndef solve(n1, s1, n2, s2):\n    # pooled_sd = sqrt(((n1-1)*s1**2 + (n2-1)*s2**2) / (n1+n2-2)), round(x, 4)\n    ...",
+      "solution_code": "import math\n\ndef solve(n1, s1, n2, s2):\n    zaehler = (n1 - 1) * s1 ** 2 + (n2 - 1) * s2 ** 2\n    nenner = n1 + n2 - 2\n    return round(math.sqrt(zaehler / nenner), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(10, 2, 10, 2)",
+            "expected": "2.0"
+          },
+          {
+            "call": "solve(5, 3, 5, 5)",
+            "expected": "4.1231"
+          },
+          {
+            "call": "solve(30, 10, 20, 12)",
+            "expected": "10.8359"
+          },
+          {
+            "call": "solve(6, 4, 8, 6)",
+            "expected": "5.2599"
+          }
+        ]
+      },
+      "hints": [
+        "합동(pooled) 표준편차 — 두 집단의 퍼짐을 표본 크기로 가중해 하나로 합친 값이다.",
+        "다른 재료 예: 두 집단 크기가 같고 표준편차도 s로 같으면 pooled_sd = s 그대로다(가중이 상쇄된다).",
+        "분산(s²)을 가중평균한 뒤 마지막에 sqrt를 한 번만 취한다 — 표준편차를 바로 평균 내면 틀린다. 분자는 (n−1)·s²(자유도 가중), 분모는 n1+n2−2다. s를 제곱하는 것을 잊지 말 것."
+      ],
+      "concept": {
+        "name": "합동 표준편차 (gepoolte Standardabweichung)",
+        "summary": "두 집단의 차이를 표준편차 단위로 재려면 '공통의 표준편차' 하나가 필요하다. 합동 표준편차는 두 집단의 분산을 각 자유도(n−1)로 가중평균한 뒤 제곱근을 취한 값이다. 두 집단의 퍼짐이 비슷하다는 가정 아래 Cohen's d의 분모로 쓰인다.",
+        "example": "n1=n2=10, s1=s2=2 → pooled = sqrt((9·4 + 9·4)/18) = sqrt(4) = 2.0"
+      },
+      "explanation": "효과크기를 '표준편차 몇 개 차이'로 말하려면 기준이 될 표준편차가 있어야 한다 — 두 집단이 각자 다른 표준편차를 가지므로 하나로 합친 pooled_sd를 쓴다. 분산 수준에서 가중평균한 뒤 sqrt하는 순서가 핵심이다.",
+      "faq": [
+        {
+          "q": "왜 표준편차가 아니라 분산을 평균 내나?",
+          "a": "표준편차는 제곱근이라 직접 평균하면 수학적으로 맞지 않는다. 분산(s²)은 더하고 나눌 수 있는 양이라 분산 수준에서 가중평균한 뒤 마지막에 한 번만 제곱근을 취한다."
+        }
+      ],
+      "de_terms": [
+        "gepoolte Standardabweichung",
+        "Varianz"
+      ],
+      "de_phrase": "Die gepoolte Standardabweichung fasst die Streuung beider Gruppen zusammen."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "Cohen's d: 두 집단의 수치 리스트 gruppe1, gruppe2를 받아 효과크기 d = (mean1 − mean2) / pooled_sd 를 반환하는 solve(gruppe1, gruppe2)를 작성하라. 평균은 statistics.mean, 각 집단 표준편차는 표본 표준편차 statistics.stdev(분모 n−1), pooled_sd = sqrt(((n1−1)·s1²+(n2−1)·s2²)/(n1+n2−2))를 쓴다. 결과는 round(d, 4)로 고정한다.",
+      "starter": "from statistics import mean, stdev\nimport math\n\ndef solve(gruppe1, gruppe2):\n    # d = (mean1 - mean2) / pooled_sd, round(d, 4)\n    ...",
+      "solution_code": "from statistics import mean, stdev\nimport math\n\ndef solve(gruppe1, gruppe2):\n    n1 = len(gruppe1)\n    n2 = len(gruppe2)\n    s1 = stdev(gruppe1)\n    s2 = stdev(gruppe2)\n    pooled = math.sqrt(((n1 - 1) * s1 ** 2 + (n2 - 1) * s2 ** 2) / (n1 + n2 - 2))\n    return round((mean(gruppe1) - mean(gruppe2)) / pooled, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([5, 6, 7, 8, 9], [1, 2, 3, 4, 5])",
+            "expected": "2.5298"
+          },
+          {
+            "call": "solve([10, 12, 14], [9, 11, 13])",
+            "expected": "0.5"
+          },
+          {
+            "call": "solve([2, 4, 6, 8], [3, 5, 7, 9])",
+            "expected": "-0.3873"
+          }
+        ]
+      },
+      "hints": [
+        "Cohen's d — 두 평균의 차이를 합동 표준편차로 나눈 '표준편차 몇 개만큼 다른가'다.",
+        "다른 재료 예: 두 집단 평균이 각각 100, 90이고 pooled_sd가 20이면 d = (100 − 90) / 20 = 0.5 (중간 효과).",
+        "빼는 순서(mean1 − mean2)에 따라 부호가 바뀐다 — 음수가 나와도 크기(|d|)로 해석하면 된다. 표본 표준편차 stdev(n−1)를 쓰는지 pstdev(n)를 쓰는지에 따라 값이 달라진다: 이 문제는 stdev다."
+      ],
+      "concept": {
+        "name": "Cohen's d (효과크기)",
+        "summary": "두 집단의 평균이 다르다는 것만으로는 '얼마나' 다른지 알 수 없다 — 단위와 퍼짐에 좌우되기 때문이다. Cohen's d는 평균 차이를 합동 표준편차로 나눠 '표준편차 몇 개만큼 떨어졌나'라는 단위 없는 크기로 만든다. 그래서 표본 크기와 무관하게 차이의 실질적 크기를 비교할 수 있다.",
+        "example": "약을 먹은 집단과 위약 집단의 평균 차가 표준편차의 절반이면 d = 0.5 — '중간' 효과."
+      },
+      "explanation": "이 문제는 세트의 종합이다: 표준화(평균 차이를 표준편차로 나눔)와 pooled_sd(q6)가 여기서 만난다. p-값이 '차이가 있나'라면 d는 '차이가 크나'다 — 큰 표본에서 유의하지만 d가 작으면 실질적 의미는 약하다(레슨②).",
+      "faq": [
+        {
+          "q": "stdev와 pstdev 중 무엇을 쓰나?",
+          "a": "표본에서 모집단 효과크기를 추정하는 맥락이라 표본 표준편차 stdev(분모 n−1)가 표준이다. 이 문제와 채점도 stdev 기준이다."
+        },
+        {
+          "q": "d가 음수면?",
+          "a": "gruppe1의 평균이 더 작다는 뜻일 뿐이다. 방향이 중요하지 않으면 절댓값 |d|로 크기만 해석한다 — 다음 문제(q8)가 |d|로 분류한다."
+        }
+      ],
+      "de_terms": [
+        "Effektstärke",
+        "Cohens d"
+      ],
+      "de_phrase": "Cohens d misst den Mittelwertunterschied in Standardabweichungen."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "효과크기 해석: Cohen's d 값을 받아 관례(0.2/0.5/0.8)에 따른 크기 라벨 문자열을 반환하는 solve(d)를 작성하라. 부호는 무시하고 절댓값 |d|로 판정한다 — |d|<0.2 → \"무시할 만함\", 0.2≤|d|<0.5 → \"작음\", 0.5≤|d|<0.8 → \"중간\", |d|≥0.8 → \"큼\".",
+      "starter": "def solve(d):\n    # |d|를 0.2 / 0.5 / 0.8 기준과 비교해 라벨 문자열 반환\n    ...",
+      "solution_code": "def solve(d):\n    a = abs(d)\n    if a < 0.2:\n        return \"무시할 만함\"\n    if a < 0.5:\n        return \"작음\"\n    if a < 0.8:\n        return \"중간\"\n    return \"큼\"",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(0.1)",
+            "expected": "'무시할 만함'"
+          },
+          {
+            "call": "solve(0.3)",
+            "expected": "'작음'"
+          },
+          {
+            "call": "solve(0.6)",
+            "expected": "'중간'"
+          },
+          {
+            "call": "solve(1.2)",
+            "expected": "'큼'"
+          },
+          {
+            "call": "solve(-0.9)",
+            "expected": "'큼'"
+          }
+        ]
+      },
+      "hints": [
+        "효과크기 해석 관례 — Cohen의 0.2(작음)·0.5(중간)·0.8(큼) 경계로 크기를 말로 옮긴다.",
+        "다른 재료 예: 상관계수 r도 비슷하게 0.1/0.3/0.5를 작음/중간/큼 경계로 쓰는 관례가 있다 — 경계 숫자는 지표마다 다르다.",
+        "부호를 먼저 지워야 한다 — abs(d)로 판정하지 않으면 d=-0.9가 '무시할 만함'으로 잘못 분류된다. 경계값(정확히 0.2·0.5·0.8)은 위쪽 구간에 포함된다(≥)."
+      ],
+      "concept": {
+        "name": "효과크기 해석 (Cohen 관례)",
+        "summary": "d 값 하나만으로는 '그래서 큰가?'가 와닿지 않는다. Cohen은 경험적 관례로 0.2를 작음, 0.5를 중간, 0.8을 큼의 경계로 제안했다. 이 라벨은 절대 법칙이 아니라 소통을 위한 눈금이며, 부호(방향)와 무관하게 절댓값 크기로 읽는다.",
+        "example": "|d| = 0.5 → '중간' 효과. 교육 개입 연구에서 흔히 목표로 삼는 수준."
+      },
+      "explanation": "효과크기는 숫자로 끝나지 않고 해석으로 이어져야 실무에 쓰인다. 다만 0.2/0.5/0.8은 분야와 맥락에 따라 조정되는 관례일 뿐이다 — 의학의 사망률 차이는 d=0.2도 크게 볼 수 있다. 유의성(p)과 함께 이 크기 라벨을 보고해야 '유의하지만 작다' 같은 정확한 결론이 나온다(레슨②).",
+      "faq": [
+        {
+          "q": "0.2/0.5/0.8은 절대 기준인가?",
+          "a": "아니다. Cohen 자신이 '분야 맥락이 우선'이라고 했다. 사망·안전처럼 결과가 중대한 영역에서는 작은 d도 중요하고, 반대로 큰 d가 무의미한 경우도 있다 — 라벨은 출발점이지 결론이 아니다."
+        },
+        {
+          "q": "왜 부호를 무시하나?",
+          "a": "d의 부호는 어느 집단이 큰지(방향)를 나타낼 뿐, 차이의 크기와는 무관하다. 효과의 '세기'만 볼 때는 절댓값으로 판정한다."
+        }
+      ],
+      "de_terms": [
+        "Effektstärke",
+        "Konvention"
+      ],
+      "de_phrase": "Konvention: 0,2 klein — 0,5 mittel — 0,8 groß."
+    }
+  ]
+}

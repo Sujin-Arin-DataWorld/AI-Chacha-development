@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T10:39:43.174Z · 브랜치 `claude/chacha-answers-hints-perf-58njxl` · HEAD `a6e1e51 feat: 문제 정답 노출 전수 제거 완주 — 37세트 재작성 + 감사 게이트 버그 수정`
-- 동기화: `## claude/chacha-answers-hints-perf-58njxl...origin/claude/chacha-answers-hints-perf-58njxl`
+- 생성: 2026-07-06T10:55:08.779Z · 브랜치 `claude/beginner-mastery-overhaul` · HEAD `aceb1db Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul`
+- 동기화: `## claude/beginner-mastery-overhaul...origin/claude/beginner-mastery-overhaul`
 
 ## 최근 커밋
 
 ```
+aceb1db Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
+2066d99 Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
+98bff12 Merge pull request #19 from Sujin-Arin-DataWorld/claude/chacha-answers-hints-perf-58njxl
+4e27b56 Merge remote-tracking branch 'origin/main' into claude/chacha-answers-hints-perf-58njxl
+4dd9da6 feat(content): 통계 사다리 확장 — 신뢰구간·상관/회귀·z검정·효과크기 + R 통계 (39문제, scipy 없이)
 a6e1e51 feat: 문제 정답 노출 전수 제거 완주 — 37세트 재작성 + 감사 게이트 버그 수정
-8538684 feat: 문제 정답 노출 제거(힌트 3단 규약) 착수 + AI 스트리밍 + 재발방지 감사
-37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5
-f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블록 P→Q 재개명
-4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합
-44bf915 Merge pull request #16 from Sujin-Arin-DataWorld/claude/sql-coaching-wiring
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -55,6 +55,18 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
+0. **초보자 마스터 개편 후속** (세션 U+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
+   - ~~py-stats 03~06 (신뢰구간·상관/회귀·z검정·효과크기)~~ **완료** (세션 S-후속 — scipy 없이
+     stdlib statistics로 39문제, r-stats-01 포함, 전량 실행 검증)
+   - py-stats 07+ (t검정·카이제곱·ANOVA — **scipy 필수 잔여분**): python-runner.js에
+     pyodide `loadPackage('scipy')` lazy-load 배선 + 브라우저 로드 검증 후 저작.
+     로컬 검증은 `.venv`에 scipy 설치 후 problems-verify로.
+   - py-viz-geo 02+ (choropleth 색스케일·GeoJSON 병합·공간집계 데이터준비) — maplibre 자체는
+     비채점 lessons로만(JS 러너 없음, 가짜 채점 금지).
+   - sql(sqlite) 기초 fill-in.
+   - 저작 프로토콜: 인라인 또는 Workflow. **필수** `node scripts/problems-verify.js --file <경로>`
+     위반 0 + concept·힌트3단·solution_code·placeholder-only starter. manifest 등록은 오케스트레이터.
+   - 신규 세트가 postgres 로드맵 밖이면 stage 주석 없이 등록(python/r은 자체 트랙).
 1. **라운드 3a: 첫 QLoRA 실행** (docs/chacha-round3-plan.md) — 노트북에서 라운드2 `--synthesize`
    완주 확인 → `chacha:self-update -- --snapshot`(v2, origin 집계+시드 46 단언) → 새 브랜치로
    커밋·푸시 → Colab behavior 트랙 (베이스 `qwen3-8b` — Qwen3.5-9B 아님, 알려진 함정; 노트북 v2,
@@ -68,7 +80,7 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
 4. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
 5. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
 6. 정답 노출 제거+스트리밍 PR 머지 판단 (사용자) — 41세트 hints/starter/prompt 재작성(채점 0 diff),
-   `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 R). 머지 후 노트북에서 스트리밍 체감 실측 권장
+   `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 U). 머지 후 노트북에서 스트리밍 체감 실측 권장
 
 ### 상시 루틴
 - 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
@@ -107,6 +119,22 @@ f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블
   (필수 4필드 — 모델 / 해결·검증·코딩 과정 / **교육(→chacha)** 한 줄 / 교훈). `교육(→chacha)`이
   round3 재증류의 직접 입력. round3 진입점 = `chacha:learn:round3:distill`→`:finish`(round2 미러,
   process-* 소스·특히 traces.md 흡수). 상세: docs/chacha-self-learning.md "페르소나 재증류 라운드"
+- **스타터 유출 근절 기계 게이트**(세션 U, 사용자 강력 지시 — 고질병): starter(학습자가 채울 칸)에
+  정답 금지. 단일 원천 `scripts/lib/starter-gate.js` + `validate_problem.py` 미러 + 공유 픽스처로
+  JS·Python 패리티. 3중 강제 — `problems:audit`(전수) · `server.js validateGeneratedSet`(생성 저장) ·
+  `problemset:gate`(LoRA). 규칙: sql/pg는 placeholder 없이 solution 유사도 0.88↑ 또는 포함 시 위반,
+  python/r은 stub 필수 + expected 리터럴 금지, **결정판은 problems-verify(starter가 채점 통과=유출)**.
+  b4e8f40이 76문제 손수선했지만 게이트 없어 재발한 교훈 — 규칙은 검증기와 함께 태어난다.
+- **실행 검증 하네스**(세션 U): `scripts/problems-verify.js`(npm `problems:verify`) — 해답을 실제
+  엔진에서 실행(postgres=PGlite devDep · sql=sqlite3 · python=grader.cases · r=Rscript, 없으면 SKIP).
+  신규 문제 필수 게이트. 전 세트에 돌려 기존 결함 3건도 적발·수선(seed 오배치·0행 문제·플레이키 정렬).
+- **문제화면 개편 + Meisterweg 로드맵**(세션 U): 클래식 프런트(app.js)에 스키마 탐색기(seed_sql 파싱
+  테이블카드+샘플행)·점진 힌트·정답공개 게이트(2실패 후)·해설/FAQ 풀이후 게이트·개념카드(concept)·
+  세트 수업(lessons)·EXPLAIN 한글선생님·AI teach/explain 모드. manifest `stage`/`order` 주석으로
+  로드맵 렌더(기초⓪→고급①→실무②→PG16③), 소프트잠금(70% 권장, 하드차단 없음). chacha 프런트는
+  어댑터 호환만(새 필드는 additive라 무해). 신규 JSON 필드: concept·lessons·solution_code·allow_empty.
+- **postgres 기초 10→74문제**(세션 U): 기초⓪ 6세트(48) + 기초 0개였던 고급 8세트에 wu1/wu2 워밍업
+  (16, 기존 무변경·id 충돌회피 wu 접두어). Phase 3 py통계2·GeoJSON·R기초 31문제. 전량 엔진 실행 검증.
 - 정답 노출 규칙 확장 (사용자 확정 2026-07-06, 세션 R): 수정 범위 **전수** · 함수명은 **난이도
   차등**(기초=prompt·starter 전면 개념어화, 심화·현업=prompt 함수명 허용+starter 주석은 목표
   한 줄만) · hints는 3단 규약 그대로. 규약이 명시 허용하는 "다른 데이터 완성 예시"(함수명 포함)는

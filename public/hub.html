@@ -154,6 +154,11 @@ const CATEGORY_OF = {
   "wiesbaden-szenario-validierung":"amt","wiesbaden-szenario-bevoelkerung":"amt","wiesbaden-szenario-hitze":"amt",
   "wiesbaden-szenario-sozialindex":"amt","wiesbaden-szenario-waerme":"amt","wiesbaden-szenario-opendata":"amt"
 };
+/* 맵에 없는 신규 세트는 lang 으로 폴백 분류 — 신규 세트가 허브에서 사라지지 않게 */
+const CATEGORY_FALLBACK = { sql:"sql", postgres:"sql", python:"python", r:"stats" };
+function categoryOf(s){ return CATEGORY_OF[s.id] || CATEGORY_FALLBACK[s.lang] || "python"; }
+/* Meisterweg 단계 배지 (manifest stage 주석) */
+const STAGE_ICONS = ["⓪","①","②","③"];
 
 const LANG_LABEL = { sql:"SQL", postgres:"PostgreSQL", python:"Python", r:"R" };
 const LANG_COLOR = { sql:"var(--sql)", postgres:"var(--amt)", python:"var(--python)", r:"var(--stats)" };
@@ -201,14 +206,22 @@ function render(){
 
   // 카테고리별
   const out = CATS.map(c=>{
-    const items = sets.filter(s=>CATEGORY_OF[s.id]===c.key);
+    const items = sets.filter(s=>categoryOf(s)===c.key)
+      .slice().sort((a,b)=>{
+        const sa=a.stage!=null?a.stage:99, sb=b.stage!=null?b.stage:99;
+        if(sa!==sb) return sa-sb;
+        const oa=a.order!=null?a.order:999, ob=b.order!=null?b.order:999;
+        return oa-ob;
+      });
     if(!items.length) return "";
     const cards = items.map(s=>{
       const cnt=s.count||0, sv=Math.min(solvedForSet(db,s.id),cnt), pct=cnt?Math.round(sv/cnt*100):0;
       const lv=levelOf(s);
+      const stageBadge = s.stage!=null ? `<span class="tag" style="background:var(--soft)" title="Meisterweg">${STAGE_ICONS[s.stage]||s.stage}</span>` : "";
       return `<a class="card ${pct===100?'done':''}" style="border-left-color:${LANG_COLOR[s.lang]||'var(--border)'}" href="index.html#set=${encodeURIComponent(s.id)}">
         <div class="row">
           <span class="tag" style="background:${LANG_COLOR[s.lang]||'var(--soft)'}">${LANG_LABEL[s.lang]||s.lang}</span>
+          ${stageBadge}
           <span class="lvl">${t().lv[lv]} · ${cnt} ${t().problems}</span>
         </div>
         <div class="ttl">${escapeHtml(s.title)}</div>
@@ -228,6 +241,7 @@ function render(){
     <div class="cat-head"><span class="cat-dot" style="background:var(--hack)"></span><h2>🏆 ${lang==='ko'?'해커톤 & 실전 프로젝트':'Hackathon & Praxisprojekte'}</h2></div>
     <p class="cat-sub">${lang==='ko'?'브라우저 밖에서 실행하는 실제 파이프라인·지도 대시보드 (터미널에서).':'Echte Pipelines/Karten-Dashboards außerhalb des Browsers (Terminal).'}</p>
     <div class="grid">
+      <div class="info-card"><b>🐘 PostgreSQL 16 실전 (Meisterweg ③)</b>${lang==='ko'?'EXPLAIN·인덱스·트리거·RLS·파티셔닝·동시성 — 브라우저 밖 진짜 PG16':'EXPLAIN, Indizes, Trigger, RLS, Partitionierung, Concurrency — echtes PG16'}<br><code>projects/postgres-advanced</code> · <code>RUN.md ⑥</code></div>
       <div class="info-card"><b>🚀 hackathon-kit</b>FETCH→CLEAN→VALIDATE→ANALYZE→DASHBOARD<br><code>make demo</code> · <code>npm run audit:hackathon</code></div>
       <div class="info-card"><b>🗺️ Flagship Geo 6종</b>${lang==='ko'?'실제 오픈지오데이터 → SVG 코로플레스 대시보드':'Offene Geodaten → SVG-Choropleth'}<br><code>--skip-fetch</code> ${lang==='ko'?'오프라인 실행':'offline'}</div>
       <div class="info-card"><b>📚 ${lang==='ko'?'가이드':'Guides'}</b>HACKATHON.md · ROADMAP.md · RUN.md</div>
