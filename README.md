@@ -19,7 +19,15 @@ JD(채용공고)·학습 주제·분석하고 싶은 내용을 주면 **기초 �
    cd /path/to/Uebung-macht-Meister   # 실제 클론한 경로로 바꾸기
    ```
 
-2. 서버를 실행한다 (아래 둘 중 아무거나 — 결과는 같다).
+2. 의존성 설치 + 프런트엔드 빌드 (최초 1회, 또는 `web/` 변경 후에만 다시).
+   프런트엔드가 React/Vite로 이전되어 이 단계가 필요하다.
+
+   ```bash
+   npm install
+   npm run web:build        # web/ 소스를 dist-web/ 로 빌드 (트레이너·허브·chacha)
+   ```
+
+3. 서버를 실행한다 (아래 둘 중 아무거나 — 결과는 같다).
 
    ```bash
    node server.js
@@ -27,23 +35,25 @@ JD(채용공고)·학습 주제·분석하고 싶은 내용을 주면 **기초 �
    npm start
    ```
 
-3. 터미널에 아래처럼 뜨면 정상 기동이다.
+4. 터미널에 아래처럼 뜨면 정상 기동이다.
 
    ```
    ▶ Übung macht den Meister  http://localhost:3000
    ```
 
-4. 브라우저에서 **http://localhost:3000** 접속.
+5. 브라우저에서 **http://localhost:3000** 접속.
 
-5. 끌 때는 서버가 실행 중인 터미널에서 `Ctrl + C`.
+6. 끌 때는 서버가 실행 중인 터미널에서 `Ctrl + C`.
 
 > 기본 포트는 **3000**. 다른 포트로 띄우려면: `PORT=4000 node server.js` (Windows PowerShell은
 > `$env:PORT=4000; node server.js`).
-> 의존성 없음(`npm install` 불필요). Node 18+ 면 됨.
-> 실행 엔진(sql.js·Pyodide)·에디터(CodeMirror)는 CDN에서 로드되므로 **인터넷 연결 필요**.
+> Node 18+ 면 됨. 실행 엔진(sql.js·Pyodide)·에디터(CodeMirror)는 CDN에서 로드되므로 **인터넷 연결 필요**.
 > Pyodide+pandas는 최초 1회 수 초~십수 초 다운로드(이후 캐시).
 >
-> 트레이너·프로젝트·게이트·Power BI **전체 실행 방법**은 **[RUN.md](RUN.md)** 참고.
+> **프런트엔드 개발 중**에는 두 터미널로: `npm start` (API 서버, :3000) + `npm run web:dev`
+> (Vite dev 서버, :5173 — `/api`·`/ollama`·`/problems`·`/chacha/{data,office,problems}` 는
+> :3000 으로 프록시됨). 트레이너·프로젝트·게이트·Power BI **전체 실행 방법**은
+> **[RUN.md](RUN.md)** 참고.
 
 ### Chacha AI 코치 켜기 (선택)
 
