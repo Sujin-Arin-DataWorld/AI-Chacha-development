@@ -1078,3 +1078,44 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   사용자 피드백보다 가벼워야 한다. 그리고 사용자 메시지가 문장 중간에 끊기거나
   모호하면, 가장 그럴듯해 보이는 해석으로 진행하지 말고 AskUserQuestion으로 확인한다
   — 이번처럼 "채점 버그"로 짐작했다면 완전히 엉뚱한 작업을 했을 것이다. 타깃: coding.
+
+### 코드·검증: personaKo가 CORE 코치 규칙과 충돌해 small-snippet-attempt3가 흔들렸다
+- **모델**: Claude Code 에이전트 세션 (CCR 컨테이너, Opus 4.8 — Fable 5 아님).
+  작업 대상 브랜치 claude/fable-5-learning-pipeline-yybd28. 조사 단계는 워크플로
+  6개 서브에이전트(readers 5 + 합성 1)로 팬아웃.
+- **상황**: 사용자가 라운드3 finish 로그에서 small-snippet-attempt3만 모델별 점수가
+  크게 흔들리는(NVIDIA 5↔2, qwen35 5↔1.67, llama 1.33) 이유와, 이 규칙을
+  페르소나에 넣는 패치를 요청. 먼저 "수동 편집 vs chacha:learn 재증류"를 판정하라 지시.
+- **사고**: 1차 답변에서 "그 규칙은 제품 프롬프트에만 있고 페르소나 어디에도 없다"고
+  했으나, 코드를 직접 읽어보니 **틀렸다** — attemptCount>=3 소조각 규칙은 평가 하네스의
+  CORE_COACH_RULES(chacha-learn-fable.js:75)와 런타임 server.js COACH_SYSTEM_PROMPT에
+  이미 하드코딩돼 있었다. 진짜 원인은 "규칙 부재"가 아니라 "증류된 personaKo가 그 예외를
+  빼고 포괄적 '정답 비노출 사다리'만 실어 CORE 규칙과 희석·충돌"하는 것. 또한 평가가
+  모델에 주입하는 것은 CORE_COACH_RULES + personaKo뿐이고(:917, :1076), rules[]/
+  knowledgeCards[]는 주입되지 않으며(nvidia-skill-teaching.md 함정경고), eval 캐시 키
+  personaSha는 personaKo만 해싱(:996)한다 — 그래서 rules[]만 고치면 무효(주입 안 됨
+  + 캐시 재사용). 재증류는 비결정적 원격 LLM 호출이 파일을 통째로 덮어쓰고(:867) 이
+  규칙은 증류 소스 claude-fable-5.md에 없어 재현도 안 되므로, 정답은 --skip-stage=distill
+  전제의 수기 편집(+정합 기록)이다.
+- **행동**: knowledge/coach_persona_fable.json에서 personaKo 사다리 줄 뒤에
+  attemptCount>=3 소조각 예외 한 문장 추가(1~3줄 허용·완성 정답 금지), rules[]에
+  graduated-snippet-at-attempt3 추가(69→70). 정직성: 증류 출처(distilledBy·
+  generatedAt·source)는 불변으로 두고 수기 편집 출처(editedBy·lastEditedAt·editNote)
+  +honesty 고지 추가, version 2→3. personaKo 1059→1170자. JSON 라운드트립이 원본과
+  바이트 동일함을 먼저 확인해 최소 diff(12+/3-) 보장.
+- **해결·검증·코딩**: 오프라인 회귀망 — JSON 파싱·내용 어서션 통과, chacha:dataset:dry
+  (페르소나 규칙 파싱)·chacha:learn:fable:dry 통과, chacha:router:eval 24/24,
+  chacha:audit:leakage 게이트 0(계층1·2 위반 0, 경고 23 기존). rag-eval 6/11·
+  office:smoke 크래시(office-smoke.js:41 child stdout undefined)는 clean tree에서
+  동일 재현 → 페르소나와 무관한 기존 컨테이너 이슈로 확정. pytest는 컨테이너에 미설치.
+  fixture 재채점 자체는 모델 호출이라 오프라인 밖이나, personaKo 변경으로 personaSha가
+  바뀌어 다음 실제 eval에서 자동 재채점된다.
+- **결과**: 브랜치에 커밋·푸시, 드래프트 PR 개설. 수기분은 distill 재실행 시 유실됨을
+  editNote·PR에 명시(정합 유지 필요).
+- **→Chacha 교육**: "규칙이 없다"고 단정하기 전에 그 규칙이 주입되는 실제 경로(하드코딩
+  코치 규칙 vs 증류 페르소나 vs 런타임 프롬프트)를 코드로 확인하라 — 이번엔 규칙이 이미
+  CORE_COACH_RULES에 있었고 진짜 문제는 personaKo가 그것을 희석한 충돌이었다(1차 진단
+  정정). 그리고 페르소나 파일은 비결정적 증류로 통째로 재생성되는 산출물이므로, 한 줄
+  규칙을 넣을 때 재증류가 아니라 --skip-stage=distill 전제의 수기 편집을 쓰고, 증류
+  출처는 건드리지 말고 수기 출처를 따로 남겨 정직성을 지키며, 유실 가능성을 반드시
+  기록하라. 타깃: coach.
