@@ -38,6 +38,10 @@ const AI_MODEL = process.env.AI_MODEL || process.env.NVIDIA_MODEL || 'nvidia/nem
 const AI_ALLOW_REMOTE = remoteProviderAllowed(AI_PROVIDER, process.env);
 const AI_ROUTER = String(process.env.AI_ROUTER || 'auto').toLowerCase();
 const AI_OLLAMA_BASE_URL = String(process.env.AI_OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/+$/, '');
+// 모델을 메모리에 상주시키는 시간. 기본 Ollama는 5분 유휴 후 언로드 → 다음 힌트 요청 때
+// 9B 모델을 CPU에서 다시 로딩(수십 초 cold start). 학습 중 끊김을 없애려 30분으로 늘린다.
+// RAM이 빠듯하면 AI_OLLAMA_KEEP_ALIVE=5m(또는 0)로 낮춘다.
+const AI_OLLAMA_KEEP_ALIVE = process.env.AI_OLLAMA_KEEP_ALIVE || '30m';
 const AI_OLLAMA_MODEL = process.env.AI_OLLAMA_MODEL || process.env.OLLAMA_MODEL || 'qwen2.5-coder:3b';
 const AI_OLLAMA_STRONG_MODEL = process.env.AI_OLLAMA_STRONG_MODEL || 'qwen2.5-coder:3b';
 const AI_LLAMA_MODEL = process.env.AI_LLAMA_MODEL || 'llama3.2:3b';
@@ -1255,45 +1259,17 @@ async function callAi(messages, maxTokens, temperature) {
 }
 
 async function callOllamaAi(messages, maxTokens, temperature, model) {
-  const res = await fetchWithTimeout(
-    `${AI_OLLAMA_BASE_URL}/api/chat`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        messages,
-        stream: false,
-        // thinking 모델(qwen3.5 등)이 생각으로 토큰 예산을 소진해 빈/잘린 답을 내는 것 방지.
-        // think 파라미터를 모르는 구버전 Ollama는 이 필드를 무시한다.
-        think: false,
-        options: {
-          temperature,
-          num_predict: maxTokens,
-        },
-      }),
-    },
-    AI_OLLAMA_TIMEOUT_MS
-  );
-  const raw = await res.text();
-  let data = {};
-  try {
-    data = raw ? JSON.parse(raw) : {};
-  } catch (e) {
-    data = { raw };
-  }
-  if (!res.ok) {
-    const err = new Error((data.error && String(data.error)) || raw || `Ollama API 오류: ${res.status}`);
-    err.statusCode = res.status >= 500 ? 502 : res.status;
-    throw err;
-  }
-  const content =
-    (data.message && typeof data.message.content === 'string' && data.message.content) ||
-    (typeof data.response === 'string' && data.response) ||
-    '';
-  // content 안에 <think>가 섞여 오는 경우(구버전/일부 템플릿) 사용자 노출 전에 제거.
-  const { stripThinking } = require('./scripts/lib/chacha-ollama');
-  return stripThinking(content);
+  // 공용 헬퍼로 일원화 — keep_alive·think:false·스트리밍·<think> 정리를 chacha-ollama.js가
+  // 한 곳에서 처리한다. 반환은 정제된 문자열(stripThinking 적용)로 기존 계약과 동일.
+  const { callOllamaChat } = require('./scripts/lib/chacha-ollama');
+  return callOllamaChat(AI_OLLAMA_BASE_URL, messages, {
+    model,
+    maxTokens,
+    temperature,
+    timeoutMs: AI_OLLAMA_TIMEOUT_MS,
+    keepAlive: AI_OLLAMA_KEEP_ALIVE,
+    think: false,
+  });
 }
 
 function withRemoteRetrievalContext(messages, body) {
@@ -2083,18 +2059,24 @@ async function serveOllamaChat(req, res) {
       return send(res, 503, JSON.stringify({ error: 'Ollama에 설치된 모델이 없습니다.' }), TYPES['.json']);
     }
     const wantStream = body.stream === true;
+    // 요청 본문은 공용 빌더로 구성 — keep_alive(cold start 방지)·think:false를 callOllamaAi와
+    // 같은 규칙으로 맞춘다. 클라이언트가 준 options는 빌더가 병합한다.
+    const { ollamaChatRequestBody } = require('./scripts/lib/chacha-ollama');
     const upstream = await fetchWithTimeout(
       `${AI_OLLAMA_BASE_URL}/api/chat`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages: sanitizeMessages(messages, process.env),
-          stream: wantStream,
-          think: false, // callOllamaAi와 동일 — thinking 모델 토큰 소진 방지
-          options: body.options && typeof body.options === 'object' ? body.options : {},
-        }),
+        body: JSON.stringify(
+          ollamaChatRequestBody({
+            model,
+            messages: sanitizeMessages(messages, process.env),
+            stream: wantStream,
+            think: false,
+            keepAlive: AI_OLLAMA_KEEP_ALIVE,
+            options: body.options && typeof body.options === 'object' ? body.options : {},
+          })
+        ),
       },
       OLLAMA_PROXY_CHAT_TIMEOUT_MS
     );
