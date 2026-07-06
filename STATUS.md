@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T13:31:16.747Z · 브랜치 `claude/viz-geo-sql-basics` · HEAD `08b78dc docs(status): 세션 W 트레이스 + STATUS 갱신 (로드맵 심화·시각화 완료)`
-- 동기화: `## claude/viz-geo-sql-basics...origin/claude/viz-geo-sql-basics`
+- 생성: 2026-07-06T16:20:51.279Z · 브랜치 `claude/postgres-analyst-stats` · HEAD `b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고급 개념카드·5단계 UI) + 시각화/Geodaten`
+- 동기화: `## claude/postgres-analyst-stats...origin/main`
 
 ## 최근 커밋
 
 ```
+b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고급 개념카드·5단계 UI) + 시각화/Geodaten
+79d9ea9 Merge remote-tracking branch 'origin/main' into claude/viz-geo-sql-basics
 08b78dc docs(status): 세션 W 트레이스 + STATUS 갱신 (로드맵 심화·시각화 완료)
 4400b6d feat(content): 고급 세트 심화 4차 완료 — concept·lessons (recursive)
 74f0cc0 feat(content): 고급 세트 심화 3차 — concept·lessons (analytics·window-functions)
 578f594 feat(content): 고급 세트 심화 2차 — concept·lessons (jsonb·star-schema·setops-audit)
-45a7926 feat(content): 고급 세트 심화 1차 — concept 카드·lessons 추가 (stats·joins·window-adv·advanced-ops)
-9a25ff8 feat(content): 중급 다리 완성(다중JOIN·문자열/날짜) + GeoJSON 공간집계 세트
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -66,7 +66,14 @@
    - ~~PostgreSQL 마스터 로드맵 심화~~ **완료** (세션 X — 중급 다리 4세트 신설[다중JOIN·CTE/뷰·
      윈도우입문·문자열/날짜]로 기초→고급 절벽 해소 + 고급 10세트 concept 68·lessons 30 보강 +
      로드맵 5단계 UI[⓪기초→①중급→②고급→③실무→④PG16]·추천 다음·완료 배지)
-   - sql(sqlite) 기초 fill-in (잔여).
+   - ~~PostgreSQL 심화 — SQL 통계분석·시계열~~ **완료** (세션 Y — "PostgreSQL 더 깊게" 확정 →
+     채점 가능 축으로 3세트 23문제: desc-stats[기술통계 8]·korr-regr[상관회귀 7, regr_* 첫 도입]·
+     szenario-zeitreihe[시계열 실무 8, stage3]. 전량 PGlite 실행 검증 + 유출게이트 계층2s 7건 자가수선)
+   - **PG16 엔지니어링(트리거·파티셔닝·트랜잭션·격리수준)은 브라우저 채점 불가** (세션 Y 실측 —
+     채점기 `db.query()`가 다중문장 거부: "cannot insert multiple commands"). 개념카드/비채점 가이드
+     또는 stage-4 외부 프로젝트로만 다룰 것 — 채점하는 척(가짜 통과) 금지. 남은 **채점형** 심화
+     후보: UPSERT(ON CONFLICT RETURNING)·GROUPING SETS/ROLLUP 교차표·전문검색·배열/범위 (단일문장 채점 가능).
+   - sql(sqlite) 기초 fill-in (잔여 — **탈우선**, PostgreSQL 기초⓪와 중복이라 사용자가 스킵 확정).
    - 저작 프로토콜: 인라인 또는 Workflow. **필수** `node scripts/problems-verify.js --file <경로>`
      위반 0 + concept·힌트3단·solution_code·placeholder-only starter. manifest 등록은 오케스트레이터.
    - 신규 세트가 postgres 로드맵 밖이면 stage 주석 없이 등록(python/r은 자체 트랙).
@@ -102,6 +109,12 @@
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **PostgreSQL 채점 축은 '단일문장 분석 SQL'** (세션 Y 실측, 사용자 "PostgreSQL 더 깊게" 확정) —
+  브라우저/하네스 채점기는 학습자 답을 `db.query()` 단일문장으로 실행하므로 DDL·다중문장이 필요한
+  트리거·파티셔닝·트랜잭션·격리수준은 **채점 불가**(개념카드/외부 stage-4 프로젝트 몫). 따라서
+  깊이는 통계청 분석가 핵심인 **채점 가능한 분석 SQL**(통계집계·상관/회귀 regr_*·시계열)로 쌓는다.
+  저작 전 PGlite 역량을 반드시 실측할 것(트리거·savepoint·파티셔닝·EXPLAIN·CHECK·생성열은 지원되나
+  채점 경로에선 무의미). 신규 postgres 통계세트는 stage 2(고급)·실무 시나리오는 stage 3.
 - **PDF 데이터 추출은 pdfplumber+pypdf+pytesseract** (사용자 확정 2026-07-05, OCR 필수) —
   PyMuPDF는 AGPL, camelot/tabula는 시스템 의존성(ghostscript/java)으로 배제. 방법론은
   선별→계층 추출→자가 검증(QA JSON)→페이지 출처 루프 (`scripts/office/extract_pdf_data.py`,

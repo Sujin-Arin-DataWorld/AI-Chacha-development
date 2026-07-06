@@ -479,6 +479,33 @@
       "title": "시각화·Geodaten ⓪-3 GeoJSON 병합·공간 집계",
       "file": "python/py-viz-geo-03-spatial-agg.json",
       "count": 8
+    },
+    {
+      "id": "wiesbaden-pg-desc-stats",
+      "lang": "postgres",
+      "title": "PostgreSQL 통계분석 ① 기술통계 — 평균·산포·중앙값·사분위 (Tier 2)",
+      "file": "postgres/wiesbaden-pg-desc-stats.json",
+      "count": 8,
+      "stage": 2,
+      "order": 11
+    },
+    {
+      "id": "wiesbaden-pg-korr-regr",
+      "lang": "postgres",
+      "title": "PostgreSQL 통계분석 ② 상관·회귀 — corr·regr_* (Tier 2)",
+      "file": "postgres/wiesbaden-pg-korr-regr.json",
+      "count": 7,
+      "stage": 2,
+      "order": 12
+    },
+    {
+      "id": "wiesbaden-szenario-zeitreihe",
+      "lang": "postgres",
+      "title": "PostgreSQL 실무 시나리오 ④ 시계열 — 추세·증감률·이동평균 (Tier 3)",
+      "file": "postgres/wiesbaden-szenario-zeitreihe.json",
+      "count": 8,
+      "stage": 3,
+      "order": 4
     }
   ]
 }

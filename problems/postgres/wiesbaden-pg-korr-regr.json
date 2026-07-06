@@ -1,0 +1,262 @@
+{
+  "id": "wiesbaden-pg-korr-regr",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 통계분석 ② 상관·회귀 — corr·regr_* (Tier 2)",
+  "source": "Wiesbaden 통계청 실무 대비 — 두 변수의 관계를 SQL 회귀집계로. 데이터는 예시용 합성값.",
+  "seed_sql": "CREATE TABLE viertel (name text, kaufkraft int, miete_qm numeric, gruen_pct numeric);\nINSERT INTO viertel VALUES\n ('Mitte', 118, 14.8, 9.5),\n ('Nordost', 96, 11.2, 22.0),\n ('Suedost', 92, 10.5, 18.5),\n ('Rheingauviertel', 108, 12.9, 14.0),\n ('Biebrich', 88, 10.1, 20.5),\n ('Schierstein', 104, 11.8, 28.0),\n ('Dotzheim', 94, 10.9, 25.5),\n ('Bierstadt', 100, 11.5, 19.0),\n ('Sonnenberg', 122, 13.4, 31.0),\n ('Kastel', 84, 9.8, 17.5),\n ('Klarenthal', 90, 10.3, 23.0),\n ('Erbenheim', 102, 11.6, 16.0);",
+  "schema_note": "viertel(name, kaufkraft, miete_qm, gruen_pct) — Wiesbaden 구역 12개(예시용 합성 데이터, 실제 통계 아님).\n  kaufkraft = 구매력 지수(전국 100 기준), miete_qm = 임대료 €/m², gruen_pct = 녹지 비율 %.\n엔진: PostgreSQL(PGlite) — 회귀집계 regr_slope/regr_intercept/regr_r2 와 corr/covar 를 그대로 실행한다.\n주의: regr_* 와 covar 함수는 인자 순서가 (Y=종속변수, X=독립변수) 다.",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "상관계수 corr — 함께 움직이는 정도(−1~+1)",
+      "body": "corr(y, x) 는 두 변수가 얼마나 나란히 움직이는지를 −1~+1 로 준다. +1 은 완벽한 양의 직선관계, −1 은 완벽한 음의 관계, 0 은 직선관계 없음이다. |값| 이 0.7 을 넘으면 강하다고 본다. 공분산 covar_samp 은 방향(부호)은 같지만 단위가 남아 크기 비교가 어렵다 — corr 은 그 공분산을 두 표준편차로 나눠 단위를 지운 표준화 버전이다.",
+      "example": "-- 관계의 방향과 세기\nSELECT round(corr(y, x)::numeric, 4) AS r\nFROM daten;"
+    },
+    {
+      "id": "l2",
+      "title": "회귀직선 — regr_slope · regr_intercept",
+      "body": "단순선형회귀는 점들 사이를 가장 잘 지나는 직선 y = 기울기·x + 절편 을 찾는다. PostgreSQL 은 이걸 집계 하나로 준다: regr_slope(y, x) 는 기울기(x 가 1 늘 때 y 변화량), regr_intercept(y, x) 는 x=0 일 때 y. 인자는 언제나 (종속 y, 독립 x) 순서다 — 뒤집으면 다른 직선이 된다.",
+      "example": "SELECT regr_slope(y, x)     AS steigung,\n       regr_intercept(y, x) AS achsenabschnitt\nFROM daten;"
+    },
+    {
+      "id": "l3",
+      "title": "R² — 직선이 설명하는 변동의 비율",
+      "body": "결정계수 regr_r2(y, x) 는 0~1 로, y 의 흩어짐 중 이 직선이 설명하는 비율이다. 0.9 면 y 변동의 90%를 x 로 설명한다는 뜻이다. 단순회귀에서는 R² = corr(y,x)² 이 성립한다. R² 가 높아도 인과가 아니라 상관일 뿐임을 늘 기억한다 — '함께 움직인다'와 '원인이다'는 다르다.",
+      "example": "SELECT round(regr_r2(y, x)::numeric, 4) AS bestimmtheitsmass\nFROM daten;"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "구매력(kaufkraft)과 임대료(miete_qm)가 함께 움직이는지 보라. 컬럼 2개: kovarianz(표본공분산 covar_samp, 소수 넷째 자리 반올림), korrelation(상관계수 corr, 소수 넷째 자리 반올림). y=miete_qm, x=kaufkraft 로 둔다. 한 행.",
+      "concept": {
+        "name": "공분산과 상관 — 방향과 세기",
+        "summary": "공분산은 두 변수가 같은 방향(둘 다 크거나 둘 다 작음)으로 움직이면 양수, 반대면 음수다. 다만 단위가 남아 크기 해석이 어렵다. 상관계수는 그 공분산을 표준편차로 정규화해 −1~+1 로 만든 것이라, 방향(부호)과 세기(절댓값)를 한 숫자로 읽는다.",
+        "example": "SELECT round(covar_samp(y, x)::numeric, 4) AS kov,\n       round(corr(y, x)::numeric, 4)       AS r\nFROM daten;"
+      },
+      "starter": "-- 두 변수가 함께 움직이나: 공분산(방향)과 상관계수(방향+세기)\n-- 인자 순서는 (y=miete_qm, x=kaufkraft)\nSELECT round(/* ??? 표본공분산 */::numeric, 4) AS kovarianz,\n       round(/* ??? 상관계수 */::numeric, 4) AS korrelation\nFROM viertel;",
+      "solution_sql": "SELECT round(covar_samp(miete_qm, kaufkraft)::numeric, 4) AS kovarianz, round(corr(miete_qm, kaufkraft)::numeric, 4) AS korrelation FROM viertel;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 '두 열이 같이 오르내리나'를 재는 것이다 — 부호만 주는 공분산과, 부호+세기를 −1~+1 로 주는 상관계수.",
+        "예: 광고비와 매출의 관계를 볼 때 공분산 함수와 상관 함수를 각각 (매출, 광고비) 순으로 부른다. 둘 다 바깥을 ::numeric 로 캐스팅한 뒤 round 로 감싼다.",
+        "함정: 인자 순서 (y, x) 를 지켜라. corr 은 대칭이라 순서를 바꿔도 같지만, 같은 문제의 regr_* 는 순서를 바꾸면 값이 달라지므로 처음부터 (종속, 독립) 습관을 들인다."
+      ],
+      "explanation": "상관계수가 약 +0.96 으로 매우 강한 양의 관계다 — 구매력이 높은 구역일수록 임대료가 높다. 공분산도 양수지만 단위(지수·유로가 섞인 값)라 크기 자체는 해석이 어렵고, 상관계수가 −1~+1 범위라 '얼마나 강한가'를 바로 말해 준다.",
+      "faq": [
+        {
+          "q": "상관이 높으면 인과인가?",
+          "a": "아니다. corr 은 '함께 움직인다'만 말한다. 임대료와 구매력이 같이 오르는 건 제3의 요인(입지·소득) 때문일 수 있다. 인과를 주장하려면 실험설계나 추가 통제가 필요하다 — 통계청 보고서가 늘 조심하는 지점이다."
+        }
+      ],
+      "de_terms": [
+        "die Korrelation — 상관",
+        "die Kovarianz — 공분산"
+      ],
+      "de_phrase": "Korrelation ist standardisierte Kovarianz."
+    },
+    {
+      "id": "q2",
+      "level": "심화",
+      "prompt": "miete_qm 을 kaufkraft 로 설명하는 회귀직선의 기울기와 절편을 구하라. 컬럼 2개: steigung(기울기 regr_slope, 소수 넷째 자리), achsenabschnitt(절편 regr_intercept, 소수 넷째 자리). y=miete_qm, x=kaufkraft. 한 행.",
+      "concept": {
+        "name": "회귀직선 — 기울기와 절편",
+        "summary": "가장 잘 맞는 직선 y = 기울기·x + 절편 을 찾는다. 기울기는 'x 가 1 오를 때 y 가 얼마 변하나', 절편은 'x=0 일 때 y'. regr_slope(y,x), regr_intercept(y,x) 로 각각 집계 한 번에 얻는다. 인자 순서 (종속, 독립)를 반드시 지킨다.",
+        "example": "SELECT regr_slope(y, x)     AS m,\n       regr_intercept(y, x) AS b\nFROM daten;"
+      },
+      "starter": "-- 회귀직선 y = 기울기*x + 절편. (y=miete_qm, x=kaufkraft)\nSELECT round(/* ??? 기울기 */::numeric, 4) AS steigung,\n       round(/* ??? 절편 */::numeric, 4) AS achsenabschnitt\nFROM viertel;",
+      "solution_sql": "SELECT round(regr_slope(miete_qm, kaufkraft)::numeric, 4) AS steigung, round(regr_intercept(miete_qm, kaufkraft)::numeric, 4) AS achsenabschnitt FROM viertel;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 '점들을 가장 잘 지나는 직선'의 두 계수를 구하는 것이다 — 얼마나 가파른가(기울기)와 어디서 출발하나(절편).",
+        "예: 공부시간(x)과 점수(y)의 관계라면 기울기 함수와 절편 함수를 각각 (점수, 공부시간) 순으로 부른다. 둘 다 집계라 GROUP BY 없이 전체에 대해 한 값씩 나온다.",
+        "함정: 인자를 (x, y) 로 뒤집으면 완전히 다른 직선이 나온다 — regr_slope 는 대칭이 아니다. 항상 (종속 y, 독립 x)."
+      ],
+      "explanation": "기울기 약 0.12 는 '구매력 지수가 1 오를 때 임대료가 약 0.12€/m² 오른다'를 뜻한다. 절편(약 −0.53)은 x=0 의 외삽값이라 실제 의미는 약하다 — 구매력 0 인 구역은 없기 때문이다. 직선의 쓸모는 관측 범위 안에서의 설명·예측이지, 범위 밖 외삽이 아니다.",
+      "faq": [
+        {
+          "q": "GROUP BY 를 붙이면?",
+          "a": "구역 유형·연도 같은 그룹별로 각각의 회귀직선을 얻는다. regr_* 는 일반 집계라 GROUP BY 와 자연스럽게 결합해 '그룹마다 다른 기울기'를 한 번에 계산할 수 있다."
+        }
+      ],
+      "de_terms": [
+        "die Steigung — 기울기",
+        "der Achsenabschnitt — 절편"
+      ],
+      "de_phrase": "Die Steigung sagt: wie viel y pro Einheit x."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "위 회귀가 임대료 변동을 얼마나 설명하는지 결정계수와 관측쌍 수를 구하라. 컬럼 2개: r2(결정계수 regr_r2, 소수 넷째 자리), paare(회귀에 쓰인 (y,x) 쌍 개수 regr_count). y=miete_qm, x=kaufkraft. 한 행.",
+      "concept": {
+        "name": "결정계수 R² 와 관측 수",
+        "summary": "regr_r2(y,x) 는 y 의 흩어짐 중 직선이 설명하는 비율(0~1)이다. regr_count(y,x) 는 두 값이 모두 NULL 이 아닌 쌍의 수 — 회귀에 실제로 쓰인 표본 크기다. R² 가 높아도 표본이 적으면 신뢰가 약하므로 둘을 같이 본다.",
+        "example": "SELECT round(regr_r2(y, x)::numeric, 4) AS r2,\n       regr_count(y, x)                 AS n\nFROM daten;"
+      },
+      "starter": "-- 직선이 y 변동을 얼마나 설명하나(R²)와, 몇 쌍으로 계산했나\nSELECT round(/* ??? 결정계수 */::numeric, 4) AS r2,\n       /* ??? 유효 (y,x) 쌍 개수 */ AS paare\nFROM viertel;",
+      "solution_sql": "SELECT round(regr_r2(miete_qm, kaufkraft)::numeric, 4) AS r2, regr_count(miete_qm, kaufkraft) AS paare FROM viertel;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 '이 직선을 얼마나 믿을까'의 두 근거를 구하는 것이다 — 설명력(0~1)과 표본 크기.",
+        "예: 키(x)로 몸무게(y)를 설명할 때 설명력 함수와 유효쌍 개수 함수를 각각 부른다. 결정계수는 상관계수의 제곱과 같다는 점도 검산에 쓸 수 있다.",
+        "함정: regr_count 는 두 인자가 모두 NULL 이 아닌 행만 센다 — 한쪽이 결측인 행은 회귀에서 빠지므로 count(*) 와 다를 수 있다."
+      ],
+      "explanation": "R²≈0.91 은 임대료 변동의 약 91%를 구매력으로 설명한다는 뜻이라 매우 높다. 단순회귀에서는 R² = corr² 이므로 (0.9557)² ≈ 0.913 과 일치한다 — 앞 문제와 교차검산이 된다. paare=12 로 모든 구역이 쓰였다.",
+      "faq": [
+        {
+          "q": "R² 가 높으면 항상 좋은 모델인가?",
+          "a": "아니다. 표본이 작거나 이상치 하나가 R² 를 부풀릴 수 있고, 직선이 아닌 관계를 억지로 직선으로 맞춰도 낮게만 나온다. R² 는 진단의 시작이지 결론이 아니다 — 잔차를 함께 봐야 한다(다음 문제)."
+        }
+      ],
+      "de_terms": [
+        "das Bestimmtheitsmaß (R²) — 결정계수",
+        "die Stichprobengröße — 표본 크기"
+      ],
+      "de_phrase": "R² ist der erklärte Anteil der Streuung von y."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "회귀직선으로 구매력 지수 110 인 가상의 구역의 임대료를 예측하라. 예측값 = regr_slope × 110 + regr_intercept. 컬럼 1개 prognose(소수 셋째 자리 반올림). y=miete_qm, x=kaufkraft. 한 행.",
+      "concept": {
+        "name": "예측 — 직선에 x 를 대입",
+        "summary": "회귀직선을 얻으면 새 x 값의 y 를 추정할 수 있다: 예측 = 기울기·x + 절편. 관측 범위(여기선 구매력 84~122) 안의 x 라면 내삽이라 비교적 안전하고, 범위를 벗어난 x 는 외삽이라 위험하다. 예측은 하나의 SELECT 안에서 두 회귀집계를 산술식으로 조합해 만든다.",
+        "example": "-- x=80 일 때 y 예측\nSELECT regr_slope(y, x) * 80 + regr_intercept(y, x) AS y_hat\nFROM daten;"
+      },
+      "starter": "-- 구매력 110 인 구역의 임대료 예측 = 기울기*110 + 절편\nSELECT round((/* ??? 기울기 */ * 110 + /* ??? 절편 */)::numeric, 3) AS prognose\nFROM viertel;",
+      "solution_sql": "SELECT round((regr_slope(miete_qm, kaufkraft) * 110 + regr_intercept(miete_qm, kaufkraft))::numeric, 3) AS prognose FROM viertel;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 '직선 공식에 x 를 넣어 y 를 뽑기'다 — 기울기에 x 를 곱하고 절편을 더한다.",
+        "예: 광고비 500 일 때 매출을 예측하려면 기울기·500 + 절편 을 계산한다. 두 회귀집계를 한 SELECT 안에서 곱셈·덧셈으로 엮고, 전체를 round 로 감싼다.",
+        "함정: 110 은 관측 범위(84~122) 안이라 내삽이지만, 만약 300 을 넣으면 데이터가 뒷받침하지 않는 외삽이 되어 예측을 믿을 수 없다 — 예측 x 가 범위 안인지 늘 확인한다."
+      ],
+      "explanation": "예측값은 약 12.8€/m² 다. 구매력 110 은 관측 범위 안이라 이 내삽은 합리적이다. 회귀의 실무 가치가 여기 있다 — 아직 관측하지 않은 조건의 값을 직선으로 추정한다. 다만 상관이 인과가 아니듯, 예측도 '이 관계가 유지된다면'이라는 전제 위에 있다.",
+      "faq": [
+        {
+          "q": "예측에 신뢰구간은 없나?",
+          "a": "순수 SQL 집계만으로는 점추정만 준다. 예측구간(오차 범위)까지 원하면 잔차 표준오차를 추가로 계산하거나 통계 패키지(파이썬 statsmodels 등)를 쓴다. SQL 은 빠른 점추정에 강하다."
+        }
+      ],
+      "de_terms": [
+        "die Prognose — 예측",
+        "die Interpolation — 내삽"
+      ],
+      "de_phrase": "Vorhersage: x in die Geradengleichung einsetzen."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "회귀직선이 반드시 지나는 '평균점'을 구하라. 컬럼 2개: x_mittel(독립변수 평균 regr_avgx, 소수 셋째 자리), y_mittel(종속변수 평균 regr_avgy, 소수 셋째 자리). y=miete_qm, x=kaufkraft. 한 행.",
+      "concept": {
+        "name": "평균점 (x̄, ȳ) — 회귀선의 고정점",
+        "summary": "최소제곱 회귀직선은 언제나 점 (x̄, ȳ) 를 지난다. regr_avgx(y,x) 는 유효쌍에서의 x 평균, regr_avgy(y,x) 는 y 평균이다. 그냥 avg 와 달리 두 값이 모두 있는 행만 평균 내므로, 결측이 있으면 회귀와 정확히 같은 표본의 평균을 준다.",
+        "example": "SELECT regr_avgx(y, x) AS x_quer,\n       regr_avgy(y, x) AS y_quer\nFROM daten;"
+      },
+      "starter": "-- 회귀선이 지나는 평균점 (x̄, ȳ). regr_avgx / regr_avgy 사용\nSELECT round(/* ??? x 평균 */::numeric, 3) AS x_mittel,\n       round(/* ??? y 평균 */::numeric, 3) AS y_mittel\nFROM viertel;",
+      "solution_sql": "SELECT round(regr_avgx(miete_qm, kaufkraft)::numeric, 3) AS x_mittel, round(regr_avgy(miete_qm, kaufkraft)::numeric, 3) AS y_mittel FROM viertel;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 '회귀선이 통과하는 무게중심'을 구하는 것이다 — 독립변수의 평균과 종속변수의 평균.",
+        "예: 회귀 진단에서 (x평균, y평균) 점을 표시할 때 regr_avgx·regr_avgy 를 쓴다. 일반 avg 와 값이 같아 보여도, 결측 쌍을 회귀와 동일하게 배제한다는 점이 다르다.",
+        "함정: 이 평균 함수는 이름에 x 가 들어가도 첫 인자에는 종속 y 를 넣는다 — 이름의 x/y 표기와 인자 순서 (y, x) 를 혼동하지 말 것."
+      ],
+      "explanation": "평균점 (약 99.83, 11.567) 은 회귀직선이 반드시 지나는 고정점이다. 기울기와 이 점만 있으면 직선 전체가 정해진다(절편 = ȳ − 기울기·x̄ 로 검산 가능). 회귀선을 그릴 때 이 점을 기준으로 기울기만큼 회전시킨다고 생각하면 직관적이다.",
+      "faq": [
+        {
+          "q": "regr_avgy 와 그냥 avg(miete_qm) 은 같지 않나?",
+          "a": "결측이 없으면 같다. 하지만 kaufkraft 나 miete_qm 중 하나라도 NULL 인 행이 있으면 regr_avgy 는 그 행을 빼고 평균 내므로 avg(miete_qm) 과 달라진다 — 회귀와 정확히 같은 표본을 쓰는 게 목적이다."
+        }
+      ],
+      "de_terms": [
+        "der Schwerpunkt — 무게중심(평균점)",
+        "der Mittelwert — 평균"
+      ],
+      "de_phrase": "Die Regressionsgerade geht durch (x̄, ȳ)."
+    },
+    {
+      "id": "q6",
+      "level": "현업",
+      "prompt": "각 구역의 잔차(실제 임대료 − 회귀 예측)를 구하라. 컬럼 2개: name, residuum(= miete_qm − (regr_slope × kaufkraft + regr_intercept), 소수 셋째 자리). 회귀 계수는 윈도우 집계 regr_slope(...) OVER() / regr_intercept(...) OVER() 로 각 행에 붙인다. residuum 오름차순 정렬.",
+      "concept": {
+        "name": "잔차 — 직선이 못 맞춘 부분",
+        "summary": "잔차 = 실제값 − 예측값. 양수면 직선 위(예측보다 비쌈), 음수면 아래다. 잔차가 크면 그 구역은 이 관계에서 벗어난 특이점이다. 회귀 계수를 각 행에 붙이려면 윈도우 집계 regr_slope(y,x) OVER() 처럼 OVER() 를 써서 행을 접지 않고 전체 회귀 결과를 broadcast 한다.",
+        "example": "SELECT id,\n       y - (regr_slope(y, x) OVER() * x + regr_intercept(y, x) OVER()) AS residuum\nFROM daten;"
+      },
+      "starter": "-- 각 구역의 잔차 = 실제 - 예측. 회귀 계수는 OVER() 로 전 행에 붙인다.\nSELECT name,\n       round((miete_qm - (/* ??? 기울기 OVER() */ * kaufkraft + /* ??? 절편 OVER() */))::numeric, 3) AS residuum\nFROM viertel\nORDER BY residuum;",
+      "solution_sql": "SELECT name, round((miete_qm - (regr_slope(miete_qm, kaufkraft) OVER() * kaufkraft + regr_intercept(miete_qm, kaufkraft) OVER()))::numeric, 3) AS residuum FROM viertel ORDER BY residuum;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 '직선이 각 점을 얼마나 빗나갔나'를 재는 것이다 — 실제값에서 그 x 의 예측값을 뺀다.",
+        "예: 예측 매출과 실제 매출의 차이를 매장별로 보고 싶다면, 회귀 계수를 OVER() 로 모든 행에 붙인 뒤 실제 − (기울기·x + 절편) 을 계산한다.",
+        "함정: regr_slope(...) 를 OVER() 없이 쓰면 집계라 결과가 한 행으로 접혀 각 구역과 나란히 못 둔다 — 행별 잔차를 구하려면 회귀집계에 OVER() 를 붙여 broadcast 해야 한다."
+      ],
+      "explanation": "잔차가 가장 음수인 구역은 '구매력 대비 임대료가 예상보다 싼' 곳, 가장 양수인 구역은 '예상보다 비싼' 곳이다. 통계청은 잔차가 큰 지역을 따로 들여다봐 입력 오류나 특수 요인(재개발·규제)을 찾는다. 잔차의 합은 이론상 0 에 가깝다 — 직선이 위아래 오차를 상쇄하도록 맞춰졌기 때문이다.",
+      "faq": [
+        {
+          "q": "잔차로 무엇을 진단하나?",
+          "a": "잔차가 특정 구간에서 한쪽으로 쏠리면(예: x 가 클 때 항상 양수) 관계가 직선이 아닐 수 있다는 신호다. 잔차가 무작위로 흩어져야 직선 가정이 타당하다 — 이게 회귀진단의 핵심이다."
+        }
+      ],
+      "de_terms": [
+        "das Residuum — 잔차",
+        "der Vorhersagewert — 예측값"
+      ],
+      "de_phrase": "Residuum = tatsächlich minus vorhergesagt."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "임대료를 더 잘 설명하는 변수가 구매력인지 녹지비율인지 상관계수로 비교하라. 컬럼 2개: r_kaufkraft(corr(miete_qm, kaufkraft)), r_gruen(corr(miete_qm, gruen_pct)). 둘 다 소수 넷째 자리 반올림. 한 행.",
+      "concept": {
+        "name": "설명변수 비교 — 어느 상관이 강한가",
+        "summary": "종속변수 하나에 대해 여러 후보 설명변수의 상관을 나란히 구하면, 어느 변수가 더 강하게(그리고 어느 방향으로) 연관되는지 한눈에 비교된다. 절댓값이 큰 쪽이 더 강한 직선관계다. 부호도 함께 봐야 한다 — 강한 음의 상관도 설명력이 크다.",
+        "example": "SELECT round(corr(y, x1)::numeric, 4) AS r1,\n       round(corr(y, x2)::numeric, 4) AS r2\nFROM daten;"
+      },
+      "starter": "-- 임대료와 (구매력) vs (녹지비율) 중 어느 쪽 상관이 강한가\nSELECT round(/* ??? corr(miete, kaufkraft) */::numeric, 4) AS r_kaufkraft,\n       round(/* ??? corr(miete, gruen_pct) */::numeric, 4) AS r_gruen\nFROM viertel;",
+      "solution_sql": "SELECT round(corr(miete_qm, kaufkraft)::numeric, 4) AS r_kaufkraft, round(corr(miete_qm, gruen_pct)::numeric, 4) AS r_gruen FROM viertel;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 '후보 설명변수들을 같은 잣대로 줄 세우기'다 — 종속변수 하나에 대해 상관계수를 각각 구해 절댓값을 비교한다.",
+        "예: 시험점수를 공부시간·수면시간 중 무엇이 더 설명하나 보려면 각 상관계수를 한 SELECT 에서 나란히 계산한다. 부호가 다르면 방향도 다르다는 뜻이다.",
+        "함정: 절댓값만 보고 부호를 놓치지 말 것 — r 이 −0.8 이면 '강한 음의 관계'로 설명력이 크다. 0 에 가까운 쪽이 관계가 약한 것이다."
+      ],
+      "explanation": "구매력과의 상관은 약 +0.96(매우 강함), 녹지비율과의 상관은 약 −0.23(약함, 음의 방향)이다. 즉 임대료는 구매력으로 훨씬 잘 설명되고, 녹지가 많은 구역이 오히려 임대료가 약간 낮은 경향(교외 성격)이 있다. 여러 후보 중 강한 변수를 고르는 이 비교가 다변량 분석·모델 선택의 출발점이다.",
+      "faq": [
+        {
+          "q": "상관이 강한 변수만 회귀에 넣으면 되나?",
+          "a": "단변량 상관이 전부는 아니다. 두 설명변수가 서로 강하게 겹치면(다중공선성) 함께 넣을 때 불안정해진다. 단변량 상관 비교는 1차 스크리닝이고, 최종 모델은 변수 간 관계까지 봐야 한다."
+        }
+      ],
+      "de_terms": [
+        "die erklärende Variable — 설명변수",
+        "der Betrag — 절댓값"
+      ],
+      "de_phrase": "Der größere Betrag von r erklärt stärker."
+    }
+  ]
+}

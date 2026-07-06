@@ -955,6 +955,44 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   고급 사이 중급 다리를 놓아 완전 초보가 끊김 없이 오르게 했다.
 
 
+## 2026-07-06 · 세션 Y (PostgreSQL 심화 — SQL 통계분석·시계열 실무 3세트)
+
+- **상황**: 사용자 — "PostgreSQL 더 깊게"(SQLite 기초는 스킵). 방향은 정해졌으나 세부 주제
+  (실무 시나리오 확충 / PG16 엔지니어링(트리거·파티셔닝) 브라우저 편입 / 면접 성능·트랜잭션·
+  격리수준) 미확정. 취업 타깃은 Wiesbaden 통계청 데이터분석가.
+- **사고**: 저작 전에 "무엇이 브라우저에서 실제 채점되나"를 PGlite로 실측(규율1). 발견 —
+  채점기는 학생 답을 `db.query()`로 실행하는데 이건 다중문장을 거부한다("cannot insert multiple
+  commands into a prepared statement"). 따라서 트리거·파티셔닝·다중문장 트랜잭션·격리수준은
+  브라우저 단일문장 채점 모델에서 **채점 불가**(외부 stage-4 프로젝트/개념카드 영역). 반면
+  단일문장 분석 SQL — 통계집계·회귀·시계열 — 은 완전 채점 가능하고, 이게 바로 통계청 분석가
+  면접의 핵심 스킬. 정직하게 채점 가능한 축으로 방향 확정.
+- **행동**: 커버리지 실측(regr_*=0·stddev=0·percentile 얇음)으로 공백 확인 후 3세트 인라인 저작
+  (병렬 에이전트 대신, 한도 회피 + 각 solution PGlite 선실행 검증). ① wiesbaden-pg-desc-stats
+  (기술통계 8문제 — 평균/표본·모집단 산포/중앙값·사분위·IQR/변동계수/최빈값/z표준화·이상치/
+  ntile·백분위). ② wiesbaden-pg-korr-regr (상관·회귀 7문제 — corr·covar/regr_slope·intercept/
+  R²·count/예측/평균점/잔차 윈도우/설명변수 비교). ③ wiesbaden-szenario-zeitreihe (시계열 실무
+  8문제 stage3 — 연·분기 집계/전월대비 증감·증감률/3개월 이동평균/YTD 누적/전년동월대비/결측 월
+  채우기). manifest 3엔트리(stage2·2·3). 유출게이트 계층2s 7건 적발(starter 주석 함수명) →
+  starter 주석·hints에서 함수명 제거(개념 서술로), 리터럴 문법은 concept.example에만 유지.
+- **결과**: 65세트 473문제(+3세트 23문제). 전수 problems:audit 위반 0 · problems:verify 실행 위반
+  0(신규 23 전부 PGlite 실행·결정성·starter채점불가 확인) · chacha:audit:leakage exit 0(계층1·2
+  블로킹 0, 내 세트 함수명 경고 0) · 회귀망(problemset 5/5·coach 6/6·router 24/24·rag 11/11·
+  office:smoke·pytest 16 pass) 녹색.
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 인라인 저작, 병렬 에이전트 미사용)
+- **해결·검증·코딩**: SQL 통계·시계열 3세트 23문제 신규 저작(concept 카드·3단 힌트·placeholder
+  starter·explanation·faq·de_terms). 저작 전 PGlite 역량 8종 실측(plpgsql·트리거·savepoint·
+  파티셔닝·EXPLAIN·CHECK·생성열 지원 / 단일문장 채점 제약 확인). 유출 게이트 계층2s 7건 자가적발·
+  수선(starter 주석에서 함수명 제거). 검증: 세트별 problems:verify --file + 전수 audit 473/0 ·
+  verify 473/0 · leak gate exit 0 · 회귀망 전부.
+- **→Chacha 교육**: 콘텐츠를 만들기 전에 채점 엔진이 무엇을 실제로 채점할 수 있는지 먼저 실측하라
+  — 브라우저 채점기는 단일문장만 실행하므로 트리거·트랜잭션·격리수준은 '가르칠 수는 있어도
+  채점할 수는 없다'. 채점 불가한 것을 채점하는 척하지 말고(가짜 통과 금지), 정직하게 채점 가능한
+  축(단일문장 분석 SQL)으로 깊이를 쌓아라. 그리고 내가 낸 문제도 스스로 틀린다 — YoY에서
+  WHERE를 윈도우보다 먼저 걸어 lag(,12)를 전부 NULL로 만든 버그를 실행 검증이 잡았고, 그 함정
+  자체를 현업 문제(계산 먼저·필터 나중)로 승화시켰다. 규칙(starter에 답 금지)은 게이트로
+  강제되어야 재발하지 않는다 — 계층2s가 내 주석 유출 7건을 잡아 근절했다.
+
 ## 2026-07-06 · 세션 V (Kaggle 노트북 — Colab GPU 한도 대체 경로)
 
 - **모델**: Claude Opus 4.8 (컨테이너 세션 — 노트북 저작). 학습은 사용자 Kaggle GPU.
