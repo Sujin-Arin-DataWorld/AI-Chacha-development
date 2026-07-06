@@ -8,6 +8,62 @@
   "schema_note": "quelle_a(ob_id, einwohner)  — 출처 A (예: Einwohnermelderegister)\nquelle_b(ob_id, einwohner)  — 출처 B (예: 통계 Vorsystem)\n같은 구역(ob_id)의 인구수를 두 시스템이 각각 보고. 키가 한쪽에만 있거나(누락), 키는 같은데 값이 다른(불일치) 경우가 섞여 있다.\n엔진: PostgreSQL(PGlite). EXCEPT/INTERSECT/UNION 지원.",
   "problems": [
     {
+      "id": "wu1",
+      "level": "기초",
+      "prompt": "집합연산으로 대조하기 전, 두 출처를 각각 보자. 먼저 quelle_a의 모든 행을 ob_id, einwohner로 조회하라. 컬럼: ob_id, einwohner. ob_id 오름차순.",
+      "starter": "SELECT /* ??? */   -- TODO: ob_id, einwohner\nFROM quelle_a\nORDER BY ob_id;",
+      "solution_sql": "SELECT ob_id, einwohner FROM quelle_a ORDER BY ob_id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "SELECT — 원본 확인",
+        "summary": "두 출처를 EXCEPT/INTERSECT로 비교하기 전에, 각 출처가 어떤 키와 값을 담고 있는지 따로따로 본다. 대조는 원본을 알고 나서 의미가 생긴다.",
+        "example": "SELECT artikel, menge FROM lager_nord;"
+      },
+      "hints": [
+        "이 문제는 '한 출처를 먼저 원본대로 조회' 개념이다.",
+        "예: lager_nord(artikel, menge) 를 SELECT artikel, menge 로 그대로 훑어 무엇이 들었는지 본다.",
+        "정렬(ORDER BY ob_id)으로 다음 문제에서 quelle_b와 눈으로 대조하기 쉽게 만든다."
+      ],
+      "explanation": "집합연산(EXCEPT/INTERSECT)으로 두 시스템을 대조하기 전, 각 출처의 원본을 먼저 확인한다. 무엇을 비교하는지 알아야 결과를 해석할 수 있다.",
+      "faq": [
+        {
+          "q": "왜 두 출처를 따로 보나요?",
+          "a": "대조 결과(누락·불일치)를 해석하려면 각 원본이 무엇을 담았는지 알아야 합니다. wu2에서 quelle_b도 같은 방식으로 봅니다."
+        }
+      ]
+    },
+    {
+      "id": "wu2",
+      "level": "기초",
+      "prompt": "다른 출처도 같은 방식으로 보자. quelle_b의 모든 행을 ob_id, einwohner로 조회하라. 컬럼: ob_id, einwohner. ob_id 오름차순.",
+      "starter": "SELECT ob_id, einwohner\nFROM /* ??? */   -- TODO: 두 번째 출처 표\nORDER BY ob_id;",
+      "solution_sql": "SELECT ob_id, einwohner FROM quelle_b ORDER BY ob_id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "SELECT — 다른 표 조회",
+        "summary": "표 이름만 바꾸면 다른 데이터를 같은 방식으로 조회할 수 있다. 두 출처를 나란히 보면 어떤 키가 한쪽에만 있는지, 값이 다른지 눈으로 짐작할 수 있다.",
+        "example": "SELECT artikel, menge FROM lager_sued;"
+      },
+      "hints": [
+        "이 문제는 'FROM 표 이름을 바꿔 다른 출처 조회' 개념이다.",
+        "예: 앞서 lager_nord를 봤다면 FROM lager_sued 로 남쪽 창고도 같은 컬럼으로 본다.",
+        "quelle_a와 quelle_b를 눈으로 비교해 보라 — 어떤 ob_id가 한쪽에만 있는지, 같은 ob_id인데 einwohner가 다른지 미리 감을 잡으면 이후 집합연산 문제가 쉬워진다."
+      ],
+      "explanation": "두 출처를 나란히 확인하면 EXCEPT(차집합)·INTERSECT(교집합)가 무엇을 골라낼지 예측할 수 있다. 표 이름만 바꿔 조회하는 기본기를 익힌다.",
+      "faq": [
+        {
+          "q": "두 표를 한 번에 위아래로 붙이려면?",
+          "a": "UNION ALL 로 두 SELECT를 이어 붙입니다. 이 세트의 뒤 문제에서 집합연산으로 다룹니다."
+        }
+      ]
+    },
+    {
       "id": "d1",
       "level": "심화",
       "prompt": "A 에는 있지만 B 에는 없는 구역(ob_id) — 즉 B 에서 누락된 키를 구하라. ob_id 오름차순.",

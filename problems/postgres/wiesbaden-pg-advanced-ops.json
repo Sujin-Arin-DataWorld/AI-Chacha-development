@@ -8,6 +8,62 @@
   "schema_note": "org_units(id, name, parent_id)\\npopulation_snapshots(unit_id, year, population)\\nservice_catalog(id, unit_id, service_type, status, metadata)  — JSONB metadata\\naudit_events(id, unit_id, event_type, event_date, source)\\nquality_checks(id, unit_id, check_name, passed)",
   "problems": [
     {
+      "id": "wu1",
+      "level": "기초",
+      "prompt": "먼저 조직 표를 눈으로 확인하자. org_units 표의 모든 구역을 id와 name으로 조회하라. 컬럼: id, name. id 오름차순.",
+      "starter": "SELECT /* ??? */   -- TODO: id 와 name 두 컬럼\nFROM org_units\nORDER BY id;",
+      "solution_sql": "SELECT id, name FROM org_units ORDER BY id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "SELECT — 컬럼 골라 조회",
+        "summary": "표를 다루기 전 첫걸음은 '무엇이 들었나' 확인이다. SELECT 뒤에 원하는 컬럼 이름을 콤마로 나열하면 그 컬럼만 나온다.",
+        "example": "SELECT sorte, preis FROM obst;"
+      },
+      "hints": [
+        "이 문제는 '원하는 컬럼만 골라 조회' 개념이다 — 고급 문제로 가기 전 표를 먼저 본다.",
+        "예: obst(sorte, preis, lager) 에서 종류와 가격만 보려면 SELECT sorte, preis FROM obst; — 필요한 컬럼만 콤마로 나열한다.",
+        "컬럼 이름의 철자와 순서를 프롬프트가 요구한 대로 맞춘다. 정렬은 ORDER BY 로 마지막에 지정한다."
+      ],
+      "explanation": "고급 계층·집계 문제를 풀기 전, 이 세트가 어떤 구역들을 담고 있는지 먼저 본다. SELECT로 필요한 컬럼을 지목하고 ORDER BY로 순서를 정하는 가장 기본 조회다.",
+      "faq": [
+        {
+          "q": "SELECT * 와 뭐가 다른가요?",
+          "a": "*는 모든 컬럼입니다. 컬럼을 명시하면 필요한 것만, 원하는 순서로 가져올 수 있어 보고용 쿼리에 적합합니다."
+        }
+      ]
+    },
+    {
+      "id": "wu2",
+      "level": "기초",
+      "prompt": "이제 조건으로 걸러보자. population_snapshots에서 2024년 스냅샷만 골라 unit_id와 population을 조회하라. 컬럼: unit_id, population. unit_id 오름차순.",
+      "starter": "SELECT unit_id, population\nFROM population_snapshots\nWHERE /* ??? */   -- TODO: 연도가 2024인 행만\nORDER BY unit_id;",
+      "solution_sql": "SELECT unit_id, population FROM population_snapshots WHERE year = 2024 ORDER BY unit_id;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "concept": {
+        "name": "WHERE — 조건으로 거르기",
+        "summary": "WHERE 절은 조건을 만족하는 행만 남긴다. = 로 특정 값과 일치하는 행을 고르는 것이 가장 기본이다.",
+        "example": "SELECT stadt, wert FROM messwerte WHERE jahr = 2020;"
+      },
+      "hints": [
+        "이 문제는 'WHERE로 특정 연도만 거르기' 개념이다.",
+        "예: messwerte(stadt, jahr, wert) 에서 2020년만 보려면 WHERE jahr = 2020 을 건다 — 조건을 만족하는 행만 남는다.",
+        "숫자 비교는 = 로 바로 된다(문자열은 따옴표 필요). 여러 연도가 섞인 표에서 한 해만 뽑는 습관을 들이자."
+      ],
+      "explanation": "고급 스냅샷 분석 전에 '한 해만 뽑아 보기'로 WHERE 감각을 잡는다. 조건 필터는 이후 모든 집계·윈도우 문제의 출발점이다.",
+      "faq": [
+        {
+          "q": "WHERE 없이 하면?",
+          "a": "모든 연도가 다 나옵니다. 특정 연도만 보려면 WHERE로 걸러야 합니다."
+        }
+      ]
+    },
+    {
       "id": "a1",
       "level": "심화",
       "prompt": "재귀 CTE로 Wiesbaden 하위 조직 구조를 깊이와 함께 출력하라. 컬럼: name, depth. 루트부터 깊이 오름차순, 같은 깊이는 이름 오름차순.",

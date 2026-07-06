@@ -1,0 +1,219 @@
+{
+  "id": "pg-basics-02-sort-limit",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 기초 ⓪-2 ORDER BY · LIMIT · DISTINCT — 정렬과 상위 N",
+  "source": "기초⓪ 사다리 2단 — Wiesbaden 공원·방문자 미니 데이터로 정렬(ORDER BY 단일/다중키/DESC), 상위 N(LIMIT/OFFSET), 중복 제거(DISTINCT), 별칭(AS)을 처음부터 익힌다. 완전 초보 대상: 문제마다 개념 카드를 먼저 읽고 푼다.",
+  "seed_sql": "CREATE TABLE parks (id int, name text, bezirk text, groesse_qm int); CREATE TABLE besucher (park_id int, monat text, anzahl int); INSERT INTO parks VALUES (1,'Kurpark','Mitte',75000),(2,'Warmer Damm','Mitte',45000),(3,'Schlosspark Biebrich','Biebrich',160000),(4,'Nerotalanlagen','Nordost',52000),(5,'Apothekergarten','Nordost',24000),(6,'Reisinger-Anlagen','Mitte',38000); INSERT INTO besucher VALUES (1,'2026-04',4200),(1,'2026-05',5100),(1,'2026-06',6800),(1,'2026-07',7400),(3,'2026-04',3800),(3,'2026-05',4600),(3,'2026-06',5100),(3,'2026-07',6800),(4,'2026-04',1500),(4,'2026-05',2100),(4,'2026-06',2600),(4,'2026-07',3200);",
+  "schema_note": "parks(id, name, bezirk, groesse_qm) — Wiesbaden 공원: 이름·소속 구역·크기(㎡). 크기 값은 전부 서로 다름\nbesucher(park_id, monat, anzahl) — 공원별 월간 방문자 수. monat 는 '2026-04' 형식 텍스트\n엔진: PostgreSQL(PGlite). 표준 Postgres 문법 사용 가능.",
+  "lessons": [
+    {
+      "title": "정렬은 왜 문장 맨 마지막에 오나",
+      "body": "테이블의 행에는 원래 '순서'가 없다 — SQL 의 테이블은 줄 선 목록이 아니라 자루에 담긴 집합이다. 그래서 쿼리는 먼저 어떤 행을(FROM/WHERE), 어떤 컬럼으로(SELECT) 보여줄지 결과를 다 만들고, 완성된 결과를 맨 마지막에 줄 세운다. ORDER BY 가 문장 끝에 오는 이유가 바로 이것: 정렬은 '다 만들어진 결과의 마무리 손질'이다. 거꾸로 말하면 ORDER BY 를 쓰지 않았는데 어떤 순서로 나왔다면 그건 우연이지 약속이 아니다.",
+      "example": "-- 시험 점수를 낮은 순으로 (정렬은 마무리)\nSELECT schueler, punkte\nFROM klassenarbeit\nWHERE punkte >= 0\nORDER BY punkte;"
+    },
+    {
+      "title": "상위 N 뽑기 패턴 — LIMIT 은 ORDER BY 와 짝",
+      "body": "'가장 큰 3개', '최신 5건' 같은 질문은 두 단계로 번역된다: ① ORDER BY 로 원하는 기준으로 줄 세우고 ② LIMIT N 으로 앞에서 N행만 자른다. LIMIT 은 '지금 줄 서 있는 순서'에서 자를 뿐이라, ORDER BY 없이 쓰면 '아무 행이나 N개'가 된다. 몇 행을 건너뛰고 자르고 싶으면 OFFSET 을 붙인다 — 목록 화면의 페이지 나누기가 정확히 이 조합이다.",
+      "example": "-- 가장 비싼 책 5권 (줄 세우고 → 자르기)\nSELECT titel, preis\nFROM buecher\nORDER BY preis DESC\nLIMIT 5;"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "모든 공원의 이름과 크기를 반환하라. 컬럼: name, groesse_qm. 크기(groesse_qm) 오름차순(작은 것부터)으로 정렬.",
+      "concept": {
+        "name": "ORDER BY — 결과 줄 세우기",
+        "summary": "테이블의 행에는 정해진 순서가 없어서, 순서가 필요하면 반드시 ORDER BY 로 직접 지정해야 한다. ORDER BY 기준컬럼 을 문장 맨 마지막에 붙이면 그 컬럼 값이 작은 것부터(오름차순) 줄을 선다. 방향을 생략하면 오름차순(ASC)이 기본값이다.",
+        "example": "-- 학생을 점수가 낮은 순으로\nSELECT schueler, punkte\nFROM klassenarbeit\nORDER BY punkte;"
+      },
+      "starter": "-- 공원을 크기가 작은 것부터 순서대로 보고 싶다\nSELECT name, groesse_qm\nFROM parks\n-- TODO: 정렬 절은 문장 맨 마지막 — 줄 세울 기준 컬럼을 지정\nORDER BY /* ??? */;",
+      "solution_sql": "SELECT name, groesse_qm FROM parks ORDER BY groesse_qm;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 ORDER BY — 결과를 원하는 기준 컬럼으로 줄 세우는 개념이다. 방향을 안 쓰면 오름차순(ASC)이 기본.",
+        "예: 도서 목록을 싼 것부터 보려면 SELECT titel, preis FROM buecher ORDER BY preis; — ORDER BY 뒤에 '줄 세울 기준 컬럼' 하나를 적는다. 같은 패턴을 이 문제의 기준 컬럼으로 옮겨 보라.",
+        "ORDER BY 는 항상 문장 맨 마지막에 온다 — FROM 보다 앞에 쓰면 문법 오류. 그리고 ORDER BY 가 없으면 행 순서는 어떤 것도 보장되지 않는다."
+      ],
+      "explanation": "테이블은 집합이라 순서 개념이 없다 — 'id 순서로 나오겠지'라는 기대는 우연에 기댄 것이고, 데이터가 커지거나 실행 계획이 바뀌면 깨진다. 순서가 요구사항이면 ORDER BY 로 명시하는 것만이 유일한 보장 수단이라서, 정렬을 요구받는 순간 기계적으로 문장 끝에 ORDER BY 를 붙이는 습관을 들인다.",
+      "faq": [
+        { "q": "ORDER BY 를 안 써도 넣은 순서대로 나오던데요?", "a": "우연이다. PostgreSQL 은 ORDER BY 가 없으면 어떤 순서도 약속하지 않는다 — 지금 맞아 보여도 데이터·인덱스·실행 계획이 바뀌면 순서가 달라질 수 있다." },
+        { "q": "ASC 를 꼭 붙여야 하나?", "a": "아니다. 방향을 생략하면 ASC(오름차순)가 기본이라 생략해도 같다. 읽는 사람에게 방향을 강조하고 싶을 때만 명시한다." }
+      ],
+      "de_terms": ["sortieren — 정렬하다", "aufsteigend — 오름차순"],
+      "de_phrase": "Ich sortiere die Ergebnisse aufsteigend nach Größe."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "모든 공원의 이름과 크기를 크기(groesse_qm) 내림차순(큰 것부터)으로 반환하라. 컬럼: name, groesse_qm.",
+      "concept": {
+        "name": "DESC — 내림차순 정렬",
+        "summary": "실무 질문은 '가장 큰/최신/비싼 것부터'가 훨씬 많다(매출 상위, 최근 주문). ORDER BY 는 기본이 오름차순이라, 반대로 줄 세우려면 기준 컬럼 바로 뒤에 DESC 를 붙인다. ASC 는 오름차순을 명시하고 싶을 때 쓰는 짝 키워드다.",
+        "example": "-- 가장 최근에 나온 영화부터\nSELECT titel, jahr\nFROM filme\nORDER BY jahr DESC;"
+      },
+      "starter": "SELECT name, groesse_qm\nFROM parks\n-- TODO: 내림차순은 기준 컬럼 뒤에 방향 키워드를 붙인다\nORDER BY groesse_qm ____;",
+      "solution_sql": "SELECT name, groesse_qm FROM parks ORDER BY groesse_qm DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 정렬 방향 — 내림차순(DESC) 개념이다.",
+        "예: 영화 목록을 최신 개봉작부터 보려면 SELECT titel, jahr FROM filme ORDER BY jahr DESC; — 기준 컬럼 바로 뒤에 방향 키워드가 붙는다.",
+        "방향 키워드는 기준 컬럼마다 각각 붙는다. 아무것도 안 붙인 컬럼은 오름차순 — '기본값이 내림차순'이라고 착각하기 쉽다."
+      ],
+      "explanation": "'가장 ~한 것부터'라는 요구를 코드로 옮기는 자리가 DESC 다. 방향은 문장 전체가 아니라 기준 컬럼 하나에 붙는 속성이라는 걸 여기서 몸에 익혀 두면, 다음에 배우는 다중 키 정렬에서 '어느 컬럼이 어느 방향인지'를 헷갈리지 않는다.",
+      "faq": [
+        { "q": "DESC 를 쓰면 모든 정렬 기준이 내림차순이 되나?", "a": "아니다. DESC 는 바로 앞의 기준 컬럼 하나에만 적용된다. 기준이 여러 개면 각각 방향을 지정해야 한다." }
+      ],
+      "de_terms": ["absteigend — 내림차순"],
+      "de_phrase": "Bitte absteigend sortieren, das Größte zuerst."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "공원을 구역(bezirk) 오름차순으로, 같은 구역 안에서는 크기(groesse_qm) 내림차순으로 정렬해 반환하라. 컬럼: bezirk, name, groesse_qm.",
+      "concept": {
+        "name": "다중 키 정렬",
+        "summary": "기준 하나로는 동률이 생긴다. ORDER BY 에 기준을 쉼표로 여러 개 나열하면, 앞 기준으로 먼저 줄 세우고 앞 기준이 같은 행들끼리만 다음 기준으로 다시 줄 세운다. '그룹으로 묶어 보이면서 그룹 안에서 순위 매기기'가 이 패턴 하나로 해결된다.",
+        "example": "-- 부서별로 묶고, 부서 안에서는 연봉 높은 순\nSELECT abteilung, mitarbeiter, gehalt\nFROM personal\nORDER BY abteilung, gehalt DESC;"
+      },
+      "starter": "SELECT bezirk, name, groesse_qm\nFROM parks\n-- TODO: 정렬 기준이 두 개 — 쉼표로 잇고, 방향은 각 기준마다 따로\nORDER BY /* ??? */;",
+      "solution_sql": "SELECT bezirk, name, groesse_qm FROM parks ORDER BY bezirk, groesse_qm DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 다중 키 정렬 — 1차 기준으로 먼저 줄 세우고, 동률일 때만 2차 기준이 개입하는 개념이다.",
+        "예: 학년별로 묶어 보이되 각 학년 안에서는 점수 높은 학생부터: SELECT stufe, schueler, punkte FROM klassenarbeit ORDER BY stufe, punkte DESC; — 기준을 쉼표로 나열하고 방향은 기준마다 붙인다.",
+        "함정: 마지막 기준에 붙인 방향 키워드가 전체에 적용되지 않는다. 방향을 따로 안 정한 기준은 전부 오름차순이다."
+      ],
+      "explanation": "나열 순서가 곧 우선순위다 — 1차 기준이 승부를 내면 2차 기준은 아예 보지 않는다. 그래서 ORDER BY 의 기준 순서를 바꾸면 완전히 다른 결과가 되고, '무엇으로 먼저 묶어 보일 것인가'라는 요구 분석이 정렬 코드보다 먼저 와야 한다.",
+      "faq": [
+        { "q": "ORDER BY a, b 와 ORDER BY b, a 는 같은 결과인가?", "a": "다르다. 앞에 오는 기준이 항상 우선이고, 뒤 기준은 앞 기준이 동률인 행들 사이에서만 순서를 정한다." }
+      ],
+      "de_terms": ["das Sortierkriterium — 정렬 기준"],
+      "de_phrase": "Zuerst nach Bezirk, innerhalb davon nach Größe sortieren."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "모든 공원의 이름과 구역을 반환하되, AS 로 결과 컬럼의 이름을 바꿔라 — 이름은 park_name, 구역은 stadtteil 로. 컬럼: park_name, stadtteil. (정렬은 요구하지 않는다)",
+      "concept": {
+        "name": "AS — 컬럼 별칭(alias)",
+        "summary": "축약된 컬럼명이나 계산식은 결과표에서 읽기 어렵다. AS 는 결과 컬럼에 사람이 읽을 이름표를 붙여, 보고서나 화면에 바로 쓸 수 있는 결과를 만든다. 원본 테이블의 컬럼 이름은 바뀌지 않고 이번 결과표의 제목만 바뀐다.",
+        "example": "-- 결과표 제목을 보고서용으로\nSELECT titel AS buchtitel, preis AS euro\nFROM buecher;"
+      },
+      "starter": "-- 결과표의 컬럼 제목을 읽기 좋게 바꿔 보자\nSELECT name AS /* ??? */, bezirk AS ____\nFROM parks;",
+      "solution_sql": "SELECT name AS park_name, bezirk AS stadtteil FROM parks;",
+      "grader": { "type": "result_set", "order_matters": false },
+      "hints": [
+        "이 문제는 AS 별칭(alias) — 결과 컬럼에 새 이름표를 붙이는 개념이다.",
+        "예: SELECT preis AS euro_preis FROM buecher; — 원래 컬럼 preis 가 결과표에는 euro_preis 라는 제목으로 나온다. '원래컬럼 AS 새이름' 순서다.",
+        "별칭은 결과표의 제목만 바꾼다 — 테이블에 저장된 실제 컬럼 이름은 그대로다. 그리고 같은 문장의 WHERE 절에서는 별칭을 쓸 수 없다(별칭은 실행 순서상 나중에 붙기 때문)."
+      ],
+      "explanation": "SQL 결과는 그대로 보고서·대시보드의 표가 되는 일이 많아서, 컬럼 제목을 '읽는 사람 기준'으로 짓는 습관이 여기서 시작된다. 별칭이 실행 순서상 거의 마지막에 붙는다는 사실은 나중에 WHERE 나 GROUP BY 에서 별칭을 못 쓰는 이유를 미리 설명해 준다.",
+      "faq": [
+        { "q": "AS 를 생략해도 되나?", "a": "된다 — SELECT preis euro 처럼 공백만으로도 별칭이 붙는다. 하지만 쉼표를 빠뜨린 실수가 조용히 별칭으로 해석되는 사고가 잦아서, 초보 단계에서는 AS 를 항상 쓰는 편이 안전하다." },
+        { "q": "별칭을 붙이면 원본 테이블 컬럼명이 바뀌나?", "a": "아니다. 별칭은 이번 쿼리의 결과표에만 적용된다. 테이블 자체의 컬럼명을 바꾸는 건 ALTER TABLE ... RENAME COLUMN 이라는 전혀 다른 명령이다." }
+      ],
+      "de_terms": ["der Spaltenname — 컬럼 이름", "umbenennen — 이름을 바꾸다"],
+      "de_phrase": "Ich benenne die Spalte im Ergebnis um."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "가장 큰 공원 3개의 이름과 크기를 반환하라. 컬럼: name, groesse_qm. 크기(groesse_qm) 내림차순 정렬.",
+      "concept": {
+        "name": "LIMIT — 상위 N 자르기",
+        "summary": "'가장 ~한 N개'는 실무에서 매일 나오는 질문이다(베스트셀러 5권, 최근 주문 10건). 전체를 다 받는 대신 ORDER BY 로 기준을 정해 줄 세우고 LIMIT N 으로 앞에서 N행만 자른다. LIMIT 은 정렬과 짝을 이룰 때만 의미가 있다 — 혼자 쓰면 '아무 행이나 N개'다.",
+        "example": "-- 점수 상위 3명\nSELECT schueler, punkte\nFROM klassenarbeit\nORDER BY punkte DESC\nLIMIT 3;"
+      },
+      "starter": "-- 줄 세우기는 이미 돼 있다 — 앞에서 몇 행만 가져올지 지정하자\nSELECT name, groesse_qm\nFROM parks\nORDER BY groesse_qm DESC\nLIMIT /* ??? */;",
+      "solution_sql": "SELECT name, groesse_qm FROM parks ORDER BY groesse_qm DESC LIMIT 3;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 LIMIT — 정렬된 결과를 앞에서 N행만 자르는 개념이다. '상위 N' = ORDER BY 로 줄 세우기 + LIMIT 으로 자르기.",
+        "예: 가장 비싼 책 2권: SELECT titel, preis FROM buecher ORDER BY preis DESC LIMIT 2; — 먼저 원하는 기준으로 정렬하고, 문장 맨 끝에서 개수를 지정한다.",
+        "LIMIT 은 '지금 줄 서 있는 순서'의 앞부분을 자를 뿐이다. ORDER BY 가 없으면 아무 행이나 N개가 나온다 — 상위 N 문제에서 가장 흔한 실수다."
+      ],
+      "explanation": "상위 N 은 '기준'과 '개수'라는 두 가지 정보가 필요한 질문이고, ORDER BY 가 기준을, LIMIT 이 개수를 맡는다. 순서 보장이 없는 테이블에서 LIMIT 단독은 '아무거나 N개'라는 전혀 다른 질문의 답이 된다는 것 — 이 세트에서 가장 중요한 한 줄이다.",
+      "faq": [
+        { "q": "LIMIT 을 쓰면 정렬을 안 해도 빠른 상위 N 이 나오나?", "a": "아니다. 어떤 행이 '상위'인지는 ORDER BY 가 정한다. 엔진이 내부적으로 '다 정렬하지 않고 상위만 유지'하는 최적화를 하긴 하지만, 그것도 ORDER BY 가 있어야 작동하는 얘기다." }
+      ],
+      "de_terms": ["begrenzen — 개수를 제한하다"],
+      "de_phrase": "Zeig mir bitte nur die drei größten Einträge."
+    },
+    {
+      "id": "q6",
+      "level": "기초",
+      "prompt": "공원이 있는 구역(bezirk)의 목록을 중복 없이 반환하라. 컬럼: bezirk. (정렬은 요구하지 않는다)",
+      "concept": {
+        "name": "DISTINCT — 중복 제거",
+        "summary": "원본 데이터에는 같은 값이 여러 행에 반복해 들어 있다(한 고객의 주문 여러 건 등). '존재하는 값의 종류'가 궁금할 때 SELECT 바로 뒤에 DISTINCT 를 붙이면 완전히 같은 행을 하나로 접어 준다. 카테고리 목록 뽑기, 값 종류 확인에 매일 쓰인다.",
+        "example": "-- 어떤 카테고리가 존재하나\nSELECT DISTINCT kategorie\nFROM produkte;"
+      },
+      "starter": "-- 같은 구역이 여러 번 나오지 않게 하려면?\nSELECT /* ??? */ bezirk\nFROM parks;",
+      "solution_sql": "SELECT DISTINCT bezirk FROM parks;",
+      "grader": { "type": "result_set", "order_matters": false },
+      "hints": [
+        "이 문제는 DISTINCT — 결과에서 중복 행을 제거해 '어떤 값들이 존재하는가'만 남기는 개념이다.",
+        "예: 주문 테이블에서 '어떤 나라로 배송한 적이 있나'만 보려면 SELECT DISTINCT land FROM bestellungen; — 같은 나라가 천 번 나와도 한 번만 남는다.",
+        "DISTINCT 는 SELECT 바로 뒤, 컬럼 목록 앞에 딱 한 번 쓴다. 컬럼이 여러 개면 '컬럼 조합' 단위로 중복을 판단한다 — 컬럼별로 따로 제거해 주는 게 아니다."
+      ],
+      "explanation": "질문이 '행'이 아니라 '값의 종류'에 대한 것일 때, 행 단위 결과는 전부 노이즈다. DISTINCT 는 결과를 집합답게 만들어 그 질문에 직접 답하게 한다. 나중에 배우는 GROUP BY 는 여기서 한 걸음 더 나가 '종류별로 세고 집계하는' 도구다.",
+      "faq": [
+        { "q": "SELECT DISTINCT a, b 는 a 만 중복 제거하나?", "a": "아니다. (a, b) 조합이 완전히 같은 행만 하나로 접는다. 한 컬럼의 종류만 원하면 그 컬럼만 SELECT 해야 한다." }
+      ],
+      "de_terms": ["eindeutig — 고유한/중복 없는"],
+      "de_phrase": "Welche Werte kommen überhaupt vor?"
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "공원을 크기(groesse_qm) 내림차순으로 줄 세웠을 때 3번째~4번째로 큰 공원의 이름과 크기를 반환하라. 컬럼: name, groesse_qm. 크기 내림차순 정렬.",
+      "concept": {
+        "name": "OFFSET — 건너뛰고 가져오기",
+        "summary": "목록 화면은 결과를 한 번에 다 주지 않고 페이지로 잘라 준다. OFFSET n 은 정렬된 결과의 앞 n행을 건너뛰고, 짝인 LIMIT 이 그다음 묶음을 가져온다. '몇 번째부터 몇 개'라는 요구를 SQL 로 옮기는 표준 조합이다.",
+        "example": "-- 2페이지(페이지당 10건): 앞 10건을 건너뛰고 다음 10건\nSELECT titel\nFROM buecher\nORDER BY titel\nLIMIT 10 OFFSET 10;"
+      },
+      "starter": "SELECT name, groesse_qm\nFROM parks\nORDER BY groesse_qm DESC\n-- TODO: 앞의 몇 행을 건너뛰고, 몇 행을 가져올까?\nLIMIT /* ??? */ OFFSET /* ??? */;",
+      "solution_sql": "SELECT name, groesse_qm FROM parks ORDER BY groesse_qm DESC LIMIT 2 OFFSET 2;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 LIMIT + OFFSET 조합 — 정렬된 결과에서 앞부분을 건너뛰고 그다음 N행을 가져오는 패턴이다(페이지 나누기의 원형).",
+        "예: 점수 순위 2위~4위만 보려면 SELECT schueler, punkte FROM klassenarbeit ORDER BY punkte DESC LIMIT 3 OFFSET 1; — OFFSET 이 '건너뛸 개수', LIMIT 이 '가져올 개수'다. 건너뛸 개수는 시작 순위보다 항상 1 작다.",
+        "함정: OFFSET 은 '시작할 순위'가 아니라 '건너뛸 개수'다. n위부터 보려면 n-1 을 건너뛴다. 그리고 정렬에 동률이 있으면 페이지 경계의 행이 실행마다 달라질 수 있다 — 실무에선 고유 키를 마지막 정렬 기준으로 덧붙인다."
+      ],
+      "explanation": "OFFSET 이 '건너뛸 개수'라는 정의를 받아들이면 'n위부터'는 항상 n-1 로 번역된다는 규칙이 자동으로 따라온다. 그리고 페이지 나누기는 정렬이 완전히 결정적일 때만 안전하다 — 동률이 있으면 같은 행이 두 페이지에 나오거나 아예 빠질 수 있어서, 페이지네이션 쿼리의 ORDER BY 는 항상 동률 없는 기준으로 끝나야 한다.",
+      "faq": [
+        { "q": "OFFSET 5 는 '5번째부터 보여 달라'는 뜻인가?", "a": "아니다. '앞의 5행을 버린다'는 뜻이라 결과는 6번째 행부터 시작한다. 시작 순위 n 이 필요하면 n-1 을 건너뛴다." },
+        { "q": "큰 OFFSET 은 왜 느리다고 하나?", "a": "건너뛰는 행도 일단 정렬해서 만들어야 하기 때문이다. 깊은 페이지는 'WHERE 정렬키 > 마지막으로 본 값' 방식(keyset pagination)이 실무 대안이다." }
+      ],
+      "de_terms": ["die Seitennummerierung — 페이지 나누기", "überspringen — 건너뛰다"],
+      "de_phrase": "Überspring die ersten Einträge und zeig die nächste Seite."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "월간 방문자 기록(besucher)에서 방문자 수 상위 3행을 반환하라. 컬럼: park_id, monat, anzahl. 방문자 수(anzahl) 내림차순, 동률이면 월(monat) 오름차순으로 정렬.",
+      "concept": {
+        "name": "상위 N + 동률 깨기(tie-break)",
+        "summary": "상위 N 을 자를 때 동률이 있으면 '누가 몇 번째냐'가 불확실해진다. 2차 정렬 기준을 덧붙여 동률의 순서를 명시적으로 정하면, 언제 실행해도 같은 결과가 나오는 결정적인 상위 N 이 된다. 보고서·랭킹처럼 재현 가능성이 중요한 곳의 기본기다.",
+        "example": "-- 최고가 2건, 같은 가격이면 제목 순\nSELECT titel, preis\nFROM buecher\nORDER BY preis DESC, titel ASC\nLIMIT 2;"
+      },
+      "starter": "-- 상위 N + 동률 깨기: 정렬 기준 두 개, 그리고 자르기\nSELECT park_id, monat, anzahl\nFROM besucher\nORDER BY /* ??? */\nLIMIT ____;",
+      "solution_sql": "SELECT park_id, monat, anzahl FROM besucher ORDER BY anzahl DESC, monat ASC LIMIT 3;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 '상위 N + 동률 깨기' — 다중 키 정렬과 LIMIT 을 조합하는 패턴이다.",
+        "예: 최고 득점 2건을 뽑되 동점이면 이름 순으로: SELECT schueler, punkte FROM klassenarbeit ORDER BY punkte DESC, schueler ASC LIMIT 2; — 1차 기준(점수)이 같은 행들 사이에서만 2차 기준(이름)이 순서를 정한다.",
+        "동률 깨기 없이 상위 N 을 자르면 동률 행 중 어느 것이 몇 번째에 올지 보장되지 않는다 — 정렬이 완전히 결정적이어야 상위 N 도 결정적이다. 기준마다 방향(내림/오름)이 다를 수 있다는 점도 잊지 말자."
+      ],
+      "explanation": "LIMIT 은 정렬 결과를 기계적으로 자를 뿐이라, 잘리는 경계의 공정함은 전적으로 ORDER BY 의 결정성에 달려 있다. 동률을 2차 기준으로 깨 두면 오늘의 실행과 내일의 실행, 내 화면과 동료 화면의 결과가 같아진다 — '같은 질문에는 같은 답'을 보장하는 습관이 이 문제의 핵심이다.",
+      "faq": [
+        { "q": "동률 3위가 두 행이면 LIMIT 3 이 둘 다 주나?", "a": "아니다. LIMIT 3 은 무조건 3행에서 자른다. 동률을 전부 포함하고 싶으면 PostgreSQL 의 FETCH FIRST 3 ROWS WITH TIES 를 쓴다(단, ORDER BY 기준의 동률만 인정)." },
+        { "q": "동률 깨기 기준은 아무 컬럼이나 되나?", "a": "결과 순서를 유일하게 만들 수 있으면 된다. 실무에선 보통 고유 키(id 류)를 마지막에 둬서 어떤 동률도 남지 않게 한다." }
+      ],
+      "de_terms": ["der Gleichstand — 동률"],
+      "de_phrase": "Bei Gleichstand entscheidet das zweite Sortierkriterium."
+    }
+  ]
+}

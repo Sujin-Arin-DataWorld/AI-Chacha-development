@@ -1,0 +1,222 @@
+{
+  "id": "pg-basics-04-join",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 기초 ⓪-4 JOIN — 두 테이블 연결하기",
+  "source": "기초⓪ 사다리 4단 — Wiesbaden 구역·학교·학생 수 미니 데이터로 INNER JOIN + ON, 테이블 별칭, 3테이블 JOIN, LEFT JOIN, LEFT JOIN + IS NULL(짝 없는 행 찾기)을 처음부터 익힌다. 완전 초보 대상: 문제마다 개념 카드를 먼저 읽고 푼다.",
+  "seed_sql": "CREATE TABLE bezirke (id int, name text); CREATE TABLE schulen (id int, name text, bezirk_id int); CREATE TABLE schueler (schule_id int, jahr int, anzahl int); INSERT INTO bezirke VALUES (1,'Mitte'),(2,'Biebrich'),(3,'Sonnenberg'); INSERT INTO schulen VALUES (1,'Goetheschule',1),(2,'Diltheyschule',1),(3,'Robert-Koch-Schule',2),(4,'Hebbelschule',2),(5,'Grundschule Sonnenberg',3); INSERT INTO schueler VALUES (1,2024,310),(1,2025,325),(1,2026,342),(2,2024,415),(2,2025,398),(3,2024,620),(3,2025,651),(3,2026,660);",
+  "schema_note": "bezirke(id, name) — Wiesbaden 구역 3곳\nschulen(id, name, bezirk_id) — 학교 5곳. bezirk_id 는 bezirke.id 를 가리키는 참조 번호\nschueler(schule_id, jahr, anzahl) — 학교별·연도별 학생 수 8행. schule_id 는 schulen.id 를 가리킨다. 일부 학교(Hebbelschule, Grundschule Sonnenberg)는 기록이 아예 없다\n엔진: PostgreSQL(PGlite). 표준 Postgres 문법 사용 가능.",
+  "lessons": [
+    {
+      "title": "왜 테이블을 나누나 — 한 표에 다 넣으면 생기는 일",
+      "body": "학교 표에 구역 '이름'을 매번 글자로 적어 넣으면 어떻게 될까? 같은 구역 이름이 여러 행에 반복되고, 구역 이름이 바뀌면 그 행을 전부 찾아 고쳐야 하며, 한 행에서만 오타가 나면 '같은 구역인데 다른 구역처럼 보이는' 데이터가 생긴다. 그래서 데이터베이스는 대상(엔티티)마다 표를 나눈다 — 구역은 구역 표에 한 번만 적고, 학교 표에는 '몇 번 구역'이라는 참조 번호만 둔다. 사실 하나가 한 곳에만 저장되니 수정도 한 곳에서 끝나고 모순이 생길 자리가 없다. 대신 사람이 읽을 때는 번호가 아니라 이름이 필요하다 — 나눠 둔 표를 도로 붙여 주는 도구, 그것이 JOIN 이다.",
+      "example": "-- 나쁜 설계: 도시 이름을 고객 행마다 반복 저장\n--   kunden(kundenname, stadtname, stadtland, ...)\n-- 좋은 설계: 도시는 도시 표에 한 번, 고객은 번호로 참조\n--   staedte(stadt_nr, stadtname)\n--   kunden(kundenname, stadt_nr)"
+    },
+    {
+      "title": "JOIN 은 ON 으로 붙인다 — LEFT JOIN 은 짝이 없어도 남긴다",
+      "body": "JOIN 은 두 표의 행을 옆으로 이어 붙이는 도구고, ON 은 '어떤 행끼리 짝인지'를 정하는 규칙이다 — 보통 '참조 번호 = 기준 번호' 형태다. 기본 JOIN(INNER)은 짝이 있는 행만 남긴다. 그래서 '기록이 없는 대상'은 결과에서 조용히 사라진다 — 오류도 경고도 없이. 사라지면 안 되는 쪽이 있으면 LEFT JOIN 을 쓴다: 왼쪽(먼저 쓴) 표의 행은 짝이 없어도 전부 남고, 빈자리는 NULL 로 채워진다. 이 NULL 은 '짝이 없었다'는 표시라서, WHERE ... IS NULL 로 거르면 '짝 없는 행 찾기'(기록 없는 학교, 주문 없는 고객)가 된다.",
+      "example": "-- 모든 고객 + 있으면 주문 (주문 없는 고객도 남긴다)\nSELECT k.kundenname, o.bestell_nr\nFROM kunden k\nLEFT JOIN bestellungen o ON o.kunden_nr = k.kunden_nr;\n-- 주문이 한 번도 없는 고객만:\n--   ... WHERE o.kunden_nr IS NULL"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "모든 학교의 이름과 그 학교가 속한 구역 이름을 나란히 반환하라 — schulen 과 bezirke 를 JOIN 한다. 컬럼: schule(학교 이름 = schulen.name), bezirk(구역 이름 = bezirke.name). 두 테이블 모두 name 컬럼이 있으니 테이블명.컬럼명 으로 구분하고 AS 로 이름표를 붙여라. 학교 이름 오름차순 정렬.",
+      "concept": {
+        "name": "INNER JOIN ... ON — 두 테이블 붙이기",
+        "summary": "필요한 정보가 두 테이블에 나뉘어 있으면 한 결과표로 합쳐야 답이 나온다. JOIN 은 두 테이블의 행을 옆으로 이어 붙이고, ON 에는 '어떤 행끼리 짝인지'를 적는다 — 보통 한쪽의 참조 컬럼과 다른 쪽의 기준 컬럼이 같다는 조건이다. ON 조건이 참이 되는 짝만 결과에 남는다.",
+        "example": "-- 주문에 고객 이름을 붙인다\nSELECT bestellungen.artikel, kunden.kundenname\nFROM bestellungen\nJOIN kunden ON bestellungen.kunden_nr = kunden.kunden_nr;"
+      },
+      "starter": "-- 학교 표에는 구역 '번호'만 있다 — 구역 '이름'은 bezirke 표에서 붙여 온다\nSELECT schulen.name AS schule, bezirke.name AS bezirk\nFROM schulen\n-- TODO: ON 에 짝 규칙 — 서로를 가리키는 두 컬럼이 같다\nJOIN bezirke ON /* ??? */\nORDER BY schulen.name;",
+      "solution_sql": "SELECT schulen.name AS schule, bezirke.name AS bezirk FROM schulen JOIN bezirke ON schulen.bezirk_id = bezirke.id ORDER BY schulen.name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 INNER JOIN ... ON — 두 테이블의 행을 짝지어 옆으로 이어 붙이는 개념이다. ON 에는 '어느 컬럼끼리 같아야 짝인지'를 적는다.",
+        "예: 주문표에 고객 이름을 붙이려면 SELECT bestellungen.artikel, kunden.kundenname FROM bestellungen JOIN kunden ON bestellungen.kunden_nr = kunden.kunden_nr; — ON 의 좌우에는 '서로를 가리키는 두 컬럼'(참조하는 쪽 = 참조받는 쪽 기준)이 온다.",
+        "함정: ON 의 짝 규칙을 엉뚱한 컬럼끼리 걸면 빈 결과나 잘못된 조합이 나온다. 그리고 두 테이블에 같은 이름의 컬럼이 있으면 반드시 테이블명.컬럼명 으로 어느 쪽인지 밝혀야 한다 — 안 밝히면 '모호하다(ambiguous)' 오류다."
+      ],
+      "explanation": "정규화로 나뉜 테이블에서는 원하는 답이 한 테이블에 없는 것이 정상이다. ON 은 설계 때 심어 둔 참조 관계(학교가 몇 번 구역인지)를 실행 시점에 다시 꺼내 쓰는 자리라서, ON 에 무엇을 적을지는 외우는 것이 아니라 '어느 컬럼이 어느 테이블을 가리키도록 설계됐나'를 스키마에서 읽어 내는 일이다. 같은 이름의 컬럼이 양쪽에 있을 수 있으니 소속(테이블명)을 밝히는 습관도 여기서 시작된다.",
+      "faq": [
+        { "q": "JOIN 과 INNER JOIN 은 다른 건가요?", "a": "같다. INNER 는 생략 가능한 기본값이라 JOIN 이라고만 써도 INNER JOIN 이다. 종류를 강조하고 싶을 때만 INNER 를 명시한다." },
+        { "q": "ON 조건의 좌우 순서가 중요한가요?", "a": "아니다. 같음(=) 비교라 어느 쪽을 먼저 써도 결과가 같다. 다만 '참조하는 쪽 = 참조받는 쪽' 방향으로 일관되게 쓰면 읽기 쉽다." }
+      ],
+      "de_terms": ["verbinden — 연결하다", "die Verknüpfung — 연결/조인"],
+      "de_phrase": "Ich verbinde zwei Tabellen über eine gemeinsame Spalte."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "schulen 과 schueler 를 JOIN 해 학교 이름과 연도별 학생 수를 반환하라. FROM/JOIN 절에서 테이블에 별칭을 선언하고(schulen → s, schueler → st) 문장 전체에서 별칭으로만 컬럼을 지칭하라. 컬럼: name(학교 이름), jahr, anzahl. 학교 이름 오름차순, 같은 학교 안에서는 연도(jahr) 오름차순 정렬.",
+      "concept": {
+        "name": "테이블 별칭 — FROM 절의 줄임 이름",
+        "summary": "JOIN 이 들어가면 테이블명.컬럼명 을 계속 쓰느라 문장이 길고 읽기 어려워진다. FROM 절에서 테이블 이름 뒤에 한 칸 띄우고 짧은 이름을 적으면 별칭이 선언되고, 그 문장 안에서는 별칭.컬럼명 으로 짧게 지칭할 수 있다. 별칭을 선언하면 그 문장에서는 별칭이 테이블의 새 이름이 된다.",
+        "example": "-- 별칭 f, r 로 짧게\nSELECT f.titel, r.regisseurname\nFROM filme f\nJOIN regisseure r ON f.regisseur_nr = r.regisseur_nr;"
+      },
+      "starter": "-- TODO: 테이블 이름 바로 뒤에 별칭 s, st 를 선언하자\nSELECT s.name, st.jahr, st.anzahl\nFROM schulen ____\nJOIN schueler ____ ON s.id = st.schule_id\nORDER BY s.name, st.jahr;",
+      "solution_sql": "SELECT s.name, st.jahr, st.anzahl FROM schulen s JOIN schueler st ON s.id = st.schule_id ORDER BY s.name, st.jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 테이블 별칭 — FROM/JOIN 에서 테이블 이름 바로 뒤에 짧은 이름을 선언하고, 문장 전체에서 그 별칭으로 컬럼을 지칭하는 개념이다.",
+        "예: SELECT f.titel, r.regisseurname FROM filme f JOIN regisseure r ON f.regisseur_nr = r.regisseur_nr; — 테이블 이름 뒤에 한 칸 띄우고 별칭을 적으면 선언 끝. SELECT 와 ON 에서는 별칭.컬럼 으로 쓴다.",
+        "함정: 별칭을 선언한 순간 그 문장에서는 원래 테이블 이름으로 컬럼을 지칭할 수 없다 — 별칭이 이름을 대체한다. SELECT 절이 문장 앞에 있어도 별칭을 쓸 수 있는 이유는 실행 순서상 FROM 이 먼저이기 때문이다."
+      ],
+      "explanation": "별칭은 타이핑 절약이 아니라 '이 컬럼이 어느 테이블 소속인지'를 문장 전체에서 일관되게 밝히는 장치다. 조인이 늘수록 소속 없는 컬럼명은 모호해져 오류가 되고, 나중에 같은 테이블을 두 번 조인(셀프 조인)할 때는 별칭 없이는 아예 두 사본을 구분할 수 없다 — 그래서 조인 문장에서는 처음부터 별칭을 쓰는 습관을 들인다.",
+      "faq": [
+        { "q": "테이블 별칭에도 AS 를 써야 하나요?", "a": "써도 되지만(FROM 테이블 AS 별칭) 테이블 별칭에서는 관례적으로 생략한다. 컬럼 별칭(SELECT ... AS 새이름)과 달리 공백만으로 붙이는 코드가 대부분이다." },
+        { "q": "별칭을 선언해 놓고 원래 테이블 이름을 쓰면 어떻게 되나요?", "a": "오류가 난다. 별칭을 선언한 순간 그 문장에서는 별칭이 그 테이블의 유일한 이름이 된다." }
+      ],
+      "de_terms": ["der Alias — 별칭", "lesbar — 읽기 쉬운"],
+      "de_phrase": "Mit einem kurzen Alias bleibt die Abfrage lesbar."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "'Mitte' 구역에 있는 학교의 이름을 반환하라 — schulen 과 bezirke 를 JOIN 하고 구역 이름으로 필터한다. 컬럼: schule(학교 이름). 학교 이름 오름차순 정렬.",
+      "concept": {
+        "name": "JOIN 결과에 WHERE — 붙인 다음 거른다",
+        "summary": "JOIN 으로 두 테이블을 붙이면 양쪽 컬럼을 모두 가진 넓은 결과표가 생기고, WHERE 는 그 붙은 결과 위에서 작동한다. 그래서 '다른 테이블에 있는 값'을 조건으로 걸 수 있게 된다 — 조인 없이는 못 하던 질문이 가능해진다. ON 은 '짝짓기 규칙', WHERE 는 '짝지은 결과에서 남길 행 고르기'로 역할이 다르다.",
+        "example": "-- 특정 저자의 책만\nSELECT b.titel\nFROM buecher b\nJOIN autoren a ON b.autor_nr = a.autor_nr\nWHERE a.autorname = 'Fontane';"
+      },
+      "starter": "SELECT s.name AS schule\nFROM schulen s\nJOIN bezirke b ON s.bezirk_id = b.id\n-- TODO: 붙여 온 구역 표의 '이름' 컬럼으로 거른다\nWHERE /* ??? */\nORDER BY s.name;",
+      "solution_sql": "SELECT s.name AS schule FROM schulen s JOIN bezirke b ON s.bezirk_id = b.id WHERE b.name = 'Mitte' ORDER BY s.name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 '조인 후 필터' — JOIN 으로 붙인 결과표 위에서 WHERE 로 행을 거르는 개념이다. 조건에 상대 테이블의 컬럼을 쓸 수 있다.",
+        "예: 특정 저자의 책만 보려면 SELECT b.titel FROM buecher b JOIN autoren a ON b.autor_nr = a.autor_nr WHERE a.autorname = 'Fontane'; — WHERE 조건이 '붙여 온 쪽' 테이블의 컬럼을 가리킨다.",
+        "함정: 문자열 비교는 대소문자까지 정확히 일치해야 하고 작은따옴표를 쓴다. 그리고 INNER JOIN 에서는 이 필터를 ON 에 붙여도 결과가 같지만, LEFT JOIN 에서는 ON 과 WHERE 가 전혀 다른 의미가 된다 — 필터는 WHERE 에 두는 습관이 안전하다."
+      ],
+      "explanation": "ON 과 WHERE 를 역할로 구분하는 감각이 이 문제의 목적이다. ON 은 두 테이블의 행을 짝짓는 규칙이고, WHERE 는 다 붙은 결과에서 남길 행을 고르는 필터다. INNER JOIN 에서는 어디에 적어도 결과가 같아 구분이 안 느껴지지만, 이 구분을 지금 몸에 익혀야 다음에 LEFT JOIN 에서 ON 과 WHERE 가 다르게 작동할 때 헤매지 않는다.",
+      "faq": [
+        { "q": "조인 조건과 필터를 전부 WHERE 에 몰아 쓰면 안 되나요?", "a": "옛 문법(FROM a, b WHERE ...)으로 가능은 하지만, 짝 규칙과 필터가 섞여 읽기 어렵고 조인 조건을 빠뜨려도 문법 오류가 아니라 거대한 모든 조합(카티전 곱)이 나온다. JOIN ... ON 으로 분리하는 것이 현대 표준이다." }
+      ],
+      "de_terms": ["filtern — 거르다"],
+      "de_phrase": "Erst verbinden, dann filtern."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "구역 이름, 학교 이름, 연도, 학생 수를 한 표로 반환하라 — bezirke, schulen, schueler 세 테이블을 JOIN 한다. 컬럼: bezirk(구역 이름), schule(학교 이름), jahr, anzahl. 구역 이름 오름차순, 같은 구역 안에서는 학교 이름 오름차순, 같은 학교 안에서는 연도 오름차순 정렬.",
+      "concept": {
+        "name": "3테이블 JOIN — 조인은 사슬처럼 이어진다",
+        "summary": "JOIN 은 두 테이블을 붙여 하나의 결과표를 만든다. 그 결과표에 다시 JOIN 을 이어 붙이면 세 번째 테이블도 연결된다 — 사슬처럼 몇 개든 이어진다. 각 JOIN 은 자기 ON 을 하나씩 가지며, 관계마다 '무엇과 무엇이 어떤 컬럼으로 이어지는지'를 하나씩 적는 것이 전부다.",
+        "example": "-- 고객 → 주문 → 상품: 사슬로 잇기\nSELECT k.kundenname, a.artikelname\nFROM kunden k\nJOIN bestellungen o ON o.kunden_nr = k.kunden_nr\nJOIN artikel a ON a.artikel_nr = o.artikel_nr;"
+      },
+      "starter": "-- 사슬: bezirke ↔ schulen ↔ schueler — JOIN 마다 자기 ON 하나\nSELECT b.name AS bezirk, s.name AS schule, st.jahr, st.anzahl\nFROM bezirke b\nJOIN schulen s ON /* ??? */\nJOIN schueler st ON /* ??? */\nORDER BY b.name, s.name, st.jahr;",
+      "solution_sql": "SELECT b.name AS bezirk, s.name AS schule, st.jahr, st.anzahl FROM bezirke b JOIN schulen s ON s.bezirk_id = b.id JOIN schueler st ON st.schule_id = s.id ORDER BY b.name, s.name, st.jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 3테이블 JOIN — JOIN 을 두 번 이어 붙이고, 각 JOIN 마다 자기 ON 조건을 하나씩 적는 개념이다.",
+        "예: 고객·주문·상품을 잇기: SELECT k.kundenname, a.artikelname FROM kunden k JOIN bestellungen o ON o.kunden_nr = k.kunden_nr JOIN artikel a ON a.artikel_nr = o.artikel_nr; — 각 ON 은 '바로 그 관계'의 두 컬럼만 짝짓는다.",
+        "함정: 두 번째 ON 에 첫 번째 관계의 컬럼을 다시 쓰면 잘못된 짝이 생기거나 행이 사라진다. 관계 하나에 ON 하나 — 사슬의 고리를 하나씩 확인하라."
+      ],
+      "explanation": "관계가 두 개면 ON 도 두 개 — 조인 사슬의 핵심은 '관계 하나에 짝 규칙 하나'라는 대응이다. 세 테이블을 한 번에 생각하면 복잡해 보이지만 실제로는 두 테이블 조인을 두 번 반복하는 것뿐이고, 사슬 어디가 잘못됐는지 찾을 때도 조인을 하나씩 붙여 가며 행 수를 확인하는 식으로 관계 단위로 디버깅한다.",
+      "faq": [
+        { "q": "테이블 4개, 5개도 같은 방식인가요?", "a": "그렇다. JOIN ... ON 을 관계 수만큼 이어 붙이면 된다. '관계 하나당 ON 하나'라는 대응만 지키면 개수 제한은 없다." },
+        { "q": "JOIN 순서를 바꾸면 결과가 달라지나요?", "a": "INNER JOIN 만 있으면 결과 내용은 같다(행 순서는 어차피 ORDER BY 가 정한다). LEFT JOIN 이 섞이면 순서와 대상에 따라 달라질 수 있어 주의가 필요하다." }
+      ],
+      "de_terms": ["die Kette — 사슬"],
+      "de_phrase": "Drei Tabellen, zwei Verknüpfungen — eine Kette."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "모든 학교를 학생 수 기록과 함께 반환하되, 기록이 없는 학교도 결과에 남겨라(그 행의 jahr, anzahl 은 NULL). 컬럼: schule(학교 이름), jahr, anzahl. 학교 이름 오름차순, 같은 학교 안에서는 연도 오름차순 정렬.",
+      "concept": {
+        "name": "LEFT JOIN — 짝이 없어도 왼쪽은 남긴다",
+        "summary": "INNER JOIN 은 짝이 있는 행만 남기므로 '기록이 없는 쪽'이 결과에서 조용히 사라진다. '전체 목록 + 있으면 붙이기'가 필요할 때 LEFT JOIN 을 쓴다 — 왼쪽(먼저 쓴) 테이블의 행은 모두 남고, 짝이 없는 행은 오른쪽 테이블의 컬럼이 전부 NULL 로 채워진다.",
+        "example": "-- 모든 고객, 주문이 있으면 함께 (주문 없는 고객도 표시)\nSELECT k.kundenname, o.bestell_nr\nFROM kunden k\nLEFT JOIN bestellungen o ON o.kunden_nr = k.kunden_nr;"
+      },
+      "starter": "-- 기록이 없는 학교도 남겨야 한다 — JOIN 앞에 붙일 한 단어는?\nSELECT s.name AS schule, st.jahr, st.anzahl\nFROM schulen s\n/* ??? */ JOIN schueler st ON st.schule_id = s.id\nORDER BY s.name, st.jahr;",
+      "solution_sql": "SELECT s.name AS schule, st.jahr, st.anzahl FROM schulen s LEFT JOIN schueler st ON st.schule_id = s.id ORDER BY s.name, st.jahr;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 LEFT JOIN — 왼쪽 테이블의 행을 짝이 없어도 전부 남기고, 짝이 없는 행의 오른쪽 컬럼은 NULL 로 채우는 개념이다.",
+        "예: 대출이 한 건도 없는 회원까지 모두 보려면 SELECT m.mitgliedsname, l.leihdatum FROM mitglieder m LEFT JOIN ausleihen l ON l.mitglied_nr = m.mitglied_nr; — 대출 없는 회원 행은 대출 쪽 컬럼이 NULL 이다.",
+        "함정: 어느 테이블을 왼쪽(먼저)에 쓰는지가 결과를 결정한다 — '전부 남길 쪽'이 LEFT JOIN 의 왼쪽이어야 한다. 그리고 LEFT JOIN 뒤에 오른쪽 테이블의 컬럼으로 WHERE 필터를 걸면 NULL 행이 도로 사라져 INNER JOIN 과 같아진다."
+      ],
+      "explanation": "'기록이 없다'는 사실도 정보다 — INNER JOIN 은 그 정보를 조용히 버리기 때문에, 전체 목록이 필요한 보고서에서 INNER JOIN 을 쓰면 빠진 대상이 있는지조차 알 수 없다. 질문이 '모든 X에 대해'로 시작하면 LEFT JOIN, '짝이 있는 것만'이면 INNER JOIN — 조인 종류는 문법 취향이 아니라 질문의 의미로 고른다.",
+      "faq": [
+        { "q": "NULL 로 채워진 값은 테이블에 저장된 건가요?", "a": "아니다. 결과표에서만 '짝이 없었다'는 표시로 채워진 것이고, 원본 테이블에는 그 행 자체가 없다." },
+        { "q": "RIGHT JOIN 도 있던데요?", "a": "있다 — 오른쪽 테이블을 전부 남기는, LEFT 의 좌우 반전이다. 테이블 순서를 바꾸면 항상 LEFT 로 쓸 수 있어서 실무에서는 LEFT 로 통일하는 편이 읽기 쉽다." }
+      ],
+      "de_terms": ["erhalten bleiben — 남아 있다", "fehlen — 빠져 있다"],
+      "de_phrase": "Die linke Tabelle bleibt vollständig erhalten."
+    },
+    {
+      "id": "q6",
+      "level": "기초",
+      "prompt": "학생 수 기록(schueler)이 하나도 없는 학교의 이름을 반환하라. 컬럼: schule(학교 이름). 학교 이름 오름차순 정렬.",
+      "concept": {
+        "name": "LEFT JOIN + IS NULL — 짝 없는 행 찾기(안티 조인)",
+        "summary": "'기록이 없는 대상'은 어느 테이블에도 행으로 존재하지 않아서 직접 조회할 수 없다. LEFT JOIN 을 하면 짝 없는 행만 오른쪽 컬럼이 NULL 이 되므로, WHERE 오른쪽컬럼 IS NULL 로 거르면 정확히 '짝이 없던 행'만 남는다. 결손·미납·미제출을 찾는 실무 단골 패턴이다.",
+        "example": "-- 한 번도 주문한 적 없는 고객\nSELECT k.kundenname\nFROM kunden k\nLEFT JOIN bestellungen o ON o.kunden_nr = k.kunden_nr\nWHERE o.kunden_nr IS NULL;"
+      },
+      "starter": "SELECT s.name AS schule\nFROM schulen s\nLEFT JOIN schueler st ON st.schule_id = s.id\n-- TODO: 짝이 없어 NULL 로 채워진 행만 남기는 조건\nWHERE /* ??? */\nORDER BY s.name;",
+      "solution_sql": "SELECT s.name AS schule FROM schulen s LEFT JOIN schueler st ON st.schule_id = s.id WHERE st.schule_id IS NULL ORDER BY s.name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 안티 조인 패턴 — LEFT JOIN 으로 전부 남긴 뒤, 짝이 없어 NULL 로 채워진 행만 IS NULL 로 골라내는 개념이다.",
+        "예: 주문이 한 번도 없는 고객: SELECT k.kundenname FROM kunden k LEFT JOIN bestellungen o ON o.kunden_nr = k.kunden_nr WHERE o.kunden_nr IS NULL; — 조건은 '오른쪽 테이블의 조인 키 컬럼'이 NULL 인지 본다.",
+        "함정: NULL 은 = 로 비교할 수 없다 — '= NULL' 은 항상 '알 수 없음'이라 한 행도 안 나온다. 반드시 IS NULL 을 쓴다. 검사할 컬럼은 짝이 있으면 절대 NULL 일 수 없는 '오른쪽 조인 키'가 가장 안전하다."
+      ],
+      "explanation": "'없는 것'은 테이블 어디에도 행으로 존재하지 않아서 직접 조회할 수 없다 — 그래서 일단 LEFT JOIN 으로 '있는 것과 없는 것'을 한 표에 모두 세워 놓고, 없음의 표시(NULL)를 조건으로 골라낸다. 부재를 존재하는 표시로 바꾼 뒤 거른다는 이 우회가 안티 조인의 본질이고, 미납·미제출·미기록을 찾는 실무 쿼리가 전부 이 패턴 위에 서 있다.",
+      "faq": [
+        { "q": "WHERE 컬럼 = NULL 로 쓰면 왜 안 되나요?", "a": "NULL 과의 = 비교는 참도 거짓도 아닌 '알 수 없음(unknown)'이 되어 그 행이 결과에서 빠진다. NULL 검사는 반드시 IS NULL / IS NOT NULL 문법을 쓴다." },
+        { "q": "IS NULL 검사를 오른쪽 테이블의 아무 컬럼에나 해도 되나요?", "a": "원래도 NULL 이 들어 있을 수 있는 컬럼이면 '기록은 있는데 값만 비어 있는' 행까지 잘못 걸린다. 조인에 쓴 키 컬럼은 짝이 있는 한 절대 NULL 이 아니므로 가장 안전하다." }
+      ],
+      "de_terms": ["fehlend — 누락된"],
+      "de_phrase": "Wo kein Partner ist, steht NULL."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "2025년(jahr = 2025)의 학생 수를 구역 이름·학교 이름과 함께 반환하라 — bezirke, schulen, schueler 세 테이블을 JOIN 하고 연도로 필터한다. 컬럼: bezirk(구역 이름), schule(학교 이름), anzahl. 학생 수(anzahl) 내림차순 정렬.",
+      "concept": {
+        "name": "조인 사슬 + 필터 조합",
+        "summary": "실무 질문은 대개 '여러 테이블에 흩어진 정보를 모아(JOIN 사슬), 특정 조건만 남기고(WHERE), 원하는 순서로(ORDER BY)'라는 3단 조합이다. 부품은 전부 이미 배운 그대로다 — 사슬로 붙이고, 붙은 결과를 거르고, 마지막에 줄 세운다. 부품을 하나씩 조립하며 중간 결과를 확인하는 것이 요령이다.",
+        "example": "-- 2월 주문만: 고객·주문·상품을 잇고, 거르고, 줄 세운다\nSELECT k.kundenname, a.artikelname, o.menge\nFROM kunden k\nJOIN bestellungen o ON o.kunden_nr = k.kunden_nr\nJOIN artikel a ON a.artikel_nr = o.artikel_nr\nWHERE o.monat = 2\nORDER BY o.menge DESC;"
+      },
+      "starter": "-- ① 세 테이블을 사슬로 잇고 ② 연도로 거르고 ③ 학생 수로 줄 세운다\nSELECT b.name AS bezirk, s.name AS schule, st.anzahl\nFROM bezirke b\nJOIN schulen s ON s.bezirk_id = b.id\nJOIN schueler st ON /* ??? */\nWHERE /* ??? */\nORDER BY st.anzahl DESC;",
+      "solution_sql": "SELECT b.name AS bezirk, s.name AS schule, st.anzahl FROM bezirke b JOIN schulen s ON s.bezirk_id = b.id JOIN schueler st ON st.schule_id = s.id WHERE st.jahr = 2025 ORDER BY st.anzahl DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 3테이블 JOIN 과 WHERE 필터의 조합이다 — 사슬로 다 붙인 다음, 붙은 결과에서 조건으로 거른다.",
+        "예: SELECT k.kundenname, o.menge FROM kunden k JOIN bestellungen o ON o.kunden_nr = k.kunden_nr JOIN artikel a ON a.artikel_nr = o.artikel_nr WHERE o.monat = 2 ORDER BY o.menge DESC; — ON 은 관계마다 하나씩, 필터는 WHERE 한 곳에 모은다.",
+        "함정: 숫자 컬럼의 조건에 따옴표를 붙여 문자처럼 비교하면 타입이 안 맞거나 의도가 흐려진다 — 숫자는 따옴표 없이. 그리고 SELECT 목록의 컬럼이 전부 FROM 사슬 안의 테이블에서 오는지 확인하라 — 사슬에서 빠진 테이블의 컬럼은 쓸 수 없다."
+      ],
+      "explanation": "복잡한 요구는 새 문법이 아니라 배운 부품의 조립이다 — 붙이고(JOIN 사슬), 거르고(WHERE), 줄 세운다(ORDER BY). 한 번에 다 쓰려 하지 말고 조인부터 실행해 행 수를 확인하고, 필터를 더하고, 마지막에 정렬을 붙이는 식으로 단계마다 중간 결과를 검증하면 어디서 틀렸는지가 바로 드러난다.",
+      "faq": [
+        { "q": "WHERE 를 두 번째 JOIN 앞에 쓸 수는 없나요?", "a": "없다. 문법상 모든 FROM/JOIN 이 끝난 뒤에 WHERE 가 온다 — '다 붙인 결과를 거른다'는 실행 의미가 문법 순서에 그대로 반영된 것이다." },
+        { "q": "연도 필터를 ON 에 붙이면 안 되나요?", "a": "INNER JOIN 이라 결과는 같다. 하지만 짝 규칙(ON)과 필터(WHERE)의 역할 구분이 흐려지고, LEFT JOIN 으로 바꾸는 순간 의미가 달라진다 — 필터는 WHERE 에 두는 습관이 안전하다." }
+      ],
+      "de_terms": ["die Reihenfolge — 순서"],
+      "de_phrase": "Verbinden, filtern, sortieren — in dieser Reihenfolge denken."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "학생 수 기록이 하나도 없는 학교를 그 학교가 속한 구역 이름과 함께 반환하라 — 구역 이름은 INNER JOIN 으로, 학생 기록 유무는 LEFT JOIN + IS NULL 로 다룬다. 컬럼: schule(학교 이름), bezirk(구역 이름). 학교 이름 오름차순 정렬.",
+      "concept": {
+        "name": "JOIN 종류 섞어 쓰기 — 관계마다 따로 고른다",
+        "summary": "한 문장 안에서 JOIN 의 종류는 관계마다 따로 고른다. '반드시 짝이 있는 관계'는 INNER JOIN, '없을 수도 있는 관계'는 LEFT JOIN — 그리고 짝 없음을 찾을 때는 LEFT JOIN 한 쪽의 키 컬럼에 IS NULL 을 건다. 어떤 관계가 비어 있을 수 있는지 데이터를 먼저 생각하고 조인 종류를 고르는 것이 조인 설계다.",
+        "example": "-- 주문이 없는 고객을 도시 이름과 함께\nSELECT k.kundenname, c.stadtname\nFROM kunden k\nJOIN staedte c ON k.stadt_nr = c.stadt_nr\nLEFT JOIN bestellungen o ON o.kunden_nr = k.kunden_nr\nWHERE o.kunden_nr IS NULL;"
+      },
+      "starter": "-- 구역 이름은 반드시 있다(INNER) / 학생 기록은 없을 수 있다(LEFT)\nSELECT s.name AS schule, b.name AS bezirk\nFROM schulen s\nJOIN bezirke b ON s.bezirk_id = b.id\n____ JOIN schueler st ON st.schule_id = s.id\n-- TODO: 짝 없음의 표시를 조건으로\nWHERE /* ??? */\nORDER BY s.name;",
+      "solution_sql": "SELECT s.name AS schule, b.name AS bezirk FROM schulen s JOIN bezirke b ON s.bezirk_id = b.id LEFT JOIN schueler st ON st.schule_id = s.id WHERE st.schule_id IS NULL ORDER BY s.name;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 두 조인 종류의 조합 — 항상 짝이 있는 관계는 INNER JOIN, 없을 수 있는 관계는 LEFT JOIN 으로 잇고, 짝 없음은 IS NULL 로 골라내는 패턴이다.",
+        "예: 주문 없는 고객을 도시와 함께: SELECT k.kundenname, c.stadtname FROM kunden k JOIN staedte c ON k.stadt_nr = c.stadt_nr LEFT JOIN bestellungen o ON o.kunden_nr = k.kunden_nr WHERE o.kunden_nr IS NULL; — 관계마다 조인 종류를 따로 정한다.",
+        "함정: IS NULL 조건은 LEFT JOIN 한 테이블의 컬럼에 걸어야 한다 — INNER JOIN 한 테이블의 컬럼에 걸면 0행이 된다. 또 LEFT JOIN 한 테이블의 다른 조건을 WHERE 에 더 걸면, 남겨 둔 NULL 행이 도로 사라진다."
+      ],
+      "explanation": "조인 종류는 문장 전체가 아니라 관계마다 고르는 속성이다 — 구역처럼 반드시 있는 관계는 INNER, 학생 기록처럼 없을 수 있는 관계는 LEFT. 이 판단은 문법이 아니라 데이터에 대한 지식(어느 쪽이 비어 있을 수 있나)에서 나오기 때문에, 조인을 설계할 때는 스키마와 함께 결손 가능성을 먼저 생각하는 습관이 필요하다.",
+      "faq": [
+        { "q": "LEFT JOIN 뒤에 다른 테이블을 INNER JOIN 하면 NULL 행이 사라진다던데요?", "a": "LEFT JOIN 의 오른쪽(짝이 없을 수 있는) 테이블의 컬럼으로 INNER JOIN 을 이으면, NULL 은 어떤 짝도 못 만들어 그 행이 사라진다. 이 문제처럼 왼쪽 테이블끼리 잇는 INNER 는 안전하다." },
+        { "q": "IS NULL 을 WHERE 대신 ON 에 쓰면 안 되나요?", "a": "ON 은 짝짓기 규칙이라 거기에 IS NULL 을 넣으면 '무엇과 짝지을지'가 뒤틀린다. 짝 없음 골라내기는 조인이 끝난 뒤의 필터, 즉 WHERE 의 일이다." }
+      ],
+      "de_terms": ["die Beziehung — 관계"],
+      "de_phrase": "Für jede Beziehung wähle ich die passende Verknüpfung."
+    }
+  ]
+}
