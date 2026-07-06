@@ -48,6 +48,20 @@ v4 측정 후 사용자 기기에서 돈다(측정 우선 원칙). 배선 3층:
   전부 정직성 유지 — 로컬은 실시간검색 불가·경력 지어내지 않음.
 - **트레이스(자동)** — 규칙3 3필드 세션이 origin `trace-process`로 자동 합류(trace-sft.js).
 
+**코딩·스킬·데이터역할 확장(2026-07-06, HEADING_SOURCES 42→62, +20 additive)** — 전이 가능한
+방법론만 큐레이션(도구스키마·하네스운영·인프라는 정직하게 제외):
+- **코딩 5(coding)**: `agent-mode-autonomy`(GPT-5 에이전트 자율성)·`codex-gpt55-engineering`(엔지니어링
+  판단·편집제약)·`opus48-behavior`(Opus 4.8 서식·실수대응·도구발견)·`claude-code-opus48`(비도구 섹션,
+  stopAt=Tools)·`gpt55-thinking-tooluse`(도구사용 규율). 스킵: qwen(100%스키마)·plan_mode(중복)·
+  fable5(=DEFAULT_SOURCE_CODE)·docs-assistant(문서지원).
+- **스킬 6(coding/design)**: `cc-verify`·`cc-security-review`(빈 영역 보강) + dataviz refs
+  `cc-dataviz-{color-formula,anti-patterns,marks,interaction}`. bundled-skills 운영/하네스(init·keybindings·
+  schedule·loop·debug로그·run-skill-generator…)는 로컬 전이 불가라 스킵.
+- **NvidiaSkill 9(coding/research)**: 엔지니어 `nv-cudf-etl`·`nv-retriever-ingest`·`nv-data-designer`,
+  아키텍트 `nv-rag-blueprint`, 분석가 `nv-rag-eval`·`nv-rag-perf`·`nv-evaluator`·`nv-eval-flywheel`,
+  검증 `nv-preflight`. 상수 `NVSKILL_ROOT`(=`CHACHA_NVSKILL_DIR`||sibling) 신설. 파이프라인이 지금까지
+  eval JSON만 시드로 썼고 SKILL.md 산문은 미증류였던 것을 처음 태움. 237스킬 중 ~200 GPU인프라는 스킵.
+
 **taste-skill 각색 원칙**: `reference/taste-skill/anti-slop.md`(MIT © Leonxlnx)는 랜딩페이지 전용
 규칙(em-dash 금지·hero/bento/marquee)을 **의도적으로 제외** — 한국어 코치·오피스·리서치·시각화에
 일반화되는 craft만 남겼다(한국어 산문에 em-dash 금지는 오히려 틀리므로).
