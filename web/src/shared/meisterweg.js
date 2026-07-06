@@ -25,6 +25,27 @@ export function levelOfKey(index, key) {
   return p ? p.level : null
 }
 
+// Per-category variant of progressByLevel — same {solved, totals} shape, but scoped to
+// only the sets whose id is in `setIds` (a category's member sets). Used by the redesigned
+// Hub to show a 기초/심화/현업 breakdown per subject category, feeding into the same overall
+// Meisterweg roadmap (Roadmap.jsx) rather than a second, disconnected progress system.
+export function categoryLevelProgress(index, progress, setIds) {
+  const idSet = new Set(setIds)
+  const solved = { 기초: 0, 심화: 0, 현업: 0 }
+  const totals = { 기초: 0, 심화: 0, 현업: 0, all: 0 }
+  if (!index || !index.sets) return { solved, totals }
+  for (const s of index.sets) {
+    if (!idSet.has(s.id)) continue
+    for (const p of s.problems || []) {
+      if (!Object.prototype.hasOwnProperty.call(totals, p.level)) continue
+      totals[p.level] += 1
+      totals.all += 1
+      if (progress.isSolved(`${s.id}::${p.id}`)) solved[p.level] += 1
+    }
+  }
+  return { solved, totals }
+}
+
 export function progressByLevel(index, progress) {
   const solved = { 기초: 0, 심화: 0, 현업: 0 }
   progress.solvedKeys().forEach((k) => {

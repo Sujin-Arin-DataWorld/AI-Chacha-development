@@ -12,7 +12,6 @@ export default defineConfig({
       input: {
         trainer: resolve(__dirname, 'web/index.html'),
         hub: resolve(__dirname, 'web/hub/index.html'),
-        chacha: resolve(__dirname, 'web/chacha/index.html'),
       },
     },
   },
@@ -21,8 +20,8 @@ export default defineConfig({
       '/api': 'http://localhost:3000',
       '/ollama': 'http://localhost:3000',
       '/problems': 'http://localhost:3000',
-      // chacha's own static data/office/problems assets stay served by server.js's
-      // serveStatic() from public/chacha/* — only the chacha HTML shell is a Vite entry.
+      // Chacha no longer has its own app — its Office/Hackathon/Wissen sections are folded
+      // into the Hub, which still reads their static data straight from public/chacha/*.
       '/chacha/data': 'http://localhost:3000',
       '/chacha/office': 'http://localhost:3000',
       '/chacha/problems': 'http://localhost:3000',
