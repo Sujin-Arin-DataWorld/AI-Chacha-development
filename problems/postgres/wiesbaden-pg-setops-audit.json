@@ -6,6 +6,26 @@
   "source": "Jin 큐레이션 — 데이터품질 핵심 갭: 두 출처(Vorsystem) 대사(Abgleich/Reconciliation). EXCEPT/INTERSECT/UNION 으로 '한쪽에만 있는 키', '값이 어긋나는 키', '완전 일치' 를 갈라내 korrigieren/ableiten/zurückfragen 판단의 근거를 만든다. 시나리오: Einwohnermelderegister(quelle_a) vs 통계 Vorsystem(quelle_b) 인구수 대사. 엔진은 PGlite(진짜 PostgreSQL).",
   "seed_sql": "CREATE TABLE quelle_a (ob_id int, einwohner int); CREATE TABLE quelle_b (ob_id int, einwohner int); INSERT INTO quelle_a VALUES (1,1000),(2,2000),(3,3000),(4,4000); INSERT INTO quelle_b VALUES (2,2000),(3,3050),(4,4000),(5,5000);",
   "schema_note": "quelle_a(ob_id, einwohner)  — 출처 A (예: Einwohnermelderegister)\nquelle_b(ob_id, einwohner)  — 출처 B (예: 통계 Vorsystem)\n같은 구역(ob_id)의 인구수를 두 시스템이 각각 보고. 키가 한쪽에만 있거나(누락), 키는 같은데 값이 다른(불일치) 경우가 섞여 있다.\n엔진: PostgreSQL(PGlite). EXCEPT/INTERSECT/UNION 지원.",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "집합연산 — 두 결과를 세로로 겹쳐 비교한다",
+      "body": "JOIN 이 두 표를 옆으로(컬럼 방향) 잇는다면, 집합연산은 두 SELECT 결과를 위아래로(행 방향) 겹쳐 비교한다. UNION 은 어느 한쪽에라도 있는 행 전체를, INTERSECT 는 양쪽 모두에 있는 행을, EXCEPT 는 앞에는 있고 뒤에는 없는 행을 남긴다. 세 연산 모두 두 SELECT 의 컬럼 수와 타입이 맞아야 하며, 기본형은 중복을 자동 제거한다(ALL 을 붙이면 유지). ORDER BY 는 개별 SELECT 가 아니라 연산을 모두 끝낸 전체 결과에 한 번만 건다. 이 세 도구로 두 목록의 '합·교·차'를 SQL 로 곧장 표현한다.",
+      "example": "-- 컬럼 수·타입이 맞아야 함, 정렬은 맨 끝 한 번\nSELECT id FROM a\nUNION            -- INTERSECT / EXCEPT 도 같은 자리\nSELECT id FROM b\nORDER BY id;"
+    },
+    {
+      "id": "l2",
+      "title": "두 출처 대사 — 정합성 지도를 그린다",
+      "body": "같은 대상을 두 시스템이 각각 보고할 때(예: 주민등록 vs 통계 Vorsystem 인구수), 데이터 품질의 핵심 질문은 '두 출처가 얼마나 맞는가'다. 집합연산으로 이를 몇 갈래로 갈라낸다: 차집합(EXCEPT)으로 '한쪽에만 있는 키'(누락), 교집합(INTERSECT)으로 '양쪽에 있는 키'(공통 모집단), 행 전체 차집합에 공통 키를 더해 '값이 어긋나는 키'(불일치), 행 전체 교집합으로 '완전히 같은 레코드'를 구한다. 이 조각들을 합치면 신뢰할 수 있는 부분과 손봐야 할 부분을 가르는 정합성 지도가 된다. 그 지도가 korrigieren(수정)·ableiten(도출)·zurückfragen(되묻기) 판단의 근거다.",
+      "example": "-- 누락:   A EXCEPT B\n-- 공통:   A INTERSECT B\n-- 불일치: (행 전체 EXCEPT) 를 공통 키로 거른 것\n-- 일치:   행 전체 INTERSECT"
+    },
+    {
+      "id": "l3",
+      "title": "무엇을 비교하나 — 키만이냐 행 전체냐",
+      "body": "집합연산의 엄격함은 SELECT 에 넣는 컬럼이 정한다. 키 하나만 비교하면 '키가 양쪽에 있나'만 보고, (키, 값)처럼 값까지 넣으면 '값도 같은가'까지 본다 — 그래서 키 교집합과 행 전체 교집합의 결과가 다르다. 또 EXCEPT/INTERSECT 는 NOT IN·NOT EXISTS 나 JOIN 으로도 흉내 낼 수 있지만, 집합연산은 중복을 자동 제거하고 NULL 함정(NOT IN 이 NULL 을 만나면 결과가 사라지는 문제)이 없어 안전하다. 반대로 '값이 다른 행의 양쪽 값을 나란히' 보고 싶으면 JOIN 후 a.wert <> b.wert 가 더 직관적일 때도 많다. 목적에 맞는 도구를 고르는 감각이 대사 쿼리의 실력이다.",
+      "example": "-- 키만:   SELECT id ...        (양쪽에 있나)\n-- 행 전체: SELECT id, wert ...    (값도 같나)\n-- NULL 안전: A EXCEPT B  >  NOT IN (…) (NULL 함정)"
+    }
+  ],
   "problems": [
     {
       "id": "wu1",
@@ -73,6 +93,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "차집합 EXCEPT (한쪽에만)",
+        "summary": "위아래로 놓은 두 SELECT 결과에서, 앞 결과에는 있고 뒤 결과에는 없는 행만 남기는 집합연산이다. 두 출처 대사에서 '한쪽에만 있는 키'(누락)를 즉시 드러낸다. 방향(A EXCEPT B 와 B EXCEPT A)이 결과를 바꾸고, 중복은 자동 제거된다.",
+        "example": "-- 지난주엔 있고 이번주엔 없는 대출자\nSELECT id FROM woche1\nEXCEPT\nSELECT id FROM woche2;"
+      },
       "hints": [
         "이건 두 집합의 차집합(difference) 패턴이다 — 한 목록에는 있지만 다른 목록에는 없는 원소만 남긴다.",
         "예: 지난주 도서관 대출자 명단과 이번주 대출자 명단이 있다고 하자. '지난주엔 빌렸지만 이번주엔 안 빌린 사람'은 두 조회 결과를 세로로 놓고 앞 결과에서 뒤 결과에 있는 원소를 덜어내는 집합연산으로 구한다. 어느 쪽에서 어느 쪽을 빼느냐(방향)가 결과를 바꾼다.",
@@ -100,6 +125,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "교집합 INTERSECT (양쪽 모두)",
+        "summary": "두 SELECT 결과 모두에 등장하는 행만 남긴다. 정합성 검증에서 '비교 가능한 공통 모집단'(양쪽에 있는 키)을 정의하는 단계다. 키만 비교했다면 대응하는 값까지 같음은 보장하지 않는다 — 값 비교는 이 공통 키 위에서 따로 한다.",
+        "example": "-- 두 강좌를 모두 듣는 학생\nSELECT id FROM kurs_a\nINTERSECT\nSELECT id FROM kurs_b;"
+      },
       "hints": [
         "이건 교집합(intersection) 패턴 — 두 목록 모두에 등장하는 원소만 남긴다.",
         "예: 국어 강좌 수강생 명단과 수학 강좌 수강생 명단이 있을 때 '두 강좌를 모두 듣는 학생'은 두 조회 결과에 공통으로 나타나는 원소만 남기는 집합연산으로 구한다. 두 조회를 세로로 놓고 사이에 그 연산을 둔다.",
@@ -122,6 +152,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "합집합 UNION (어느 한쪽에라도)",
+        "summary": "두 SELECT 결과를 합치되 겹치는 행은 한 번만 남긴다(중복 제거). 대사에서 '전체 모집단'을 정의하는 출발점이다. 중복을 그대로 이어 붙이려면 UNION ALL 을 쓴다 — 정렬·해시 비용이 없어 더 빠르지만 겹침이 남는다.",
+        "example": "-- 팔로워와 구독자를 합쳐 중복 없이\nSELECT id FROM follower\nUNION\nSELECT id FROM abonnent;"
       },
       "hints": [
         "이건 합집합(union) 패턴 — 어느 목록에든 한 번이라도 나타나는 원소 전체를 모은다.",
@@ -146,6 +181,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "대칭차 (A에만 ∪ B에만)",
+        "summary": "정확히 한쪽에만 있는 키를 모두 모은다. (A EXCEPT B)로 'A에만', (B EXCEPT A)로 'B에만'을 각각 구해 UNION 으로 잇는다. Postgres 는 INTERSECT 가 UNION/EXCEPT 보다 우선순위가 높으니, 각 차집합을 괄호로 감싸 평가 순서를 못 박는 게 안전하다.",
+        "example": "-- 작년에만 있던 회원 ∪ 올해 새로 온 회원\n(SELECT id FROM y2024 EXCEPT SELECT id FROM y2025)\nUNION\n(SELECT id FROM y2025 EXCEPT SELECT id FROM y2024);"
+      },
       "hints": [
         "이건 대칭차(symmetric difference) 패턴 — 두 목록 중 정확히 한쪽에만 있는 원소만 모은다.",
         "예: 작년 동아리 회원 명단과 올해 회원 명단을 비교해 '작년에만 있던 사람'과 '올해 새로 들어온 사람'을 한 번에 뽑는다고 하자. 각각을 차집합으로 따로 구한 뒤 두 결과를 합집합으로 잇는다.",
@@ -169,6 +209,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "값 불일치 탐지 (행 전체 차집합 + 공통 키)",
+        "summary": "'키는 양쪽에 있는데 값이 어긋나는' 행을 찾는 두 단계 패턴이다. 먼저 (키,값) 행 전체를 차집합하면 '한쪽에만 있는 행'과 '값이 다른 행'이 함께 나오고, 다시 공통 키(교집합)로 걸러 순수 값 불일치만 남긴다. 비교 단위를 키 하나가 아니라 행 전체로 잡는 게 핵심이다.",
+        "example": "-- 실사 vs 장부: 수량이 어긋나는 품목만\nSELECT art FROM (\n  SELECT art, menge FROM ist\n  EXCEPT\n  SELECT art, menge FROM soll\n) d\nWHERE art IN (SELECT art FROM ist INTERSECT SELECT art FROM soll);"
+      },
       "hints": [
         "이건 '키는 양쪽에 있는데 대응 값이 어긋나는' 원소만 골라내는 두 단계 패턴이다: 먼저 행 전체 차집합, 그다음 공통 키로 거르기.",
         "예: 창고 실사 재고표와 시스템 장부 재고표가 있다고 하자. 품목번호와 수량을 한 묶음으로 앞 표에서 뒤 표를 덜어내면 '앞에만 있는 품목'과 '수량이 다른 품목'이 함께 나온다. 여기서 두 표 모두에 품목번호가 있는 것(공통 키)만 남기면 순수 '수량 불일치'만 걸러진다.",
@@ -191,6 +236,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "완전 일치 레코드 (행 전체 INTERSECT)",
+        "summary": "INTERSECT 를 한 컬럼이 아니라 행 전체(키+값)에 적용하면 '완전히 동일한 레코드'만 남는다. 비교에 넣는 컬럼 수가 엄격함을 정한다 — 키만 넣으면 '양쪽에 있는'까지, 값을 더 넣으면 '값도 같은'만 남는다.",
+        "example": "-- 두 채점자가 학번·점수까지 똑같이 매긴 학생\nSELECT id FROM (\n  SELECT id, punkt FROM rater_a\n  INTERSECT\n  SELECT id, punkt FROM rater_b\n) m;"
       },
       "hints": [
         "이건 '키와 값이 모두 동일한 행'만 남기는 패턴 — 교집합을 한 컬럼이 아니라 행 전체에 적용한다.",

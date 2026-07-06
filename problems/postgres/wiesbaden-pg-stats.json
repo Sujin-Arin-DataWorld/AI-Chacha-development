@@ -6,6 +6,26 @@
   "source": "Jin 큐레이션 Tier 2(통계 리포팅·품질검증): ordered-set aggregates(MODE/PERCENTILE_DISC/CONT), PERCENT_RANK/CUME_DIST, GROUPING/ROLLUP, WIDTH_BUCKET, EXCEPT/INTERSECT, string_agg/jsonb_agg. 엔진은 PGlite(진짜 PostgreSQL).",
   "seed_sql": "CREATE TABLE angebote (id int, ob_id int, miete_eur_qm numeric, baualter text); CREATE TABLE kaufkraft (ob_id int, name text, kaufkraft int); CREATE TABLE haushalt (produktbereich text, betrag int); CREATE TABLE quelle_a (ob_id int); CREATE TABLE quelle_b (ob_id int); CREATE TABLE schulen (ob_id int, schulname text); INSERT INTO angebote VALUES (1,1,12.5,'Altbau'),(2,1,14.0,'Neubau'),(3,1,11.0,'Altbau'),(4,1,9.5,'Nachkrieg'),(5,2,8.0,'Nachkrieg'),(6,2,10.5,'Altbau'),(7,2,13.5,'Neubau'),(8,2,7.5,'Nachkrieg'),(9,3,16.0,'Neubau'),(10,3,9.0,'Altbau'),(11,3,12.0,'Altbau'),(12,3,6.5,'Nachkrieg'); INSERT INTO kaufkraft VALUES (1,'Mitte',105),(2,'Biebrich',92),(3,'Dotzheim',98); INSERT INTO haushalt VALUES ('Bildung',500),('Bildung',300),('Soziales',800),('Soziales',200),('Verkehr',400); INSERT INTO quelle_a VALUES (1),(2),(3),(4); INSERT INTO quelle_b VALUES (2),(3),(5); INSERT INTO schulen VALUES (1,'Gymnasium Mitte'),(1,'Grundschule Mitte'),(2,'Schule Biebrich'),(3,'Schule Dotzheim'),(3,'Realschule Dotzheim');",
   "schema_note": "angebote(id, ob_id, miete_eur_qm, baualter)  — baualter ∈ {Altbau, Neubau, Nachkrieg}\nkaufkraft(ob_id, name, kaufkraft)  — 구매력 지수\nhaushalt(produktbereich, betrag)  — 예산 항목\nquelle_a(ob_id), quelle_b(ob_id)  — 정합성 대조용 두 소스\nschulen(ob_id, schulname)\n엔진: PostgreSQL(PGlite).",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "정렬해서 뽑는 집계 — 중앙값·분위수·최빈값",
+      "body": "SUM·AVG 같은 보통 집계는 값의 순서를 몰라도 되지만, 중앙값·분위수처럼 정렬된 순서 위에서 정해지는 대표값은 집계에 정렬 기준을 함께 줘야 한다. Postgres 는 이를 위해 집계 뒤에 WITHIN GROUP (ORDER BY ...) 를 붙이는 ordered-set 집계 문법을 쓴다. 대표적으로 실제 존재하는 값을 주는 이산 분위(PERCENTILE_DISC), 두 값 사이를 보간하는 연속 분위(PERCENTILE_CONT), 가장 자주 나온 범주를 주는 최빈값(MODE)이 있다. 값 개수가 짝수일 때 이산과 연속 분위가 서로 갈리는 것이 이 집계의 핵심 감각이다. 일반 집계처럼 GROUP BY 와 함께 쓰면 그룹별 대표값도 낼 수 있다.",
+      "example": "-- 반별 점수의 보간 중앙값과 최빈 등급\nSELECT klasse,\n       PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY punkte) AS median,\n       MODE() WITHIN GROUP (ORDER BY note) AS haeufigste\nFROM klausur\nGROUP BY klasse;"
+    },
+    {
+      "id": "l2",
+      "title": "값이 분포의 어디쯤인가 — 백분위와 히스토그램",
+      "body": "한 값이 전체에서 상위 몇 %인지 알고 싶을 때는 정렬된 값들 위에서 위치를 매기는 윈도우 함수를 쓴다. PERCENT_RANK 는 순위 기반 백분위로 최저 행이 0 이 되고, CUME_DIST 는 누적 비율로 최고 행이 1 이 되어 관점이 서로 다르다. 값을 등간격 구간으로 나눠 도수를 세고 싶을 때는 WIDTH_BUCKET 이 값·하한·상한·칸수를 받아 몇 번째 칸인지 번호를 매겨 주며, 칸별 개수를 세면 그대로 히스토그램이 된다. 한 가지 함정: PERCENT_RANK·CUME_DIST 는 double 을 돌려줘 ROUND 로 반올림하려면 먼저 ::numeric 으로 캐스팅해야 한다.",
+      "example": "-- 점수를 0~100 범위 10칸 히스토그램으로\nSELECT WIDTH_BUCKET(punkte, 0, 100, 10) AS bucket, COUNT(*) AS anzahl\nFROM klausur\nGROUP BY bucket\nORDER BY bucket;"
+    },
+    {
+      "id": "l3",
+      "title": "두 소스 대조와 리포트로 접기 — 집합 연산·소계·문자열 집계",
+      "body": "통계 리포팅의 마무리는 데이터 정합성 검증과 표를 사람이 읽는 모양으로 접는 일이다. 두 데이터 소스를 대조할 때는 집합 연산자가 편하다 — EXCEPT 는 한쪽에만 있는 키(누락), INTERSECT 는 공통 키, UNION 은 합친 키를 주며 기본적으로 중복을 없애 집합처럼 다룬다. 소계·총계가 함께 필요한 예산표는 GROUP BY ROLLUP 이 총계행을 자동으로 덧붙이고, 그 행을 GROUPING() 으로 가려내 라벨을 붙인다. 여러 행을 한 셀로 접어 목록을 만들 때는 string_agg 로 정렬까지 고정해 이어붙인다. 이 세 도구가 통계청 리포트의 단골이다.",
+      "example": "-- 저자별 책 제목을 알파벳순 한 줄로 접기\nSELECT autor, string_agg(titel, ', ' ORDER BY titel) AS buecher\nFROM werke\nGROUP BY autor;"
+    }
+  ],
   "problems": [
     {
       "id": "wu1",
@@ -73,6 +93,11 @@
         "type": "result_set",
         "order_matters": false
       },
+      "concept": {
+        "name": "정렬이 필요한 집계 — WITHIN GROUP",
+        "summary": "중앙값·분위수·최빈값은 정렬된 순서 위에서 정해지는 대표값이라, 집계 뒤에 WITHIN GROUP (ORDER BY 기준) 을 붙여 어떤 순서로 볼지 함께 알려준다. PERCENTILE_DISC 는 실제 존재하는 값을, PERCENTILE_CONT 는 두 값 사이를 보간한 값을 주며(값 개수가 짝수일 때 갈린다), MODE 는 가장 자주 나온 범주를 준다. 일반 집계처럼 GROUP BY 와도 함께 쓸 수 있다.",
+        "example": "-- 반별 이산 중앙값과 최빈 등급\nSELECT PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY punkte) AS median,\n       MODE() WITHIN GROUP (ORDER BY note) AS haeufigste\nFROM klausur;"
+      },
       "hints": [
         "이 문제는 '정렬이 필요한 집계'(ordered-set aggregate) 패턴이다 — 값을 먼저 정렬한 뒤 그 순서 위에서 대표값을 뽑는 집계로, SUM·AVG 같은 보통 집계와 달리 '어떤 순서로 볼지'를 집계에 함께 지정한다",
         "다른 데이터로 옮겨 보자. 한 반 학생들의 키를 생각한다 — (a) 정렬했을 때 실제로 존재하는 가운데 값을 원하면 이산형 분위 집계를, (b) 가운데 두 값을 평균 내 보간한 값을 원하면 연속형 분위 집계를(가운데=0.5 분위), (c) 혈액형처럼 가장 자주 나온 범주가 필요하면 최빈 집계를 쓴다. 셋 다 정렬 기준을 받는 같은 형태다",
@@ -99,6 +124,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "분포 내 위치 — PERCENT_RANK · CUME_DIST",
+        "summary": "정렬된 값들에서 각 행이 아래에서 얼마나 올라온 위치인지 0~1 비율로 알려주는 윈도우 함수다. PERCENT_RANK 는 (순위−1)/(전체−1) 로 최저 행이 0, CUME_DIST 는 (이 값 이하 개수)/전체 로 최고 행이 1 이 된다. 두 함수 모두 double 을 반환해, 반올림하려면 ::numeric 으로 캐스팅한 뒤 ROUND 해야 한다.",
+        "example": "-- 각 점수의 백분위와 누적비율\nSELECT punkte,\n       PERCENT_RANK() OVER (ORDER BY punkte) AS pr,\n       CUME_DIST()    OVER (ORDER BY punkte) AS cd\nFROM klausur;"
       },
       "hints": [
         "이 문제는 '분포 내 위치'를 매기는 윈도우 함수 패턴이다 — 정렬된 값들에서 각 행이 아래에서 얼마나 올라온 위치인지를 0~1 비율로 알려준다",
@@ -127,6 +157,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "계층적 소계 — ROLLUP 과 GROUPING()",
+        "summary": "GROUP BY ROLLUP(컬럼) 은 그룹별 합계에 더해 전체를 하나로 묶은 총계행을 자동으로 덧붙인다. 그 총계행은 그룹 컬럼이 NULL 로 비는데, 원래부터 있던 NULL 과 헷갈리지 않도록 GROUPING(컬럼) 이 집계로 생긴 빈 값만 1 로 표시해 준다. 이 1/0 판별값으로 총계행에 라벨을 붙이고 정렬에서 맨 아래로 보낼 수 있다.",
+        "example": "-- 부서별 인원 + 전체 총계행\nSELECT CASE WHEN GROUPING(abteilung)=1 THEN 'GESAMT' ELSE abteilung END AS bereich,\n       COUNT(*) AS anzahl\nFROM personal\nGROUP BY ROLLUP(abteilung);"
+      },
       "hints": [
         "이 문제는 '계층적 소계' 그룹핑 패턴이다 — 일반 그룹별 합계에 더해 전체를 하나로 묶은 총계행을 같은 결과에 자동으로 덧붙인다",
         "다른 데이터로 옮겨 보자. 부서별 인원수를 세면서 맨 아래에 '전사 합계' 한 줄을 붙인다고 하자 — 확장 그룹핑을 쓰면 총계행이 하나 생기는데 그 행에서는 그룹 컬럼(부서명)이 비어(NULL) 나온다. 원래부터 비어 있던 값과 총계라서 비운 값을 구분해야 하므로, 이 빈 값이 집계 때문에 생겼는지를 0/1로 알려주는 판별 함수를 쓴다. 그 값이 1인 행에 원하는 총계 라벨을 붙이고, 정렬에서도 이 판별값을 첫 키로 쓰면 총계행이 맨 끝으로 간다",
@@ -154,6 +189,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "등간격 버킷 — WIDTH_BUCKET",
+        "summary": "WIDTH_BUCKET(값, 하한, 상한, 칸수) 은 연속값을 같은 폭의 구간 여러 개로 나눠 각 값이 몇 번째 칸(1..칸수)에 드는지 번호를 매긴다. 이 칸 번호로 묶어 개수를 세면 곧 히스토그램(도수분포)이 된다. 하한보다 작은 값은 0 번, 상한 이상 값은 칸수+1 번 칸에 떨어지니 범위 밖 데이터에 주의한다.",
+        "example": "-- 나이를 0~100 범위 10칸으로 나눈 연령대별 인원\nSELECT WIDTH_BUCKET(alter, 0, 100, 10) AS bucket, COUNT(*) AS anzahl\nFROM personen\nGROUP BY bucket\nORDER BY bucket;"
+      },
       "hints": [
         "이 문제는 '등간격 버킷팅(히스토그램)' 패턴이다 — 연속값을 같은 폭의 구간 여러 개로 나눠 각 값이 몇 번째 칸에 드는지 번호를 매긴다",
         "다른 데이터로 옮겨 보자. 사람들의 나이를 0~100세를 10칸(10세 폭)으로 나눠 '몇 번째 연령대 칸인가'를 구한다고 하자 — Postgres에는 값·구간하한·구간상한·칸수 네 인자를 받아 1..칸수 사이 칸 번호를 돌려주는 내장 함수가 있어 CASE 로 구간을 일일이 쓰지 않아도 된다. 칸 번호로 묶어 개수를 세면 도수분포가 된다",
@@ -176,6 +216,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "집합 차집합 — EXCEPT",
+        "summary": "두 SELECT 결과를 집합처럼 비교하는 연산자다. EXCEPT 는 앞 질의에는 있고 뒤 질의에는 없는 행만 남겨(차집합) 누락 키를 찾을 때 쓴다. INTERSECT 는 양쪽 공통, UNION 은 둘을 합친 키를 주며, 이 계열은 기본적으로 중복을 없애 집합처럼 다룬다. 정렬은 각 SELECT 가 아니라 이어붙인 최종 결과에 한 번만 붙인다.",
+        "example": "-- 이번 달엔 있는데 지난 달엔 없던 신규 구독자\nSELECT email FROM abo_neu\nEXCEPT\nSELECT email FROM abo_alt\nORDER BY email;"
       },
       "hints": [
         "이 문제는 '집합 차집합' 패턴이다 — 두 결과 집합을 비교해 한쪽에는 있고 다른 쪽에는 없는 키만 남긴다(누락 탐지)",
@@ -203,6 +248,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "그룹을 한 문자열로 접기 — string_agg",
+        "summary": "string_agg(값, 구분자) 은 한 그룹 안 여러 행의 문자열을 구분자로 이어 한 셀에 담는다(다른 SQL 의 GROUP_CONCAT 격). 그룹 단위는 바깥 GROUP BY 로 정하고, 이어붙는 순서는 집계 함수 인자 안의 ORDER BY 로 고정한다. 배열이 필요하면 array_agg, JSON 이 필요하면 jsonb_agg 로 같은 방식으로 접을 수 있다.",
+        "example": "-- 저자별 책 제목을 알파벳순 한 줄로\nSELECT autor, string_agg(titel, '; ' ORDER BY titel) AS titel_liste\nFROM werke\nGROUP BY autor;"
       },
       "hints": [
         "이 문제는 '그룹 값을 한 문자열로 접기'(문자열 집계) 패턴이다 — 그룹 안 여러 행의 문자열을 구분자로 이어 한 셀에 담는다(다른 SQL의 GROUP_CONCAT 격)",

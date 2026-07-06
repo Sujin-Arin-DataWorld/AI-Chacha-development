@@ -281,7 +281,7 @@
 
     const sessionBtn = $('today-session-btn');
     if (sessionBtn) sessionBtn.addEventListener('click', openTodaySession);
-    document.querySelectorAll('.rm-set').forEach((btn) => {
+    document.querySelectorAll('.rm-set, .rm-next').forEach((btn) => {
       btn.addEventListener('click', () => selectSet(btn.dataset.id));
     });
     renderHeatmap();
@@ -727,12 +727,14 @@
   const LANG_GROUP_ORDER = ['python', 'postgres', 'sql', 'r'];
 
   // ---- Meisterweg 로드맵 (manifest의 stage/order 주석 기반, postgres 마스터 여정) ----
-  // stage 0 배우기(기초⓪) → 1 풀기(고급) → 2 적용(실데이터·시나리오) → 3 엔지니어링(실 PG16 프로젝트)
+  // 5단계: ⓪기초 → ①중급(다리) → ②고급 → ③실무 → ④PG16 엔지니어링(외부 프로젝트)
+  const STAGE_ICONS = ['⓪', '①', '②', '③', '④'];
   const ROADMAP_STAGES = [
-    { stage: 0, icon: '⓪', name: '배우기 — PostgreSQL 기초', desc: 'SELECT부터 서브쿼리까지, 개념 카드와 함께' },
-    { stage: 1, icon: '①', name: '풀기 — 고급 문법', desc: '윈도우·재귀·JSONB·집합연산 (PGlite 실전)' },
-    { stage: 2, icon: '②', name: '적용 — 실무 시나리오', desc: 'KPI·시나리오 세트 + AI 코치 실데이터(mode:data) 미션' },
-    { stage: 3, icon: '③', name: '엔지니어링 — 실 PostgreSQL 16', desc: 'EXPLAIN·인덱스·트리거·RLS·파티셔닝·동시성' },
+    { stage: 0, icon: '⓪', name: '배우기 — PostgreSQL 기초', desc: 'SELECT·WHERE·정렬·집계·JOIN·NULL·서브쿼리 (개념 카드와 함께)' },
+    { stage: 1, icon: '①', name: '다지기 — 중급 다리', desc: '다중 JOIN·CTE(WITH)·뷰·윈도우 입문·문자열/날짜 — 기초와 고급 사이' },
+    { stage: 2, icon: '②', name: '풀기 — 고급 문법', desc: '윈도우 함수·재귀 CTE·JSONB·집합연산·차원모델 (PGlite 실전)' },
+    { stage: 3, icon: '③', name: '적용 — 실무 시나리오', desc: 'KPI·시나리오 세트 + AI 코치 실데이터(mode:data) 미션' },
+    { stage: 4, icon: '④', name: '엔지니어링 — 실 PostgreSQL 16', desc: 'EXPLAIN·인덱스·트리거·RLS·파티셔닝·동시성', external: true },
   ];
   const SOFT_LOCK_PCT = 70; // 이전 단계 권장 진도 (소프트 잠금 — 차단하지 않음)
 
@@ -756,13 +758,33 @@
     return { solved, total, pct: total ? Math.round((solved / total) * 100) : 0 };
   }
 
+  // 추천 다음 문제: 완료되지 않은 가장 이른 stage에서 첫 미해결 문제(order/문제순).
+  function recommendNext() {
+    if (!state.index || !state.index.sets) return null;
+    for (const st of ROADMAP_STAGES) {
+      if (st.external) continue;
+      const sets = setsOfStage(st.stage).slice().sort((a, b) => (a.order || 99) - (b.order || 99));
+      for (const s of sets) {
+        const idx = state.index.sets.find((x) => x.id === s.id);
+        if (!idx) continue;
+        for (const p of idx.problems || []) {
+          if (!Progress.isSolved(`${s.id}::${p.id}`)) {
+            return { setId: s.id, setTitle: s.title, pid: p.id, level: p.level, stage: st };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   function renderRoadmap() {
     const anyStaged = ((state.manifest && state.manifest.sets) || []).some((s) => s.stage != null);
     if (!anyStaged) return '';
     let prevPct = 100;
     const cards = ROADMAP_STAGES.map((st) => {
-      const sets = setsOfStage(st.stage);
+      const sets = setsOfStage(st.stage).slice().sort((a, b) => (a.order || 99) - (b.order || 99));
       const prog = stageProgress(st.stage);
+      const done = !st.external && prog.total > 0 && prog.solved === prog.total;
       const locked = prevPct < SOFT_LOCK_PCT;
       const lockNote = locked
         ? `<div class="rm-lock">🔒 이전 단계 ${SOFT_LOCK_PCT}% 권장 (지금 ${prevPct}%) — 그래도 열 수 있어요</div>`
@@ -770,34 +792,48 @@
       const chips = sets
         .map(
           (s) =>
-            `<button type="button" class="rm-set" data-id="${escapeHtml(s.id)}">${escapeHtml(s.title.replace(/^PostgreSQL /, ''))}</button>`
+            `<button type="button" class="rm-set" data-id="${escapeHtml(s.id)}">${escapeHtml(s.title.replace(/^PostgreSQL (중급|고급) [①②③④⑤⑥]*-?/, '').replace(/^PostgreSQL /, '').replace(/^Wiesbaden 통계청 — /, ''))}</button>`
         )
         .join('');
-      const body =
-        st.stage === 3
-          ? `<div class="rm-desc">${escapeHtml(st.desc)}</div>
+      const body = st.external
+        ? `<div class="rm-desc">${escapeHtml(st.desc)}</div>
              <div class="rm-external">로컬 프로젝트 <code>projects/postgres-advanced/</code> — 실행법은 <code>RUN.md</code> ⑥. 브라우저 밖, 진짜 PostgreSQL 16으로 마무리합니다.</div>`
-          : `<div class="rm-desc">${escapeHtml(st.desc)}</div>
+        : `<div class="rm-desc">${escapeHtml(st.desc)}</div>
              <div class="rm-sets">${chips || '<span class="muted">세트 준비 중</span>'}</div>`;
-      const progHtml =
-        st.stage === 3
-          ? ''
-          : `<div class="rm-prog"><span class="rm-prog-fill" style="width:${prog.pct}%"></span></div>
+      const progHtml = st.external
+        ? ''
+        : `<div class="rm-prog"><span class="rm-prog-fill" style="width:${prog.pct}%"></span></div>
              <div class="rm-count">${prog.solved} / ${prog.total} · ${prog.pct}%</div>`;
-      if (st.stage !== 3) prevPct = prog.pct;
+      if (!st.external) prevPct = prog.pct;
+      const badge = done ? '<span class="rm-badge">✓ 완료</span>' : '';
       return `
-        <div class="rm-card ${locked ? 'locked' : ''}">
-          <div class="rm-head"><span class="rm-icon">${st.icon}</span><span class="rm-name">${escapeHtml(st.name)}</span></div>
+        <div class="rm-card ${locked ? 'locked' : ''} ${done ? 'done' : ''}">
+          <div class="rm-head"><span class="rm-icon">${st.icon}</span><span class="rm-name">${escapeHtml(st.name)}</span>${badge}</div>
           ${body}
           ${progHtml}
           ${lockNote}
         </div>`;
     }).join('');
+    const rec = recommendNext();
+    const recHtml = rec
+      ? `<button type="button" class="rm-next" data-id="${escapeHtml(rec.setId)}">👉 추천 다음: <strong>${st_short(rec.setTitle)}</strong> · ${escapeHtml(rec.pid)}(${escapeHtml(rec.level)}) 이어서 풀기</button>`
+      : '<div class="rm-next-done">🎉 로드맵의 모든 문제를 풀었습니다 — 실무 시나리오와 PG16 프로젝트로 실력을 유지하세요.</div>';
     return `
       <div class="rm-wrap">
-        <div class="rm-title">🗺️ PostgreSQL Meisterweg — 배우기 → 풀기 → 적용 → 엔지니어링</div>
+        <div class="rm-title">🗺️ PostgreSQL Meisterweg — 기초 → 중급 → 고급 → 실무 → 엔지니어링</div>
+        ${recHtml}
         <div class="rm-grid">${cards}</div>
       </div>`;
+  }
+
+  function st_short(title) {
+    return escapeHtml(
+      String(title)
+        .replace(/^PostgreSQL (중급|고급) [①②③④⑤⑥]*-?\d*\s*/, '')
+        .replace(/^PostgreSQL /, '')
+        .replace(/^Wiesbaden 통계청 — /, '')
+        .slice(0, 32)
+    );
   }
 
   function renderSets() {
@@ -832,7 +868,6 @@
     $('sets').innerHTML = orderedLangs
       .map((lang) => {
         const items = byLang[lang];
-        const STAGE_ICONS = ['⓪', '①', '②', '③'];
         const btns = items
           .map(
             (s) => `

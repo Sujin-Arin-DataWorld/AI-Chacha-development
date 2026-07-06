@@ -6,6 +6,26 @@
   "source": "Jin 큐레이션 Tier 1(직무 직결): LATERAL, DISTINCT ON, WITH RECURSIVE, MATERIALIZED VIEW, 윈도우 EXCLUDE. 엔진은 PGlite(진짜 PostgreSQL을 브라우저 WASM으로) — 면접에서 쓸 문법 그대로 실행·채점된다.",
   "seed_sql": "CREATE TABLE dim_ortsbezirk (ob_id int, name text); CREATE TABLE fact_bevoelkerung (ob_id int, jahr int, einwohner int); CREATE TABLE angebote (id int, ob_id int, preis int, flaeche_qm numeric); CREATE TABLE hierarchie (id int, name text, parent_id int); INSERT INTO dim_ortsbezirk VALUES (1,'Mitte'),(2,'Biebrich'),(3,'Dotzheim'); INSERT INTO fact_bevoelkerung VALUES (1,2022,25000),(1,2023,25800),(1,2024,26450),(2,2022,37000),(2,2023,37800),(2,2024,38500),(3,2022,23800),(3,2023,24100),(3,2024,24450); INSERT INTO angebote VALUES (1,1,450000,72),(2,1,620000,95),(3,1,380000,60),(4,1,510000,80),(5,2,320000,68),(6,2,540000,110),(7,2,410000,85),(8,3,290000,75),(9,3,350000,90),(10,3,470000,120); INSERT INTO hierarchie VALUES (1,'Wiesbaden',NULL),(2,'Stadtteil West',1),(3,'Stadtteil Ost',1),(4,'Mitte',3),(5,'Biebrich',2),(6,'Dotzheim',2);",
   "schema_note": "dim_ortsbezirk(ob_id, name)\nfact_bevoelkerung(ob_id, jahr, einwohner)\nangebote(id, ob_id, preis, flaeche_qm)  — 부동산 매물\nhierarchie(id, name, parent_id)  — 계층(Wiesbaden→Stadtteil→Ortsbezirk), 루트는 parent_id IS NULL\n엔진: PostgreSQL(PGlite). 표준 Postgres 문법 사용 가능.",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "팩트와 차원 — 분석 쿼리의 재료",
+      "body": "분석용 데이터는 보통 두 종류로 나뉜다. '무엇에 대한 기록인지'를 담는 차원 표(구역·상품·날짜)와, 그 위에서 일어난 수치·사건을 담는 팩트 표(인구·매출·준공)다. 팩트는 여러 해·여러 건이 쌓이는 흐름이고, 차원은 그 팩트에 이름과 속성을 붙여 준다. 분석은 대개 이 둘을 JOIN 해 '언제·어디서·얼마'를 한 표로 모으는 데서 시작한다. 이 세트의 문제들도 인구·매물 같은 팩트를 구역·계층 같은 차원과 엮어 답을 만든다. 스타 스키마라 부르는 이 구조를 머릿속에 그려 두면 어떤 표를 어떤 키로 이어야 할지가 먼저 보인다.",
+      "example": "-- 팩트(매출)에 차원(지점 이름)을 붙인다\nSELECT d.name, SUM(f.betrag) AS umsatz\nFROM fakt_umsatz f\nJOIN dim_filiale d ON d.id = f.filiale_id\nGROUP BY d.name;"
+    },
+    {
+      "id": "l2",
+      "title": "'그룹마다 대표·상위 몇 건'을 뽑는 세 가지 길",
+      "body": "실무 분석에서 가장 자주 나오는 요구는 '그룹별 최신 1건' 또는 '그룹별 상위 N건'이다. PostgreSQL 에는 이를 푸는 길이 여럿 있다. DISTINCT ON 은 그룹당 한 행을 가장 짧게 뽑고, 윈도우 함수 ROW_NUMBER() 는 순번을 매긴 뒤 걸러 이식성이 좋으며, LATERAL 은 바깥 행마다 하위질의를 돌려 LIMIT·추가 조인까지 자유롭게 끼운다. 세 도구는 결과는 비슷해도 강점이 다르다 — 한 건이면 DISTINCT ON, 여러 건에 복잡한 조건이 붙으면 LATERAL, 이식성이 중요하면 윈도우다. 같은 문제를 여러 도구로 바꿔 풀어 보면 각자의 쓰임새가 몸에 익는다.",
+      "example": "-- 같은 'Top-N'을 윈도우로도 풀 수 있다\nSELECT * FROM (\n  SELECT a.*, ROW_NUMBER() OVER (\n    PARTITION BY kat_id ORDER BY preis DESC) AS rn\n  FROM artikel a\n) t WHERE rn <= 2;"
+    },
+    {
+      "id": "l3",
+      "title": "대시보드는 미리 구워 둔다 — 사전집계와 뷰",
+      "body": "대시보드가 화면을 열 때마다 수백만 행을 집계하면 느리다. 그래서 무거운 집계는 미리 계산해 저장해 두고, 화면은 그 결과만 읽게 만든다. 일반 VIEW 는 조회할 때마다 원본을 다시 계산해 늘 최신이지만 느릴 수 있고, MATERIALIZED VIEW 는 결과를 디스크에 저장해 빠른 대신 REFRESH 하기 전까지는 옛 값(stale)이다. 어느 쪽을 쓸지는 '얼마나 최신이어야 하나'와 '얼마나 무거운가'의 저울질이다. 야간 배치로 갱신되는 지표판이라면 MATERIALIZED VIEW 가 잘 맞는다. 이 세트의 사전집계 문제가 바로 그 본체를 만드는 연습이다.",
+      "example": "-- 집계를 구워 두고 밤마다 새로 고친다\nCREATE MATERIALIZED VIEW mv_kennzahl AS\n  SELECT region, SUM(betrag) AS summe\n  FROM fakt GROUP BY region;\n-- REFRESH MATERIALIZED VIEW mv_kennzahl;"
+    }
+  ],
   "problems": [
     {
       "id": "wu1",
@@ -73,6 +93,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "DISTINCT ON — 그룹별 대표 한 행",
+        "summary": "여러 행이 쌓인 표에서 '그룹마다 한 행만' 골라야 할 때가 있다. DISTINCT ON (그룹키) 는 먼저 정렬해 둔 뒤 각 그룹의 맨 앞 한 행만 남기는 PostgreSQL 고유 문법이다. 어느 행을 대표로 남길지는 ORDER BY 가 정하므로 이 둘은 늘 짝으로 쓴다.",
+        "example": "-- 센서별 '가장 최근 측정' 한 건만\nSELECT DISTINCT ON (sensor_id) sensor_id, ts, wert\nFROM messwerte\nORDER BY sensor_id, ts DESC;"
+      },
       "hints": [
         "이 문제는 '그룹별 대표 한 행만 남기기' 패턴 — 먼저 정렬해 두고 각 그룹에서 맨 앞 한 행만 취한다",
         "예: 여러 창고의 재고 실사 기록에서 '창고별 가장 최근 실사 한 건'만 보고 싶다고 하자. 창고를 기준으로 묶고, 각 창고 안에서는 실사한 날짜가 늦은 것부터 정렬해 맨 앞 한 건만 남긴다 — '어떤 기준으로 그룹을 나눌지'와 '그 그룹 안에서 어느 행을 대표로 삼을지'의 정렬 기준을 함께 지정하는 게 핵심이다",
@@ -99,6 +124,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "LATERAL JOIN — 바깥 행마다 하위질의 실행",
+        "summary": "보통 FROM 절의 서브쿼리는 바깥 행을 못 가리키지만, LATERAL 을 붙이면 하위질의가 바깥 행을 참조해 행마다 다시 실행된다. '각 바깥 행에 맞춘 작은 질의'가 필요한 그룹별 상위 N건에 특히 강하다. 하위질의 안에서 LIMIT·정렬·집계를 자유롭게 넣을 수 있어 윈도우 함수보다 유연할 때가 많다.",
+        "example": "-- 부서마다 급여 상위 3명\nSELECT d.name, x.gehalt\nFROM abteilung d\nCROSS JOIN LATERAL (\n  SELECT gehalt FROM person p\n  WHERE p.abt_id = d.id ORDER BY gehalt DESC LIMIT 3\n) x;"
       },
       "hints": [
         "이 문제는 '그룹별 상위 N건 뽑기' 패턴 — 바깥 행 하나하나마다 그 행에 맞춘 작은 하위질의를 다시 실행하는 상관 결합이다",
@@ -127,6 +157,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "WITH RECURSIVE — 앵커+자기참조로 행 만들기",
+        "summary": "재귀 CTE 는 시작 행(앵커)에서 출발해 자기 자신을 반복 참조하며 행을 한 개씩 늘려 나간다. 이 구조로 시퀀스·계층·그래프를 SQL 안에서 생성한다. 반복 단계(재귀항)에 종료조건을 두지 않으면 무한히 도니 반드시 넣는다. 사이클이 없으면 중복제거가 불필요한 UNION ALL 을 쓰는 게 보통이다.",
+        "example": "-- 1부터 5까지 재귀로 만들기\nWITH RECURSIVE n AS (\n  SELECT 1 AS x\n  UNION ALL\n  SELECT x + 1 FROM n WHERE x < 5\n)\nSELECT x FROM n;"
+      },
       "hints": [
         "이 문제는 재귀 CTE 패턴 — 시작 행(앵커)에서 출발해 자기 자신을 반복 참조하며 행을 한 개씩 늘려 나간다",
         "예: 1에서 시작해 '직전 값에 1을 더한 값'을 5에 이를 때까지 계속 만들어 1,2,3,4,5를 얻는다고 하자. 시작 행 하나, '직전 결과에서 한 걸음 나아가는' 규칙, 그리고 '언제 멈출지'의 종료조건 — 이 세 부분으로 이뤄진다",
@@ -154,6 +189,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "WITH RECURSIVE — 계층(트리) 전개",
+        "summary": "각 행이 부모를 가리키는 자기참조 표를, 앵커(루트)에서 시작해 자식으로 한 단계씩 내려가며 깊이를 누적해 펼친다. 연결 조건은 '자식이 가리키는 부모 = 이미 찾은 행'으로 방향을 맞춰야 한다. 조직도·자재명세서(BOM)·분류 탐색의 표준 패턴이다.",
+        "example": "-- 조직도: 루트부터 깊이와 함께\nWITH RECURSIVE t AS (\n  SELECT id, name, 0 AS tiefe FROM mitarbeiter WHERE chef_id IS NULL\n  UNION ALL\n  SELECT m.id, m.name, t.tiefe + 1\n  FROM mitarbeiter m JOIN t ON m.chef_id = t.id\n)\nSELECT name, tiefe FROM t;"
+      },
       "hints": [
         "이 문제는 재귀적 계층(트리) 탐색 패턴 — 뿌리에서 시작해 한 단계씩 자식으로 내려가며 깊이를 누적한다",
         "예: 회사 조직도에서 위에 아무도 없는 최고경영자를 깊이 0으로 두고, 그 사람을 상사로 지목한 직원들을 깊이 1, 다시 그들을 상사로 지목한 직원들을 깊이 2… 로 이어 붙인다. 시작 집합(뿌리)과 '이미 찾은 사람을 윗사람으로 가리키는 다음 사람'을 계속 덧붙이는 규칙, 두 부분으로 만든다",
@@ -176,6 +216,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "사전집계 — MATERIALIZED VIEW 의 본체 쿼리",
+        "summary": "대시보드가 매번 원본을 무겁게 집계하지 않도록, 팩트 표를 필요한 차원과 JOIN 한 뒤 그룹 단위 요약으로 미리 '구워' 두는 집계 쿼리다. 이 SELECT 를 MATERIALIZED VIEW 로 감싸면 결과가 디스크에 저장돼 조회가 빨라진다(REFRESH 전까지는 stale). 묶지 않고 그대로 보여줄 컬럼은 모두 GROUP BY 에 넣어야 집계 오류가 나지 않는다.",
+        "example": "-- 카테고리별 재고 수량과 평균가\nSELECT k.name, COUNT(*) AS anzahl, ROUND(AVG(a.preis), 0) AS schnitt\nFROM kategorie k JOIN artikel a ON a.kat_id = k.id\nGROUP BY k.name;"
       },
       "hints": [
         "이 문제는 대시보드용 사전집계(materialized) 본체를 만드는 패턴 — 팩트 표를 필요한 차원 조각과 결합한 뒤 그룹 단위 요약값으로 굽는다",
@@ -203,6 +248,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "윈도우 프레임 EXCLUDE — 자기 뺀 이웃 평균",
+        "summary": "윈도우 프레임(ROWS BETWEEN …)은 각 행 주변의 정해진 개수만 계산 범위로 잡는다. 여기에 EXCLUDE CURRENT ROW 를 더하면 그 범위에서 현재 행만 빼, 순수하게 '이웃만의 평균'을 얻는다. '현재값 − 이웃평균'이 크면 그 점이 주변 추세에서 튀는 이상치라는 신호다. 시계열 품질검증·스무딩에 쓰는 고급 기법이다.",
+        "example": "-- 앞뒤 시각만의 평균(자기 제외)과 비교\nSELECT stunde, menge,\n  menge - AVG(menge) OVER (ORDER BY stunde\n    ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING\n    EXCLUDE CURRENT ROW) AS abweichung\nFROM verkehr;"
       },
       "hints": [
         "이 문제는 이동 창(window frame) 패턴 — 각 행 주변의 정해진 개수만큼을 계산 범위로 잡되, 그 범위에서 자기 자신은 빼는 옵션을 함께 쓴다",

@@ -1,0 +1,228 @@
+{
+  "id": "pg-mid-02-cte-views",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 중급 ①-2 WITH·뷰 — 이름 붙인 중간결과",
+  "source": "중급 다리 — 기초⓪ 서브쿼리·WITH 입문을 뗀 학습자를 고급(재귀 CTE·윈도우)으로 잇는다. Wiesbaden 주간장(Wochenmarkt) 미니 데이터로 비재귀 CTE(단일 · 다중 · 체인 · 재사용)와 뷰(VIEW) 개념을 익힌다. 재귀(WITH RECURSIVE)는 이 세트 범위 밖 — 고급 recursive 세트가 담당한다.",
+  "seed_sql": "CREATE TABLE staende (id int, name text, warengruppe text, bezirk text); CREATE TABLE verkaeufe (stand_id int, wochentag text, umsatz int); INSERT INTO staende VALUES (1,'Obsthof Rhein','Obst','Mitte'),(2,'Gemüse Meyer','Gemüse','Mitte'),(3,'Backhaus Nassau','Backwaren','Biebrich'),(4,'Käse Kircher','Käse','Sonnenberg'),(5,'Blumen Winter','Blumen','Schierstein'),(6,'Obstgarten Taunus','Obst','Dotzheim'); INSERT INTO verkaeufe VALUES (1,'Mi',320),(1,'Sa',480),(2,'Mi',210),(2,'Sa',350),(3,'Mi',150),(3,'Sa',260),(4,'Sa',300),(5,'Mi',90),(5,'Sa',140),(6,'Mi',180),(6,'Sa',240);",
+  "schema_note": "staende(id, name, warengruppe, bezirk) — Wiesbaden 주간장 판매대 6곳. warengruppe 는 취급 상품군('Obst'/'Gemüse'/'Backwaren'/'Käse'/'Blumen'), bezirk 는 소재 구역이다.\nverkaeufe(stand_id, wochentag, umsatz) — 판매대별·요일별 매출 11행. stand_id 는 staende.id 를 가리키는 참조 번호, wochentag 은 'Mi'(수요일)/'Sa'(토요일) 두 장날, umsatz 는 그날 매출(정수 유로)이다. 4번 판매대는 토요일에만 장을 연다.\n엔진: PostgreSQL(PGlite). 표준 Postgres 문법을 쓸 수 있다. 이 세트는 비재귀 CTE 와 뷰(VIEW) 개념만 다룬다 — 재귀 CTE(WITH RECURSIVE)는 범위 밖이다.",
+  "lessons": [
+    {
+      "title": "WITH 는 이름 붙인 중간 결과 — 위에서 아래로 읽는다",
+      "body": "서브쿼리가 깊어지면 코드를 괄호 안에서 밖으로 읽어야 해서 생각의 순서와 반대가 된다. WITH 이름 AS (쿼리) 는 중간 결과에 이름을 붙여 두는 문법이다(공통 테이블 표현식, CTE): 위에서 정의하고, 아래 본 쿼리의 FROM 에서 진짜 테이블처럼 그 이름을 쓴다. '먼저 이걸 구하고, 그다음 저걸 본다'는 생각의 순서가 코드 순서와 같아진다. WITH 의 결과는 데이터베이스에 저장되지 않는다 — 그 한 문장이 실행되는 동안만 존재한다. 참고: 이 세트는 비재귀 CTE 만 다룬다. 자기 자신을 반복 참조하는 재귀 CTE(WITH RECURSIVE)는 고급 세트의 몫이다.",
+      "example": "-- 재고가 있는 상품만 이름 붙여 두고, 아래 본 쿼리가 그 이름을 읽는다\nWITH verfuegbar AS (\n  SELECT produktname, preis FROM produkte WHERE bestand > 0\n)\nSELECT produktname, preis\nFROM verfuegbar\nORDER BY preis;"
+    },
+    {
+      "title": "CTE 체인과 조립 — 앞 결과를 뒤에서, 여러 결과를 나란히",
+      "body": "WITH 뒤에는 CTE 를 쉼표로 여러 개 나열할 수 있다. 두 가지 쓰임이 있다. ① 체인: 뒤 CTE 가 앞 CTE 의 이름을 FROM 에서 참조해 층을 쌓는다(1층을 굳히고 2층을 그 위에 올린다). ② 조립: 서로 독립된 CTE 두 개를 각각 구한 뒤 본 쿼리에서 공통 키로 이어(JOIN) 하나의 표로 만든다. 또 한 번 이름 붙인 CTE 는 본 쿼리의 FROM 과 비교 기준(스칼라 서브쿼리) 등 여러 자리에서 다시 읽을 수 있다 — 같은 계산을 복사해 붙일 필요가 없어 '한쪽만 고치는' 실수가 사라진다.",
+      "example": "-- 체인: 앞 CTE(부서 합계)를 뒤 CTE(큰 부서)가 다시 읽는다\nWITH abt_summe AS (\n  SELECT abteilung, SUM(gehalt) AS kosten FROM mitarbeiter GROUP BY abteilung\n),\ngross AS (\n  SELECT abteilung, kosten FROM abt_summe WHERE kosten > 10000\n)\nSELECT abteilung, kosten FROM gross ORDER BY kosten DESC;"
+    },
+    {
+      "title": "뷰(VIEW)는 저장된 SELECT — 채점은 본체 SELECT 로",
+      "body": "자주 쓰는 조회에 이름을 붙여 두면 매번 다시 적지 않아도 된다. CREATE VIEW 이름 AS (조회) 는 그 조회를 뷰로 저장하는 명령이고, 이후 SELECT * FROM 이름 처럼 테이블처럼 쓴다. 뷰는 데이터를 복제해 저장하지 않는다 — 쿼리만 저장해 두고, 읽을 때마다 원본에서 다시 계산한다. 이 연습장의 채점기는 '조회 결과 집합'을 비교하므로, 답으로는 뷰를 만드는 DDL(CREATE VIEW)이 아니라 그 본체인 SELECT 를 낸다. 즉 뷰의 개념은 알아 두되, 제출은 언제나 본체 SELECT 다.",
+      "example": "-- CREATE VIEW 는 SELECT 에 이름을 붙여 저장한다 (개념)\n-- CREATE VIEW teure_produkte AS\n--   SELECT produktname, preis FROM produkte WHERE preis > 30;\n-- 만든 뒤: SELECT * FROM teure_produkte;\n-- 이 연습장은 본체 SELECT 결과로 채점하므로 본체만 낸다:\nSELECT produktname, preis FROM produkte WHERE preis > 30 ORDER BY preis DESC;"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "WITH 로 토요일('Sa') 매출만 담는 중간 결과 sa_verkaeufe 를 만들고, 그 중간 결과에서 조회하라. 컬럼: stand_id, umsatz. 매출(umsatz) 내림차순 정렬.",
+      "concept": {
+        "name": "WITH(CTE) — 중간 결과에 이름을 붙인다",
+        "summary": "쿼리가 길어지면 괄호 속 서브쿼리를 안에서 밖으로 읽어야 해서 이해가 어려워진다. WITH 이름 AS (쿼리) 는 안쪽 쿼리의 결과에 이름을 붙여 두는 문법이다 — 그 아래 본 쿼리에서 그 이름을 진짜 테이블처럼 FROM 에 쓸 수 있다. '먼저 이걸 고르고, 그다음 그걸 본다'는 생각의 순서와 코드의 순서가 같아져 위에서 아래로 읽힌다.",
+        "example": "-- 재고가 있는 상품만 이름 붙여 두고, 아래에서 조회\nWITH verfuegbar AS (\n  SELECT produktname, preis FROM produkte WHERE bestand > 0\n)\nSELECT produktname, preis\nFROM verfuegbar\nORDER BY preis;"
+      },
+      "starter": "-- WITH 이름 AS ( 안쪽 쿼리 ) 그리고 그 아래에 본 쿼리\nWITH sa_verkaeufe AS (\n  -- TODO: 토요일 장날의 기록만 고르는 안쪽 쿼리\n  /* ??? */\n)\nSELECT stand_id, umsatz\nFROM sa_verkaeufe\nORDER BY umsatz DESC;",
+      "solution_sql": "WITH sa_verkaeufe AS (SELECT stand_id, umsatz FROM verkaeufe WHERE wochentag = 'Sa') SELECT stand_id, umsatz FROM sa_verkaeufe ORDER BY umsatz DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 WITH(공통 테이블 표현식, CTE) — 안쪽 쿼리의 결과에 이름을 붙여 두고, 본 쿼리의 FROM 에서 그 이름을 테이블처럼 쓰는 개념이다.",
+        "예: 30보다 비싼 책만 이름 붙여 조회하려면 WITH teuer AS (SELECT titel, preis FROM buecher WHERE preis > 30) SELECT titel FROM teuer ORDER BY titel; — WITH 블록이 먼저 계산되고, 아래 본 쿼리가 그 이름을 읽는다.",
+        "함정: WITH 블록과 본 쿼리 사이에 세미콜론을 찍으면 문장이 거기서 끝나 버린다 — WITH 는 한 문장의 앞부분일 뿐 혼자 서는 문장이 아니다. 그리고 장날 값은 작은따옴표로 감싼 글자다(숫자가 아니다)."
+      ],
+      "explanation": "지금은 안쪽 쿼리가 한 단계라 서브쿼리로 써도 그만이지만, WITH 의 진짜 목적은 '생각의 순서대로 읽히는 코드'다. 먼저 걸러 둔 중간 결과에 이름을 붙이면, 본 쿼리는 그 이름만 보고 '무엇을 조회하는지'에 집중할 수 있다. 단계가 둘 셋으로 늘어날수록 이 '이름 붙이기'가 복잡성을 층별로 끊어 주는 유일한 수단이 된다 — 이 세트의 나머지 문제가 그 확장이다.",
+      "faq": [
+        { "q": "WITH 로 만든 sa_verkaeufe 는 데이터베이스에 저장되나요?", "a": "아니다. 그 문장이 실행되는 동안만 존재하는 이름이고, 문장이 끝나면 사라진다. 실제로 표를 만드는 명령(CREATE TABLE)이나 저장된 조회(CREATE VIEW)와는 다르다." },
+        { "q": "그냥 서브쿼리로 써도 결과가 같나요?", "a": "같다. WITH 는 성능 도구가 아니라 읽기 도구다 — 결과가 같은 두 표기 중 사람이 읽기 쉬운 쪽을 고르는 문제다." }
+      ],
+      "de_terms": ["das Zwischenergebnis — 중간 결과", "benennen — 이름 붙이다"],
+      "de_phrase": "WITH gibt einem Zwischenergebnis einen Namen."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "WITH 로 판매대(stand_id)별 총매출을 담는 중간 결과 stand_summe 를 만들고, 그 중간 결과에서 조회하라. 총매출은 한 판매대의 umsatz 를 모두 더한 값이다. 컬럼: stand_id, gesamt. 총매출(gesamt) 내림차순 정렬.",
+      "concept": {
+        "name": "WITH + 집계 — 그룹 요약에 이름 붙이기",
+        "summary": "여러 행을 그룹으로 묶어 요약하는 집계는 CTE 안에서도 그대로 쓸 수 있다. 안쪽 쿼리에서 '무엇으로 묶고, 무엇을 요약할지'를 정해 결과 표를 만들고, 그 표에 이름을 붙인다. 그러면 본 쿼리는 그 요약 표를 마치 원래 있던 테이블처럼 조회한다 — 요약과 조회가 두 층으로 깔끔히 갈린다.",
+        "example": "-- 도시별 주문액 합계에 이름을 붙여 두고 조회\nWITH stadt_summe AS (\n  SELECT stadt, SUM(betrag) AS summe FROM bestellungen GROUP BY stadt\n)\nSELECT stadt, summe\nFROM stadt_summe\nORDER BY summe DESC;"
+      },
+      "starter": "-- WITH 이름 AS ( 판매대별로 묶어 총매출을 내는 안쪽 쿼리 )\nWITH stand_summe AS (\n  SELECT stand_id, /* ??? */ AS gesamt\n  FROM verkaeufe\n  -- TODO: 판매대별로 묶는다\n  /* ??? */\n)\nSELECT stand_id, gesamt\nFROM stand_summe\nORDER BY gesamt DESC;",
+      "solution_sql": "WITH stand_summe AS (SELECT stand_id, SUM(umsatz) AS gesamt FROM verkaeufe GROUP BY stand_id) SELECT stand_id, gesamt FROM stand_summe ORDER BY gesamt DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 WITH + 집계 — 여러 행을 그룹으로 묶어 요약한 결과에 이름을 붙이고, 본 쿼리가 그 이름으로 조회하는 개념이다.",
+        "예: 부서별 급여 합계에 이름을 붙이려면 WITH abt_kosten AS (SELECT abteilung, SUM(gehalt) AS kosten FROM mitarbeiter GROUP BY abteilung) SELECT abteilung, kosten FROM abt_kosten ORDER BY kosten DESC; — 묶는 기준 컬럼과 합계에 각각 이름을 준다.",
+        "함정: 묶는 기준을 빠뜨리면 전체가 한 줄로 뭉쳐진다 — 무엇 단위로 요약할지 반드시 정한다. 그리고 SELECT 목록에는 묶는 기준 컬럼과 그 요약값만 둘 수 있고, 묶지 않은 다른 컬럼을 함께 두면 오류가 난다."
+      ],
+      "explanation": "집계를 CTE 로 감싸면 '요약하는 층'과 '요약을 쓰는 층'이 분리된다. 지금은 본 쿼리가 그저 조회만 하지만, 이렇게 굳혀 둔 요약 표는 다음 문제들처럼 다시 거르거나, 다른 표와 잇거나, 평균과 비교하는 재료가 된다. 집계 결과에 이름을 붙이는 이 습관이 CTE 활용의 출발점이다.",
+      "faq": [
+        { "q": "묶는 기준(그룹)을 왜 SELECT 와 안쪽에 둘 다 적나요?", "a": "안쪽은 '무엇 단위로 묶을지'를 정하고, SELECT 목록은 '그 결과 표에 무엇을 보일지'를 정한다. 묶은 기준 컬럼을 결과에도 보여야 어느 판매대의 합계인지 읽을 수 있어 양쪽에 나타난다." },
+        { "q": "합계에 gesamt 라고 이름을 꼭 붙여야 하나요?", "a": "붙이지 않으면 그 컬럼에 이름이 없어 본 쿼리에서 가리키기 불편하다. 요약값에는 이름(AS)을 주는 것이 CTE 를 읽기 쉽게 하는 기본기다." }
+      ],
+      "de_terms": ["die Summe — 합계", "gruppieren — 그룹으로 묶다"],
+      "de_phrase": "Ein Zwischenergebnis kann eine Zusammenfassung sein."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "전체 판매 기록의 평균 매출보다 umsatz 가 큰 행을 반환하라. 단, 비교 기준인 '전체 평균 매출'을 WITH 로 schnitt 라는 이름의 중간 결과로 먼저 만들고, 본 쿼리에서 그 이름을 참조하라. 컬럼: stand_id, wochentag, umsatz. 매출(umsatz) 내림차순 정렬.",
+      "concept": {
+        "name": "CTE 로 가독성 개선 — 비교 기준에 이름을 붙인다",
+        "summary": "비교 기준이 데이터에서 나오면 스칼라 서브쿼리를 WHERE 안에 바로 끼울 수 있지만, 쿼리가 길어지면 그 괄호가 본 쿼리의 흐름을 끊는다. 기준값 하나를 WITH 로 미리 이름 붙여 두면, 본 쿼리는 그 이름만 읽어 '무엇과 비교하는지'가 한눈에 들어온다 — 같은 계산을 더 읽기 쉬운 자리로 옮기는 것이다.",
+        "example": "-- 평균 가격을 미리 이름 붙여 두면 본 쿼리가 깔끔해진다\nWITH schnitt AS (\n  SELECT AVG(preis) AS avg_preis FROM produkte\n)\nSELECT produktname, preis\nFROM produkte\nWHERE preis > (SELECT avg_preis FROM schnitt);"
+      },
+      "starter": "-- ① WITH: 전체 평균 매출 하나에 이름을 붙인다 ② 본 쿼리: 그 이름을 기준으로 비교\nWITH schnitt AS (\n  -- TODO: 전체 평균 매출 하나를 구하는 안쪽 쿼리\n  /* ??? */\n)\nSELECT stand_id, wochentag, umsatz\nFROM verkaeufe\n-- TODO: schnitt 가 담은 평균과 비교한다\nWHERE umsatz > (/* ??? */)\nORDER BY umsatz DESC;",
+      "solution_sql": "WITH schnitt AS (SELECT AVG(umsatz) AS avg_umsatz FROM verkaeufe) SELECT stand_id, wochentag, umsatz FROM verkaeufe WHERE umsatz > (SELECT avg_umsatz FROM schnitt) ORDER BY umsatz DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 CTE 로 서브쿼리 가독성 개선 — 비교 기준이 되는 값 하나를 WITH 로 미리 이름 붙여 두고, 본 쿼리는 그 이름만 읽게 하는 개념이다.",
+        "예: 평균 평점보다 높은 영화만 보려면 WITH grenze AS (SELECT AVG(punkte) AS avg_punkte FROM bewertungen) SELECT titel FROM filme WHERE film_nr IN (SELECT film_nr FROM bewertungen WHERE punkte > (SELECT avg_punkte FROM grenze)); — 기준값 하나에 이름을 붙여 두면 본 쿼리는 그 이름만 참조한다.",
+        "함정: 서브쿼리로만 짜도 결과는 같다 — WITH 는 성능이 아니라 읽기를 위한 도구다. 그리고 이름 붙인 중간 결과가 값 하나(스칼라)여야 비교 자리(> 뒤)에 넣을 수 있다 — 여러 행을 담으면 비교에서 오류가 난다."
+      ],
+      "explanation": "기준값을 WHERE 안 괄호에 직접 두면 본 쿼리를 읽다가 그 안쪽으로 시선이 튀어야 한다. 기준을 WITH 로 위에 꺼내 이름을 주면, 읽는 사람은 '① 이 기준을 먼저 구하고 ② 그보다 큰 행을 본다'는 순서로 위에서 아래로 따라갈 수 있다. 결과는 서브쿼리와 똑같다 — 바뀐 것은 오직 사람이 읽는 편의다. 그래서 CTE 를 '읽기 도구'라 부른다.",
+      "faq": [
+        { "q": "그냥 스칼라 서브쿼리로 두면 안 되나요?", "a": "된다 — 결과는 같다. 다만 기준이 복잡하거나 여러 곳에서 쓰이면, 이름을 붙여 위로 꺼내는 편이 훨씬 읽기 쉽다. 다음 문제에서 같은 CTE 를 두 자리에서 재사용하며 이 이점이 더 커진다." },
+        { "q": "기준을 담은 CTE 가 값 하나인지 어떻게 확신하나요?", "a": "그 안쪽 쿼리를 따로 실행해 보면 된다. 한 줄·한 칸이 나오면 스칼라라서 비교 자리에 안전하게 넣을 수 있다 — CTE 도 서브쿼리처럼 안쪽부터 검증한다." }
+      ],
+      "de_terms": ["der Durchschnitt — 평균", "die Lesbarkeit — 가독성"],
+      "de_phrase": "Ein Name macht die Abfrage lesbar."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "두 CTE 를 체인으로 연결하라: ① stand_summe = 판매대(stand_id)별 SUM(umsatz) 을 gesamt 로 만든다. ② top_staende = stand_summe 를 참조해 gesamt 가 400 이상인 판매대만 남긴다. 그다음 본 쿼리에서 top_staende 를 staende 와 JOIN 해 판매대 이름을 붙여라. 컬럼: name, gesamt. gesamt 내림차순 정렬.",
+      "concept": {
+        "name": "CTE 체인 — 앞 CTE의 결과를 뒤 CTE가 다시 쓴다",
+        "summary": "WITH 뒤에는 CTE 를 쉼표로 여러 개 나열할 수 있고, 뒤 CTE 는 앞 CTE 의 이름을 FROM 에서 진짜 테이블처럼 참조할 수 있다. 이렇게 '1층을 굳히고 그 위에 2층을 올리는' 방식이 체인이다. 서브쿼리 중첩과 같은 계산이지만, 각 층에 이름이 붙어 위에서 아래로 순서대로 읽힌다.",
+        "example": "-- ① 부서별 합계 ② 그 결과에서 큰 부서만 (앞 CTE를 뒤가 참조)\nWITH abt_summe AS (\n  SELECT abteilung, SUM(gehalt) AS kosten FROM mitarbeiter GROUP BY abteilung\n),\ngross AS (\n  SELECT abteilung, kosten FROM abt_summe WHERE kosten > 10000\n)\nSELECT abteilung, kosten FROM gross ORDER BY kosten DESC;"
+      },
+      "starter": "-- 두 CTE를 쉼표로 잇는다: 뒤 CTE(top_staende)가 앞 CTE(stand_summe)를 읽는다\nWITH stand_summe AS (\n  SELECT stand_id, SUM(umsatz) AS gesamt\n  FROM verkaeufe\n  GROUP BY stand_id\n),\ntop_staende AS (\n  -- TODO: stand_summe 에서 gesamt 가 400 이상인 것만\n  /* ??? */\n)\nSELECT s.name, t.gesamt\nFROM top_staende t\n-- TODO: 판매대 이름을 붙이도록 staende 와 잇는다 (번호로 맞춘다)\n/* ??? */\nORDER BY t.gesamt DESC;",
+      "solution_sql": "WITH stand_summe AS (SELECT stand_id, SUM(umsatz) AS gesamt FROM verkaeufe GROUP BY stand_id), top_staende AS (SELECT stand_id, gesamt FROM stand_summe WHERE gesamt >= 400) SELECT s.name, t.gesamt FROM top_staende t JOIN staende s ON s.id = t.stand_id ORDER BY t.gesamt DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 CTE 체인 — WITH 에 CTE 두 개를 쉼표로 나열하고, 뒤 CTE 가 앞 CTE 를 진짜 테이블처럼 FROM 에서 참조하는 개념이다.",
+        "예: WITH a AS (SELECT abteilung, SUM(gehalt) AS kosten FROM mitarbeiter GROUP BY abteilung), b AS (SELECT abteilung FROM a WHERE kosten > 10000) SELECT abteilung FROM b; — 뒤 CTE(b)의 FROM 에 앞 CTE(a) 이름이 온다.",
+        "함정: 두 CTE 사이는 쉼표로만 잇는다 — 두 번째 앞에 WITH 를 또 쓰면 오류다. 그리고 앞 CTE 가 이미 집계를 끝냈으므로, 뒤에서 거를 때는 HAVING 이 아니라 평범한 WHERE 로 거른다."
+      ],
+      "explanation": "'합계를 낸 뒤, 큰 것만 고르고, 이름을 붙인다'는 세 걸음을 층으로 나눈 것이 이 체인이다. 1층(stand_summe)이 요약을 굳히고, 2층(top_staende)이 그 위에서 거르며, 본 쿼리가 이름표(staende)를 이어 사람이 읽을 표로 완성한다. 서브쿼리를 세 겹 중첩해도 결과는 같지만, 층마다 이름이 있어 '어디서 무엇을 하는지'가 코드 순서로 드러나는 것이 체인의 값이다.",
+      "faq": [
+        { "q": "top_staende 를 안 만들고 한 번에 거를 수는 없나요?", "a": "있다 — 본 쿼리 WHERE 에서 gesamt >= 400 을 걸어도 된다. 층을 나눈 이유는 연습(체인 참조를 익히기)과 가독성이다. 거르는 단계가 복잡해질수록 이름 붙은 중간 층이 이점을 준다." },
+        { "q": "왜 마지막에 staende 와 이어야 하나요?", "a": "stand_summe 는 판매대 '번호'별 합계라 이름이 없다. 사람이 읽을 이름은 staende 에만 있으므로, 번호를 키로 이어 이름을 가져온다." }
+      ],
+      "de_terms": ["die Kette — 체인", "verweisen auf — 참조하다"],
+      "de_phrase": "Ein späteres CTE liest ein früheres CTE."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "상품군(warengruppe)별 총매출 중 '상품군 평균 총매출'보다 큰 상품군만 반환하라. WITH gruppen_summe = staende 와 verkaeufe 를 이어 상품군별 SUM(umsatz) 을 gesamt 로 만든 뒤, 그 하나의 CTE 를 본 쿼리의 FROM 과 평균을 구하는 스칼라 서브쿼리 양쪽에서 재사용하라. 컬럼: warengruppe, gesamt. gesamt 내림차순 정렬.",
+      "concept": {
+        "name": "CTE 재사용 — 한 번 이름 붙여 여러 자리에서 쓴다",
+        "summary": "중간 결과에 이름을 붙이는 순간 얻는 가장 큰 이득이 재사용이다 — 같은 계산을 본 쿼리의 FROM 에서 한 번, 비교 기준을 구하는 스칼라 서브쿼리에서 또 한 번 쓸 수 있다. 서브쿼리로만 짜면 같은 집계 쿼리를 두 번 복사해 붙여야 하고, 나중에 한쪽만 고치는 실수가 생긴다. '한 번 정의, 여러 번 사용'이 CTE 의 힘이다.",
+        "example": "-- 도시별 매출 중 도시 평균을 넘는 도시 (CTE를 두 번 사용)\nWITH stadt_umsatz AS (\n  SELECT stadt, SUM(betrag) AS umsatz FROM bestellungen GROUP BY stadt\n)\nSELECT stadt, umsatz\nFROM stadt_umsatz\nWHERE umsatz > (SELECT AVG(umsatz) FROM stadt_umsatz);"
+      },
+      "starter": "-- 한 CTE를 두 자리에서 재사용: 본 쿼리의 FROM 과 평균을 구하는 스칼라 서브쿼리\nWITH gruppen_summe AS (\n  SELECT s.warengruppe, SUM(v.umsatz) AS gesamt\n  FROM staende s\n  JOIN verkaeufe v ON v.stand_id = s.id\n  GROUP BY s.warengruppe\n)\nSELECT warengruppe, gesamt\nFROM gruppen_summe\n-- TODO: 기준 = 이 CTE의 gesamt 평균 (같은 이름을 다시 읽는다)\nWHERE gesamt > (/* ??? */)\nORDER BY gesamt DESC;",
+      "solution_sql": "WITH gruppen_summe AS (SELECT s.warengruppe, SUM(v.umsatz) AS gesamt FROM staende s JOIN verkaeufe v ON v.stand_id = s.id GROUP BY s.warengruppe) SELECT warengruppe, gesamt FROM gruppen_summe WHERE gesamt > (SELECT AVG(gesamt) FROM gruppen_summe) ORDER BY gesamt DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 CTE 재사용 — 한 번 이름 붙인 중간 결과를 본 쿼리의 FROM 과 비교 기준(스칼라 서브쿼리) 양쪽에서 읽는 개념이다.",
+        "예: 도시별 매출 중 도시 평균을 넘는 도시 — WITH t AS (SELECT stadt, SUM(betrag) AS s FROM bestellungen GROUP BY stadt) SELECT stadt, s FROM t WHERE s > (SELECT AVG(s) FROM t); — 같은 이름 t 를 FROM 과 서브쿼리에서 두 번 읽는다.",
+        "함정: '합계의 평균'은 한 층에서 못 구한다 — 집계 함수 안에 집계 함수를 겹칠 수 없어 CTE 로 한 층을 먼저 굳힌다. CTE 가 이미 집계를 끝냈으니 바깥은 HAVING 이 아니라 WHERE 로 거른다."
+      ],
+      "explanation": "'상품군 합계의 평균'은 집계를 두 번 겹쳐야 하는 질문인데, SQL 은 한 층에서 집계 중첩을 허용하지 않는다 — 그래서 1층(상품군 합계)을 CTE 로 먼저 굳히고, 2층(평균과 비교)은 그 결과 위에서 계산한다. 같은 1층 결과가 FROM 과 비교 기준 양쪽에 필요하다는 점이 CTE 를 고르는 결정적 이유다: 이름 하나로 두 번 쓰면 복사-수정 불일치가 원천적으로 사라진다.",
+      "faq": [
+        { "q": "AVG(SUM(umsatz)) 처럼 한 번에 쓰면 안 되나요?", "a": "안 된다 — 집계 함수 안에 집계 함수를 겹쳐 쓸 수 없다는 오류가 난다. 안쪽 집계를 한 층(CTE 나 서브쿼리)으로 먼저 굳힌 뒤, 그 결과에 바깥 집계를 적용해야 한다." },
+        { "q": "WHERE 대신 HAVING 을 써야 하는 것 아닌가요?", "a": "HAVING 은 GROUP BY 가 있는 그 층에서 집계 결과를 거를 때 쓴다. 여기 본 쿼리에는 GROUP BY 가 없다 — CTE 가 만들어 준 표를 행 단위로 거르는 것이므로 WHERE 가 맞다." }
+      ],
+      "de_terms": ["wiederverwenden — 재사용하다", "die Warengruppe — 상품군"],
+      "de_phrase": "Einmal benannt, mehrfach verwendet."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "요일(wochentag)별 두 지표를 각각 CTE 로 구한 뒤 하나의 표로 합쳐라: ① tag_summe = 요일별 SUM(umsatz) 을 gesamt 로, ② tag_anzahl = 요일별 판매 건수 COUNT(*) 를 anzahl 로. 두 CTE 를 wochentag 로 JOIN 해 요일·총매출·건수를 함께 보여라. 컬럼: wochentag, gesamt, anzahl. gesamt 내림차순 정렬.",
+      "concept": {
+        "name": "여러 CTE 조립 — 따로 구한 중간 결과를 본 쿼리에서 합친다",
+        "summary": "체인이 '앞 CTE 를 뒤 CTE 가 참조'하는 세로 쌓기라면, 조립은 서로 독립된 CTE 를 나란히 정의한 뒤 본 쿼리에서 공통 키로 이어 붙이는 가로 합치기다. 각 지표를 따로 이름 붙여 구하면 하나씩 검증하기 쉽고, 본 쿼리는 그 조각들을 한 표로 맞춘다.",
+        "example": "-- 두 지표를 따로 이름 붙여 구한 뒤 도시로 합친다\nWITH umsatz_pro_stadt AS (\n  SELECT stadt, SUM(betrag) AS summe FROM bestellungen GROUP BY stadt\n),\nkunden_pro_stadt AS (\n  SELECT stadt, COUNT(*) AS anzahl FROM kunden GROUP BY stadt\n)\nSELECT u.stadt, u.summe, k.anzahl\nFROM umsatz_pro_stadt u\nJOIN kunden_pro_stadt k ON k.stadt = u.stadt\nORDER BY u.summe DESC;"
+      },
+      "starter": "-- 두 CTE를 각각 정의하고, 본 쿼리에서 요일을 기준으로 잇는다\nWITH tag_summe AS (\n  SELECT wochentag, SUM(umsatz) AS gesamt\n  FROM verkaeufe\n  GROUP BY wochentag\n),\ntag_anzahl AS (\n  -- TODO: 요일별 판매 건수\n  /* ??? */\n)\nSELECT t.wochentag, t.gesamt, a.anzahl\nFROM tag_summe t\n-- TODO: 두 CTE를 wochentag 로 잇는다\n/* ??? */\nORDER BY t.gesamt DESC;",
+      "solution_sql": "WITH tag_summe AS (SELECT wochentag, SUM(umsatz) AS gesamt FROM verkaeufe GROUP BY wochentag), tag_anzahl AS (SELECT wochentag, COUNT(*) AS anzahl FROM verkaeufe GROUP BY wochentag) SELECT t.wochentag, t.gesamt, a.anzahl FROM tag_summe t JOIN tag_anzahl a ON a.wochentag = t.wochentag ORDER BY t.gesamt DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 여러 CTE 조립 — 서로 독립된 중간 결과 두 개를 각각 이름 붙여 구한 뒤, 본 쿼리에서 공통 키로 이어 하나의 표로 만드는 개념이다.",
+        "예: WITH u AS (SELECT stadt, SUM(betrag) AS s FROM bestellungen GROUP BY stadt), k AS (SELECT stadt, COUNT(*) AS n FROM kunden GROUP BY stadt) SELECT u.stadt, u.s, k.n FROM u JOIN k ON k.stadt = u.stadt; — 두 CTE 를 stadt 로 잇는다.",
+        "함정: 앞 문제의 '체인'과 다르다 — 여기 두 CTE 는 서로를 참조하지 않고 나란히 정의된 뒤 본 쿼리에서 만난다. 잇는 키(공통 컬럼)를 빠뜨리면 모든 조합이 곱해져 행이 부풀어 오른다."
+      ],
+      "explanation": "매출 지표와 건수 지표는 각각 다른 집계라, 따로 이름 붙여 구한 뒤 본 쿼리에서 요일로 맞춰 합친다. 한 쿼리에 두 집계를 몰아넣을 수도 있지만, 지표별로 CTE 를 나누면 각 조각을 독립적으로 확인할 수 있고 나중에 한 지표만 바꾸기도 쉽다. 이 '가로 조립'은 앞 문제의 '세로 체인'과 짝을 이루는, 여러 CTE 를 쓰는 두 번째 방식이다.",
+      "faq": [
+        { "q": "매출과 건수를 CTE 하나에서 한 번에 구할 수는 없나요?", "a": "있다 — 같은 GROUP BY 에서 합계와 건수를 나란히 뽑아도 된다. 여기서 나눈 이유는 '독립된 중간 결과를 본 쿼리에서 조립'하는 방식을 익히기 위해서다. 지표들의 집계 단위가 서로 다를 때는 이렇게 나누는 것이 필수가 된다." },
+        { "q": "두 CTE 를 이을 때 왜 공통 키가 필요한가요?", "a": "키 없이 두 표를 두면 모든 행이 서로 곱해져(교차) 뜻 없는 조합이 쏟아진다. 같은 요일끼리만 맞추려면 wochentag 을 잇는 조건으로 줘야 한다." }
+      ],
+      "de_terms": ["zusammensetzen — 조립하다", "die Kennzahl — 지표"],
+      "de_phrase": "Zwei CTEs werden über einen gemeinsamen Schlüssel verbunden."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "판매대별 총매출을 판매대 이름·상품군과 함께 보여 주는 조회를 작성하라 — 이 조회에 CREATE VIEW ... AS 를 붙이면 다시 쓸 수 있는 '뷰'가 되지만, 이 문제의 채점은 뷰를 만드는 명령이 아니라 그 본체인 SELECT 의 결과로 한다. CREATE VIEW 를 쓰지 말고 SELECT 만 제출하라. WITH stand_summe 로 판매대별 SUM(umsatz) 을 gesamt 로 구한 뒤 staende 와 JOIN 하라. 컬럼: name, warengruppe, gesamt. gesamt 내림차순 정렬.",
+      "concept": {
+        "name": "뷰(VIEW)는 저장된 SELECT — 본체는 우리가 쓰는 그 SELECT",
+        "summary": "자주 쓰는 조회에 이름을 붙여 저장한 것이 뷰다: CREATE VIEW 이름 AS (조회) 로 만들고, 이후 SELECT * FROM 이름 으로 테이블처럼 쓴다. 뷰는 데이터를 복제하지 않고 쿼리만 저장해, 읽을 때마다 원본에서 다시 계산한다. 이 연습장의 채점기는 '조회 결과'를 비교하므로, 답으로는 뷰 생성 명령이 아니라 그 본체 SELECT 를 낸다.",
+        "example": "-- CREATE VIEW 는 SELECT 에 이름을 붙여 저장한다 (개념)\n-- CREATE VIEW teure_produkte AS\n--   SELECT produktname, preis FROM produkte WHERE preis > 30;\n-- 만든 뒤: SELECT * FROM teure_produkte;\n-- 채점은 본체 SELECT 결과로 하므로 본체만 낸다:\nSELECT produktname, preis FROM produkte WHERE preis > 30 ORDER BY preis DESC;"
+      },
+      "starter": "-- 뷰의 '본체'가 될 SELECT 를 쓴다 (CREATE VIEW 없이 SELECT 만)\nWITH stand_summe AS (\n  SELECT stand_id, SUM(umsatz) AS gesamt\n  FROM verkaeufe\n  GROUP BY stand_id\n)\nSELECT s.name, s.warengruppe, ss.gesamt\nFROM staende s\n-- TODO: 판매대별 합계(stand_summe)를 이름표(staende)와 잇는다 (번호로 맞춘다)\n/* ??? */\nORDER BY ss.gesamt DESC;",
+      "solution_sql": "WITH stand_summe AS (SELECT stand_id, SUM(umsatz) AS gesamt FROM verkaeufe GROUP BY stand_id) SELECT s.name, s.warengruppe, ss.gesamt FROM staende s JOIN stand_summe ss ON ss.stand_id = s.id ORDER BY ss.gesamt DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제의 핵심은 뷰(VIEW) 개념 — 자주 쓰는 SELECT 에 이름을 붙여 저장한 것이 뷰이고, 채점은 그 저장 명령이 아니라 본체 SELECT 의 결과로 한다는 것이다.",
+        "예: WITH x AS (SELECT abteilung, SUM(gehalt) AS k FROM mitarbeiter GROUP BY abteilung) SELECT m.teamname, x.k FROM x JOIN team m ON m.abteilung = x.abteilung ORDER BY x.k DESC; — 집계 CTE 를 이름표 테이블과 이어 사람이 읽을 표로 만든다.",
+        "함정: 답으로 CREATE VIEW ... 를 제출하면 조회 결과가 없어 채점을 통과할 수 없다 — 반드시 본체 SELECT 만 낸다. 그리고 이름표 테이블과 합계 결과를 이을 때 잇는 키(번호)를 정확히 맞춰야 이름이 엉키지 않는다."
+      ],
+      "explanation": "뷰의 본질은 '이름 붙여 저장한 SELECT'다 — 테이블처럼 조회하지만 데이터를 따로 쌓지 않고 매번 원본에서 계산한다. 그래서 뷰의 정의를 이해하려면 결국 그 본체 SELECT 를 쓸 줄 알아야 하고, 이 문제가 채점하는 것도 바로 그 본체다. CREATE VIEW 는 결과 집합을 돌려주지 않는 DDL 이라 결과 비교식 채점을 통과할 수 없으므로, 개념은 알아 두되 제출은 언제나 본체 SELECT 로 한다.",
+      "faq": [
+        { "q": "왜 CREATE VIEW 로 제출하면 안 되나요?", "a": "CREATE VIEW 는 뷰를 '만드는' 명령이라 조회 결과 집합을 돌려주지 않는다. 이 채점기는 조회 결과를 비교하므로, 결과가 나오는 본체 SELECT 를 내야 한다. 뷰를 만들었다면 실무에서는 SELECT * FROM 뷰이름 으로 읽는데, 그 조회가 곧 이 본체와 같은 결과를 낸다." },
+        { "q": "뷰는 데이터를 저장하나요?", "a": "일반 뷰는 아니다 — 쿼리만 저장하고 데이터는 읽을 때마다 원본에서 계산한다. 결과를 실제로 저장해 두는 것은 구체화 뷰(MATERIALIZED VIEW)라는 별개 개념이며, 이 세트 범위 밖이다." }
+      ],
+      "de_terms": ["die Sicht (View) — 뷰", "gespeicherte Abfrage — 저장된 조회"],
+      "de_phrase": "Eine View ist eine gespeicherte SELECT-Abfrage."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "시장 운영팀 대시보드: 상품군(warengruppe)별 총매출과 전체 매출 대비 비중(%)을, 총매출이 '상품군 평균 총매출' 이상인 상품군에 대해서만 반환하라. ① WITH gruppen_summe = staende·verkaeufe 를 이어 상품군별 SUM(umsatz) 을 gesamt 로. ② WITH gesamt_umsatz = gruppen_summe 의 gesamt 를 모두 더한 전체 합계 total. 본 쿼리는 gruppen_summe 를 FROM, gesamt_umsatz 를 함께 두고 비중 anteil_prozent = ROUND(gesamt * 100.0 / total, 1) 을 계산하되, gruppen_summe 의 평균 gesamt 이상인 행만 남긴다. 컬럼: warengruppe, gesamt, anteil_prozent. gesamt 내림차순 정렬.",
+      "concept": {
+        "name": "실무 파이프라인 — 여러 CTE로 층을 쌓아 지표를 만든다",
+        "summary": "현업 대시보드 쿼리는 대개 이름 붙인 중간 결과를 층층이 쌓아 만든다: 1층에서 기본 집계를 굳히고, 2층에서 그 전체 합계를 구하고(체인), 본 쿼리는 1층을 다시 읽어 비중을 계산하며 같은 1층의 평균을 기준으로 거른다(재사용). 이 세트에서 따로 배운 체인·조립·재사용이 한 문장 안에서 함께 작동한다.",
+        "example": "-- 도시별 매출과 전체 대비 비중\nWITH stadt_summe AS (\n  SELECT stadt, SUM(betrag) AS summe FROM bestellungen GROUP BY stadt\n),\ngesamt AS (\n  SELECT SUM(summe) AS total FROM stadt_summe\n)\nSELECT s.stadt, s.summe, ROUND(s.summe * 100.0 / g.total, 1) AS anteil\nFROM stadt_summe s, gesamt g\nORDER BY s.summe DESC;"
+      },
+      "starter": "-- 실무 파이프라인: ① 상품군 합계 ② 전체 합계(①에서) ③ 본 쿼리에서 비중 + 평균 이상만\nWITH gruppen_summe AS (\n  SELECT s.warengruppe, SUM(v.umsatz) AS gesamt\n  FROM staende s\n  JOIN verkaeufe v ON v.stand_id = s.id\n  GROUP BY s.warengruppe\n),\ngesamt_umsatz AS (\n  -- TODO: gruppen_summe 의 gesamt 를 모두 더한 전체 합계 total\n  /* ??? */\n)\nSELECT g.warengruppe, g.gesamt,\n       ROUND(g.gesamt * 100.0 / t.total, 1) AS anteil_prozent\nFROM gruppen_summe g, gesamt_umsatz t\n-- TODO: gruppen_summe 의 평균 gesamt 이상인 행만 (같은 CTE를 다시 읽는다)\nWHERE /* ??? */\nORDER BY g.gesamt DESC;",
+      "solution_sql": "WITH gruppen_summe AS (SELECT s.warengruppe, SUM(v.umsatz) AS gesamt FROM staende s JOIN verkaeufe v ON v.stand_id = s.id GROUP BY s.warengruppe), gesamt_umsatz AS (SELECT SUM(gesamt) AS total FROM gruppen_summe) SELECT g.warengruppe, g.gesamt, ROUND(g.gesamt * 100.0 / t.total, 1) AS anteil_prozent FROM gruppen_summe g, gesamt_umsatz t WHERE g.gesamt >= (SELECT AVG(gesamt) FROM gruppen_summe) ORDER BY g.gesamt DESC;",
+      "grader": { "type": "result_set", "order_matters": true },
+      "hints": [
+        "이 문제는 실무 파이프라인 — CTE 로 층(상품군 합계 → 전체 합계)을 쌓고, 본 쿼리에서 비중을 계산하며 같은 CTE 를 기준 필터에도 다시 쓰는 종합 문제다.",
+        "예: WITH a AS (SELECT stadt, SUM(betrag) AS s FROM bestellungen GROUP BY stadt), tot AS (SELECT SUM(s) AS total FROM a) SELECT a.stadt, a.s, ROUND(a.s * 100.0 / tot.total, 1) AS quote FROM a, tot ORDER BY a.s DESC; — 앞 CTE 의 합계를 뒤 CTE 가 전체로 다시 더한다.",
+        "함정: 전체 합계를 담은 CTE 는 행이 하나뿐이라 FROM 에 함께 둬도(교차) 행이 부풀지 않는다 — 여러 행짜리 CTE 를 이렇게 두면 곱해지니 주의한다. 그리고 정수끼리 나누면 소수점이 잘리니, 비중은 100.0 처럼 소수를 곱해 실수 계산으로 유도한다."
+      ],
+      "explanation": "대시보드가 원하는 것은 '큰 상품군만, 그 매출과 전체 대비 비중'이다. 이를 층으로 분해하면: 1층은 상품군 합계(gruppen_summe), 2층은 그 합계들을 다시 더한 전체(gesamt_umsatz, 체인), 본 쿼리는 1층을 읽어 비중을 계산하고 1층의 평균을 기준으로 거른다(재사용). 전체 합계는 값 하나뿐인 CTE 라 FROM 에 함께 둬도 행이 늘지 않고, 정수 나눗셈의 절삭을 피하려 100.0 을 곱해 실수로 계산한다. 이 한 문장이 이 세트에서 배운 CTE 활용을 모두 담는다.",
+      "faq": [
+        { "q": "전체 합계를 왜 별도 CTE 로 빼나요?", "a": "본 쿼리 안에서 각 행이 같은 '전체'로 나눠야 하기 때문이다. 전체를 한 번 이름 붙여 두면 매 행이 그 값을 참조하고, 나중에 정의를 바꿔도 한 곳만 고치면 된다." },
+        { "q": "왜 100 이 아니라 100.0 을 곱하나요?", "a": "정수끼리 나누면 소수 부분이 잘려 비중이 0 이나 뭉툭한 정수가 된다. 100.0 처럼 소수를 곱하면 계산이 실수로 올라가 소수 자릿수가 살아, ROUND 로 원하는 자리까지 맞출 수 있다." }
+      ],
+      "de_terms": ["der Anteil — 비중", "die Pipeline — 파이프라인"],
+      "de_phrase": "Mehrere CTEs bilden eine Pipeline aus benannten Schichten."
+    }
+  ]
+}

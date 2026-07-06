@@ -41,7 +41,7 @@
       "title": "PostgreSQL 고급 ① 분석·대시보드 (Tier 1)",
       "file": "postgres/wiesbaden-pg-analytics.json",
       "count": 8,
-      "stage": 1,
+      "stage": 2,
       "order": 1
     },
     {
@@ -50,7 +50,7 @@
       "title": "PostgreSQL 고급 ② 통계·품질검증 (Tier 2)",
       "file": "postgres/wiesbaden-pg-stats.json",
       "count": 8,
-      "stage": 1,
+      "stage": 2,
       "order": 2
     },
     {
@@ -59,7 +59,7 @@
       "title": "PostgreSQL 고급 ③ 윈도우 함수 (Tier 1.5)",
       "file": "postgres/wiesbaden-pg-window-functions.json",
       "count": 9,
-      "stage": 1,
+      "stage": 2,
       "order": 3
     },
     {
@@ -68,7 +68,7 @@
       "title": "PostgreSQL 고급 ④ 집합연산 · 출처 정합성 (Tier 2)",
       "file": "postgres/wiesbaden-pg-setops-audit.json",
       "count": 8,
-      "stage": 1,
+      "stage": 2,
       "order": 4
     },
     {
@@ -77,7 +77,7 @@
       "title": "PostgreSQL 고급 ⑤ Lagebild KPI · 구역 vs 시평균 (분석)",
       "file": "postgres/wiesbaden-lagebild-kpi.json",
       "count": 6,
-      "stage": 2,
+      "stage": 3,
       "order": 1
     },
     {
@@ -86,7 +86,7 @@
       "title": "PostgreSQL 고급 ⑥ 차원모델·OLAP (GENESIS Sternschema)",
       "file": "postgres/wiesbaden-pg-star-schema.json",
       "count": 8,
-      "stage": 1,
+      "stage": 2,
       "order": 5
     },
     {
@@ -95,7 +95,7 @@
       "title": "PostgreSQL 고급 ⑦ 재귀 CTE · 계층·그래프 (WITH RECURSIVE)",
       "file": "postgres/wiesbaden-pg-recursive.json",
       "count": 8,
-      "stage": 1,
+      "stage": 2,
       "order": 6
     },
     {
@@ -104,7 +104,7 @@
       "title": "PostgreSQL 고급 ⑧ JSONB · 반정형 데이터",
       "file": "postgres/wiesbaden-pg-jsonb.json",
       "count": 6,
-      "stage": 1,
+      "stage": 2,
       "order": 7
     },
     {
@@ -113,7 +113,7 @@
       "title": "PostgreSQL 고급 ⑨ 윈도우 심화 · FILTER·프레임·NTILE",
       "file": "postgres/wiesbaden-pg-window-advanced.json",
       "count": 8,
-      "stage": 1,
+      "stage": 2,
       "order": 8
     },
     {
@@ -122,7 +122,7 @@
       "title": "Wiesbaden 통계청 — PostgreSQL 기초·심화 ① 조인·서브쿼리·윈도우",
       "file": "postgres/wiesbaden-pg-joins-subqueries.json",
       "count": 8,
-      "stage": 1,
+      "stage": 2,
       "order": 9
     },
     {
@@ -131,7 +131,7 @@
       "title": "PostgreSQL 고급 ⑩ 재귀·JSONB·집합연산·품질검증",
       "file": "postgres/wiesbaden-pg-advanced-ops.json",
       "count": 8,
-      "stage": 1,
+      "stage": 2,
       "order": 10
     },
     {
@@ -245,7 +245,7 @@
       "title": "시나리오 · Kommunale Wärmeplanung 2026",
       "file": "postgres/wiesbaden-szenario-waerme.json",
       "count": 8,
-      "stage": 2,
+      "stage": 3,
       "order": 2
     },
     {
@@ -254,7 +254,7 @@
       "title": "시나리오 · Open Data & Geheimhaltung",
       "file": "postgres/wiesbaden-szenario-opendata.json",
       "count": 6,
-      "stage": 2,
+      "stage": 3,
       "order": 3
     },
     {
@@ -428,6 +428,56 @@
       "lang": "python",
       "title": "Python 통계 ⓪-7 가설검정 실전 — t검정·카이제곱·ANOVA (scipy)",
       "file": "python/py-stats-07-hypothesis-tests.json",
+      "count": 8
+    },
+    {
+      "id": "py-viz-geo-02-choropleth",
+      "lang": "python",
+      "title": "시각화·Geodaten ⓪-2 코로플레스 — 색 스케일과 정규화",
+      "file": "python/py-viz-geo-02-choropleth.json",
+      "count": 8
+    },
+    {
+      "id": "pg-mid-02-cte-views",
+      "lang": "postgres",
+      "title": "PostgreSQL 중급 ①-2 WITH·뷰 — 이름 붙인 중간결과",
+      "file": "postgres/pg-mid-02-cte-views.json",
+      "count": 8,
+      "stage": 1,
+      "order": 2
+    },
+    {
+      "id": "pg-mid-03-window-intro",
+      "lang": "postgres",
+      "title": "PostgreSQL 중급 ①-3 윈도우 함수 입문 — 순번·누적·그룹별",
+      "file": "postgres/pg-mid-03-window-intro.json",
+      "count": 8,
+      "stage": 1,
+      "order": 3
+    },
+    {
+      "id": "pg-mid-01-multi-join",
+      "lang": "postgres",
+      "title": "PostgreSQL 중급 ①-1 여러 테이블 잇기 — 3중 JOIN·자기조인·집계",
+      "file": "postgres/pg-mid-01-multi-join.json",
+      "count": 8,
+      "stage": 1,
+      "order": 1
+    },
+    {
+      "id": "pg-mid-04-string-date",
+      "lang": "postgres",
+      "title": "PostgreSQL 중급 ①-4 문자열·날짜·표현식 — 데이터 가공",
+      "file": "postgres/pg-mid-04-string-date.json",
+      "count": 8,
+      "stage": 1,
+      "order": 4
+    },
+    {
+      "id": "py-viz-geo-03-spatial-agg",
+      "lang": "python",
+      "title": "시각화·Geodaten ⓪-3 GeoJSON 병합·공간 집계",
+      "file": "python/py-viz-geo-03-spatial-agg.json",
       "count": 8
     }
   ]

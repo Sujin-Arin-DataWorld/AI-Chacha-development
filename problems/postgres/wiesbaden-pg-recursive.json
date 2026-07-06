@@ -6,6 +6,26 @@
   "source": "Jin 큐레이션 — WITH RECURSIVE: 조직도 계층 전개(레벨·경로·서브트리) + 유향 그래프 도달성·최소 홉. 임의 깊이 트리, 전이폐쇄, 사이클 가드. 엔진 PGlite(진짜 PostgreSQL).",
   "seed_sql": "CREATE TABLE org (id int, name text, chef_id int); INSERT INTO org VALUES (1,'Amtsleitung',NULL),(2,'Statistik',1),(3,'Geodaten',1),(4,'Analyse',2),(5,'Pipeline',2),(6,'Kartografie',3),(7,'GIS',6); CREATE TABLE wege (von text, nach text); INSERT INTO wege VALUES ('A','B'),('B','C'),('A','D'),('D','C'),('C','E');",
   "schema_note": "org(id, name, chef_id)  — 자기참조 계층(chef_id→org.id, 루트는 NULL)\nwege(von, nach)  — 유향 그래프(도달성/경로용)\n엔진 PostgreSQL(PGlite). WITH RECURSIVE 지원.",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "WITH RECURSIVE 의 뼈대 — 앵커 · UNION · 재귀항",
+      "body": "재귀 CTE 는 늘 같은 골격을 갖는다: 시작 행을 만드는 앵커, 그리고 자기 자신(CTE)을 다시 참조해 한 겹씩 확장하는 재귀항, 이 둘을 UNION 또는 UNION ALL 로 잇는다. 실행은 앵커가 첫 결과를 내고, 그 결과를 입력 삼아 재귀항이 다음 겹을 만들고, 더 이상 새 행이 나오지 않을 때까지 반복하는 식이다. 그래서 '어디서 시작할까(앵커)', '한 걸음 어떻게 나아갈까(재귀항)', '언제 멈출까(종료조건)' 세 가지를 늘 함께 설계해야 한다. 종료조건은 재귀항 쪽에 두어야 무한 반복을 막는다. 이 뼈대 하나로 시퀀스·계층·경로·그래프를 모두 만든다.",
+      "example": "-- 뼈대: 앵커 + UNION ALL + 재귀항\nWITH RECURSIVE t AS (\n  SELECT 1 AS n                     -- 앵커\n  UNION ALL\n  SELECT n + 1 FROM t WHERE n < 5   -- 재귀항 + 종료조건\n)\nSELECT n FROM t;"
+    },
+    {
+      "id": "l2",
+      "title": "트리와 그래프 — 사이클을 어떻게 막나",
+      "body": "재귀가 안전한지는 데이터 모양에 달렸다. 트리(각 노드에 부모가 하나뿐, 순환 없음)라면 아래로만 내려가다 잎에서 자연히 끝나므로 UNION ALL 로도 무한 반복이 없다. 하지만 유향 그래프는 A→B→A 처럼 되돌아오는 고리가 있을 수 있어, 아무 방어 없이 뻗으면 영원히 돈다. 막는 방법은 세 가지다: 중복 노드를 제거하는 UNION 을 쓰거나, 지금까지 지나온 노드를 배열에 쌓아 이미 방문한 곳이면 멈추거나, 홉(단계) 수에 상한을 두어 일정 깊이를 넘으면 끊는다. '지금 다루는 게 트리인가 그래프인가'를 먼저 판별하는 습관이 재귀 쿼리의 안전벨트다.",
+      "example": "-- 방문 배열로 사이클 차단\nWITH RECURSIVE r AS (\n  SELECT von, nach, ARRAY[von] AS pfad FROM kante WHERE von = 'A'\n  UNION ALL\n  SELECT k.von, k.nach, r.pfad || k.von\n  FROM kante k JOIN r ON k.von = r.nach\n  WHERE NOT k.von = ANY(r.pfad)\n)\nSELECT DISTINCT nach FROM r;"
+    },
+    {
+      "id": "l3",
+      "title": "재귀로 무엇을 하나 — 레벨·경로·서브트리·도달성",
+      "body": "같은 재귀 뼈대에 무엇을 얹느냐에 따라 결과가 달라진다. 앵커에 깊이 초기값을 두고 재귀항에서 +1 하면 계층 레벨이, 이름을 문자열로 이어 붙이면 루트부터의 경로가 나온다. 앵커를 루트가 아닌 특정 노드로 바꾸면 그 아래 서브트리가, 간선 표를 따라가면 그래프 도달성이 나오고, 여기에 단계 수와 MIN 을 더하면 최단 홉수가 된다. 그리고 재귀 결과도 하나의 표이므로 그 위에 GROUP BY·COUNT 같은 집계를 얹어 '레벨별 노드 수' 같은 구조 통계를 낼 수 있다. 요컨대 앵커·재귀항에 무엇을 실을지만 바꾸면 이 세트의 여섯 문제가 모두 한 틀에서 파생된다.",
+      "example": "-- 깊이와 경로를 한 번에 얹기 (다른 재료)\nWITH RECURSIVE t AS (\n  SELECT id, name, 1 AS ebene, name::text AS pfad\n  FROM baum WHERE vater_id IS NULL\n  UNION ALL\n  SELECT b.id, b.name, t.ebene + 1, t.pfad || ' > ' || b.name\n  FROM baum b JOIN t ON b.vater_id = t.id\n)\nSELECT name, ebene, pfad FROM t;"
+    }
+  ],
   "problems": [
     {
       "id": "wu1",
@@ -73,6 +93,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "WITH RECURSIVE — 계층 깊이 매기기",
+        "summary": "재귀 CTE 는 앵커(시작 행)와 재귀항(직전 결과에 조인)으로 이뤄진다. 자기참조 표에서 루트를 앵커로 두고, 자식으로 한 단계 내려갈 때마다 깊이에 1 을 더하면 임의 깊이 트리의 레벨이 나온다. 연결 조건은 '자식이 가리키는 부모 = 이미 찾은 행'으로 방향을 맞춰야 한다.",
+        "example": "-- 폴더 트리의 깊이 (루트=1)\nWITH RECURSIVE t AS (\n  SELECT id, name, 1 AS tiefe FROM ordner WHERE eltern_id IS NULL\n  UNION ALL\n  SELECT o.id, o.name, t.tiefe + 1\n  FROM ordner o JOIN t ON o.eltern_id = t.id\n)\nSELECT name, tiefe FROM t;"
+      },
       "hints": [
         "이 문제는 '재귀 전개로 계층 깊이를 매기는' 패턴이다 — 시작점(뿌리)을 기준 깊이로 두고, 한 단계 안으로 들어갈 때마다 깊이를 하나씩 키운다.",
         "예: 컴퓨터 폴더 트리를 생각하자. 최상위 폴더를 깊이 1로 시작하고, 어떤 폴더의 바로 아래 폴더는 그 부모의 깊이에 1을 더한 값을 갖는다. '위에 아무도 없는' 시작 집합과 '직전 단계 결과에 한 겹 더 붙이는' 확장 규칙을 따로 만들어 하나로 모으면 모든 폴더의 깊이가 나온다.",
@@ -95,6 +120,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "재귀 경로 누적 — breadcrumb",
+        "summary": "재귀로 한 단계씩 내려가며 조상들의 이름을 하나의 문자열로 이어 붙이면 '루트 > … > 현재' 같은 경로(breadcrumb)가 나온다. 앵커에서 경로 초기값의 타입을 ::text 로 못박아야 재귀항에서 이어 붙인 결과와 타입이 맞아 UNION 이 성립한다. UI 위치 표시나 계층 리포트에 그대로 쓴다.",
+        "example": "-- 메뉴 경로 만들기\nWITH RECURSIVE t AS (\n  SELECT id, name, name::text AS pfad FROM menue WHERE eltern_id IS NULL\n  UNION ALL\n  SELECT m.id, m.name, t.pfad || ' > ' || m.name\n  FROM menue m JOIN t ON m.eltern_id = t.id\n)\nSELECT pfad FROM t;"
       },
       "hints": [
         "이 문제는 '재귀로 내려가며 조상들의 값을 하나의 문자열로 이어 붙이는' 누적 경로(breadcrumb) 패턴이다.",
@@ -119,6 +149,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "서브트리 — 앵커를 원하는 노드로",
+        "summary": "재귀의 앵커를 루트가 아니라 '원하는 특정 노드' 하나로 두면, 그 노드 아래로 뻗은 모든 후손이 자신과 함께 딸려 나온다. '이 부서 산하 전원', '이 카테고리 하위 품목 전체' 같은 서브트리 수집의 전형이다. 시작 노드 자신도 결과에 포함된다는 점이 포인트다.",
+        "example": "-- 'Elektro' 카테고리 아래 전부(자신 포함)\nWITH RECURSIVE t AS (\n  SELECT id, name FROM kategorie WHERE name = 'Elektro'\n  UNION ALL\n  SELECT k.id, k.name FROM kategorie k JOIN t ON k.eltern_id = t.id\n)\nSELECT name FROM t;"
+      },
       "hints": [
         "이 문제는 '특정 항목을 시작점으로 잡고 그 아래로 뻗은 모든 후손을 모으는' 서브트리 수집 패턴이다.",
         "예: 상품 카테고리 트리에서 '가전' 항목 하나를 시작점으로 놓는다고 하자. 시작 집합에 그 항목만 넣고, 확장 단계에서 '부모가 이미 모인 항목인' 것들을 계속 끌어오면 가전 아래 모든 하위 카테고리가 시작 항목과 함께 딸려 나온다.",
@@ -141,6 +176,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "재귀 결과에 집계 얹기",
+        "summary": "재귀 CTE 도 결국 하나의 결과집합일 뿐이라, 그 위에 GROUP BY 같은 일반 집계를 그대로 얹을 수 있다. 먼저 재귀로 각 노드의 깊이를 구한 뒤, 같은 깊이끼리 묶어 개수를 세면 '레벨별 규모' 같은 구조 통계가 나온다. '깊이 계산'과 '묶어 세기'를 두 단계로 나눠 생각하는 게 요령이다.",
+        "example": "-- 댓글 깊이별 개수\nWITH RECURSIVE t AS (\n  SELECT id, eltern_id, 1 AS tiefe FROM kommentar WHERE eltern_id IS NULL\n  UNION ALL\n  SELECT k.id, k.eltern_id, t.tiefe + 1\n  FROM kommentar k JOIN t ON k.eltern_id = t.id\n)\nSELECT tiefe, COUNT(*) FROM t GROUP BY tiefe ORDER BY tiefe;"
       },
       "hints": [
         "이 문제는 '재귀로 각 항목의 계층 깊이를 먼저 구하고, 그 깊이로 묶어 개수를 세는' 두 단계 패턴이다 — 재귀 결과도 하나의 표일 뿐이라 일반 집계를 그대로 얹을 수 있다.",
@@ -165,6 +205,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "전이폐쇄 — 그래프 도달성(UNION)",
+        "summary": "유향 그래프에서 한 출발점에서 갈아타며 닿을 수 있는 모든 지점을 모으는 것을 도달성(전이폐쇄)이라 한다. 이미 도달한 지점에서 다시 나가는 간선을 계속 이어 붙이면 된다. 그래프에 순환 고리가 있을 수 있으므로, 중복 노드를 제거하는 UNION 을 써야 무한 반복 없이 자연히 종료한다(UNION ALL 은 영원히 돈다).",
+        "example": "-- 출발 공항에서 갈아타며 닿는 모든 공항\nWITH RECURSIVE r AS (\n  SELECT nach FROM flug WHERE von = 'FRA'\n  UNION\n  SELECT f.nach FROM flug f JOIN r ON f.von = r.nach\n)\nSELECT nach FROM r;"
+      },
       "hints": [
         "이 문제는 방향 그래프에서 '한 출발점에서 갈아타며 닿을 수 있는 모든 지점'을 모으는 도달성(전이폐쇄) 패턴이다.",
         "예: 공항 환승망을 생각하자. 출발 공항에서 직항으로 가는 공항들을 시작 집합으로 놓고, '이미 닿은 공항에서 또 직항이 있는' 다음 공항을 계속 이어 붙인다. 확장을 반복하면 여러 번 갈아타야 닿는 곳까지 전부 모인다.",
@@ -187,6 +232,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "최소 홉수 — 재귀 BFS + 홉 상한",
+        "summary": "가중치 없는 그래프에서 출발점부터 각 지점까지 최소 몇 단계(홉)가 걸리는지는, 단계 수를 하나씩 키우며 뻗어 나가 구한다. 같은 도착지에 여러 경로로 닿으면 그중 MIN 만 남긴다. 모든 경로를 세려면 UNION ALL 을 쓰되, 순환에서 폭주하지 않도록 홉 수에 상한을 둬 일정 깊이를 넘으면 멈춘다.",
+        "example": "-- 인맥망: 몇 다리 건너인지(최소)\nWITH RECURSIVE r AS (\n  SELECT freund, 1 AS hops FROM kante WHERE person = 'A'\n  UNION ALL\n  SELECT k.freund, r.hops + 1\n  FROM kante k JOIN r ON k.person = r.freund WHERE r.hops < 10\n)\nSELECT freund, MIN(hops) FROM r GROUP BY freund;"
       },
       "hints": [
         "이 문제는 가중치 없는 그래프에서 '출발점에서 각 지점까지 최소 몇 단계(홉)가 걸리는지'를 구하는 최단 단계수(너비 우선 탐색, BFS) 패턴이다.",

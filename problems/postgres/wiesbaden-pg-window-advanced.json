@@ -6,6 +6,26 @@
   "source": "Jin 큐레이션 — 윈도우 심화: 집계 FILTER, 구성비(ratio-to-report), 명명 WINDOW 절, LAST_VALUE 프레임 함정, NTILE 분위, PERCENT_RANK. 기본 윈도우(세트③) 위의 실전 기법. 엔진 PGlite(진짜 PostgreSQL).",
   "seed_sql": "CREATE TABLE verkauf (bezirk text, monat int, umsatz int, typ text); INSERT INTO verkauf VALUES ('Mitte',1,100,'A'),('Mitte',2,150,'A'),('Mitte',3,120,'B'),('Biebrich',1,80,'A'),('Biebrich',2,90,'B'),('Biebrich',3,110,'A');",
   "schema_note": "verkauf(bezirk, monat, umsatz, typ)  — 구역·월별 매출과 유형(A/B). 엔진 PostgreSQL(PGlite). 윈도우 전 기능 지원.",
+  "lessons": [
+    {
+      "id": "frame-basics",
+      "title": "프레임(frame) — 창 안에서 각 행이 실제로 보는 범위",
+      "body": "윈도우 함수에서 OVER(...) 가 '창'을 정하고, 그 창 안에서 각 행이 계산에 실제로 쓰는 부분 범위를 프레임(frame)이라 부른다. OVER 안에 ORDER BY 가 없으면 프레임은 파티션 전체이지만, ORDER BY 를 주는 순간 기본 프레임이 '파티션 처음 ~ 현재 행'으로 좁아진다. 그래서 누적합이나 직전 행 참조에는 자연스럽게 맞지만, '마지막 값'처럼 뒤쪽을 봐야 하는 계산은 프레임을 손으로 넓혀 주지 않으면 엉뚱한 값이 나온다. 프레임 단위에는 물리적 행 수를 세는 ROWS 와 정렬값이 같은 행을 한 덩어리로 보는 RANGE 가 있어, 동점이 있을 때 둘의 결과가 갈린다. 이동평균·러닝 합계·구간 최댓값처럼 '현재 행 주변 몇 행'을 묶는 계산은 모두 이 프레임을 명시하는 데서 출발한다. 프레임의 기본값을 이해하면 윈도우 함수의 대표 함정 대부분이 풀린다.",
+      "example": "-- 현재 행과 앞 2행, 총 3행의 이동평균 (프레임을 ROWS 로 명시)\nSELECT tag, wert,\n       AVG(wert) OVER (ORDER BY tag ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS gleit_mittel\nFROM messreihe\nORDER BY tag;"
+    },
+    {
+      "id": "aggregate-tools",
+      "title": "창 위의 집계를 정교하게 — FILTER · 구성비 · 명명 WINDOW",
+      "body": "기본 윈도우를 뗀 다음의 심화는 대부분 '집계를 창 위에서 더 정확하게 쓰는 법'이다. 첫째, FILTER (WHERE ...) 절은 집계 함수 뒤에 붙여 '어떤 행만 셀지'를 걸러, CASE WHEN 없이 조건부 부분합을 각 행 옆에 붙인다. 둘째, 부분값을 같은 그룹의 창 전체합(SUM ... OVER (PARTITION BY ...))으로 나누면 '전체에서 차지하는 몫(구성비)'이 나오는데, 정수 나눗셈으로 소수가 잘리지 않게 한쪽을 numeric 으로 올리는 것이 핵심 안전장치다. 셋째, 같은 창 정의를 여러 함수가 공유할 때는 쿼리 하단 WINDOW 절에 이름을 한 번만 붙여 두고 각 함수에서 그 이름을 참조하면 중복과 실수가 크게 준다. 이 세 도구는 서로 조합되어 '조건부 부분합 + 그 비율 + 여러 지표를 한 창으로' 같은 실전 리포트를 한 쿼리로 만든다.",
+      "example": "-- 한 창(w)에 조건부 합계와 구성비를 함께 얹는다\nSELECT abteilung, name,\n       SUM(gehalt) FILTER (WHERE vollzeit) OVER w AS vollzeit_summe,\n       ROUND(gehalt::numeric / SUM(gehalt) OVER w * 100, 1) AS anteil_pct\nFROM personal\nWINDOW w AS (PARTITION BY abteilung)\nORDER BY abteilung, name;"
+    },
+    {
+      "id": "frame-exclude",
+      "title": "EXCLUDE — 프레임에서 특정 행을 빼기(leave-one-out)",
+      "body": "PostgreSQL 11부터 프레임 명세 뒤에 EXCLUDE 옵션을 붙여 계산에서 일부 행을 뺄 수 있다. EXCLUDE CURRENT ROW 는 현재 행만, EXCLUDE GROUP 은 현재 행과 정렬값이 같은 동점 행 전부를, EXCLUDE TIES 는 현재 행은 남기고 동점만 빼며, 기본값 EXCLUDE NO OTHERS 는 아무것도 빼지 않는다. 이 옵션은 '자기 자신을 제외한 나머지의 평균·합'(leave-one-out)이 필요할 때 특히 유용하다 — 예컨대 각 행을 그 행을 뺀 동료 평균과 비교하는 이상치 점검이다. 프레임 범위(UNBOUNDED~UNBOUNDED 등)를 먼저 정한 뒤 그 위에 EXCLUDE 를 얹는 순서로 읽으면 이해가 쉽다. NTILE·PERCENT_RANK·CUME_DIST 같은 분위·분포 함수와 함께 두면 '분포 위에서 나를 뺀 기준'을 만드는 고급 분석 도구가 된다.",
+      "example": "-- 자기 자신을 뺀 파티션 나머지의 평균 (leave-one-out)\nSELECT id, wert,\n       AVG(wert) OVER (\n         PARTITION BY gruppe\n         ORDER BY id\n         ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING\n         EXCLUDE CURRENT ROW\n       ) AS mittel_ohne_mich\nFROM proben;"
+    }
+  ],
   "problems": [
     {
       "id": "wu1",
@@ -73,6 +93,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "FILTER — 조건부 집계를 창 안에서",
+        "summary": "FILTER (WHERE ...) 절은 집계 함수 바로 뒤에 붙여 '어떤 행만 셀지'를 거른다. 윈도우(OVER)와 합치면 같은 그룹 안에서 조건에 맞는 부분집합만 합산해 각 행 옆에 나란히 붙는다. CASE WHEN 없이 조건부 집계를 깔끔하게 쓸 수 있고, 결과 행 수는 원본 그대로 유지된다. 조건에 맞는 행이 하나도 없는 그룹의 값은 0이 아니라 NULL 이 된다.",
+        "example": "-- 각 계좌 옆에 그 계좌의 '입금'만 골라 합한 값을 붙인다\nSELECT konto, betrag,\n       SUM(betrag) FILTER (WHERE typ = 'einzahlung') OVER (PARTITION BY konto) AS einzahlung_summe\nFROM buchung;"
+      },
       "hints": [
         "이 문제는 '조건부 집계를 창(윈도우) 안에서 계산해 각 행 옆에 부분합을 붙이는' 패턴이다 — 전체를 다시 스캔하지 않고 부분집합의 합만 행마다 나란히 둔다",
         "예: 학급별 학생 명단에서 '여학생 점수 합'만 각 행 옆에 붙인다고 하자. 집계 함수 바로 뒤에 '어떤 행만 셀지' 거르는 절을 두고, 그 집계가 학급 단위로 묶이도록 창의 묶음 범위를 지정한다 — 조건에 안 맞는 행은 합계에서 빠지지만 결과 행 수는 그대로다",
@@ -95,6 +120,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "구성비 — 부분값 ÷ 창 전체합",
+        "summary": "각 값이 자기가 속한 그룹 전체에서 차지하는 몫을 백분율로 내는 것이 구성비(ratio-to-report)다. 분모를 SUM(...) OVER (PARTITION BY ...) 로 만들면 같은 그룹의 총합이 각 행 옆에 붙어, 부분값을 그 전체합으로 나눌 수 있다. 정수끼리 나누면 소수부가 잘리므로 나누기 전에 한쪽을 numeric 으로 올린 뒤 100을 곱하고 원하는 소수 자리로 반올림한다. PARTITION 기준을 바꾸면 '월 대비·구역 대비'처럼 비교 축을 자유롭게 갈아 끼운다.",
+        "example": "-- 각 나라가 '그 대륙 인구 합'에서 차지하는 비중(%)\nSELECT kontinent, land,\n       ROUND(bevoelkerung::numeric / SUM(bevoelkerung) OVER (PARTITION BY kontinent) * 100, 1) AS anteil\nFROM laender;"
       },
       "hints": [
         "이 문제는 '구성비(ratio-to-report)' 패턴이다 — 각 값이 자기가 속한 묶음 전체에서 차지하는 몫을 백분율로 낸다",
@@ -119,6 +149,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "WINDOW 절 — 창 정의에 이름 붙여 재사용",
+        "summary": "같은 창 명세(묶음·정렬)를 함수마다 OVER (...) 로 반복하는 대신, 쿼리 하단에 WINDOW 이름 AS (...) 로 한 번만 선언하고 각 함수 뒤에서는 OVER 이름 으로 참조한다. 정의는 한 곳, 사용은 이름으로 — 함수가 두세 개 이상으로 늘수록 중복과 복사 실수가 크게 준다. 결과는 OVER 를 매번 반복한 것과 완전히 같고, 읽기와 유지보수만 쉬워진다.",
+        "example": "-- 같은 창(w)을 두 함수가 공유\nSELECT konto, tag, betrag,\n       LAG(betrag) OVER w AS vortag,\n       AVG(betrag) OVER w AS schnitt\nFROM buchung\nWINDOW w AS (PARTITION BY konto ORDER BY tag);"
+      },
       "hints": [
         "이 문제는 '창 정의를 한 번 이름 붙여 여러 함수가 공유'하는 패턴이다 — 같은 묶음·정렬 명세를 함수마다 반복하지 않는다",
         "예: 반별 시험 점수를 학번순으로 볼 때 '직전 시험 점수'와 '누적 평균'을 같은 정렬·묶음 위에서 계산한다고 하자. 이 공통 명세를 쿼리 하단에 한 번만 이름으로 선언해 두고, 각 함수 뒤에서는 그 이름만 참조한다",
@@ -141,6 +176,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "프레임 함정 — LAST_VALUE 는 범위를 넓혀야 한다",
+        "summary": "OVER 에 ORDER BY 를 주는 순간 기본 프레임이 '파티션 처음 ~ 현재 행'으로 좁아진다. 그래서 LAST_VALUE 는 각 행에서 '마지막'이 자기 자신이 되어 원하는 값이 안 나온다. 파티션의 진짜 마지막 값을 보려면 프레임을 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING 처럼 처음부터 끝까지로 명시해야 한다. 반대로 FIRST_VALUE 는 기본 프레임의 시작이 이미 파티션 처음이라 범위를 안 건드려도 맞다 — 끝을 보는 함수만 확장이 필요하다.",
+        "example": "-- 각 행 옆에 그 그룹의 '마지막' 값 (프레임을 전체로 넓혀야 맞다)\nSELECT gruppe, id, wert,\n       LAST_VALUE(wert) OVER (\n         PARTITION BY gruppe ORDER BY id\n         ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING\n       ) AS letzter\nFROM proben;"
       },
       "hints": [
         "이 문제는 '정렬된 창에서 기본 범위가 현재 행까지만 잡히는 함정'을 다룬다 — 정렬을 넣는 순간 각 행이 보는 범위가 '처음~자기 행'으로 좁아진다",
@@ -165,6 +205,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "NTILE — 정렬 후 n개 그룹으로 균등 분할",
+        "summary": "NTILE(n) 은 OVER(ORDER BY ...) 로 줄 세운 행을 가능한 한 같은 개수의 n개 버킷으로 나눠 1..n 그룹 번호를 붙인다. NTILE(2)는 상·하위 절반, NTILE(4)는 사분위, NTILE(10)은 십분위다. 전체 행수가 n으로 나누어떨어지지 않으면 앞쪽 그룹부터 1행씩 더 배정된다. 값의 폭이 아니라 '개수'를 기준으로 나눈다는 점이 WIDTH_BUCKET(값 균등 구간)과의 차이다.",
+        "example": "-- 도시를 인구순으로 4분위(사분위) 그룹으로 나눈다\nSELECT stadt, bevoelkerung,\n       NTILE(4) OVER (ORDER BY bevoelkerung) AS quartil\nFROM staedte\nORDER BY bevoelkerung;"
+      },
       "hints": [
         "이 문제는 윈도우 함수의 분위(quantile) 분할 패턴 — 정렬된 행을 n개의 균등한 그룹으로 나눈다",
         "예: 도시 8곳을 인구순으로 정렬해 4분위로 나눈다고 하자. 이때 쓰는 윈도우 함수는 '몇 개 그룹으로 나눌지'를 괄호 안 인자로 받고, 정렬 기준은 다른 순위 함수들과 똑같이 OVER 절 안의 정렬 명세로 지정한다 — 각 그룹은 가능한 한 같은 행 수를 갖고, 정렬 순서상 앞쪽 그룹이 번호가 낮다",
@@ -187,6 +232,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "PERCENT_RANK — 상대적 백분위 위치(0~1)",
+        "summary": "PERCENT_RANK() 는 정렬했을 때 각 값이 전체에서 차지하는 상대적 위치를 0~1 로 낸다. 가장 앞선 값은 0, 가장 뒤진 값은 1이 되고, 나머지는 자기보다 앞선 행의 개수에 비례해 그 사이 값을 갖는다. 반환형이 배정밀도 실수라 원하는 소수 자리로 맞추려면 numeric 으로 캐스팅한 뒤 반올림한다. '이 값은 하위 몇 %'라는 진술을 만들며, 누적분포를 주는 CUME_DIST 와 짝을 이룬다.",
+        "example": "-- 각 기록이 전체에서 차지하는 백분위 위치(0~1)\nSELECT laeufer, zeit,\n       ROUND(PERCENT_RANK() OVER (ORDER BY zeit)::numeric, 2) AS pr\nFROM lauf\nORDER BY zeit;"
       },
       "hints": [
         "이 문제는 '백분위 순위' 패턴이다 — 정렬했을 때 각 값이 전체에서 상대적으로 어느 위치(0~1)에 있는지를 낸다",

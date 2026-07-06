@@ -882,3 +882,38 @@ button.btn.tiny { padding: 3px 10px; font-size: 12.5px; }
 .rm-lock { color: var(--amber); font-size: 12px; }
 .rm-external { font-size: 12.5px; color: var(--muted); }
 .rm-external code { font-size: 11.5px; }
+
+/* ==== 로드맵 5단계 확장 — 완료 배지·추천 다음 ==== */
+.rm-card.done { border-color: var(--green); }
+.rm-badge {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 700;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.rm-next {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--accent);
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  font-size: 13.5px;
+}
+.rm-next:hover { border-color: var(--accent); background: var(--panel); color: var(--accent); }
+.rm-next strong { color: var(--accent); }
+.rm-next-done {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
