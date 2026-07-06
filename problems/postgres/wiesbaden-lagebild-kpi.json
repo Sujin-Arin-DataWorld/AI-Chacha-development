@@ -14,7 +14,7 @@
       "starter": "-- TODO: 구역 수와 총 인구를 각각 어떤 집계 함수로 구할지 채우기\nSELECT /* ??? */ AS anzahl, /* ??? */ AS gesamt\nFROM ortsbezirke;",
       "solution_sql": "SELECT COUNT(*) AS anzahl, SUM(einwohner) AS gesamt FROM ortsbezirke;",
       "grader": { "type": "result_set", "order_matters": false },
-      "hints": ["행(구역) 개수를 세는 집계 함수를 떠올려 보자", "인구 컬럼을 전부 더하는 집계 함수가 필요하다", "GROUP BY 없이 한 SELECT 에 두 집계를 나란히 두면 한 행"],
+      "hints": ["이 문제는 '테이블 전체를 한 줄로 요약'하는 전체 집계 패턴이다 — 그룹으로 나누지 않고 전체를 하나의 요약 행으로 압축한다.", "예를 들어 도서관 대출 기록 표가 있다고 하자. '기록이 몇 건인지'(행을 세어 얻는다)와 '대출된 책 권수의 총합'(한 숫자 컬럼의 값을 모두 합쳐 얻는다)을 한 줄로 보고 싶다 — 서로 다른 두 요약값을 같은 조회에 나란히 적으면 결과가 한 행이 된다.", "그룹 기준을 지정하지 않으면 전체가 한 그룹이라 결과는 항상 한 행이다. '세는 것'과 '더하는 것'은 다른 요약이니 각각 별칭으로 구분한다."],
       "explanation": "대시보드 상단 헤더 KPI의 기본형 — 전체 규모를 한눈에. COUNT 와 SUM 을 한 SELECT 에 넣어 '구역 N개, 인구 합 M명'을 만든다.",
       "faq": [ { "q": "구역별로 나오게 하려면?", "a": "GROUP BY ortsbezirk_id 를 붙이면 구역별 행이 된다. 여기선 GROUP BY 없이 전체 집계라 한 행." } ]
     },
@@ -25,7 +25,7 @@
       "starter": "-- TODO: 무엇을 기준으로 어느 방향 정렬하고 몇 개로 자를지 채우기\nSELECT name, wahlbeteiligung\nFROM ortsbezirke\nORDER BY /* ??? */\nLIMIT /* ??? */;",
       "solution_sql": "SELECT name, wahlbeteiligung FROM ortsbezirke ORDER BY wahlbeteiligung DESC LIMIT 3;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["투표율 컬럼을 기준으로 정렬하되, '높은 순'이 되려면 방향을 어떻게?", "상위 몇 개만 남기려면 결과 행 수를 제한하는 절이 필요하다", "name 과 투표율 값을 함께 선택"],
+      "hints": ["이 문제는 '기준값으로 줄 세운 뒤 앞에서 몇 개만' 뽑는 상위 N개(Top-N) 패턴이다.", "예를 들어 여러 학생의 시험 점수 표에서 '점수가 가장 높은 3명'을 뽑는다고 하자. 점수를 큰 값이 먼저 오도록 줄 세운 다음 앞에서 세 줄만 남기면 된다 — '큰 값이 먼저'가 되도록 정렬 방향을 분명히 지정하는 게 핵심이다.", "정렬 기준이 같은 값(동률)이 잘리는 경계에 걸치면 어느 줄이 빠질지 정해지지 않는다. 필요하면 두 번째 정렬 기준을 더해 순서를 확정한다."],
       "explanation": "정렬 + LIMIT 로 Top-N. 대시보드의 '가장 높은/낮은 구역' 하이라이트에 쓰는 기본 패턴. 여기선 Heßloch·Sonnenberg·Dotzheim 이 상위.",
       "faq": [ { "q": "동점이면 LIMIT 이 위험하지 않나?", "a": "동점 경계에서 어느 행이 잘릴지 불확정이다. 그럴 땐 ORDER BY 에 tie-breaker(예: name)를 추가하거나 RANK 로 동점을 명시 처리한다." } ]
     },
@@ -33,10 +33,10 @@
       "id": "l3",
       "level": "심화",
       "prompt": "구역 vs 시평균(핵심 KPI): 각 구역의 wahlbeteiligung 과, 그것이 전체 평균 대비 몇 %p 차이인지(vs_schnitt, 소수1자리)를 윈도우로 구하라. 컬럼: name, wahlbeteiligung, vs_schnitt. 정렬 자유.",
-      "starter": "-- TODO: 각 구역값에서 '전체 평균'을 빼서 시평균 대비 차이를 소수1자리로\n-- 힌트: 전체 평균은 윈도우 함수 OVER (...) 로 각 행에 붙일 수 있다\nSELECT name, wahlbeteiligung,\n  ROUND(/* ??? */, 1) AS vs_schnitt\nFROM ortsbezirke;",
+      "starter": "-- TODO: 각 구역값과 '전체 평균'의 차이를 소수1자리로\nSELECT name, wahlbeteiligung,\n  ROUND(/* ??? */, 1) AS vs_schnitt\nFROM ortsbezirke;",
       "solution_sql": "SELECT name, wahlbeteiligung, ROUND(wahlbeteiligung - AVG(wahlbeteiligung) OVER (), 1) AS vs_schnitt FROM ortsbezirke;",
       "grader": { "type": "result_set", "order_matters": false },
-      "hints": ["전체 평균 = AVG(wahlbeteiligung) OVER () — GROUP BY 없이 모든 행에 브로드캐스트", "각 구역값 − 평균 = vs 시평균", "ROUND(..., 1) 로 소수1자리"],
+      "hints": ["이 문제는 '각 행 옆에 전체 요약값을 나란히 붙이는' 윈도우 집계 패턴이다 — 원본 행을 그대로 두면서 전체에 대한 평균 같은 요약을 각 행에 브로드캐스트한다.", "예를 들어 여러 지점의 월 매출 표가 있다고 하자. 각 지점 옆에 '전 지점 평균 매출'을 같은 값으로 붙이려면, 그룹으로 접지 않고 전체 행 집합에 대한 평균을 계산하는 윈도우 집계를 쓴다. 그러면 각 행이 '자기 값'과 '전체 평균'을 함께 갖게 되어, 둘을 빼면 '평균 대비 얼마'가 나온다.", "표시 자릿수를 맞추려면 마지막에 반올림을 적용한다. 그룹 단위로 접는 집계로는 원본 행을 잃어 이 '행별 대비'를 만들 수 없다."],
       "explanation": "Lagebild 의 시그니처 — 모든 KPI를 'vs Stadt-Durchschnitt'로 보여준다. OVER () 윈도우가 전체 평균을 각 행에 붙여, 한 쿼리로 '이 구역은 평균보다 +/− 얼마'를 만든다. GROUP BY로는 원본 행을 유지하며 이걸 못 한다.",
       "faq": [ { "q": "왜 서브쿼리 대신 윈도우?", "a": "둘 다 되지만 윈도우가 한 번의 스캔으로 각 행 옆에 평균을 붙여 간결하다. `- (SELECT AVG(...) FROM ...)` 서브쿼리도 같은 결과." } ]
     },
@@ -47,7 +47,7 @@
       "starter": "-- TODO: kaltmiete 내림차순으로 순위를 매기는 윈도우 함수 채우기 (동점은 같은 순위)\nSELECT name, kaltmiete,\n  /* ??? */ AS rang\nFROM ortsbezirke\nORDER BY rang;",
       "solution_sql": "SELECT name, kaltmiete, RANK() OVER (ORDER BY kaltmiete DESC) AS rang FROM ortsbezirke ORDER BY rang;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["순위 윈도우 함수에 ORDER BY 로 kaltmiete 를 내림차순 지정하면 비싼 구역이 1등", "동점을 같은 순위로 처리하는 함수를 고른다(다음 순위는 건너뜀)", "바깥 ORDER BY rang 로 순위순 정렬"],
+      "hints": ["이 문제는 '정렬 기준에 따라 등수를 매기는' 순위 윈도우 패턴이다 — 값의 크기 순서에 등수를 부여한다.", "예를 들어 여러 선수의 100m 기록에 등수를 매긴다고 하자. 기록을 원하는 방향으로 줄 세운 순서를 등수의 기준으로 삼는다. 같은 기록을 낸 선수가 둘이면 둘 다 공동 3등이 되고 그다음 선수는 4등이 아니라 5등이 된다 — 동점 다음 등수를 '건너뛰는' 방식과 '연속으로' 잇는 방식이 서로 다른 함수로 나뉜다.", "'몇 등인가'를 원하면 동점을 공동 등수로 처리하는 쪽을, '몇 단계인가'를 원하면 연속으로 잇는 쪽을 고른다. 정렬 방향에 따라 큰 값이 1등일 수도, 작은 값이 1등일 수도 있으니 방향을 분명히 한다."],
       "explanation": "RANK 윈도우로 지표별 랭킹. 코로플레스 지도의 색상 순서나 '가장 비싼/싼 구역' 리스트에 쓴다. RANK 는 동점을 같은 순위로 처리(다음 순위는 건너뜀)하는 게 ROW_NUMBER 와의 차이.",
       "faq": [ { "q": "RANK vs DENSE_RANK?", "a": "동점 뒤 처리가 다르다. RANK: 1,1,3(건너뜀). DENSE_RANK: 1,1,2(연속). '몇 등인가'엔 RANK, '몇 단계인가'엔 DENSE_RANK." } ]
     },
@@ -55,10 +55,10 @@
       "id": "l5",
       "level": "현업",
       "prompt": "연령 격차 스토리(가장 젊은/늙은 구역): durchschnittsalter 가 최소인 구역과 최대인 구역만 뽑아 name, durchschnittsalter 로 반환하라(나이 오름차순). Lagebild 스토리 'Ortsbezirke 간 13년 나이차'의 양 끝.",
-      "starter": "-- TODO: WHERE 에서 나이가 '최솟값'이거나 '최댓값'인 행만 남기는 조건 채우기\n-- 힌트: 최솟값·최댓값은 서브쿼리 (SELECT ... FROM ortsbezirke) 로 구한다\nSELECT name, durchschnittsalter\nFROM ortsbezirke\nWHERE /* ??? */\n   OR /* ??? */\nORDER BY durchschnittsalter;",
+      "starter": "-- TODO: 나이가 '가장 어린 값' 또는 '가장 많은 값'과 같은 행만 남기기\nSELECT name, durchschnittsalter\nFROM ortsbezirke\nWHERE /* ??? */\n   OR /* ??? */\nORDER BY durchschnittsalter;",
       "solution_sql": "SELECT name, durchschnittsalter FROM ortsbezirke WHERE durchschnittsalter = (SELECT MIN(durchschnittsalter) FROM ortsbezirke) OR durchschnittsalter = (SELECT MAX(durchschnittsalter) FROM ortsbezirke) ORDER BY durchschnittsalter;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["최소·최대값을 서브쿼리로 구해 WHERE 로 그 값을 가진 행만", "= MIN OR = MAX", "나이 오름차순 정렬 → 젊은 구역 먼저"],
+      "hints": ["이 문제는 '전체의 양 극단(가장 작은 값과 가장 큰 값)에 해당하는 행만 골라내는' 극단 추출 패턴이다.", "예를 들어 여러 제품의 무게 표에서 '가장 가벼운 제품과 가장 무거운 제품'만 남긴다고 하자. 먼저 전체에서 가장 작은 무게와 가장 큰 무게가 각각 얼마인지를 따로 구한 뒤, 자기 무게가 그 두 값 중 하나와 같은 행만 통과시키면 된다 — '전체 요약값을 먼저 구하고, 각 행을 그 값과 비교'하는 2단계 구조다.", "가장 작은/큰 값이 여러 행에 동시에 걸리면 그 행들이 모두 통과한다. 두 극단을 하나로 묶을 때는 '둘 중 하나라도 맞으면'으로 연결한다."],
       "explanation": "대시보드 '데이터 스토리'의 전형 — 극단 대비. 서브쿼리로 최소·최대를 구해 양 끝 구역을 뽑는다. 결과(Westend 33.5 ↔ Heßloch 46.5)의 차이가 곧 스토리(13년). '평균'만 보면 놓치는 불평등을 극단이 드러낸다.",
       "faq": [ { "q": "격차(13년)만 한 값으로 구하려면?", "a": "SELECT MAX(durchschnittsalter) - MIN(durchschnittsalter) FROM ortsbezirke. 여기선 어느 구역인지도 보여주려고 양 끝 행을 뽑았다." } ]
     },
@@ -66,10 +66,10 @@
       "id": "l6",
       "level": "현업",
       "prompt": "정책 타깃(저투표 + 고임대): 투표율이 시평균 미만이면서 임대료가 시평균 초과인 구역의 name 을 반환하라(이름 오름차순). 윈도우 또는 서브쿼리로 시평균과 비교.",
-      "starter": "-- TODO: 파생 테이블에서 투표율·임대료의 '시평균'을 윈도우로 만들고,\n--       바깥 WHERE 에서 '투표율 < 시평균 AND 임대료 > 시평균' 조건을 채우기\nSELECT name\nFROM (\n  SELECT name, wahlbeteiligung, kaltmiete,\n         /* ??? */ AS aw,\n         /* ??? */ AS ak\n  FROM ortsbezirke\n) t\nWHERE /* ??? */\nORDER BY name;",
+      "starter": "-- TODO: 파생 테이블에서 두 지표의 '시평균'을 각 행에 붙이고,\n--       바깥에서 조건에 맞는 구역만 남기기\nSELECT name\nFROM (\n  SELECT name, wahlbeteiligung, kaltmiete,\n         /* ??? */ AS aw,\n         /* ??? */ AS ak\n  FROM ortsbezirke\n) t\nWHERE /* ??? */\nORDER BY name;",
       "solution_sql": "SELECT name FROM (SELECT name, wahlbeteiligung, kaltmiete, AVG(wahlbeteiligung) OVER () AS aw, AVG(kaltmiete) OVER () AS ak FROM ortsbezirke) t WHERE wahlbeteiligung < aw AND kaltmiete > ak ORDER BY name;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["윈도우 AVG 를 서브쿼리(파생 테이블)에서 만든 뒤 바깥에서 비교", "윈도우 결과는 WHERE 에서 직접 못 써서 한 번 감싼다", "두 조건 AND 로 결합, 이름 정렬"],
+      "hints": ["이 문제는 '전체 평균 같은 윈도우 계산 결과를 다시 조건으로 거르는' 2단계 필터 패턴이다.", "예를 들어 여러 창고의 재고량·처리속도 표가 있다고 하자. 각 지표의 전 창고 평균을 각 행에 붙인 다음 '재고는 평균보다 많고 처리속도는 평균보다 느린' 창고만 남기고 싶다. 그런데 행별로 붙인 평균은 필터 단계에서 곧바로 쓸 수 없다 — 평균을 붙이는 계산을 먼저 끝낸 중간 결과(감싼 하위 조회)를 만들고 그 바깥에서 조건을 건다.", "여러 조건을 함께 만족시켜야 하면 '그리고'로 이어 붙인다. 필터가 평균 계산보다 먼저 평가되기 때문에, 감싸지 않고 한 층에서 처리하려 하면 평균을 조건에 바로 쓸 수 없다."],
       "explanation": "여러 KPI를 결합한 분석 질의 — '투표 참여는 낮은데 주거비는 높은' 구역을 찾아 정책 우선순위를 제안한다. 윈도우 평균은 WHERE 에서 바로 못 쓰므로 파생 테이블로 감싼 뒤 비교하는 게 핵심 패턴. 결과: Mitte·Westend/Bleichstraße.",
       "faq": [ { "q": "윈도우를 WHERE 에 바로 쓰면?", "a": "안 된다 — WHERE 는 윈도우 계산 전에 평가된다. 파생 테이블/CTE로 한 번 구체화한 뒤 바깥에서 필터한다. 서브쿼리 AVG로도 대체 가능." } ]
     }

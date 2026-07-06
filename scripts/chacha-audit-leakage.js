@@ -210,7 +210,7 @@ function seedColumns(seedSql) {
 }
 
 function run() {
-  const files = [];
+  let files = [];
   for (const sub of ['postgres', 'sql', 'python', 'r']) {
     const dir = path.join(PROBLEMS, sub);
     if (!fs.existsSync(dir)) continue;
@@ -218,9 +218,7 @@ function run() {
       if (f.endsWith('.json')) files.push(path.join(dir, f));
     }
   }
-  const filtered = ONLY ? files.filter((f) => f.includes(ONLY)) : files;
-  files.length = 0;
-  files.push(...filtered);
+  if (ONLY) files = files.filter((f) => f.includes(ONLY));
 
   const report = [];
   let totalFindings = 0;

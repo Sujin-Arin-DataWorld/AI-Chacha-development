@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-05T18:30:31.407Z · 브랜치 `claude/chacha-round3-planning-pxd0z5` · HEAD `4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합`
-- 동기화: `## claude/chacha-round3-planning-pxd0z5...origin/claude/chacha-round3-planning-pxd0z5`
+- 생성: 2026-07-06T09:12:21.910Z · 브랜치 `claude/chacha-answers-hints-perf-58njxl` · HEAD `8538684 feat: 문제 정답 노출 제거(힌트 3단 규약) 착수 + AI 스트리밍 + 재발방지 감사`
+- 동기화: `## claude/chacha-answers-hints-perf-58njxl...origin/claude/chacha-answers-hints-perf-58njxl`
 
 ## 최근 커밋
 
 ```
+8538684 feat: 문제 정답 노출 제거(힌트 3단 규약) 착수 + AI 스트리밍 + 재발방지 감사
+37cc9ac Merge pull request #17 from Sujin-Arin-DataWorld/claude/chacha-round3-planning-pxd0z5
+f40ea10 merge: main #16(SQL 실데이터 코칭) 화해 — 내 트레이스 블록 P→Q 재개명
 4f6c8b9 merge: main(#12~#15) 화해 — 병행 세션 구현과 라운드3 배선 통합
-ed9c242 Merge pull request #15 from Sujin-Arin-DataWorld/claude/model-selection-rules-3bw6oc
-91e4e75 feat: 라운드3 배선 — 세션 수확 이중 경로 + nvidia-eval origin + 튜터링 소스 3종 + 규율3 강화
-e5e3cd3 feat(process): escalate.md 신설 — 난이도 L0–L3 → 모델·effort·ultracode 배분 규칙
-0350272 Merge pull request #14 from Sujin-Arin-DataWorld/claude/round3-trace-teaching-field
-cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진입점 신설
+44bf915 Merge pull request #16 from Sujin-Arin-DataWorld/claude/sql-coaching-wiring
+540c5f7 docs(status): STATUS 재생성 — 세션 P(mode:"data" 코칭 배선)·escalate 규칙 반영, 상시 루틴에 매일 컨테이너 Routine 추가
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -67,6 +67,8 @@ cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진�
 3. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
 4. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
 5. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
+6. 정답 노출 제거+스트리밍 PR 머지 판단 (사용자) — 41세트 hints/starter/prompt 재작성(채점 0 diff),
+   `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 R). 머지 후 노트북에서 스트리밍 체감 실측 권장
 
 ### 상시 루틴
 - 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
@@ -105,4 +107,11 @@ cab8e28 feat(round3): 트레이스 교육 필드 강제 + round3 재증류 진�
   (필수 4필드 — 모델 / 해결·검증·코딩 과정 / **교육(→chacha)** 한 줄 / 교훈). `교육(→chacha)`이
   round3 재증류의 직접 입력. round3 진입점 = `chacha:learn:round3:distill`→`:finish`(round2 미러,
   process-* 소스·특히 traces.md 흡수). 상세: docs/chacha-self-learning.md "페르소나 재증류 라운드"
-<!-- MANUAL:END -->
+- 정답 노출 규칙 확장 (사용자 확정 2026-07-06, 세션 R): 수정 범위 **전수** · 함수명은 **난이도
+  차등**(기초=prompt·starter 전면 개념어화, 심화·현업=prompt 함수명 허용+starter 주석은 목표
+  한 줄만) · hints는 3단 규약 그대로. 규약이 명시 허용하는 "다른 데이터 완성 예시"(함수명 포함)는
+  위반 아님 — 검증자 지적도 규약 원문과 대조 후 판정. 게이트는 `chacha:audit:leakage`(계층1·2
+  exit 1, 회귀망 편입). 채점 필드는 파싱값 비교로 0 diff 검증(포맷 diff는 무시)
+- AI 속도는 스트리밍 위주 (사용자 확정 2026-07-06): 모델 유지(9B), `/ollama/api/chat` 프록시
+  NDJSON 패스스루 + chachaSend 점진 렌더 + 프롬프트 축소 + 캐시 키 currentCode 제거.
+  개선치는 이 컨테이너에서 실측 불가(Ollama/GPU 없음) — 노트북 실측 대기
