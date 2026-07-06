@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T11:48:58.208Z · 브랜치 `claude/learning-record-backup` · HEAD `e411bc6 feat(trainer): 학습기록 불러오기(복원) — 내보내기의 짝, 도메인·로그인 없이 기록 보존`
-- 동기화: `## claude/learning-record-backup...origin/claude/learning-record-backup [ahead 9, behind 1]`
+- 생성: 2026-07-06T12:02:26.619Z · 브랜치 `main` · HEAD `b1d039f Merge pull request #28 from Sujin-Arin-DataWorld/claude/learning-record-backup`
+- 동기화: `## main...origin/main`
 
 ## 최근 커밋
 
 ```
-e411bc6 feat(trainer): 학습기록 불러오기(복원) — 내보내기의 짝, 도메인·로그인 없이 기록 보존
+b1d039f Merge pull request #28 from Sujin-Arin-DataWorld/claude/learning-record-backup
+a7931ed feat(trainer): 학습기록 불러오기(복원) — 내보내기의 짝, 도메인·로그인 없이 기록 보존
 0028332 Merge pull request #29 from Sujin-Arin-DataWorld/claude/fix-gguf-output-path
 39b7fc5 fix(notebook): GGUF 출력 경로 두 규칙 대응 — unsloth gguf_out_gguf/ 저장 변화
 161d013 Merge pull request #27 from Sujin-Arin-DataWorld/claude/fix-pytest-windows-utf8
 f6ec61f Merge remote-tracking branch 'origin/main' into claude/fix-pytest-windows-utf8
-982e655 Merge PR #26: 통계 사다리 완성 — scipy 가설검정 (t·χ²·ANOVA) + 러너 지연로드
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -29,7 +29,7 @@ f6ec61f Merge remote-tracking branch 'origin/main' into claude/fix-pytest-window
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-05T14-51-24-283Z — 마지막 이벤트 2026-07-05T15:10:21.043Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
+- 증류 캐시: 47개 섹션 저장됨 (재실행 시 재사용)
 
 ## 자산 수치 (실측)
 
@@ -37,7 +37,7 @@ f6ec61f Merge remote-tracking branch 'origin/main' into claude/fix-pytest-window
 |---|---|
 | 행동 픽스처 | 14개 (eval/fable_behavior_fixtures.json) |
 | RAG 평가 케이스 | 11개 · 라우터 평가 24개 |
-| 로컬 힌트 | 14개 · exemplar 268건 |
+| 로컬 힌트 | 14개 · exemplar 402건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
 | 파이프라인 로그 | 241행 (logs/learning_pipeline.jsonl) |
