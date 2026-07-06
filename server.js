@@ -24,6 +24,10 @@ loadEnvFile(path.join(ROOT, '.env'));
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(ROOT, 'public');
 const PROBLEMS = path.join(ROOT, 'problems');
+// React/Vite build output (web/ source, `npm run web:build`) — the migrated trainer/hub/
+// chacha bundles. Kept outside public/ on purpose (see web/README-less vite.config.js
+// comment): public/ stays the untouched legacy fallback throughout the migration.
+const DIST_WEB = path.join(ROOT, 'dist-web');
 const EVAL_DIR = path.join(ROOT, 'eval');
 const LOGS_DIR = path.join(ROOT, 'logs');
 const AI_COACH_NAME = process.env.AI_COACH_NAME || 'Chacha';
@@ -1962,6 +1966,21 @@ function serveGenerateSetEvents(req, res) {
   });
 }
 
+// Serves a specific file from dist-web/ (React build output) with the same path-traversal
+// guard as serveStatic(). Used both for the fixed HTML-shell routes (/, /hub, /chacha) and
+// for the shared /assets/* directory Vite's multi-page build emits its hashed bundles into.
+function serveDistWeb(res, relPath) {
+  const base = path.resolve(DIST_WEB);
+  const file = path.resolve(DIST_WEB, '.' + relPath);
+  if (file !== base && !file.startsWith(base + path.sep)) {
+    return send(res, 403, 'forbidden');
+  }
+  fs.readFile(file, (err, data) => {
+    if (err) return send(res, 404, 'not found: ' + relPath);
+    send(res, 200, data, TYPES[path.extname(file)] || 'application/octet-stream');
+  });
+}
+
 function serveStatic(res, pathname) {
   // 디렉터리 요청(/chacha/ 등)은 그 폴더의 index.html로 — '/'도 이 규칙에 포함된다.
   const rel = pathname.endsWith('/') ? pathname + 'index.html' : pathname;
@@ -2237,6 +2256,23 @@ const server = http.createServer((req, res) => {
   }
   if (p.startsWith('/problems/')) {
     return servePublicProblem(req, res, p);
+  }
+  // ── React/Vite migration cutover (Phase 6) ─────────────────────────────────
+  // Narrow routes to the new build for the trainer/hub/chacha HTML shells + their shared
+  // hashed asset directory. Deeper chacha paths (/chacha/data/*, /chacha/problems/*,
+  // /chacha/office/*) intentionally fall through unchanged to serveStatic below, since the
+  // new chacha Trainer tab still reads those static files straight from public/chacha/.
+  if (p.startsWith('/assets/')) {
+    return serveDistWeb(res, p);
+  }
+  if (p === '/' || p === '/index.html') {
+    return serveDistWeb(res, '/index.html');
+  }
+  if (p === '/hub' || p === '/hub.html') {
+    return serveDistWeb(res, '/hub/index.html');
+  }
+  if (p === '/chacha' || p === '/chacha/') {
+    return serveDistWeb(res, '/chacha/index.html');
   }
   return serveStatic(res, p);
 });

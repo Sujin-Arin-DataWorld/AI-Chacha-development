@@ -1,0 +1,122 @@
+/* Ported verbatim from public/styles.css :root + html[data-theme="day"] token blocks.
+   Do not rename these custom properties — legacy public/ pages read the same names
+   during the migration overlap window. */
+:root {
+  --bg: #151a21;
+  --panel: #1a2029;
+  --panel-2: #212936;
+  --border: #2c3542;
+  --text: #e2e6ec;
+  --muted: #9aa3b0;
+  --accent: #5aa2f0;
+  --accent-2: #8a6cff;
+  --green: #3fb950;
+  --red: #f85149;
+  --amber: #d6a23a;
+  --l1: #5aa2f0;
+  --l2: #8a6cff;
+  --l3: #ef8fb6;
+  --progress: #37b98a;
+  --heatmap-lvl1-bg: #164534;
+  --heatmap-lvl2-bg: #1e6d4e;
+  --heatmap-border: var(--progress);
+  --active-bg: #1b2735;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --tag-sql-bg: #173a2a;
+  --tag-sql-fg: #5fd49a;
+  --tag-py-bg: #3a2a17;
+  --tag-py-fg: #e0b86a;
+  --tag-r-bg: #16263f;
+  --tag-r-fg: #6ba8e8;
+  --tag-pg-bg: #1b2b3f;
+  --tag-pg-fg: #6fb3df;
+  --lvl1-bg: #16313f;
+  --lvl1-fg: #6cc0e8;
+  --lvl2-bg: #2c2747;
+  --lvl2-fg: #a99cf0;
+  --lvl3-bg: #3a2230;
+  --lvl3-fg: #ef8fb6;
+  --ok-bg: #11331d;
+  --ok-bd: #1c5331;
+  --bad-bg: #3a1a1a;
+  --bad-bd: #5a2525;
+  --warn-bg: #3a2f12;
+  --warn-bd: #5a4a1c;
+  --errbox-bg: #1a1212;
+  --errbox-fg: #f0a0a0;
+  --errbox-bd: #4a2020;
+  --reviewhover-bg: #2a2412;
+}
+
+html[data-theme="day"] {
+  --bg: #f4f2ec;
+  --panel: #fbfaf6;
+  --panel-2: #efece3;
+  --border: #ddd8cc;
+  --text: #23282f;
+  --muted: #5f6670;
+  --accent: #1f6fd0;
+  --accent-2: #6a4fd0;
+  --green: #1f8a3b;
+  --red: #c8392f;
+  --amber: #a9781f;
+  --l1: #1f6fd0;
+  --l2: #6a4fd0;
+  --l3: #c2557f;
+  --progress: #1d9e75;
+  --heatmap-lvl1-bg: #cdece0;
+  --heatmap-lvl2-bg: #7fcdac;
+  --heatmap-border: #166b47;
+  --active-bg: #e4e0d2;
+  --tag-sql-bg: #dcefe4;
+  --tag-sql-fg: #166b47;
+  --tag-py-bg: #f2e6cf;
+  --tag-py-fg: #8a5d17;
+  --tag-r-bg: #e0ebf8;
+  --tag-r-fg: #2f6bb0;
+  --tag-pg-bg: #e0eaf5;
+  --tag-pg-fg: #2b6ba0;
+  --lvl1-bg: #e0eef7;
+  --lvl1-fg: #1f6f9c;
+  --lvl2-bg: #eae7f6;
+  --lvl2-fg: #5a4fa0;
+  --lvl3-bg: #f6e5ed;
+  --lvl3-fg: #a03e6b;
+  --ok-bg: #e2f1e7;
+  --ok-bd: #bcdcc6;
+  --bad-bg: #f6e5e3;
+  --bad-bd: #e4b9b3;
+  --warn-bg: #f5eeda;
+  --warn-bd: #e0cfa4;
+  --errbox-bg: #f7ecec;
+  --errbox-fg: #a5342b;
+  --errbox-bd: #e4b9b3;
+  --reviewhover-bg: #efe4c9;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Framer Motion's useReducedMotion() covers React-driven animation; this keeps any
+   remaining plain-CSS transition/animation (legacy pages during overlap, native
+   scrollIntoView smooth-scroll) respecting the same OS preference. */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-size: 14px;
+}
