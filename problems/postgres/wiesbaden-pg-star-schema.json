@@ -6,6 +6,26 @@
   "source": "Jin 큐레이션 — GENESIS 이론심화 + Dimensionales-Denken(kap12). Destatis GENESIS ffcsv(Statistik→Merkmal→Ausprägung→Wert, __q 품질플래그)를 Sternschema(fakt + dim)로 적재해 OLAP(roll-up/drill-down/slice-dice)를 SQL로. 앵커: VPI 61111, COICOP 계층(A2 대분류/A5 세부). 엔진 PGlite.",
   "seed_sql": "CREATE TABLE dim_zeit (zeit_id text, jahr int, monat int); CREATE TABLE dim_coicop (code text, label text, ebene text, parent text); CREATE TABLE fakt_cpi (zeit_id text, code text, wert numeric, q text); INSERT INTO dim_zeit VALUES ('2022-01',2022,1),('2023-01',2023,1),('2024-01',2024,1); INSERT INTO dim_coicop VALUES ('CC13-07','Verkehr','A2',NULL),('CC13-071','Kauf von Fahrzeugen','A5','CC13-07'),('CC13-072','Betrieb von Fahrzeugen','A5','CC13-07'),('CC13-01','Nahrungsmittel','A2',NULL),('CC13-011','Brot und Getreide','A5','CC13-01'); INSERT INTO fakt_cpi VALUES ('2022-01','CC13-071',100.0,''),('2023-01','CC13-071',105.0,''),('2024-01','CC13-071',112.0,'e'),('2022-01','CC13-072',100.0,''),('2023-01','CC13-072',108.0,'-'),('2024-01','CC13-072',110.0,''),('2022-01','CC13-011',100.0,''),('2023-01','CC13-011',112.0,''),('2024-01','CC13-011',120.0,'');",
   "schema_note": "Sternschema:\n  fakt_cpi(zeit_id, code, wert, q)  — 지수값 + 품질플래그(q: ''정상·'e'추정·'-'0)\n  dim_zeit(zeit_id, jahr, monat)\n  dim_coicop(code, label, ebene, parent)  — COICOP 계층: ebene A2(대분류)/A5(세부), parent=상위 code\n facts 는 A5 수준. A2 는 계층 조인으로 roll-up. 엔진 PostgreSQL(PGlite).",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "스타 스키마 — 측정값(팩트)과 설명(차원)을 나눈다",
+      "body": "분석용 데이터는 흔히 가운데 사실 표(팩트) 하나를 여러 설명 표(차원)가 별처럼 둘러싼 모양으로 설계한다. 팩트에는 측정값(지수·매출·인구)과 각 차원을 가리키는 키만 두고, 사람이 읽는 이름·계층·시간 속성은 차원에 몰아 둔다. 이렇게 나누면 라벨이 한 곳에만 있어 중복과 표기 불일치를 막고, 계층(parent)도 차원에서 관리할 수 있다. GENESIS 통계처럼 코드(CC13-071)로 오는 데이터를 리포트용 이름(Kauf von Fahrzeugen)으로 바꾸는 것도 조인 한 번이면 된다. 팩트는 세부 알갱이(A5)로 쌓고, 상위 집계는 차원 계층을 타고 올라가 만든다.",
+      "example": "-- 팩트: 측정값 + 키만 / 차원: 이름·계층·시간\n-- fakt(zeit_id, code, wert) ── dim_zeit(zeit_id, jahr)\n--                          └── dim_coicop(code, label, parent)"
+    },
+    {
+      "id": "l2",
+      "title": "OLAP 탐색 — slice · roll-up · drill-down",
+      "body": "스타 스키마 위에서 데이터를 보는 방법은 몇 가지 정형화된 동작으로 정리된다. slice 는 한 차원 값을 하나로 고정해(예: 2023년) 단면을 자르고, dice 는 여러 차원에 범위를 걸어 부분 큐브를 남긴다. roll-up 은 세부 수준을 상위 분류로 집계해 올리고(A5→A2), drill-down 은 반대로 상위에서 세부로 파고든다(A2→A5). 같은 계층을 위아래로 오가고 축을 고정·해제하는 이 동작들이 대시보드 상호작용의 문법이다. 모두 조인 + WHERE + GROUP BY 의 조합으로 SQL 한 문장에 담긴다.",
+      "example": "-- slice:      WHERE z.jahr = 2023\n-- roll-up:    JOIN 상위차원 ... GROUP BY 상위\n-- drill-down: WHERE parent = '상위코드'"
+    },
+    {
+      "id": "l3",
+      "title": "값을 믿기 전에 — 품질 플래그와 가중 집계",
+      "body": "통계 팩트에는 값뿐 아니라 그 값의 상태를 나타내는 품질 플래그가 함께 온다. GENESIS 의 __q 는 'e'(추정), '.'(비공개·Geheimhaltung), '-'(=0) 등을 구분하며, 비공개 셀은 절대 0 으로 대체하지 말고 억제(suppression) 표시해야 한다(null ≠ 0). 발행 전에는 플래그별 셀 수를 먼저 세어 추정·비공개가 얼마나 되는지 '품질 지형'을 본다. 또 하나 주의할 점은 상위 지수를 만들 때다 — 교육용으로는 세부 지수를 단순 평균했지만, 실제 상위 물가지수(VPI)는 품목별 가중치가 붙는 가중평균이다. 구조(계층 조인 + 집계)는 같아도 집계식은 도메인 규칙을 따른다는 점을 기억한다.",
+      "example": "-- 품질 지형을 먼저: 플래그별 셀 수\n-- 'e' 추정 · '.' 비공개→억제(0 대체 금지) · '-' 0\n-- 상위지수는 단순평균이 아니라 가중평균이 원칙"
+    }
+  ],
   "problems": [
     {
       "id": "wu1",
@@ -73,6 +93,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "팩트-차원 조인 (slice)",
+        "summary": "스타 스키마는 측정값을 담는 팩트 표와 그것을 설명하는 차원 표로 나뉜다. 팩트의 코드·시간 키를 각 차원에 이어 붙이면 사람이 읽는 이름이 붙고, 한 차원 값을 하나로 고정(WHERE)하면 그 단면(slice)만 남는다. 코드가 아닌 라벨로 읽는 리포트가 이렇게 만들어진다.",
+        "example": "-- fakt(prod_id, wert) 에 이름을 붙이고 한 해로 고정\nSELECT d.name, f.wert\nFROM fakt f\nJOIN dim_prod d ON f.prod_id = d.id\nJOIN dim_zeit z ON f.zeit_id = z.zeit_id\nWHERE z.jahr = 2023;"
+      },
       "hints": [
         "이 문제는 별 스키마의 'slice(단면 자르기)' 패턴 — 측정값 표를 여러 설명 표에 이어 붙인 뒤, 한 설명 축의 값을 하나로 고정해 그 단면만 남긴다",
         "예: 도서관 대출기록(책 식별자, 지점 식별자, 대출수)이 있다고 하자. 책 식별자를 '책→제목' 표에, 지점 식별자를 '지점→도시' 표에 각각 이어 붙이면 사람이 읽는 제목·도시가 붙는다. 여기서 도시 축을 한 도시로 고정하면 그 도시의 대출 단면이 나온다 — 같은 방식으로 측정값의 분류키를 이름 표에, 시간키를 시간 표에 이어 붙이고 한 해만 고정한다",
@@ -95,6 +120,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "차원 자기조인 (계층 펼치기)",
+        "summary": "분류 차원은 흔히 한 표 안에서 parent 컬럼으로 자기 자신을 참조한다. 같은 표를 두 별칭(자식·부모)으로 불러와 자식의 상위 참조와 부모의 키를 맞춰 이으면 세부↔상위를 한 행에 나란히 놓는다. 상위가 없는 최상위 행은 짝지을 부모가 없어 이 조인에서 빠진다.",
+        "example": "-- 직원(id, name, chef_id): 각 직원 옆에 상사 이름\nSELECT e.name, m.name AS chef\nFROM personal e\nJOIN personal m ON e.chef_id = m.id;"
       },
       "hints": [
         "이 문제는 한 표가 자기 자신을 참조하는 '자기참조 계층'을 펼치는 패턴 — 같은 표를 서로 다른 두 별칭으로 불러와 자식과 부모를 한 행에 나란히 놓는다",
@@ -119,6 +149,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "Roll-up (상향 집계)",
+        "summary": "낮은 수준(세부)의 측정값을 상위 분류에 이어 붙인 뒤 그 상위 단위로 GROUP BY 해 대표값 하나로 요약하는 OLAP 연산이다. 계층 조인으로 부모를 붙이고 부모로 묶어 평균·합을 낸다. 여러 세부 행이 상위 한 줄로 굴러 올라간다.",
+        "example": "-- 도시별 기온을 지방(region) 평균으로 굴려 올리기\nSELECT r.region, ROUND(AVG(f.temp), 1) AS schnitt\nFROM messung f\nJOIN dim_ort r ON f.ort = r.ort\nGROUP BY r.region;"
+      },
       "hints": [
         "이 문제는 OLAP의 'roll-up(상향 집계)' 패턴 — 낮은 수준의 측정값을 상위 분류에 이어 붙인 뒤 그 상위 분류 단위로 묶어 대표값 하나로 요약한다",
         "예: 도시별 기온 기록을 '도시→지방' 표로 이어 붙인 다음 지방 단위로 묶어 각 지방의 평균 기온을 구한다고 하자. 낮은 알갱이(도시)가 상위 알갱이(지방)로 굴러 올라가며 여러 행이 대표값 한 줄로 줄어든다 — 여기서도 세부 항목을 상위 분류에 이어 붙이고 상위 분류로 묶어 평균을 낸다",
@@ -141,6 +176,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "시간축 오프셋 — LAG (전년 대비)",
+        "summary": "각 계열을 PARTITION BY 로 나누고 시간순 ORDER BY 로 줄 세운 뒤, LAG 로 바로 앞 기간의 값을 현재 행 옆으로 끌어온다. 그러면 한 행 안에서 증감률을 계산할 수 있다. 첫 기간은 앞선 값이 없어 NULL 이 되고, 윈도우 결과는 WHERE 에서 바로 못 걸러 CTE/서브쿼리로 감싼 뒤 바깥에서 필터한다.",
+        "example": "-- 매장별 지난달 매출을 현재 행 옆에\nSELECT laden, monat, umsatz,\n       LAG(umsatz) OVER (PARTITION BY laden ORDER BY monat) AS vormonat\nFROM verkauf;"
       },
       "hints": [
         "이 문제는 시간 축을 따라 '직전 기간과 비교'하는 오프셋 윈도우 패턴 — 각 그룹 안에서 시간 순으로 줄을 세운 뒤 바로 앞 줄의 값을 현재 줄 옆으로 끌어온다",
@@ -165,6 +205,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "범주별 개수 집계 (품질플래그 감사)",
+        "summary": "분류 컬럼으로 GROUP BY 하고 COUNT(*) 로 각 묶음의 행 수를 센다. GENESIS 의 품질플래그처럼 값의 신뢰도를 담은 표시별로 몇 셀인지 세면, 발행 전 추정·비공개 셀의 규모를 파악하는 감사가 된다. 데이터를 쓰기 전 '품질 지형'을 먼저 보는 습관이다.",
+        "example": "-- 설문 응답을 지역별로 세기\nSELECT region, COUNT(*) AS anzahl\nFROM umfrage\nGROUP BY region\nORDER BY region;"
+      },
       "hints": [
         "이 문제는 '범주별 개수 세기(빈도 집계)' 패턴 — 어떤 분류 컬럼을 기준으로 행을 묶고 각 묶음에 몇 개가 들어 있는지 센다",
         "예: 설문 응답 표에서 응답자의 거주 지역별로 묶어 지역마다 응답이 몇 건인지 센다고 하자. 같은 값을 가진 행들이 한 묶음이 되고 각 묶음의 행 수가 결과가 된다 — 여기서도 품질 표시가 같은 셀끼리 묶어 묶음별 개수를 낸다",
@@ -187,6 +232,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "Drill-down (하향 상세)",
+        "summary": "roll-up 의 반대 — 상위 분류 하나를 골라 그 아래 세부 항목만 펼쳐 본다. 상위를 가리키는 참조 컬럼(parent)에 그 상위 코드를 걸어 자식 행만 남기고, 흔히 특정 시점으로 함께 고정한다. 상위 자신의 행은 결과에 넣지 않는다 — 대시보드의 '클릭해서 자세히 보기'가 이 쿼리다.",
+        "example": "-- 한 상위(EU)의 하위 나라별 값만 펼치기\nSELECT c.name, f.wert\nFROM fakt f\nJOIN dim_land c ON f.land = c.code\nWHERE c.parent = 'EU';"
       },
       "hints": [
         "이 문제는 OLAP의 'drill-down(하향 상세)' 패턴 — 상위 분류 하나를 골라 그 아래 세부 항목들만 펼쳐 본다",
