@@ -812,3 +812,22 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **→Chacha 교육**: 의존성을 추가하기 전에 표준 라이브러리의 한계를 실측하라 — scipy가 필요하다고
   믿었던 상관·회귀·신뢰구간·z검정이 전부 stdlib statistics로 가능했고, 러너 수정 없이 사다리를
   완결했다. 막힌 서브에이전트의 산출물은 버리지 말고 플랜에서 추출해 실체화하면 재작업이 없다.
+
+### Windows pytest 6건 실패: subprocess가 UTF-8 자식 출력을 cp949로 읽었다
+- **상황**: 노트북(Windows, 한국어 로케일)에서 `pytest scripts` → test_extract_pdf 6건 실패
+  (TypeError: NoneType). 컨테이너(리눅스)에선 17/17 통과였다.
+- **사고**: 스택트레이스가 아니라 경고에 근본 원인 — `UnicodeDecodeError: 'cp949' codec can't
+  decode byte 0xed`가 subprocess `_readerthread`에서 터졌다. 추출기는 stdout을 UTF-8로
+  재설정해 한글("## 추출 개요"·"표"·"그림")을 내는데, 테스트 헬퍼의 `subprocess.run(text=True)`가
+  Windows 로케일(cp949)로 디코딩하려다 실패 → stdout=None → `in None`/`json.loads(None)` 연쇄.
+  추출기 로직은 정상(test_images_extracted의 PNG 생성 단언은 통과했고 stdout 읽기에서만 실패).
+- **행동**: 두 테스트 헬퍼(test_extract_pdf.py·test_builders.py)의 subprocess 호출에
+  `encoding="utf-8", errors="replace"` 명시. test_builders는 짧은 JSON이라 우연히 통과 중이던
+  같은 잠복 버그 — 함께 고침. 리눅스에선 무해(기본 UTF-8), Windows에선 수정.
+- **결과**: 컨테이너 office 테스트 16/16 통과(회귀 0). Windows 재실행 대기.
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 크로스플랫폼 테스트 픽스)
+- **해결·검증·코딩**: test 헬퍼 2곳 UTF-8 디코딩 명시. 검증: `.venv/bin/python -m pytest
+  scripts/office/tests -q` → 16 passed(회귀 없음). 코드(추출기)는 무변경 — 순수 테스트 픽스.
+- **→Chacha 교육**: 자식 프로세스 출력을 읽는 subprocess는 인코딩을 UTF-8로 못박아라 —
+  리눅스에서 통과한 테스트가 Windows(cp949·cp1252 로케일)에서 깨지는 고전적 함정이고, 실패
+  스택보다 경고의 UnicodeDecodeError가 근본 원인을 가리킨다.

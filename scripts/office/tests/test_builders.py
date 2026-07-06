@@ -19,7 +19,9 @@ def run(builder, spec_path, out_path=None, extra=None):
     if out_path:
         cmd += ["-o", str(out_path)]
     cmd += extra or []
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    # 빌더는 stdout을 UTF-8로 재설정해 한글 경로·경고를 낸다 — 부모도 UTF-8로 읽는다
+    # (Windows 로케일 cp949 기본 디코딩 회피).
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return proc.returncode, json.loads(proc.stdout)
 
 

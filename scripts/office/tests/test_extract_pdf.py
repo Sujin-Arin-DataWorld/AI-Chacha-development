@@ -18,8 +18,10 @@ HAS_TESSERACT = shutil.which("tesseract") is not None
 
 
 def run(*args):
+    # 추출기는 stdout을 UTF-8로 재설정해 한국어를 낸다 — 부모도 UTF-8로 읽어야 한다.
+    # (text=True 기본 디코딩은 Windows에서 로케일 인코딩 cp949라 한글 UTF-8 바이트에서 깨진다.)
     proc = subprocess.run([PY, str(EXTRACTOR), *[str(a) for a in args]],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     return proc.returncode, proc.stdout, proc.stderr
 
 
