@@ -130,5 +130,16 @@
     "expectSourceIncludes": [
       "corpus/seed-postgis-spatial-index.md"
     ]
+  },
+  {
+    "id": "retrieval_pdf_table_content",
+    "type": "retrieval",
+    "question": "GENESIS values 메서드의 Parameter와 Range of values 표 내용 알려줘",
+    "expectSourceIncludes": [
+      "corpus/genesis-webservices-intro.md"
+    ],
+    "expectKinds": [
+      "corpus"
+    ]
   }
 ]

@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T11:15:17.666Z · 브랜치 `claude/stats-scipy-hypothesis-tests` · HEAD `adc0a91 Merge PR #21: 초보자 마스터 개편 — 답유출 게이트·문제화면·기초 사다리·통계·로드맵`
-- 동기화: `## claude/stats-scipy-hypothesis-tests...origin/main`
+- 생성: 2026-07-06T11:33:57.860Z · 브랜치 `claude/stats-scipy-hypothesis-tests` · HEAD `137d6ee feat(content): 통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드`
+- 동기화: `## claude/stats-scipy-hypothesis-tests...origin/claude/stats-scipy-hypothesis-tests`
 
 ## 최근 커밋
 
 ```
+137d6ee feat(content): 통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드
 adc0a91 Merge PR #21: 초보자 마스터 개편 — 답유출 게이트·문제화면·기초 사다리·통계·로드맵
 02a20e8 Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
 aceb1db Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
 ea6dadc Merge pull request #24 from Sujin-Arin-DataWorld/claude/honesty-no-search-fabrication
 1a1e87c fix(dataset): 위조-검색 방어 3겹 — v3 QLoRA 환각 실패 근원 수정 (v4)
-2066d99 Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -36,7 +36,7 @@ ea6dadc Merge pull request #24 from Sujin-Arin-DataWorld/claude/honesty-no-searc
 | 자산 | 수치 |
 |---|---|
 | 행동 픽스처 | 14개 (eval/fable_behavior_fixtures.json) |
-| RAG 평가 케이스 | 10개 · 라우터 평가 24개 |
+| RAG 평가 케이스 | 11개 · 라우터 평가 24개 |
 | 로컬 힌트 | 14개 · exemplar 268건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
@@ -73,13 +73,19 @@ ea6dadc Merge pull request #24 from Sujin-Arin-DataWorld/claude/honesty-no-searc
    학습 셀 SFTConfig API) → **같은 런·같은 judge** 게이트 (`--models=qwen35,qwen35ft`) +
    coach 6/6 · problemset 4/4 → 통과 시에만 .env 교체 + finetune.md 표 기록.
    **재증류보다 먼저** — 재증류는 합성 캐시 ~262콜을 무효화한다.
-2. 라운드 3b (라운드3 PR #17 머지 후, 런북 5.5절): `chacha:learn:round3:distill` 34소스
-   (순증 ~18섹션 ≈ +27~30분) → `chacha:session:harvest` 초안 큐레이션 →
+2. 라운드 3b (라운드3 PR #17 머지 후, 런북 5.5절): `chacha:learn:round3:distill` **36소스**
+   (PDF 추출 교본 `pdf-extraction-lesson` 8섹션 + `problemset-authoring` 포함, PR 미머지 시 pull 선행)
+   → `chacha:session:harvest` 초안 큐레이션 →
    `chacha:dataset -- --synthesize --nvidia-evals` → 스냅샷 v3 → QLoRA 2차 → 게이트.
-3. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
-4. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
-5. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
-6. 정답 노출 제거+스트리밍 PR 머지 판단 (사용자) — 41세트 hints/starter/prompt 재작성(채점 0 diff),
+3. **노트북: PDF 추출 셋업 (PR #20)** — pull → `.venv\Scripts\pip install -r requirements-office.txt`
+   재실행(pdfplumber·pytesseract 추가됨) → `npm run office:smoke`(6/6)·pytest(17) 재확인 →
+   스캔 PDF 다룰 때만 tesseract 설치(UB-Mannheim, deu+kor 언어팩 —
+   `.agents/skills/office-pdf-extract/SKILL.md` 절차). 컨테이너는 원격으로 노트북을 못 만진다 —
+   이 항목은 노트북 세션/사람 몫.
+4. 노트북: SQL 실데이터 코칭(mode:"data", PR #16) pull + dbadv 셋업(런북 9절)
+5. corpus 시드 4종 공식 URL 교체 — 윈도우에서 `chacha:corpus add <URL>` (+선별 NvidiaSkill 문서는 `chacha:corpus md <경로>`)
+6. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
+7. 정답 노출 제거+스트리밍 PR 머지 판단 (사용자) — 41세트 hints/starter/prompt 재작성(채점 0 diff),
    `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 U). 머지 후 노트북에서 스트리밍 체감 실측 권장
 
 ### 상시 루틴
@@ -89,6 +95,13 @@ ea6dadc Merge pull request #24 from Sujin-Arin-DataWorld/claude/honesty-no-searc
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **PDF 데이터 추출은 pdfplumber+pypdf+pytesseract** (사용자 확정 2026-07-05, OCR 필수) —
+  PyMuPDF는 AGPL, camelot/tabula는 시스템 의존성(ghostscript/java)으로 배제. 방법론은
+  선별→계층 추출→자가 검증(QA JSON)→페이지 출처 루프 (`scripts/office/extract_pdf_data.py`,
+  교본 `reference/office-extraction/pdf-extraction-lehren.md`). get_my_smarty엔 추출 코드 없음
+  (프롬프트 아카이브) — 업계 서술만 교본에 각색. 증류는 **등록만**(35번째 소스, additive) —
+  실행은 라운드 3b에서 (3a QLoRA 선행 제약 준수). 회귀망 수치 실측 갱신: office:smoke 6 ·
+  pytest 17 · rag-eval 11 — traces.md 세션 R
 - 모델·노력 배분 규칙 신설 (사용자 지시 2026-07-05) — `.agents/skills/chacha-process/escalate.md`:
   난이도 L0–L3 판정이 먼저, 기계적 위임은 haiku, ultracode는 L3+사용자 opt-in 전용.
   CLAUDE.md 규율 7로 전 세션 자동 적용, 증류 소스(process-escalate) 등록 — traces.md 세션 O

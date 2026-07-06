@@ -12,7 +12,7 @@ license: Internal. Layout rules adapted from leaked Claude file-creation prompts
 ## 언제 사용
 
 - "PDF로 만들어줘", 이력서(Lebenslauf)·공문·안내문·인쇄/제출용 확정 문서.
-- 사용하지 말 것: 이후 편집이 필요한 문서(→ office-docx), 표 계산(→ office-xlsx), PDF *읽기*.
+- 사용하지 말 것: 이후 편집이 필요한 문서(→ office-docx), 표 계산(→ office-xlsx), PDF *읽기*(→ office-pdf-extract).
 
 ## 실행
 
