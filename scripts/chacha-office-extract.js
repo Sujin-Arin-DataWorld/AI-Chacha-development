@@ -46,6 +46,28 @@ function slugify(value) {
     .slice(0, 80) || 'doc';
 }
 
+// 요청 모델이 Ollama에 없으면 설치된 모델로 대체한다 (public 프록시의 '미설치 모델 자동대체'와 같은 방침).
+// 선호순: 요청값 그대로 → chacha 오피스 → 아무 chacha → qwen/llama → 아무거나. 하나도 없으면 null.
+function pickModel(requested, installed) {
+  const models = Array.isArray(installed) ? installed.filter(Boolean) : [];
+  if (!models.length) return null;
+  const norm = (m) => String(m).replace(/:latest$/, '');
+  if (requested) {
+    const exact = models.find((m) => m === requested || norm(m) === norm(requested));
+    if (exact) return exact;
+  }
+  const prefer = [
+    (m) => /chacha.*office/i.test(m),
+    (m) => /^chacha/i.test(m),
+    (m) => /qwen|llama/i.test(m),
+  ];
+  for (const test of prefer) {
+    const hit = models.find(test);
+    if (hit) return hit;
+  }
+  return models[0];
+}
+
 function parseArgs(argv) {
   const opts = { pdf: null, noAi: false, model: DEFAULT_MODEL, pages: null };
   for (let i = 0; i < argv.length; i += 1) {
@@ -120,31 +142,48 @@ async function main() {
     console.log(`(Ollama 미가용 — AI 검증 리포트 생략: ${status.error || 'unknown'})`);
     return;
   }
+  const model = pickModel(opts.model, status.models);
+  if (!model) {
+    console.log('(Ollama에 설치된 모델이 없음 — AI 검증 리포트 생략. `ollama pull <모델>` 후 재시도)');
+    return;
+  }
+  if (model !== opts.model) {
+    console.log(`(모델 '${opts.model}' 미설치 → 설치된 '${model}'로 대체)`);
+  }
 
-  // Chacha에게 QA 해석을 맡긴다 — 추출 결과를 믿을지, 어디를 눈으로 볼지 판단
+  // Chacha에게 QA 해석을 맡긴다 — 추출 결과를 믿을지, 어디를 눈으로 볼지 판단.
+  // AI 리포트는 부가 단계다 — 실패해도 추출 결과(마크다운·이미지·QA)는 이미 나왔으므로 명령을 죽이지 않는다.
   const mdHead = fs.existsSync(outMd) ? fs.readFileSync(outMd, 'utf-8').slice(0, 1500) : '';
   const qaCompact = { ...qa };
   delete qaCompact.markdown;
   if (qaCompact.tables) qaCompact.tables = { ...qaCompact.tables, per_table: (qa.tables.per_table || []).slice(0, 20) };
-  const report = await callOllama({
-    model: opts.model,
-    messages: [
-      {
-        role: 'system',
-        content: '너는 Chacha, PDF 추출 결과를 검증하는 문서 담당이다. 추출기의 QA JSON과 마크다운 앞부분을 읽고 '
-          + '한국어 3~6문장으로 보고하라: ① 추출 신뢰도(근거 수치 인용), ② 눈으로 확인해야 할 페이지·표(의심 표·빈셀·다중 페이지 연속·OCR), '
-          + '③ 재추출이나 옵션 조정이 필요한지. 수치는 QA에 있는 것만 인용하고 추측하지 마라.',
-      },
-      { role: 'user', content: `QA JSON:\n${JSON.stringify(qaCompact, null, 1).slice(0, 4000)}\n\n마크다운 앞부분:\n${mdHead}` },
-    ],
-    maxTokens: 600,
-    numCtx: 8192,
-  });
-  console.log('\n— Chacha 검증 리포트 —');
-  console.log(report);
+  try {
+    const report = await callOllama({
+      model,
+      messages: [
+        {
+          role: 'system',
+          content: '너는 Chacha, PDF 추출 결과를 검증하는 문서 담당이다. 추출기의 QA JSON과 마크다운 앞부분을 읽고 '
+            + '한국어 3~6문장으로 보고하라: ① 추출 신뢰도(근거 수치 인용), ② 눈으로 확인해야 할 페이지·표(의심 표·빈셀·다중 페이지 연속·OCR), '
+            + '③ 재추출이나 옵션 조정이 필요한지. 수치는 QA에 있는 것만 인용하고 추측하지 마라.',
+        },
+        { role: 'user', content: `QA JSON:\n${JSON.stringify(qaCompact, null, 1).slice(0, 4000)}\n\n마크다운 앞부분:\n${mdHead}` },
+      ],
+      maxTokens: 600,
+      numCtx: 8192,
+    });
+    console.log('\n— Chacha 검증 리포트 —');
+    console.log(report);
+  } catch (e) {
+    console.log(`(AI 검증 리포트 생략 — 모델 호출 실패: ${e && e.message ? e.message : e})`);
+  }
 }
 
-main().catch((e) => {
-  console.error(`오류: ${e && e.message ? e.message : e}`);
-  process.exit(1);
-});
+module.exports = { pickModel };
+
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(`오류: ${e && e.message ? e.message : e}`);
+    process.exit(1);
+  });
+}
