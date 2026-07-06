@@ -429,6 +429,31 @@
       "title": "Python 통계 ⓪-7 가설검정 실전 — t검정·카이제곱·ANOVA (scipy)",
       "file": "python/py-stats-07-hypothesis-tests.json",
       "count": 8
+    },
+    {
+      "id": "py-viz-geo-02-choropleth",
+      "lang": "python",
+      "title": "시각화·Geodaten ⓪-2 코로플레스 — 색 스케일과 정규화",
+      "file": "python/py-viz-geo-02-choropleth.json",
+      "count": 8
+    },
+    {
+      "id": "pg-mid-02-cte-views",
+      "lang": "postgres",
+      "title": "PostgreSQL 중급 ①-2 WITH·뷰 — 이름 붙인 중간결과",
+      "file": "postgres/pg-mid-02-cte-views.json",
+      "count": 8,
+      "stage": 1,
+      "order": 2
+    },
+    {
+      "id": "pg-mid-03-window-intro",
+      "lang": "postgres",
+      "title": "PostgreSQL 중급 ①-3 윈도우 함수 입문 — 순번·누적·그룹별",
+      "file": "postgres/pg-mid-03-window-intro.json",
+      "count": 8,
+      "stage": 1,
+      "order": 3
     }
   ]
 }

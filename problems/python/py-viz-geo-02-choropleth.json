@@ -1,0 +1,454 @@
+{
+  "id": "py-viz-geo-02-choropleth",
+  "lang": "python",
+  "title": "시각화·Geodaten ⓪-2 코로플레스 — 색 스케일과 정규화",
+  "source": "시각화 사다리 ⓪-2 — 코로플레스 지도를 색칠하기 직전의 데이터 준비를 순수 파이썬(math·statistics 없이 산술과 정렬만)으로 다룬다: min-max 정규화·인구밀도(절대값의 함정)·정규화값→색 인덱스·선형 색 보간(lerp)·분위수 경계·등간격 vs 분위수·이상치에 강한 정규화. 실제 색 렌더링(MapLibre 의 paint step/interpolate)은 브라우저 JS 라 이 앱에서 채점 불가 — 레슨③에서 비채점 개념 카드로만 다룬다(가짜 채점 금지). 채점 대상은 전부 순수 파이썬 io_cases 이고, 부동소수 반환은 문제가 지시한 대로 round(값, 4) 로 고정한다.",
+  "schema_note": "이 세트의 공용 데이터는 WIESBADEN — Wiesbaden 구역 5개의 리스트다(연습용 값, 실측 아님). 각 원소는 dict {name(구역명), einwohner(인구, 명), flaeche(면적, ㎢), miete(㎡당 임대료 €)} 다. 코로플레스의 핵심 교훈은 einwohner(절대값)를 그대로 칠하지 말고 einwohner/flaeche(인구밀도) 같은 비율로 칠하라는 것이다 — Biebrich 는 인구가 가장 많지만 밀도는 중간이다. 일부 케이스는 WIESBADEN 대신 케이스 안 리터럴 리스트/숫자를 쓴다(정규화·구간화 로직을 도드라지게 하기 위한 작은 예). 모든 문제는 def solve(...) 를 정의하고 숫자·리스트·dict 를 반환한다. 부동소수는 문제가 지시한 자리수로 round(값, 4) 해 고정한다. 색은 [r, g, b] 정수 리스트로 다루며(q4), 실제 지도 색 렌더(MapLibre)는 비채점 레슨③에서만 설명한다.",
+  "lessons": [
+    {
+      "id": "warum-normieren",
+      "title": "정규화가 지도의 정직성이다 — 절대값의 함정·인구밀도·MAUP",
+      "body": "코로플레스(choropleth)는 구역을 통째로 한 색으로 칠하는 지도다. 여기서 무엇을 칠하느냐가 지도의 정직성을 절반 이상 결정한다.\n\n가장 흔한 함정은 절대값 칠하기다. 인구 '수'를 칠하면 사람이 많거나 넓은 구역이 언제나 진하게 나와, '어디가 붐비나'가 아니라 '어디가 크나'를 보여주는 넓이·규모 지도가 된다. 예를 들어 Biebrich 는 인구 39000 명으로 가장 많지만 면적이 12.5㎢ 로 넓어 밀도는 3120 명/㎢ 인 반면, Mitte 는 21000 명뿐이어도 2.6㎢ 라 밀도는 8000 명/㎢ 를 넘는다 — 인구 수 지도와 밀도 지도는 '가장 진한 구역'이 서로 다르다. 넓이 효과를 지우려면 밀도(값 나누기 면적)나 1인당 값(값 나누기 인구) 같은 비율로 바꿔 칠해야 한다(q2).\n\n값을 정한 다음에는 색에 얹기 좋게 0~1 로 정규화한다. min-max 정규화((값-최소)/(최대-최소))는 단위가 제각각인 값을 공용 척도로 옮겨, 어떤 색 스케일에도 같은 로직으로 매핑되게 한다(q1·q5). 다만 이상치 하나가 최댓값을 통째로 끌어올리면 나머지가 0 근처로 눌리므로, 양 끝 백분위로 창을 정하는 robust 정규화가 필요할 수 있다(q8).\n\n마지막으로 MAUP(Modifiable Areal Unit Problem, 가변 공간 단위 문제): 같은 원자료라도 구역을 어떻게 나누고 어느 수준으로 합치느냐에 따라 지도의 패턴이 달라진다. 큰 구역으로 합치면 극단이 평균에 묻히고, 잘게 쪼개면 튄다. 그래서 코로플레스는 '어떤 경계·어떤 집계 단위로 그렸는가'를 함께 밝혀야 정직하다 — 색은 장식이 아니라 통계적 주장이다."
+    },
+    {
+      "id": "klassierung",
+      "title": "구간화: 등간격 vs 분위수, 그리고 계급 수 3~7",
+      "body": "연속값을 색으로 바꾸려면 먼저 몇 개의 계급(구간)으로 나눈다. 나누는 방식이 지도의 메시지를 바꾼다.\n\n등간격(equal interval)은 값의 범위를 같은 폭으로 자른다 — 계산·범례 설명이 가장 쉽지만, 임대료·소득처럼 한쪽으로 쏠린 분포에서는 대부분 구역이 한 구간에 몰려 지도가 거의 단색이 된다(q7 의 gleich). 분위수(quantile)는 값을 크기순으로 줄 세워 '개수가 같게' 자른다 — 구간마다 구역 수가 거의 같아 모든 색이 골고루 쓰이지만(q6·q7 의 quantil), 경계 값이 어중간해 보인다. 자연 분류(Jenks)는 데이터의 자연스러운 틈에서 자르는 또 다른 방식이다. 어느 것을 쓰든 범례에 '방법과 경계'를 반드시 밝혀야 한다 — 방법을 바꾸면 '위험해 보이는 구역'의 개수 자체가 달라지기 때문이다.\n\n계급 수는 보통 3~7 개가 읽기 좋다. 너무 적으면(2~3) 차이가 뭉개지고, 너무 많으면(8+) 사람 눈이 색을 구분하지 못한다. 이상치가 있으면 등간격의 범위가 통째로 늘어나 색이 죽으므로, 양 끝 백분위로 창을 좁히는 robust 스케일을 함께 고려한다(q8).\n\n색 스케일 자체도 선택이다: 크기 비교는 밝음→어두움 한 방향의 순차(sequential) 스케일, 기준점 위/아래를 나누는 값은 발산(diverging) 스케일을 쓴다. 그리고 빨강-초록 조합을 피하고 밝기가 함께 변하는 색맹 안전 팔레트(ColorBrewer 계열)를 고른다 — 두 기준 색을 그런 팔레트에서 뽑으면 연속 보간(q4)의 중간색도 안전하다."
+    },
+    {
+      "id": "maplibre-farbe",
+      "title": "MapLibre 색 표현 — paint 의 step 과 interpolate (비채점 수업)",
+      "body": "이 수업은 비채점이다 — 이 세트의 문제는 색 스케일에 넣을 '데이터 준비'(순수 파이썬)이고, 실제 지도 렌더는 브라우저 JS(MapLibre GL JS)라 이 앱에서 실행·채점할 수 없다. 다만 파이썬으로 준비한 값이 JS 쪽 어디에 꽂히는지는 봐 두자.\n\nMapLibre 는 색을 paint 표현식으로 정한다. 계급형(단계) 색은 'step', 연속형 색은 'interpolate' 다.\n\n// 단계형 — q6/q7 의 구간 경계를 'step' 경계로 (분위수/등간격 경계 그대로)\nmap.addLayer({\n  id: 'bezirke-dichte',\n  type: 'fill',\n  source: 'bezirke',\n  paint: {\n    'fill-color': [\n      'step', ['get', 'dichte'],\n      '#fee6ce',           // 첫 경계 미만\n      3000, '#fdae6b',     // 3000 이상\n      6000, '#e6550d'      // 6000 이상\n    ],\n    'fill-opacity': 0.75\n  }\n});\n\n// 연속형 — q1/q5 의 정규화·q4 의 lerp 감각을 'interpolate' 로\n'fill-color': [\n  'interpolate', ['linear'], ['get', 'dichte'],\n  0,    '#fff5eb',   // 낮은 값 → 밝은 색\n  4000, '#fd8d3c',\n  8000, '#7f2704'    // 높은 값 → 어두운 색\n]\n\n짝을 보라: q6·q7 의 경계는 'step' 의 경계 숫자로, q1·q5 의 정규화와 q4 의 채널별 보간 감각은 'interpolate' 의 정지점(stop) 사이 색 이음으로 들어간다. 즉 파이썬이 '어떤 경계·어떤 정규화·어떤 색 순서'인지를 정하고, JS 는 그 규칙을 표현식으로 옮겨 그릴 뿐이다. 다시 강조하지만 이 수업은 비채점 — 채점 대상 문제는 색 스케일 데이터 준비(정규화·구간화·보간)다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "min-max 정규화: 하나의 값 wert 와 전체 범위의 최솟값 minimum·최댓값 maximum 을 받아, wert 가 그 범위에서 어디쯤인지를 0~1 사이의 소수로 옮겨 반환하는 solve(wert, minimum, maximum) 를 작성하라. 코로플레스는 색을 칠하기 전에 값을 0~1 로 정규화해 두면 어떤 색 스케일에도 그대로 얹을 수 있다. 결과는 round(값, 4) 로 소수 4자리에 고정한다.",
+      "starter": "def solve(wert, minimum, maximum):\n    # 목표: wert 를 [minimum, maximum] 범위에서 0~1 로 옮겨 소수 4자리로 반환\n    ...",
+      "solution_code": "def solve(wert, minimum, maximum):\n    return round((wert - minimum) / (maximum - minimum), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "WIESBADEN = [\n    {\"name\": \"Mitte\", \"einwohner\": 21000, \"flaeche\": 2.6, \"miete\": 13.4},\n    {\"name\": \"Biebrich\", \"einwohner\": 39000, \"flaeche\": 12.5, \"miete\": 10.9},\n    {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"flaeche\": 8.1, \"miete\": 12.8},\n    {\"name\": \"Nordost\", \"einwohner\": 25000, \"flaeche\": 4.3, \"miete\": 11.9},\n    {\"name\": \"Klarenthal\", \"einwohner\": 11000, \"flaeche\": 5.9, \"miete\": 10.2},\n]",
+        "cases": [
+          {
+            "call": "solve(15, 0, 30)",
+            "expected": "0.5"
+          },
+          {
+            "call": "solve(10.2, 10.2, 13.4)",
+            "expected": "0.0"
+          },
+          {
+            "call": "solve(13.4, 10.2, 13.4)",
+            "expected": "1.0"
+          },
+          {
+            "call": "solve(WIESBADEN[3][\"miete\"], 10.2, 13.4)",
+            "expected": "0.5313"
+          },
+          {
+            "call": "solve(60, 0, 200)",
+            "expected": "0.3"
+          }
+        ]
+      },
+      "concept": {
+        "name": "min-max 정규화",
+        "summary": "서로 단위·범위가 다른 값(임대료 €, 인구 명, 밀도)을 같은 잣대로 색칠하려면 먼저 0~1 로 옮긴다. 공식은 (값 - 최소) / (최대 - 최소) — 최소는 0, 최대는 1 이 되고 나머지는 그 사이 비율로 놓인다. 이렇게 정규화한 0~1 값은 어떤 색 스케일에도 그대로 얹을 수 있는 공용 입력이 된다.",
+        "example": "점수 [40, 60, 90] 에서 60 을 정규화하면 (60-40)/(90-40) = 20/50 = 0.4."
+      },
+      "hints": [
+        "개념: min-max 정규화 — (값 - 최소) / (최대 - 최소) 로 0~1 로 옮긴다",
+        "다른 재료 예시: 온도 [0, 40] 에서 10 도는 (10-0)/(40-0) = 0.25 위치",
+        "함정: 반환 전 round(값, 4) 를 빠뜨리면 0.652173... 처럼 자리수가 흔들려 결과가 안 맞는다"
+      ],
+      "explanation": "코로플레스의 첫 단추는 '값을 색으로'가 아니라 '값을 0~1 로'다. 밀도·임대료·소득처럼 단위가 제각각인 값을 0~1 공용 척도로 옮겨 두면, 뒤에 어떤 색 스케일(단계형·연속형)을 붙여도 로직을 다시 짤 필요가 없다. round(…, 4) 로 자리수를 고정하는 것은 채점·범례·재현성을 위해서다 — 같은 입력이 항상 같은 정규화값을 내야 지도가 신뢰된다.",
+      "faq": [
+        {
+          "q": "최솟값과 최댓값이 같으면(모든 값이 같으면) 어떻게 되나?",
+          "a": "분모 (max-min) 가 0 이라 나눗셈이 불가능하다 — 실무에서는 그럴 때 모두 0(또는 0.5)으로 두는 특례를 둔다. 이 문제의 케이스는 항상 max 와 min 이 다른 값만 준다."
+        },
+        {
+          "q": "왜 하필 0~1 인가?",
+          "a": "0~1 은 색 스케일·투명도·크기 등 무엇에도 곱해 쓰기 좋은 공용 척도라서다. 정규화해 두면 색 팔레트를 바꿔도 매핑 로직은 그대로 재사용된다."
+        }
+      ],
+      "de_terms": [
+        "die Normierung — 정규화",
+        "die Spannweite — 범위(최대-최소)"
+      ],
+      "de_phrase": "Die Min-Max-Normierung bildet Werte auf den Bereich 0 bis 1 ab."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "절대값의 함정 — 인구밀도: 한 구역의 인구 einwohner 와 면적 flaeche(㎢)를 받아 면적당 인구(인구밀도)를 소수 4자리로 반환하는 solve(einwohner, flaeche) 를 작성하라. 코로플레스에서 인구 '수'를 그대로 칠하면 넓은 구역이 무조건 진해지는 '넓이 지도'가 된다 — 넓이 효과를 빼려면 밀도(인구 나누기 면적)나 1인당 값 같은 비율로 칠해야 한다. 결과는 round(값, 4).",
+      "starter": "def solve(einwohner, flaeche):\n    # 목표: 면적당 인구(인구 나누기 면적)를 소수 4자리로 반환\n    ...",
+      "solution_code": "def solve(einwohner, flaeche):\n    return round(einwohner / flaeche, 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "WIESBADEN = [\n    {\"name\": \"Mitte\", \"einwohner\": 21000, \"flaeche\": 2.6, \"miete\": 13.4},\n    {\"name\": \"Biebrich\", \"einwohner\": 39000, \"flaeche\": 12.5, \"miete\": 10.9},\n    {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"flaeche\": 8.1, \"miete\": 12.8},\n    {\"name\": \"Nordost\", \"einwohner\": 25000, \"flaeche\": 4.3, \"miete\": 11.9},\n    {\"name\": \"Klarenthal\", \"einwohner\": 11000, \"flaeche\": 5.9, \"miete\": 10.2},\n]",
+        "cases": [
+          {
+            "call": "solve(WIESBADEN[0][\"einwohner\"], WIESBADEN[0][\"flaeche\"])",
+            "expected": "8076.9231"
+          },
+          {
+            "call": "solve(WIESBADEN[1][\"einwohner\"], WIESBADEN[1][\"flaeche\"])",
+            "expected": "3120.0"
+          },
+          {
+            "call": "solve(8300, 8.1)",
+            "expected": "1024.6914"
+          },
+          {
+            "call": "solve(12000, 3.0)",
+            "expected": "4000.0"
+          }
+        ]
+      },
+      "concept": {
+        "name": "밀도·비율로 칠하기 (절대값의 함정)",
+        "summary": "코로플레스는 구역을 통째로 한 색으로 칠하므로, 인구 '수' 같은 절대값을 칠하면 넓거나 사람이 많은 구역이 무조건 눈에 띈다 — 사실상 '넓이·규모 지도'다. 넓이 효과를 지우려면 밀도(값 나누기 면적)나 1인당 값 같은 비율로 바꿔 칠한다. 그래야 '얼마나 빽빽한가/집약적인가'라는 진짜 비교가 된다.",
+        "example": "인구 39000, 면적 12.5㎢ 구역의 밀도는 39000/12.5 = 3120 명/㎢ — 인구가 더 적어도 면적이 작으면 밀도는 더 높을 수 있다."
+      },
+      "hints": [
+        "개념: 밀도 = 값 나누기 면적 — 넓이 효과를 지우는 비율",
+        "다른 재료 예시: 상점 120개, 면적 4㎢ 면 밀도는 120/4 = 30 개/㎢",
+        "함정: 인구 '수'가 큰 구역을 무조건 진하게 칠하면 그냥 넓이·규모 지도가 된다 — 나누기를 빠뜨리지 말 것, 반환 전 round(값, 4)"
+      ],
+      "explanation": "코로플레스에서 가장 흔한 거짓말이 절대값 칠하기다. 인구 수를 칠하면 사람이 많은(또는 넓은) 구역이 언제나 진하게 나와 '어디가 붐비나'가 아니라 '어디가 크나'를 보여준다. 밀도(인구/면적)나 1인당 값으로 바꾸면 넓이 효과가 빠지고 비로소 집약도를 비교하게 된다. 이 나누기 한 번이 지도의 메시지를 통째로 바꾼다 — 그래서 정규화 이전에 '무엇을 칠할 것인가'부터 정해야 한다.",
+      "faq": [
+        {
+          "q": "밀도 말고 1인당 값은 언제 쓰나?",
+          "a": "'면적당'이 궁금하면 밀도(값/면적), '사람당'이 궁금하면 1인당 값(값/인구)을 쓴다 — 둘 다 절대값의 넓이·규모 효과를 지우는 비율이다. 무엇을 나누느냐는 '무엇을 비교하고 싶은가'가 정한다."
+        }
+      ],
+      "de_terms": [
+        "die Dichte — 밀도",
+        "die Fläche — 면적"
+      ],
+      "de_phrase": "Für eine ehrliche Choroplethenkarte färbt man Dichte, nicht absolute Zahlen."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "정규화값 → 색 인덱스: 0~1 로 정규화된 값 norm 과 계급 수 k(색이 k 개)를 받아, norm 이 몇 번째 색(0 부터 k-1)에 해당하는지를 반환하는 solve(norm, k) 를 작성하라. 구간은 등간격으로 k 등분하고, norm 이 정확히 1.0 이면 마지막 색 k-1 에 넣는다. 이 인덱스가 색 리스트에서 실제 색을 고르는 자리 번호가 된다.",
+      "starter": "def solve(norm, k):\n    # 목표: 0~1 값 norm 을 k 개 계급 중 하나(0..k-1)로 옮겨 반환\n    ...",
+      "solution_code": "def solve(norm, k):\n    idx = int(norm * k)\n    return min(idx, k - 1)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "WIESBADEN = [\n    {\"name\": \"Mitte\", \"einwohner\": 21000, \"flaeche\": 2.6, \"miete\": 13.4},\n    {\"name\": \"Biebrich\", \"einwohner\": 39000, \"flaeche\": 12.5, \"miete\": 10.9},\n    {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"flaeche\": 8.1, \"miete\": 12.8},\n    {\"name\": \"Nordost\", \"einwohner\": 25000, \"flaeche\": 4.3, \"miete\": 11.9},\n    {\"name\": \"Klarenthal\", \"einwohner\": 11000, \"flaeche\": 5.9, \"miete\": 10.2},\n]",
+        "cases": [
+          {
+            "call": "solve(0.0, 5)",
+            "expected": "0"
+          },
+          {
+            "call": "solve(1.0, 5)",
+            "expected": "4"
+          },
+          {
+            "call": "solve(0.65, 5)",
+            "expected": "3"
+          },
+          {
+            "call": "solve(0.2, 4)",
+            "expected": "0"
+          },
+          {
+            "call": "solve(0.5, 3)",
+            "expected": "1"
+          }
+        ]
+      },
+      "concept": {
+        "name": "정규화값 → 색 인덱스",
+        "summary": "0~1 정규화값을 k 개 색 중 하나로 바꾸려면 [0,1) 을 k 등분해 몇 번째 칸인지를 센다: 인덱스 = int(norm * k). 다만 norm 이 정확히 1.0 이면 int 가 k 가 되어 색 리스트 밖으로 나가므로, min(인덱스, k-1) 로 마지막 색에 넣는다. 이 인덱스가 색 리스트의 자리 번호가 된다.",
+        "example": "k=4 일 때 norm=0.7 → int(0.7*4)=int(2.8)=2 번 색. norm=1.0 → int(4.0)=4 지만 min(4, 3)=3 번(마지막) 색."
+      },
+      "hints": [
+        "개념: 색 인덱스 = int(norm * k), 단 마지막은 min(인덱스, k-1)",
+        "다른 재료 예시: k=3, norm=0.4 → int(0.4*3)=int(1.2)=1 번 색",
+        "함정: norm 이 정확히 1.0 이면 int(1.0*k)=k 로 색 리스트 밖으로 나간다 — min(…, k-1) 로 마지막 색에 밀어 넣는다"
+      ],
+      "explanation": "정규화(0~1)와 색 스케일 사이를 잇는 것이 이 인덱스 계산이다. 연속값을 k 개 계급으로 끊는 순간 색은 k 개면 충분하고, int(norm*k) 가 그 자리 번호를 준다. 경계 처리(norm=1.0 을 마지막 색으로)는 모든 구간화가 명시해야 하는 규칙이다 — 빠뜨리면 정확히 최댓값인 구역만 색을 잃고 투명해진다. 계급 수 k 는 보통 3~7 이 읽기 좋다(레슨②).",
+      "faq": [
+        {
+          "q": "왜 int 로 내림하나, 반올림이 아니고?",
+          "a": "구간 번호는 '몇 번째 칸에 들어가는가'라서 칸의 시작을 기준으로 내림해야 한다. 반올림하면 칸 경계가 반 칸씩 밀려 엉뚱한 구간에 색이 붙는다."
+        }
+      ],
+      "de_terms": [
+        "die Klasse — 계급(구간)",
+        "der Index — 자리 번호"
+      ],
+      "de_phrase": "Der normierte Wert wählt über den Index eine Farbe aus der Skala."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "연속 색 보간(선형 lerp): 시작 색 farbe_a 와 끝 색 farbe_b(둘 다 [r, g, b] 정수 리스트), 섞는 비율 t(0~1)를 받아, 두 색 사이를 t 만큼 선형 보간한 색 [r, g, b] 를 정수로 반환하는 solve(farbe_a, farbe_b, t) 를 작성하라. 각 채널은 a + (b - a) * t 로 섞은 뒤 가장 가까운 정수로 반올림한다. t=0 이면 시작 색, t=1 이면 끝 색이 그대로 나와야 한다.",
+      "starter": "def solve(farbe_a, farbe_b, t):\n    # 목표: 두 색 사이를 비율 t 로 섞은 [r, g, b] 를 정수로 반환\n    ...",
+      "solution_code": "def solve(farbe_a, farbe_b, t):\n    return [round(a + (b - a) * t) for a, b in zip(farbe_a, farbe_b)]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "WIESBADEN = [\n    {\"name\": \"Mitte\", \"einwohner\": 21000, \"flaeche\": 2.6, \"miete\": 13.4},\n    {\"name\": \"Biebrich\", \"einwohner\": 39000, \"flaeche\": 12.5, \"miete\": 10.9},\n    {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"flaeche\": 8.1, \"miete\": 12.8},\n    {\"name\": \"Nordost\", \"einwohner\": 25000, \"flaeche\": 4.3, \"miete\": 11.9},\n    {\"name\": \"Klarenthal\", \"einwohner\": 11000, \"flaeche\": 5.9, \"miete\": 10.2},\n]",
+        "cases": [
+          {
+            "call": "solve([250, 240, 230], [60, 20, 10], 0.0)",
+            "expected": "[250, 240, 230]"
+          },
+          {
+            "call": "solve([250, 240, 230], [60, 20, 10], 1.0)",
+            "expected": "[60, 20, 10]"
+          },
+          {
+            "call": "solve([200, 100, 50], [100, 200, 150], 0.5)",
+            "expected": "[150, 150, 100]"
+          },
+          {
+            "call": "solve([0, 0, 0], [255, 255, 255], 0.25)",
+            "expected": "[64, 64, 64]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "선형 색 보간 (lerp)",
+        "summary": "두 색 사이의 중간색이 필요할 때, R·G·B 세 채널을 각각 따로 선형 보간한다: 섞은값 = a + (b - a) * t, t 는 0(시작 색)~1(끝 색). MapLibre 의 'interpolate' 표현식이 연속 색 스케일을 만들 때 하는 일과 같다 — 파이썬에서 채널마다 계산해 반올림하면 그 중간색을 손으로 얻는다.",
+        "example": "흰 [255,255,255] 과 검정 [0,0,0] 을 t=0.5 로 섞으면 각 채널 255 + (0-255)*0.5 = 127.5 → 반올림해 회색 계열."
+      },
+      "hints": [
+        "개념: 채널별 선형 보간 — 각 채널을 a + (b - a) * t 로 따로 섞는다",
+        "다른 재료 예시: 채널 하나가 100→200 이고 t=0.3 이면 100 + (200-100)*0.3 = 130",
+        "함정: 세 채널을 한꺼번에 처리하려 말고 R·G·B 를 각각 짝지어 섞은 뒤 정수로 반올림 — 짝짓기는 두 리스트를 나란히 도는 것으로 해결"
+      ],
+      "explanation": "연속 색 스케일은 두 (혹은 여러) 기준 색 사이를 값에 따라 부드럽게 잇는 것이고, 그 핵심 연산이 채널별 선형 보간(lerp)이다. R·G·B 를 각각 a+(b-a)*t 로 섞으면 t 가 0→1 로 갈 때 색이 시작→끝으로 이어진다. MapLibre 의 'interpolate' 표현식이 내부에서 하는 일과 같아서, 파이썬으로 보간을 이해하면 JS 쪽 연속 스케일도 그대로 읽힌다(레슨③). 반올림은 화면 색이 0~255 정수 채널이기 때문이다.",
+      "faq": [
+        {
+          "q": "t 가 0 이나 1 이면 정확히 원래 색이 나오나?",
+          "a": "그렇다 — t=0 이면 a+(b-a)*0 = a(시작 색), t=1 이면 a+(b-a)*1 = b(끝 색)다. 그래서 lerp 는 양 끝에서 기준 색을 정확히 재현하는 안전한 보간이다."
+        },
+        {
+          "q": "색맹 안전 팔레트는 뭐가 다른가?",
+          "a": "빨강-초록처럼 색맹이 구분하기 어려운 조합을 피하고, 밝기(명도)가 함께 변하는 순차 팔레트(ColorBrewer 계열)를 쓴다 — 보간의 두 기준 색을 그런 팔레트에서 고르면 중간색도 안전하다(레슨②)."
+        }
+      ],
+      "de_terms": [
+        "die Farbinterpolation — 색 보간",
+        "der Farbkanal — 색 채널(R·G·B)"
+      ],
+      "de_phrase": "Beim linearen Verlauf wird jeder Farbkanal einzeln interpoliert."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "리스트 전체 정규화: 값들의 리스트 werte 를 받아 리스트 전체를 0~1 범위로 옮긴 새 리스트를 반환하는 solve(werte) 를 작성하라. 리스트의 최솟값이 0, 최댓값이 1 이 되도록 각 값을 옮기고(각 값 소수 4자리), 원래 순서는 그대로 유지한다. 지도에 칠하기 직전, 구역 값 전체를 한 번에 정규화하는 실무 단계다. werte 에는 서로 다른 값이 최소 두 개 있다(최솟값과 최댓값이 다르다).",
+      "starter": "def solve(werte):\n    # 목표: 리스트 전체를 0~1 로 옮긴 새 리스트(각 값 소수 4자리) 반환\n    ...",
+      "solution_code": "def solve(werte):\n    tief, hoch = min(werte), max(werte)\n    spanne = hoch - tief\n    return [round((w - tief) / spanne, 4) for w in werte]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "WIESBADEN = [\n    {\"name\": \"Mitte\", \"einwohner\": 21000, \"flaeche\": 2.6, \"miete\": 13.4},\n    {\"name\": \"Biebrich\", \"einwohner\": 39000, \"flaeche\": 12.5, \"miete\": 10.9},\n    {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"flaeche\": 8.1, \"miete\": 12.8},\n    {\"name\": \"Nordost\", \"einwohner\": 25000, \"flaeche\": 4.3, \"miete\": 11.9},\n    {\"name\": \"Klarenthal\", \"einwohner\": 11000, \"flaeche\": 5.9, \"miete\": 10.2},\n]",
+        "cases": [
+          {
+            "call": "solve([10, 20, 30])",
+            "expected": "[0.0, 0.5, 1.0]"
+          },
+          {
+            "call": "solve([5, 5, 8])",
+            "expected": "[0.0, 0.0, 1.0]"
+          },
+          {
+            "call": "solve([b[\"miete\"] for b in WIESBADEN])",
+            "expected": "[1.0, 0.2188, 0.8125, 0.5313, 0.0]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "리스트 정규화 (지도 칠하기 직전 단계)",
+        "summary": "구역이 여러 개면 값 하나가 아니라 값 리스트 전체를 한 번에 0~1 로 옮긴다. 리스트의 min·max 를 먼저 구해 잣대(범위)를 정하고, 각 값에 같은 (값-min)/(max-min) 을 적용한다. 원래 순서를 지켜야 구역과 정규화값이 계속 짝을 이룬다.",
+        "example": "[8, 10, 14] 를 정규화하면 min=8, max=14, 범위 6 → [0.0, (2/6)=0.3333, 1.0]."
+      },
+      "hints": [
+        "개념: 리스트 정규화 — 먼저 min·max 로 범위를 정하고, 같은 (값-min)/(max-min) 을 모든 값에 적용",
+        "다른 재료 예시: [2, 4, 10] 은 min=2, max=10, 범위 8 → [0.0, 0.25, 1.0]",
+        "함정: 값마다 min·max 를 다시 구하면 잣대가 흔들린다 — 범위는 리스트 전체에서 한 번만 구해 재사용, 각 값 round(…, 4)"
+      ],
+      "explanation": "실제 지도는 값 하나가 아니라 구역 값 '전체'를 칠한다. 그래서 정규화도 리스트 단위로 하되, 잣대가 되는 min·max 는 리스트 전체에서 한 번만 구해 모든 값에 똑같이 적용해야 구역 간 비교가 공정해진다. 순서 유지가 중요한 이유는 정규화값이 다시 구역(이름·좌표)과 짝을 이뤄 색으로 들어가기 때문이다 — 순서가 어긋나면 엉뚱한 구역이 엉뚱한 색으로 칠해진다.",
+      "faq": [
+        {
+          "q": "정규화하면 원래 값은 사라지나?",
+          "a": "정규화값은 '색을 정하기 위한 사본'이다 — 원래 값(임대료·밀도)은 팝업·범례에 그대로 쓰고, 색 계산에만 0~1 사본을 넣는다. 그래서 순서를 지켜 원래 값과 짝을 유지하는 것이 중요하다."
+        }
+      ],
+      "de_terms": [
+        "normieren — 정규화하다",
+        "der Wertebereich — 값의 범위"
+      ],
+      "de_phrase": "Erst die Spannweite der ganzen Liste bestimmen, dann jeden Wert normieren."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "심화 — 분위수 경계(quantile boundaries): 값 리스트 werte 와 계급 수 n 을 받아, 값을 '크기순으로 줄 세워 등개수 n 조각'으로 나누는 n-1 개의 경계값을 오름차순 리스트로 반환하는 solve(werte, n) 를 작성하라. i 번째 경계(i=1..n-1)는 정렬한 값에서 비율 i/n 위치의 값이며, 위치가 두 값 사이면 선형 보간한다: 정렬 리스트 s, 위치 pos = (i/n) * (len(s)-1), 아래 인덱스 u = int(pos), 나머지 r = pos - u 일 때 경계 = s[u] + r * (s[u+1] - s[u]). 각 경계는 round(값, 4).",
+      "starter": "def solve(werte, n):\n    # 목표: 크기순으로 등개수 n 조각을 나누는 n-1 개 경계값(각 소수 4자리) 반환\n    ...",
+      "solution_code": "def solve(werte, n):\n    s = sorted(werte)\n    m = len(s)\n    grenzen = []\n    for i in range(1, n):\n        pos = (i / n) * (m - 1)\n        unten = int(pos)\n        rest = pos - unten\n        if unten + 1 < m:\n            wert = s[unten] + rest * (s[unten + 1] - s[unten])\n        else:\n            wert = s[unten]\n        grenzen.append(round(wert, 4))\n    return grenzen",
+      "grader": {
+        "type": "io_cases",
+        "setup": "WIESBADEN = [\n    {\"name\": \"Mitte\", \"einwohner\": 21000, \"flaeche\": 2.6, \"miete\": 13.4},\n    {\"name\": \"Biebrich\", \"einwohner\": 39000, \"flaeche\": 12.5, \"miete\": 10.9},\n    {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"flaeche\": 8.1, \"miete\": 12.8},\n    {\"name\": \"Nordost\", \"einwohner\": 25000, \"flaeche\": 4.3, \"miete\": 11.9},\n    {\"name\": \"Klarenthal\", \"einwohner\": 11000, \"flaeche\": 5.9, \"miete\": 10.2},\n]",
+        "cases": [
+          {
+            "call": "solve([1, 2, 3, 4, 5], 2)",
+            "expected": "[3.0]"
+          },
+          {
+            "call": "solve([1, 2, 3, 4], 4)",
+            "expected": "[1.75, 2.5, 3.25]"
+          },
+          {
+            "call": "solve([10, 20, 30, 40, 50, 60], 3)",
+            "expected": "[26.6667, 43.3333]"
+          },
+          {
+            "call": "solve([b[\"einwohner\"] for b in WIESBADEN], 3)",
+            "expected": "[14333.3333, 23666.6667]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "분위수 경계 (quantile)",
+        "summary": "분위수 구간화는 값을 크기순으로 줄 세운 뒤 '개수가 같게' 자른다 — 그래서 경계는 비율 위치(i/n)에 놓인 값이 된다. 위치가 두 값 사이에 떨어지면 선형 보간으로 그 사이 값을 쓴다. 등간격과 달리 치우친 분포에서도 모든 색이 골고루 쓰인다.",
+        "example": "정렬값 [10, 20, 30, 40] 을 4등분하는 25% 경계는 위치 0.25*(4-1)=0.75 → 10 + 0.75*(20-10) = 17.5."
+      },
+      "hints": [
+        "개념: 분위수 경계 — 정렬한 값에서 비율 i/n 위치의 값(사이면 선형 보간)",
+        "다른 재료 예시: 정렬값 [0, 10, 20, 30, 40] 의 절반(50%) 경계는 위치 0.5*(5-1)=2.0 → 세 번째 값 20",
+        "함정: 위치가 정수가 아니면 두 이웃 값 사이를 보간해야 한다 — 아래 인덱스와 나머지를 나눠 s[u] + 나머지*(s[u+1]-s[u]), 각 경계 round(…, 4)"
+      ],
+      "explanation": "등간격이 '범위를 같은 폭으로' 자른다면, 분위수는 '개수를 같게' 자른다. 임대료·소득처럼 한쪽으로 쏠린 분포에서는 등간격이 대부분 구역을 한 색에 몰아넣지만, 분위수는 모든 색을 골고루 써서 순위 차이를 드러낸다. 경계를 선형 보간으로 구하는 것은 정확히 i/n 위치의 값이 두 관측값 사이에 떨어질 때 어느 쪽으로도 치우치지 않게 하기 위해서다. 다만 분위수 경계는 값이라 어중간해 보이므로 범례에 방법과 경계를 반드시 밝힌다.",
+      "faq": [
+        {
+          "q": "분위수 경계가 왜 어중간한 숫자인가?",
+          "a": "등간격 경계는 범위를 딱 나눈 깔끔한 값이지만, 분위수 경계는 '개수를 같게 하는 지점'이라 실제 데이터 사이에 놓여 어중간해 보인다. 그래서 범례에 '분위(quantile), 경계 = …'처럼 방법과 값을 함께 적어야 오해가 없다."
+        },
+        {
+          "q": "보간 방식이 하나뿐인가?",
+          "a": "아니다 — 분위수 정의는 여러 가지다(가장 가까운 순위, 하한 등). 이 문제는 가장 흔한 선형 보간(포함형) 하나로 고정했다. 도구마다 기본값이 달라 결과가 조금씩 다를 수 있으니, 실무에서는 쓰는 정의를 명시한다."
+        }
+      ],
+      "de_terms": [
+        "das Quantil — 분위수",
+        "die Klassengrenze — 계급 경계"
+      ],
+      "de_phrase": "Quantile teilen die Daten in Klassen mit gleich vielen Werten."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "심화 — 등간격 vs 분위수(구간별 개수): 값 리스트 werte 와 계급 수 n 을 받아, 두 구간화 방식이 각 구간에 몇 개의 값을 넣는지를 {\"gleich\": [등간격 개수들], \"quantil\": [분위 개수들]} dict 로 반환하는 solve(werte, n) 를 작성하라. 등간격은 [최소, 최대]를 같은 폭 n 개로 자르고 각 값의 구간 번호 = min(int((값-최소)/폭), n-1) 로 세되, 폭 = (최대-최소)/n. 분위는 값을 크기순으로 줄 세운 뒤 순위(0..개수-1)를 rang 이라 할 때 구간 번호 = rang * n // 개수 로 세어 구간마다 개수가 최대한 같아지게 한다. 두 리스트 다 길이 n.",
+      "starter": "def solve(werte, n):\n    # 목표: 등간격·분위 두 방식의 구간별 개수를 dict 로 반환\n    ...",
+      "solution_code": "def solve(werte, n):\n    tief, hoch = min(werte), max(werte)\n    breite = (hoch - tief) / n\n    gleich = [0] * n\n    for w in werte:\n        stufe = int((w - tief) / breite)\n        gleich[min(stufe, n - 1)] += 1\n    m = len(werte)\n    quantil = [0] * n\n    for rang in range(m):\n        quantil[rang * n // m] += 1\n    return {\"gleich\": gleich, \"quantil\": quantil}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "WIESBADEN = [\n    {\"name\": \"Mitte\", \"einwohner\": 21000, \"flaeche\": 2.6, \"miete\": 13.4},\n    {\"name\": \"Biebrich\", \"einwohner\": 39000, \"flaeche\": 12.5, \"miete\": 10.9},\n    {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"flaeche\": 8.1, \"miete\": 12.8},\n    {\"name\": \"Nordost\", \"einwohner\": 25000, \"flaeche\": 4.3, \"miete\": 11.9},\n    {\"name\": \"Klarenthal\", \"einwohner\": 11000, \"flaeche\": 5.9, \"miete\": 10.2},\n]",
+        "cases": [
+          {
+            "call": "solve([1, 2, 3, 4, 100], 5)",
+            "expected": "{'gleich': [4, 0, 0, 0, 1], 'quantil': [1, 1, 1, 1, 1]}"
+          },
+          {
+            "call": "solve([10, 20, 30, 40], 2)",
+            "expected": "{'gleich': [2, 2], 'quantil': [2, 2]}"
+          },
+          {
+            "call": "solve([5, 5, 5, 5, 5, 100], 3)",
+            "expected": "{'gleich': [5, 0, 1], 'quantil': [2, 2, 2]}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "등간격 vs 분위수 (구간별 개수 비교)",
+        "summary": "같은 데이터도 자르는 방식에 따라 색 분포가 달라진다. 등간격은 값의 범위를 같은 폭으로 자르므로 치우친 분포에서는 한 구간에 대부분이 몰린다. 분위수는 개수를 같게 자르므로 구간마다 구역 수가 거의 같다 — 구간별 개수를 세어 보면 두 방식의 차이가 숫자로 드러난다.",
+        "example": "[1, 1, 1, 9] 를 2구간으로 나누면 등간격은 [3, 1](값 몰림), 분위수는 [2, 2](개수 균등)."
+      },
+      "hints": [
+        "개념: 등간격은 값의 폭으로, 분위수는 순위 개수로 자른다 — 두 방식의 구간별 개수를 각각 센다",
+        "다른 재료 예시: 값 6개를 3구간 분위로 나누면 순위 0..5 에 대해 순위*3//6 = [0,0,1,1,2,2] → 개수 [2,2,2]",
+        "함정: 등간격에서 값이 정확히 최댓값이면 구간 번호가 n 이 되어 리스트를 벗어난다 — min(번호, n-1) 로 마지막 구간에 넣는다"
+      ],
+      "explanation": "'등간격이냐 분위수냐'는 취향이 아니라 통계적 주장이다 — 같은 데이터로 위험 구역의 '개수'가 달라지기 때문이다. 구간별 개수를 나란히 세어 보면 그 차이가 숫자로 드러난다: 치우친 분포일수록 등간격은 한 구간에 몰리고 분위수는 균등하게 퍼진다. 분위수를 순위(rang*n//개수)로 세면 값과 무관하게 구간 크기가 최대 1 차이로 균등해지는 것이 보장된다 — 이것이 '등개수'의 정의다. 어느 쪽이 정직한지는 데이터 분포와 전하려는 메시지에 달렸다.",
+      "faq": [
+        {
+          "q": "그럼 항상 분위수가 낫나?",
+          "a": "아니다 — 분위수는 모든 색을 쓰지만 경계가 어중간하고, 값 차이가 작아도 색이 확 달라져 과장돼 보일 수 있다. 등간격은 설명이 쉽고 실제 값 간격을 반영한다. 데이터 분포와 메시지에 따라 고르는 것이 설계다(레슨②)."
+        },
+        {
+          "q": "왜 분위 개수는 값과 무관하게 균등한가?",
+          "a": "값이 아니라 '순위'로 자르기 때문이다 — 순위 0..개수-1 을 rang*n//개수 로 나누면 구간 크기가 최대 1 차이로 균등해진다. 같은 값이 여러 개여도 순위는 서로 다르므로 개수 균등은 유지된다."
+        }
+      ],
+      "de_terms": [
+        "gleiche Intervalle — 등간격",
+        "gleiche Anzahl — 등개수"
+      ],
+      "de_phrase": "Gleiche Intervalle teilen die Spannweite, Quantile die Anzahl."
+    },
+    {
+      "id": "q8",
+      "level": "심화",
+      "prompt": "심화 — 이상치에 강한 정규화: 하나의 값 wert, 전체 값 리스트 werte, 아래 백분위 p_tief 와 위 백분위 p_hoch(둘 다 0~1 분수)를 받아, werte 의 p_tief·p_hoch 분위값으로 만든 창 [아래, 위]에 wert 를 가둔 뒤 그 창 안에서 0~1 로 정규화한 값을 소수 4자리로 반환하는 solve(wert, werte, p_tief, p_hoch) 를 작성하라. 분위값은 q6 과 같은 선형 보간 방식(정렬 후 위치 q*(len-1) 보간)으로 구한다. 창을 벗어난 값은 창의 경계로 자른 뒤(작으면 아래, 크면 위) 정규화한다 — 극단적 이상치가 색 스케일 전체를 납작하게 누르는 것을 막는 방법이다.",
+      "starter": "def solve(wert, werte, p_tief, p_hoch):\n    # 목표: wert 를 아래·위 백분위 창으로 자른 뒤 그 창 안에서 0~1 정규화(소수 4자리)\n    ...",
+      "solution_code": "def solve(wert, werte, p_tief, p_hoch):\n    s = sorted(werte)\n    m = len(s)\n    def quantil(q):\n        pos = q * (m - 1)\n        unten = int(pos)\n        rest = pos - unten\n        if unten + 1 < m:\n            return s[unten] + rest * (s[unten + 1] - s[unten])\n        return s[unten]\n    lo = quantil(p_tief)\n    hi = quantil(p_hoch)\n    geklemmt = max(lo, min(wert, hi))\n    return round((geklemmt - lo) / (hi - lo), 4)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "WIESBADEN = [\n    {\"name\": \"Mitte\", \"einwohner\": 21000, \"flaeche\": 2.6, \"miete\": 13.4},\n    {\"name\": \"Biebrich\", \"einwohner\": 39000, \"flaeche\": 12.5, \"miete\": 10.9},\n    {\"name\": \"Sonnenberg\", \"einwohner\": 8300, \"flaeche\": 8.1, \"miete\": 12.8},\n    {\"name\": \"Nordost\", \"einwohner\": 25000, \"flaeche\": 4.3, \"miete\": 11.9},\n    {\"name\": \"Klarenthal\", \"einwohner\": 11000, \"flaeche\": 5.9, \"miete\": 10.2},\n]",
+        "cases": [
+          {
+            "call": "solve(50, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 0.1, 0.9)",
+            "expected": "0.5"
+          },
+          {
+            "call": "solve(200, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 0.1, 0.9)",
+            "expected": "1.0"
+          },
+          {
+            "call": "solve(-5, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 0.1, 0.9)",
+            "expected": "0.0"
+          },
+          {
+            "call": "solve(70, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 0.1, 0.9)",
+            "expected": "0.75"
+          }
+        ]
+      },
+      "concept": {
+        "name": "이상치에 강한(robust) 정규화",
+        "summary": "min-max 정규화는 최댓값 하나에 잣대가 통째로 끌려간다 — 극단적 이상치가 있으면 나머지 값이 전부 0 근처로 눌려 지도가 단색이 된다. 이를 막으려면 양 끝 백분위(예: 5%·95%)로 창을 정해 그 밖의 값을 창 경계로 자른 뒤 정규화한다. 색 스케일이 대다수 값의 실제 차이를 보여주게 된다.",
+        "example": "[1,2,3,4,1000] 을 그냥 정규화하면 1~4 는 전부 ≈0 이지만, 90% 창으로 자르면 1~4 의 차이가 색으로 살아난다."
+      },
+      "hints": [
+        "개념: robust 정규화 — 양 끝 백분위로 창을 정하고 밖의 값은 창 경계로 자른 뒤 정규화",
+        "다른 재료 예시: 창이 [10, 90] 이면 값 120 은 90 으로, 값 5 는 10 으로 자른 뒤 (자른값-10)/(90-10)",
+        "함정: 창 경계 값(아래·위 분위값)은 q6 과 같은 선형 보간으로 구한다 — 창으로 자르는 것을 빠뜨리면 이상치가 그대로 잣대를 늘려 정규화가 무의미해진다"
+      ],
+      "explanation": "min-max 정규화의 약점은 잣대가 양 끝값에 통째로 끌려간다는 것이다. 이상치 하나(예: 유난히 비싼 한 구역)가 최댓값이 되면 나머지 값이 전부 0 근처로 눌려 지도가 사실상 단색이 된다. robust 정규화는 양 끝 백분위로 창을 정하고 그 밖을 창 경계로 잘라(clip) 이 왜곡을 막는다 — 이상치는 '가장 진한 색'으로 표시되되 나머지 값의 실제 차이를 짓밟지 않는다. 창 경계를 분위값으로 구하는 것은 q6 과 같은 도구를 재사용하는 것이다.",
+      "faq": [
+        {
+          "q": "왜 이상치를 그냥 버리지 않나?",
+          "a": "버리면 그 구역이 지도에서 사라져 정보가 없어진다. clip(창 경계로 자르기)은 이상치를 '가장 진한 색'으로 남겨 두되, 색 스케일의 잣대만 대다수 값에 맞춘다 — 정보 보존과 왜곡 방지를 동시에 얻는 절충이다."
+        },
+        {
+          "q": "창을 얼마나 좁혀야 하나?",
+          "a": "정답은 없지만 5%·95% 나 2%·98% 처럼 양 끝의 소수만 자르는 것이 흔하다. 너무 좁히면 여러 구역이 같은 극단 색으로 뭉개지므로, 분포를 보고 정한 뒤 범례에 '5~95% 구간으로 스케일'처럼 밝힌다."
+        }
+      ],
+      "de_terms": [
+        "der Ausreißer — 이상치",
+        "robust — 이상치에 강한"
+      ],
+      "de_phrase": "Robuste Normierung kappt Ausreißer an den Perzentil-Grenzen."
+    }
+  ]
+}
