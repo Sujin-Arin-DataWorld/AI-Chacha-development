@@ -330,6 +330,7 @@ body{margin:0;background:#0d1524}
         <div style="font-size:10.5px;color:#4a5a78;padding:0 4px">↻ Wiederholen = falsch beantwortet oder Spaced-Review fällig (richtig gelöst → in 3 Tagen wieder fällig, dann 7). · 복습 = 오답 또는 간격 반복 도래</div>
         <div style="display:flex;gap:10px;padding:0 4px;margin-top:2px">
           <div onClick="{{ exportProg }}" style="padding:7px 13px;border:1px solid #2a3a5c;border-radius:6px;font-size:10.5px;color:#7b8ba8;cursor:pointer">⇩ Fortschritt exportieren · 내보내기</div>
+          <div onClick="{{ importProg }}" style="padding:7px 13px;border:1px solid #2a3a5c;border-radius:6px;font-size:10.5px;color:#7b8ba8;cursor:pointer">⇧ Wiederherstellen · 불러오기</div>
           <div onClick="{{ resetProg }}" style="padding:7px 13px;border:1px solid rgba(255,138,128,.35);border-radius:6px;font-size:10.5px;color:#ff8a80;cursor:pointer">⟲ Zurücksetzen · 초기화</div>
         </div>
       </div>
@@ -1614,6 +1615,33 @@ class Component extends DCLogic {
       this.showToast('Fortschritt exportiert ⇩ · 내보내기 완료');
     } catch (e) { this.showToast('Export fehlgeschlagen'); }
   }
+  importProgress() {
+    // exportProgress 로 내려받은 chacha-progress.json 을 다시 읽어 진행상황 복원.
+    // 브라우저 캐시를 지우거나 새 노트북으로 옮겨도 파일만 있으면 되돌아온다 (서버·로그인 불필요).
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        let data;
+        try { data = JSON.parse(String(r.result || '')); } catch (e) { this.showToast('Ungültige Datei · 잘못된 파일'); return; }
+        const valid = data && typeof data === 'object' && !Array.isArray(data) && ('xp' in data || 'solved' in data || 'activity' in data);
+        if (!valid) { this.showToast('Kein gültiges Backup · 백업 파일이 아니에요'); return; }
+        if (!window.confirm('Aktuellen Fortschritt durch dieses Backup ERSETZEN? · 지금 진행상황을 이 백업으로 덮어쓸까요?')) return;
+        try {
+          // loadPersist 와 같은 병합 규칙 — 옛/부분 백업도 기본값으로 빈 칸을 채워 안전하게 복원.
+          const merged = Object.assign(this.defaultPersist(), data);
+          localStorage.setItem('chachaTrainer.v1', JSON.stringify(merged));
+          this.showToast('Wiederhergestellt ✓ · 복원 완료');
+          setTimeout(() => location.reload(), 700);
+        } catch (e) { this.showToast('Wiederherstellen fehlgeschlagen · 복원 실패'); }
+      };
+      r.readAsText(f);
+    };
+    inp.click();
+  }
   resetProgress() {
     if (window.confirm('Wirklich ALLEN Fortschritt zurücksetzen? · 정말 모든 진행상황을 초기화할까요?')) {
       try { localStorage.removeItem('chachaTrainer.v1'); } catch (e) {}
@@ -1917,7 +1945,7 @@ class Component extends DCLogic {
       cl, clProg: clN + '/' + cl.length,
       ap: hk.antipatterns || [],
       gw: (hk.gitworkflow || []).map((g, i) => ({ n: String(i + 1).padStart(2, '0'), de: g.de, ko: g.ko })),
-      exportProg: () => this.exportProgress(), resetProg: () => this.resetProgress(),
+      exportProg: () => this.exportProgress(), importProg: () => this.importProgress(), resetProg: () => this.resetProgress(),
       // wissen
       wCards,
       // level & erklärung

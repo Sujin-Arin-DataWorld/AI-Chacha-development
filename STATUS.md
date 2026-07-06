@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T11:33:57.860Z · 브랜치 `claude/stats-scipy-hypothesis-tests` · HEAD `137d6ee feat(content): 통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드`
-- 동기화: `## claude/stats-scipy-hypothesis-tests...origin/claude/stats-scipy-hypothesis-tests`
+- 생성: 2026-07-06T11:48:58.208Z · 브랜치 `claude/learning-record-backup` · HEAD `e411bc6 feat(trainer): 학습기록 불러오기(복원) — 내보내기의 짝, 도메인·로그인 없이 기록 보존`
+- 동기화: `## claude/learning-record-backup...origin/claude/learning-record-backup [ahead 9, behind 1]`
 
 ## 최근 커밋
 
 ```
-137d6ee feat(content): 통계 사다리 완성 — scipy 가설검정 t·χ²·ANOVA + 러너 지연로드
-adc0a91 Merge PR #21: 초보자 마스터 개편 — 답유출 게이트·문제화면·기초 사다리·통계·로드맵
-02a20e8 Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
-aceb1db Merge remote-tracking branch 'origin/main' into claude/beginner-mastery-overhaul
-ea6dadc Merge pull request #24 from Sujin-Arin-DataWorld/claude/honesty-no-search-fabrication
-1a1e87c fix(dataset): 위조-검색 방어 3겹 — v3 QLoRA 환각 실패 근원 수정 (v4)
+e411bc6 feat(trainer): 학습기록 불러오기(복원) — 내보내기의 짝, 도메인·로그인 없이 기록 보존
+0028332 Merge pull request #29 from Sujin-Arin-DataWorld/claude/fix-gguf-output-path
+39b7fc5 fix(notebook): GGUF 출력 경로 두 규칙 대응 — unsloth gguf_out_gguf/ 저장 변화
+161d013 Merge pull request #27 from Sujin-Arin-DataWorld/claude/fix-pytest-windows-utf8
+f6ec61f Merge remote-tracking branch 'origin/main' into claude/fix-pytest-windows-utf8
+982e655 Merge PR #26: 통계 사다리 완성 — scipy 가설검정 (t·χ²·ANOVA) + 러너 지연로드
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -89,6 +89,10 @@ ea6dadc Merge pull request #24 from Sujin-Arin-DataWorld/claude/honesty-no-searc
    `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 U). 머지 후 노트북에서 스트리밍 체감 실측 권장
 
 ### 상시 루틴
+- 학습기록 백업/복원(세션 W, PR 대기): `public/chacha/index.html` ÜBERSICHT 탭에 **불러오기** 버튼
+  추가(기존 내보내기의 짝) — 브라우저 캐시 삭제·기기 이동 시 `chacha-progress.json`으로 복원.
+  "로그인·도메인 사야 저장되냐" 질문의 답 = 아니오, 단일 사용자엔 파일 백업이 정답. 실클릭은 노트북 몫
+  (컨테이너는 React CDN 차단으로 렌더 불가 — 로직 9/9·node --check로 검증)
 - 매일 08:00(베를린): 컨테이너 Routine(예약 세션) — PR 스테일·충돌 점검+rebase, STATUS 신선도,
   노트북발 푸시(합성·스냅샷) 도착 확인. 특이사항만 보고 (2026-07-05 신설, Claude Code Routines에서 변경·삭제)
 - 주간: `npm run chacha:self-update` (오프라인 — exemplar·인덱스·피드백 통계·트리거 판정)
