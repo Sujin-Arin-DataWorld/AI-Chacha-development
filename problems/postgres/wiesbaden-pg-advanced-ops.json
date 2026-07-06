@@ -6,6 +6,26 @@
   "source": "Wiesbaden 통계청형 도시데이터를 직접 다루는 고난도 PostgreSQL 연습세트. 재귀 CTE, JSONB, 집합연산, 데이터 품질·성능 점검을 실무형으로 연결한다.",
   "seed_sql": "CREATE TABLE org_units (id int, name text, parent_id int); CREATE TABLE population_snapshots (unit_id int, year int, population int); CREATE TABLE service_catalog (id int, unit_id int, service_type text, status text, metadata jsonb); CREATE TABLE audit_events (id int, unit_id int, event_type text, event_date date, source text); CREATE TABLE quality_checks (id int, unit_id int, check_name text, passed boolean); INSERT INTO org_units VALUES (1,'Wiesbaden',NULL),(2,'Stadtteil West',1),(3,'Stadtteil Ost',1),(4,'Mitte',2),(5,'Biebrich',2),(6,'Dotzheim',3); INSERT INTO population_snapshots VALUES (4,2022,25000),(4,2023,25800),(4,2024,26450),(5,2022,37000),(5,2023,37800),(5,2024,38500),(6,2022,23800),(6,2023,24100),(6,2024,24450); INSERT INTO service_catalog VALUES (1,4,'schule','active','{\"name\":\"Grundschule\",\"capacity\":300}'),(2,4,'krankenhaus','active','{\"name\":\"Klinik\",\"capacity\":200}'),(3,5,'schule','active','{\"name\":\"Realschule\",\"capacity\":250}'),(4,6,'krankenhaus','inactive','{\"name\":\"Ambulanz\",\"capacity\":80}'); INSERT INTO audit_events VALUES (1,4,'import','2024-01-10','csv'),(2,4,'import','2024-02-01','api'),(3,5,'import','2024-01-15','csv'),(4,6,'review','2024-02-10','manual'); INSERT INTO quality_checks VALUES (1,4,'population_range',true),(2,4,'null_check',false),(3,5,'population_range',true),(4,6,'null_check',true);",
   "schema_note": "org_units(id, name, parent_id)\\npopulation_snapshots(unit_id, year, population)\\nservice_catalog(id, unit_id, service_type, status, metadata)  — JSONB metadata\\naudit_events(id, unit_id, event_type, event_date, source)\\nquality_checks(id, unit_id, check_name, passed)",
+  "lessons": [
+    {
+      "id": "jsonb-semistructured",
+      "title": "JSONB — 유연한 스키마를 한 컬럼에 담고 SQL로 다루기",
+      "body": "관계형 표는 컬럼이 고정돼 있지만, 서비스마다 속성이 제각각인 메타데이터처럼 모양이 유동적인 데이터는 JSONB 한 컬럼에 문서째 담으면 유연하다. 값을 꺼낼 때 -> 는 JSON 타입을 유지하고 ->> 는 텍스트로 꺼내며, 중첩 경로는 #> / #>> 로 접근한다. @> 같은 포함 연산자와 GIN 인덱스를 쓰면 문서 안쪽을 빠르게 검색할 수 있어 '반정형을 정형처럼' 다루는 다리가 된다. 다만 꺼낸 값은 기본이 텍스트라 숫자로 계산·정렬하려면 ::int 같은 형변환이 필요하고, 형변환을 빠뜨리면 사전식 정렬로 12가 9보다 앞서는 오류가 난다. 조회가 잦은 키는 아예 정규 컬럼으로 승격해 두는 편이 성능에 유리하다. JSONB 는 스키마 진화가 빠른 카탈로그·설정·이벤트 페이로드를 담기에 특히 잘 맞는다.",
+      "example": "-- 텍스트로 꺼내기 · 중첩 경로 · 숫자 형변환 · 포함 검색\nSELECT metadata->>'name'                AS name,\n       metadata#>>'{adresse,stadt}'     AS stadt,\n       (metadata->>'capacity')::int      AS kapazitaet\nFROM service_catalog\nWHERE metadata @> '{\"status\":\"aktiv\"}';"
+    },
+    {
+      "id": "lateral-join",
+      "title": "LATERAL — 앞 행의 값을 서브쿼리에 넘겨 행마다 돌린다",
+      "body": "보통 서브쿼리는 바깥 쿼리의 행을 참조하지 못하지만, JOIN LATERAL 은 왼쪽 행 하나하나에 대해 오른쪽 서브쿼리를 한 번씩 실행하며 그 행의 값을 넘겨준다. 덕분에 '각 유닛의 가장 최근 이벤트', '각 부서의 연봉 상위 3명'처럼 그룹마다 상위 N개를 뽑는 top-N-per-group 에 특히 강하다. 오른쪽 서브쿼리 안에서 ORDER BY 와 LIMIT 을 자유롭게 쓸 수 있어 상관 서브쿼리보다 표현력이 크고, 여러 컬럼을 한꺼번에 끌어올 수 있다. generate_series 나 jsonb_array_elements 같은 집합 반환 함수를 각 행에 펼칠 때도 LATERAL 이 자연스럽다. 읽는 요령: '왼쪽 각 행마다 오른쪽을 다시 계산한다'로 이해하면 된다.",
+      "example": "-- 각 유닛의 '가장 최근 이벤트' 한 건을 나란히 붙인다\nSELECT u.name, e.event_type, e.event_date\nFROM org_units u\nJOIN LATERAL (\n  SELECT event_type, event_date\n  FROM audit_events a\n  WHERE a.unit_id = u.id\n  ORDER BY a.event_date DESC\n  LIMIT 1\n) e ON true;"
+    },
+    {
+      "id": "distinct-on",
+      "title": "DISTINCT ON — 그룹마다 대표 한 행 뽑기",
+      "body": "DISTINCT ON (컬럼) 은 PostgreSQL 고유 문법으로, 그 컬럼 값이 같은 행들 중 ORDER BY 상 맨 앞 한 행만 남긴다. '유닛별 최신 스냅샷', '고객별 첫 주문'처럼 그룹마다 대표 한 줄을 뽑을 때 GROUP BY 나 서브쿼리보다 훨씬 간결하다. 핵심 규칙 두 가지: ORDER BY 의 앞부분이 DISTINCT ON 컬럼과 일치해야 하고, 그다음 정렬 기준이 '어느 행을 대표로 남길지'를 결정한다. 예컨대 최신을 원하면 그룹 컬럼 뒤에 날짜 DESC 를 둔다. 같은 일을 ROW_NUMBER() 로 순번을 매겨 =1 만 거르는 방식으로도 할 수 있지만, 대표 한 행만 필요하다면 DISTINCT ON 이 더 짧고 읽기 쉽다.",
+      "example": "-- 유닛별 '가장 최근 연도'의 인구 한 행만\nSELECT DISTINCT ON (unit_id) unit_id, year, population\nFROM population_snapshots\nORDER BY unit_id, year DESC;"
+    }
+  ],
   "problems": [
     {
       "id": "wu1",
@@ -73,6 +93,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "WITH RECURSIVE — 계층 구조를 따라 내려가기",
+        "summary": "재귀 CTE 는 '시작 집합'(앵커: 루트 행에서 깊이 0)과 '확장 규칙'(재귀: 부모에 자식을 이어 붙이며 깊이에 1을 더함)을 UNION ALL 로 잇고, 더 이어 붙일 게 없을 때까지 반복한다. 조직도·행정구역·부품 전개(BOM)처럼 트리를 위에서 아래로 훑으며 깊이나 경로를 계산할 때 쓰는 기본 도구다. 자식이 없으면 자연히 멈추지만, 데이터에 순환 참조가 있으면 무한 반복에 빠질 수 있어 사이클 방지를 고려해야 한다.",
+        "example": "-- 폴더 트리를 훑으며 각 폴더의 깊이를 센다\nWITH RECURSIVE baum AS (\n  SELECT id, name, 0 AS tiefe FROM ordner WHERE parent_id IS NULL\n  UNION ALL\n  SELECT o.id, o.name, b.tiefe + 1\n  FROM ordner o JOIN baum b ON o.parent_id = b.id\n)\nSELECT name, tiefe FROM baum ORDER BY tiefe, name;"
+      },
       "hints": [
         "이 문제는 계층 구조(트리)를 위에서 아래로 훑으며 각 노드가 뿌리에서 몇 단계 떨어졌는지를 세는 재귀 순회 패턴이다.",
         "예를 들어 파일 시스템의 폴더 트리를 떠올리자. 최상위 폴더를 0단계로 두는 '시작 집합'과, 각 폴더의 바로 아래 폴더로 한 칸 내려가며 단계 수에 1을 더하는 '확장 규칙'을 만들어 두 부분을 반복적으로 이어 붙인다 — 시작 집합에 확장 규칙을 되풀이 적용하는 것이 재귀 질의의 뼈대다.",
@@ -90,6 +115,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "JSONB 값 꺼내기 — ->> 와 형변환",
+        "summary": "JSONB 컬럼에서 ->> 연산자로 특정 키의 값을 텍스트로 꺼낸다(-> 는 JSON 타입을 유지, 중첩 경로는 #>>). 꺼낸 값은 기본이 텍스트라, 숫자로 계산·정렬하려면 ::int 같은 형변환을 붙여야 한다. 형변환을 빠뜨리면 사전식(문자열) 정렬로 12가 9보다 앞에 오는 오류가 나므로, 숫자로 다룰 값은 반드시 꺼낸 뒤 원하는 숫자 타입으로 바꾼다.",
+        "example": "-- 문자열 키는 그대로, 숫자로 쓸 값은 형변환\nSELECT metadata->>'name'            AS name,\n       (metadata->>'preis')::int     AS preis\nFROM produkte;"
       },
       "hints": [
         "이 문제는 반정형 JSON 문서에서 특정 키의 값을 꺼내 정형 컬럼처럼 다루는 추출 패턴이다.",
@@ -109,6 +139,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "조건부 집계 — CASE로 값별 개수를 열로 펼치기(피벗)",
+        "summary": "한 범주형 컬럼의 값별 개수를 각각 다른 열로 나란히 두고 싶을 때, 각 행이 그 범주면 1 아니면 0 으로 표시한 값을 그룹 단위로 SUM 한다. GROUP BY 로 묶고 CASE WHEN 으로 범주를 판별하는 조합이 피벗의 기본형이다. 그룹 기준 컬럼을 빠뜨리면 전체가 한 줄로 합쳐지고, 해당하지 않는 행을 0 대신 빈 값으로 두면 개수가 어긋난다. 같은 결과를 COUNT(*) FILTER (WHERE ...) 로도 낼 수 있다.",
+        "example": "-- 매장별 '주중'과 '주말' 주문 수를 나란히\nSELECT laden,\n       SUM(CASE WHEN wochentag THEN 1 ELSE 0 END) AS werktags,\n       SUM(CASE WHEN NOT wochentag THEN 1 ELSE 0 END) AS wochenende\nFROM bestellungen\nGROUP BY laden;"
+      },
       "hints": [
         "이 문제는 하나의 범주형 컬럼의 값별 개수를 각각 별도의 열로 펼치는 조건부 집계(피벗) 패턴이다.",
         "예를 들어 주문 테이블에서 매장별로 '주중 주문 수'와 '주말 주문 수'를 나란히 두고 싶다고 하자. 각 행이 어느 범주에 속하는지 판별해 해당하면 1, 아니면 0으로 표시한 값을 매장 단위로 묶어 더하면 범주별 개수가 각각의 열에 모인다.",
@@ -126,6 +161,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "EXCEPT — 한 집합에만 있는 원소(차집합)",
+        "summary": "EXCEPT 는 앞 쿼리 결과에서 뒤 쿼리 결과에 있는 행을 뺀 차집합을 낸다. '이쪽에는 있고 저쪽에는 없는' 대상을 찾을 때 쓰며, 데이터 소스 정합성 점검에 자주 쓴다. 두 쿼리의 컬럼 개수와 타입이 서로 맞아야 하고, 중복은 자동으로 제거된다(중복까지 유지하려면 EXCEPT ALL). 교집합은 INTERSECT, 합집합은 UNION 으로 짝을 이룬다.",
+        "example": "-- 1월엔 왔지만 2월엔 안 온 고객\nSELECT kunde_id FROM besuche WHERE monat = 1\nEXCEPT\nSELECT kunde_id FROM besuche WHERE monat = 2;"
       },
       "hints": [
         "이 문제는 한 집합에는 있지만 다른 집합에는 없는 원소만 남기는 집합 차연산 패턴이다.",
@@ -145,6 +185,11 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "자기조인(self-join) — 같은 표를 두 번 참조",
+        "summary": "같은 테이블에 서로 다른 별칭 두 개를 붙여, 한쪽은 이 조건 다른 쪽은 저 조건으로 거른 행을 한 줄에 나란히 놓는 기법이다. '같은 대상'을 잇는 연결 조건(ON)이 핵심이다. 연결 조건을 빠뜨리면 무관한 행끼리 모두 곱해져(교차곱) 행 수가 폭발하고, 한 대상에 짝이 여럿이면 결과 줄도 여럿으로 늘어난다.",
+        "example": "-- 같은 학생의 '불합격 시험'과 '합격 시험'을 짝짓는다\nSELECT f.student, f.fach AS durchgefallen, s.fach AS bestanden\nFROM pruefungen f\nJOIN pruefungen s ON f.student = s.student AND s.bestanden = true\nWHERE f.bestanden = false;"
+      },
       "hints": [
         "이 문제는 같은 테이블을 두 번 참조해(자기조인) 서로 다른 조건을 만족하는 행을 한 줄에 나란히 놓는 패턴이다.",
         "예를 들어 시험 기록 테이블에서 같은 학생의 '떨어진 시험'과 '붙은 시험'을 짝지어 보고 싶다고 하자. 테이블에 서로 다른 두 별칭을 붙여 한쪽은 불합격 행, 다른 쪽은 합격 행으로 거른 뒤, 같은 학생이라는 연결 조건으로 잇는다.",
@@ -162,6 +207,11 @@
       "grader": {
         "type": "result_set",
         "order_matters": true
+      },
+      "concept": {
+        "name": "AVG() OVER — 그룹 평균을 각 행 옆에 붙여 비교",
+        "summary": "개별 값을 그 값이 속한 그룹의 평균과 같은 행에서 비교하려면, 일반 집계 대신 AVG(...) OVER (PARTITION BY ...) 로 평균을 행을 접지 않고 각 행 옆에 붙인다. 일반 GROUP BY 평균은 행이 그룹당 하나로 접혀 개별 행과 나란히 둘 수 없다. 윈도우 평균이 붙은 결과를 다시 걸러 개별 값이 평균보다 큰 행만 남기려면, 서브쿼리나 CTE 로 한 단계 감싼 뒤 WHERE 를 건다(윈도우 함수는 WHERE 에서 직접 못 쓴다).",
+        "example": "-- 자기 부서 평균 급여보다 많이 받는 직원\nWITH x AS (\n  SELECT name, abteilung, gehalt,\n         AVG(gehalt) OVER (PARTITION BY abteilung) AS schnitt\n  FROM personal\n)\nSELECT name, gehalt, schnitt FROM x WHERE gehalt > schnitt;"
       },
       "hints": [
         "이 문제는 그룹 단위 평균을 각 행 옆에 나란히 붙여(윈도우 집계) 개별 값과 그 그룹 평균을 같은 행에서 비교하는 패턴이다.",
