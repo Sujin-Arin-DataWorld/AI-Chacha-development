@@ -1408,7 +1408,7 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   **결정적 결함**: 어느 judge가 채점했는지 리포에 기록이 없었다(run.json·.env는 gitignore, 파이프라인
   로그에 judge 필드 없음) → 라운드 비교가 원천 불가. 조치 4건: ① `chacha-learn-fable.js`가 평가 로그
   (`logs/learning_pipeline.jsonl`, 커밋됨)에 `judgeModel`+`selfJudged` 기록 + 소형(<14B)/자기 judge면
-  ⚠️ 경고(`judgeQualityWarning`), ② `docs/chacha-finetune.md` "증류 라운드 실행기록" 표 신설(round1~4
+  경고(`judgeQualityWarning`, 소형/자기 judge 플래그), ② `docs/chacha-finetune.md` "증류 라운드 실행기록" 표 신설(round1~4
   실측 + judge 칸 — QLoRA 표의 짝, 규율 8 라운드판), ③ `.env.example` judge 고정 원칙 강화(7B 금지·
   Gemini 2.5 Flash 권장·자기채점 금지), ④ 런북 §5.7(judge 고정→round4 재평가→Ollama 적용→v5). **정직성
   반증(좋은 소식)**: 더 엄격한 judge에도 knowledge-cutoff llama8 round3 2.5(fail)→round4 4.5(pass),
@@ -1425,3 +1425,13 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **→Chacha 교육**: 절대점수를 비교할 땐 **채점자(judge)가 같은지부터 확인하라** — judge가 다르면
   (특히 관대↔엄격) 점수 변화는 모델이 아니라 계측기 탓이다. 측정 결과를 기록할 땐 점수뿐 아니라
   **어떤 계측기로 쟀는지(judge 모델)**를 함께 남겨라. 그리고 작은 모델로 큰 모델을 채점하지 마라(과박).
+- **후속 정정(같은 세션, 사용자 반문 "NVIDIA가 제일 똑똑한 judge 아니야? 3키로 빠르게 안 되나?")**:
+  ① judge 권장을 **Gemini→Nemotron으로 정정**. 내 첫 권장(Gemini)은 "자기편향 0"만 봤는데, 사용자가
+  배포하는 건 로컬 qwen35/llama8이고 Nemotron이 이들을 채점하는 건 **강력+무편향**(다른 모델)이라 최선 —
+  nvidia 행만 자기채점(무시). 즉 "가장 강한 judge를 골라라 + 사용자의 실무 맥락(가진 키·배포 대상)을
+  권장에 반영하라"가 교훈. ② 멀티키 실측(Explore): NVIDIA 40은 분당40, 키 3개면 잠재 120이지만 **지금
+  코드로는 키를 늘려도 안 빨라진다** — 전역 pacer(remote-pace.js sharedPace, 1600ms≈37RPM)가 키와 무관
+  하게 직렬화 + 루프가 순차. 진짜 3배는 키풀+키별 pacer+동시성(코드) 필요. `AI_JUDGE_API_KEY`는
+  `AI_JUDGE_MODEL` 없이는 무시(getJudgeConfig 폴백)라는 함정도 문서화. 문서만 정정(finetune.md judge 정책·
+  처리량 현실, .env.example, 런북 §5.7) — 멀티키 동시성 기능은 사용자 opt-in 대기(약관 회색지대 고지).
+  →교훈: 내 첫 권장이 틀릴 수 있다 — 사용자가 반문하면 방어하지 말고 실측으로 재검토해 정정하라.

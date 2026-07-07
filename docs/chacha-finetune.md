@@ -52,13 +52,42 @@ QLoRA 실행기록 표(아래 "## 실행 기록")의 **짝**. 증류 라운드�
   judge 모델을 남기니(규율 8), 다음부터는 이 표의 judge 칸을 로그에서 실측으로 채운다.
 
 ### judge 정책 (v5부터 고정)
+원칙 셋: **강한 judge + 고정 + 자기채점 회피**. 이 셋을 만족하는 최선은 상황에 따라 다르다.
+
 - **judge를 고정**하고 라운드 내내 바꾸지 않는다. 바뀌면 척도가 드리프트해 비교 불가(round3-plan.md도
   "judge 척도 드리프트 — 같은 judge 비교만" 경고).
 - **`qwen2.5:7b` 같은 소형(<14B) judge 금지** — 큰 모델(9B/8B/550B) 출력을 채점하기엔 과박·노이즈.
   파이프라인이 소형/자기 judge면 로그에 ⚠️ 경고를 남긴다.
-- **권장 judge = Gemini 2.5 Flash**(외부·강함·저가 — `.env.example` `AI_JUDGE_*` 3변수). 오프라인
-  고수 시 **≥14B 로컬**(예: `qwen2.5:14b`/`32b`). **nvidia 자기채점 금지**(자기 답에 관대).
-- 설정: `.env`에 `AI_JUDGE_MODEL`/`AI_JUDGE_BASE_URL`/`AI_JUDGE_API_KEY` (미설정 시 teacher=judge=자기채점).
+- **가장 똑똑한 judge = Nemotron 550B(teacher)** 다 — 우리가 접근 가능한 최강 모델. **권장: Nemotron을
+  judge로 쓰되 전용 키(key2)에서** 돌린다. 우리가 **배포하는 건 로컬 qwen35·llama8**이고, Nemotron이
+  이들을 채점하는 건 강력 + **자기채점 아님**(다른 모델)이라 이상적이다. 단점은 딱 하나 — Nemotron이
+  **nvidia(=자기) 답을 채점할 때만** 자기채점(관대). 그 행은 배포 대상이 아니니 **무시**한다(파이프라인이
+  `selfJudged`로 자동 표시). 즉 "로컬 모델 판정"에는 Nemotron이 정답에 가깝다.
+- **대안 = Gemini 2.5 Flash/Pro** — 모든 행에서 자기편향 0을 원하거나 NVIDIA 크레딧을 아끼고 싶을 때.
+  단 Flash는 Nemotron보다 덜 똑똑하다(판정 정밀도↓). 오프라인 고수 시 **≥14B 로컬**(`qwen2.5:14b`/`32b`).
+- 설정: `.env`에 `AI_JUDGE_MODEL`·`AI_JUDGE_BASE_URL`·`AI_JUDGE_API_KEY`. **주의(코드 실측)**:
+  `AI_JUDGE_API_KEY`만 넣으면 무시된다 — `AI_JUDGE_MODEL`이 **비어있으면 judge가 teacher로 폴백**
+  (`chacha-learn-fable.js` getJudgeConfig). 별도 키를 쓰려면 `AI_JUDGE_MODEL`을 **반드시 함께** 설정
+  (같은 Nemotron 모델명이라도 채워야 분리됨). 미설정 시 teacher=judge=자기채점.
+- **이 프로젝트의 선택 (2026-07-07 사용자 확정)**: **Gemini 2.5 Flash**. Nemotron이 더 똑똑하지만
+  로컬 7B judge(qwen2.5:7b)는 18GB 랩탑에서 **너무 느리고**(모델 상주 자원 경합), Nemotron judge는
+  NVIDIA RPM을 합성과 나눠 쓴다. Gemini는 외부·빠름·무료쿼터(크레딧 절약)라 이 셋업엔 최적. **판정
+  원칙(고정·같은 judge 비교·소형 금지)은 그대로** — 앞으로 라운드는 전부 Gemini로 채점·비교한다.
+
+### 처리량(멀티키) 현실 — 키를 늘려도 코드 없인 안 빨라진다 (2026-07-07 실측)
+NVIDIA 40은 **분당 40**이고(총량 아님), 키 3개면 잠재 120 RPM이다. **그러나 지금 코드로는 키를 늘려도
+빨라지지 않는다**:
+- 모든 원격콜은 **프로세스 전역 pacer**(`scripts/lib/remote-pace.js` `sharedPace`, `AI_REMOTE_MIN_INTERVAL_MS`
+  기본 **1600ms≈37 RPM**)가 **키와 무관하게 직렬화**한다. 게다가 합성·증류 루프는 `for…await` **순차**
+  (동시성 0).
+- 즉 병목은 40-RPM 천장이 아니라 **순차 코드 + 전역 pacer(≈한 키 한도 바로 아래)**. 키만 늘리면 잉여다.
+- **진짜 3배가 되려면 코드 필요**: ① 키 풀 라운드로빈, ② pacer를 **키별로** 분리, ③ 루프를 bounded
+  동시성(`Promise.all` 풀)으로. choke-point는 `remote-pace.js`(pacedCallWithRetry)와 두 루프
+  (`chacha-build-dataset.js` 합성·`chacha-learn-fable.js` 증류).
+- **코드 없이 얻는 부분 이득**: 합성(`chacha:dataset`)과 증류(`chacha:learn:fable`)는 **별 프로세스**라
+  각자 pacer·키를 갖는다 → 두 개를 **동시에** 돌리며 각기 다른 `AI_API_KEY`를 주면 병렬 버킷이 된다.
+  그리고 judge를 key2로 분리하면 평가가 429 재시도(15~60초 대기)를 덜 맞는다(속도라기보다 stall 감소).
+- ⚠️ 정직 고지: 다중 계정으로 RPM을 배수하는 것은 NVIDIA 약관 위반 소지가 있다(사용자 판단).
 
 ## 네 개의 데이터셋, 하나의 노트북
 

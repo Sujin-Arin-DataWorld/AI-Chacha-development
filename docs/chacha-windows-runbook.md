@@ -162,8 +162,8 @@ node scripts/chacha-learn-fable.js --models=nvidia,qwen35,llama8
 #    그 브랜치가 이 브랜치에 머지됐는지 확인하고 pull (새 스킬은 ② 스킬참고 단계가 자동 수집).
 git fetch origin; git pull origin claude/ai-model-progress-check-gj8z49
 
-# 1) (선택·권장) 교차 심판 — .env에 Gemini judge 3변수 설정 (.env.example 예시 참조).
-#    미설정이면 기존처럼 Nemotron 자기채점(⚠ 배지)으로 돌아간다.
+# 1) (선택·권장) 교차 심판 — .env에 judge 3변수 설정 (Nemotron 전용키/Gemini —
+#    docs/chacha-finetune.md "judge 정책", .env.example 예시). 미설정이면 Nemotron 자기채점(⚠ 배지).
 
 # 2) 증류만 먼저 완주 (섹션 × 실측 90~100초 — 라운드2 시점 47섹션 ≈ 75~90분,
 #    2026-07-05 라운드3 소스 7종 + escalate + 튜터링 3종(코치 힌트 정책) 추가 후 ~65섹션
@@ -272,12 +272,18 @@ npm run chacha:learn:round4:finish
 round4는 `AI_JUDGE_MODEL=qwen2.5:7b`(로컬 7B)로 채점됐는데, **7B는 9B/8B/550B 출력 채점엔 과박**이라
 점수가 짜게 나왔다(round3 후한 judge 4.6점 → round4 4.0점은 모델이 아니라 **judge가 달라서** 생긴 착시 —
 docs/chacha-finetune.md "증류 라운드 실행기록"). 파이프라인이 이제 평가 로그에 judge 모델 + ⚠️ 소형/자기
-judge 경고를 남긴다. `.env`에서 judge를 **강한 것으로 고정**하라(권장 Gemini 2.5 Flash, 오프라인이면 ≥14B):
+judge 경고를 남긴다. `.env`에서 judge를 **강한 것으로 고정**하라. **가장 똑똑한 건 Nemotron 550B**이고,
+우리가 배포하는 로컬 qwen35/llama8을 채점할 땐 자기채점도 아니라 최선이다(nvidia 행만 자기채점 → 무시).
+**두 번째 NVIDIA 키(key2)에서** 돌려 평가가 합성과 RPM을 안 나누게 한다 — 단 `AI_JUDGE_MODEL`을
+반드시 함께 채워야 키가 분리된다(모델 비면 teacher로 폴백):
 
 ```ini
-AI_JUDGE_MODEL=gemini-2.5-flash
-AI_JUDGE_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
-AI_JUDGE_API_KEY=<AI Studio 키>
+# 권장 A — Nemotron judge, 전용 키(가장 똑똑 + 로컬엔 무편향):
+AI_JUDGE_MODEL=nvidia/nemotron-3-ultra-550b-a55b
+AI_JUDGE_BASE_URL=https://integrate.api.nvidia.com/v1
+AI_JUDGE_API_KEY=<두 번째 NVIDIA 키>
+# 권장 B — Gemini 2.5 Flash (모든 행 무편향·크레딧 절약, 단 덜 똑똑):
+#   AI_JUDGE_MODEL=gemini-2.5-flash · BASE_URL=.../v1beta/openai · API_KEY=<AI Studio 키>
 # 오프라인 고수: AI_JUDGE_MODEL=qwen2.5:14b · BASE_URL=http://localhost:11434/v1 · API_KEY=ollama
 ```
 
@@ -393,7 +399,7 @@ Invoke-RestMethod http://localhost:3000/api/ai/status | ConvertTo-Json -Depth 4
 | **아키텍트 모드** | 파이프라인 설계·최적화 질문에 `mode:"architect"` — Big-O·인덱스 근거 설명 강제 |
 | **실데이터 조회 (read-only)** | `.env`에 `AI_DATA_DB=postgis_demo` (프로젝트 실측 이름 — 지리데이터; postgres-advanced는 `dbadv`, 모르면 `npm run chacha:data -- dbs`) → `npm run chacha:data -- tables` / `-- --sql "SELECT ..."` / `-- "자연어 질문"`(Ollama 필요) 또는 `POST /api/ai/data`. Chacha가 추측 대신 **방금 조회한 결과**로 답한다. 안전 2중: SELECT/WITH만 + DB층 read-only 강제(setval 우회 시도까지 거부 — 컨테이너 실측). 쓰기 영구 미지원 |
 | **실데이터 코칭 (mode:"data")** | 트레이너/`POST /api/ai/help`에서 `mode:"data"` — 질문이면 로컬 모델이 SQL 생성→실행→결과 근거로 코칭, **body.sql로 내 답안을 보내면 실행 결과를 보고 채점 코칭**(정답 비노출 사다리 유지). 모델 실패 시에도 조회 결과는 보존 반환. dbadv 셋업: `& "C:\...\createdb.exe" -U postgres dbadv` 후 `projects/postgres-advanced/run.sh`의 SQL 7종 로드 (PG16에서 7/7 검증됨 — 컨테이너 실측) |
-| **교차 심판** | `.env`에 `AI_JUDGE_MODEL`(+BASE_URL/API_KEY — Gemini 권장) 추가 후 평가 재실행 — 자기채점 ⚠ 제거 |
+| **교차 심판** | `.env`에 `AI_JUDGE_MODEL`+BASE_URL+API_KEY 추가 후 평가 재실행(judge 정책: Nemotron 전용키/Gemini — finetune.md). 자기채점 ⚠ 제거 |
 
 **폰트 메모:** PDF·PPT 생성은 맑은 고딕(`C:\Windows\Fonts\malgun.ttf`)을 임베드하도록 구현된다 —
 한국어와 독일어 움라우트(ä·ö·ü·ß)가 동시에 깨지지 않는 조합. 별도 설치 불필요.
