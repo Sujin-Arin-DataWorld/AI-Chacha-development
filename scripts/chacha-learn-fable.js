@@ -1779,7 +1779,7 @@ async function main() {
       console.error('증류 호출이 실패해 기존 증류본을 재사용했습니다 — 원격 상태 확인 후 같은 명령을 재실행하세요.');
       process.exit(1);
     }
-    console.log('요청한 단계가 모두 완료됐습니다 (평가는 이 실행에서 스킵 — 다음 단계: npm run chacha:learn:round2:finish).');
+    console.log('요청한 단계가 모두 완료됐습니다 (평가는 이 실행에서 스킵 — 다음 단계: finish 실행 = npm run chacha:learn:round4:finish. round2/3/4 finish는 동일 명령(--skip-stage=prepare,skills,distill)).');
   }
 }
 
