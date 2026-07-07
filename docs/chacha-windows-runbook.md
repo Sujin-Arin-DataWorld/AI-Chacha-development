@@ -244,6 +244,28 @@ npm run chacha:self-update -- --snapshot     # v3 → Colab 2차 → 게이트 �
 - 게이트 비교는 **같은 런·같은 judge**로만 — 저장된 4.93과 교차 비교 금지.
 - 선별 코퍼스 임포트(선택): `npm run chacha:corpus -- md <NvidiaSkill 문서 경로> --slug=이름` 2~3개만.
 
+## 5.6 라운드 4 — 소스 대확장 재증류 (규칙3 교훈 + 스킬 + 데이터역할)
+
+라운드 4는 새 메커니즘이 아니라 **소스가 늘어난 뒤의 재증류 패스**다(round3와 동일 명령).
+`round4` 별칭을 쓰거나 `round3:distill`을 그대로 재실행하면 된다 — 내용해시 캐시라 **바뀐/신규 섹션만
+원격콜**, 나머지는 즉시 히트.
+
+```powershell
+git pull origin main          # v5 소스 + 트레이스 교훈 다이제스트 + PDF 교재가 main에 있어야 함
+npm run chacha:learn:round4:distill   # = round3:distill. 신규/변경 섹션만 원격콜
+npm run chacha:learn:round4:finish
+```
+
+이 패스에서 **새로 증류되는 것**:
+- **전 세션 교훈 다이제스트**(`process-traces-lessons`, coach) — 규칙3 `→Chacha 교육` 필드를 **최신 세션까지
+  전부** 압축해 페르소나에 넣는다. (기존 `process-traces`는 whole-doc 9000자 클립이라 파일이 커지며
+  세션 A~E만 증류됐다 — 이 다이제스트가 그 공백을 메운다. 세션이 늘 때마다 내용해시가 바뀌어 매 라운드 자동 신선.)
+- **PDF 추출 방법론 체화**(`pdf-extraction-lesson`, office) — 추출기(main)는 이미 쓰지만, 모델이 "선별→추출→
+  검증→보고" 루프를 **행동으로** 익히는 건 이 증류에서. (스캔 PDF OCR용 tesseract 설치는 §9 표 참조 — 이미 문서화됨.)
+- v5 확장 소스(리서치·글쓰기·시각화·코딩·스킬·NvidiaSkill 데이터역할) — 해당 PR 머지 후.
+
+재증류가 rule 텍스트를 바꾸면 합성 캐시(~262콜)가 무효화되므로, **QLoRA(3a)를 먼저 끝낸 뒤** 돌린다(§5.5 순서 규칙).
+
 ## 6. .env 전환 — 학습된 모델을 실사용에 투입 (단계식, 실측 게이트 통과분만)
 
 **1단계 — 지금 (라운드2 실측 근거 있음):**

@@ -235,4 +235,23 @@ function buildTraceRecords({ rootDir, cap = 40, systemKo }) {
   return { records, stats };
 }
 
-module.exports = { buildTraceRecords, parseTraceBlocks };
+// 페르소나 증류용 — 적격 세션의 (식별자, 교훈)만 문서 순서로 반환. buildTraceRecords와 동일 게이트.
+// process-traces(whole-doc 9000자 클립)가 파일이 커지며 최신 세션 교훈을 잃는 것을 우회하기 위해,
+// 전 세션의 →Chacha 교육 한 줄만 압축해 증류에 넘기는 데 쓴다 (chacha-learn-fable.js digest 분기).
+function collectSessionLessons(text) {
+  const sessions = parseTraceBlocks(String(text || ''));
+  const out = [];
+  for (const session of sessions) {
+    const gateOk =
+      session.model &&
+      session.solveVerifyCode &&
+      session.teachChacha &&
+      !hasWarning(session.model, session.solveVerifyCode, session.teachChacha) &&
+      session.teachChacha.length >= 20;
+    if (!gateOk) continue;
+    out.push({ session: session.sessionId, lesson: session.teachChacha });
+  }
+  return out;
+}
+
+module.exports = { buildTraceRecords, parseTraceBlocks, collectSessionLessons };
