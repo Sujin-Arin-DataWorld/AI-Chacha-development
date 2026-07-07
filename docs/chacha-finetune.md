@@ -37,8 +37,20 @@ QLoRA 실행기록 표(아래 "## 실행 기록")의 **짝**. 증류 라운드�
 | round2 | 2026-07-05 | ~30소스·262규칙 | 4.48 | 4.93¹ | 3.75 | 미상(후한 — 11~13개 만점 signature) | 2.53·3.07·0.99 |
 | round3 | 2026-07-06 | 76섹션·415규칙 | 4.63 | 4.60 | 4.04 | 미상(후한 — nvidia 10·qwen35 9개 만점 → Nemotron 자기채점 추정) | 2.73·3·1.3 |
 | **round4** | **2026-07-07** | **105섹션·581규칙** | **4.03** | **4.05** | **3.48** | **`qwen2.5:7b`(로컬 7B — 과박·확정)** | 2.57·2.85·1.11 |
+| round4 재평가 | 2026-07-08 | 108섹션·597규칙 | 4.33 | 4.76 | 3.64(13/14)² | `meta/llama-3.3-70b-instruct`(NVIDIA, 70B) | 2.55·3.08·1.14 |
 
 ¹ round2 qwen35 첫 평가 1.57은 `<think>` 토큰 버그(빈 답 1점), `think:false` 수정 후 재평가 4.93.
+
+² 2026-07-07 밤 `git checkout -- .`(pull 충돌 해소 중 실수)가 커밋 전이던 round4 persona json 5개를
+round2 상태로 되돌렸다. `session/finetune/synthesis-cache.json`(content-hash, untracked이라 checkout
+영향 없음)이 규칙 597개(캐시재사용 105/108섹션)를 들고 있어 `chacha:learn:round4:distill` 재실행만으로
+무료 복구 — 즉시 커밋(632c54c)함. 같은 김에 `.env`의 `AI_JUDGE_BASE_URL` 오타(`/v19`→`/v1`)도 고쳐
+`AI_JUDGE_MODEL=meta/llama-3.3-70b-instruct`가 실제로 호출되게 한 뒤 재평가. **주의**: 이 문서 아래
+"judge 정책"엔 2026-07-07 확정 judge가 Gemini 2.5 Flash로 적혀 있으나 `.env`엔 llama-3.3-70b가
+들어있었다 — Gemini 무료 할당(2.5-flash 20회/일)이 42건(fixture14×모델3) 평가엔 부족해 실무상
+전환된 것으로 보이나 **재확정 안 됨, 다음 세션이 확인**. llama8 13/14는 `blocked-skill-honesty`가
+NVIDIA `DEGRADED function` 400 에러로 미채점(미회수 1건, 3.64는 13건 평균) — judge가 round2~round4
+원본 행과 달라 절대점수 직접 비교는 무의미, 이 행이 `llama-3.3-70b` 고정 시 새 기준선.
 
 **이 표의 교훈 (사용자 질문 "왜 점수가 점점 낮아지나"의 답)**:
 - **점수 하락은 모델 회귀가 아니라 judge 교체다.** round1~3은 후한 judge(자기채점 signature — 만점
@@ -243,6 +255,7 @@ build.nvidia.com의 "Self-Hosted Deployments" 탭(90일 NVIDIA AI Enterprise 평
 |---|---|---|---|---|---|---|---|
 | 2026-07-06 | behavior | v3-2026-07-06 (train 1082·val 57, sha256 cf6305a…) | 미회수 | chacha-qwen35-fable-ft·chacha-llama8-fable-ft | 미회수 | 미회수 | **미회수 · Ollama 미등록** (사용자 증언 2026-07-07: "v3 qlora 돌렸으나 round3 수정·round4 착수로 파일만 깃에 있고 등록 안 함") |
 | 2026-07-06 | behavior | v4-2026-07-06 (train 1102·val 58, sha256 93944f9…) | 미회수 | chacha-qwen35-fable-ft·chacha-llama8-fable-ft | 미회수 | 미회수 | **GGUF 로컬 존재** (`finetune/chacha-qwen35-fable-ft.gguf` 4.68GB, 2026-07-07 확인 — git 제외). **Ollama 미등록**(`ollama create …-ft`로 등록 가능). val loss/게이트 수치는 미회수(노트북 ⑨셀). Drive/HF 사본은 사용자 삭제, 로컬 원본·v4 데이터셋 보존이라 재현 가능 |
+| 2026-07-07 | behavior | v6-2026-07-07 (train 2139·val 113, sha256 86255f6…) | **QLoRA 미실행** | 미실행 | 미실행 | 미실행 | SYSTEM판만(round4 재평가, 위 라운드표): qwen35 4.76 · llama8 3.64(13/14) · nvidia 4.33, judge=`meta/llama-3.3-70b-instruct`. **FT판 없음** — v6는 데이터셋 스냅샷만 준비된 상태이고 Colab QLoRA는 아직 안 돌렸다 (v5는 max=1200 cap으로 coach·coding만 담겨 대체 — 삭제됨) |
 
 > **수치 미회수 주의 (CLAUDE.md 규율 8):** 위 두 행은 학습이 **실행된 사실**(v3=사용자 증언, v4=실행
 > 노트북)만 확정이고 val loss·게이트 통과·판정 평균은 아직 리포로 회수되지 않았다. 노트북 ⑨셀

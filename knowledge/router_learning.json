@@ -1,42 +1,42 @@
 {
-  "generatedAt": "2026-07-05T15:10:21.008Z",
+  "generatedAt": "2026-07-07T22:15:04.093Z",
   "source": "logs/router_feedback.jsonl",
   "minSamples": 3,
-  "sampleCount": 56,
+  "sampleCount": 97,
   "adjustments": {
-    "nvidia": 2.53,
-    "qwen": 3.07,
-    "llama": 0.99
+    "nvidia": 2.55,
+    "qwen": 3.08,
+    "llama": 1.14
   },
   "providerStats": [
     {
       "provider": "nvidia",
-      "samples": 19,
-      "avgRating": 4.473684210526316,
-      "helpful": 16,
-      "unhelpful": 3,
-      "helpfulRate": 0.8421052631578947,
-      "adjustment": 2.53,
+      "samples": 33,
+      "avgRating": 4.484848484848484,
+      "helpful": 28,
+      "unhelpful": 5,
+      "helpfulRate": 0.8484848484848485,
+      "adjustment": 2.55,
       "enoughSamples": true
     },
     {
       "provider": "qwen",
-      "samples": 19,
-      "avgRating": 4.7368421052631575,
-      "helpful": 18,
-      "unhelpful": 1,
-      "helpfulRate": 0.9473684210526315,
-      "adjustment": 3.07,
+      "samples": 33,
+      "avgRating": 4.757575757575758,
+      "helpful": 31,
+      "unhelpful": 2,
+      "helpfulRate": 0.9393939393939394,
+      "adjustment": 3.08,
       "enoughSamples": true
     },
     {
       "provider": "llama",
-      "samples": 18,
-      "avgRating": 3.611111111111111,
-      "helpful": 11,
-      "unhelpful": 7,
-      "helpfulRate": 0.6111111111111112,
-      "adjustment": 0.99,
+      "samples": 31,
+      "avgRating": 3.6774193548387095,
+      "helpful": 20,
+      "unhelpful": 11,
+      "helpfulRate": 0.6451612903225806,
+      "adjustment": 1.14,
       "enoughSamples": true
     }
   ],

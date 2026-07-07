@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-07T13:42:27.749Z · 브랜치 `claude/judge-record-and-v5-runbook` · HEAD `10849f9 fix(learn): distill 완료 안내의 낡은 'round2:finish' 힌트를 round-agnostic으로`
-- 동기화: `## claude/judge-record-and-v5-runbook...origin/claude/judge-record-and-v5-runbook`
+- 생성: 2026-07-07T22:17:27.693Z · 브랜치 `main` · HEAD `397d96f chacha: add v6 SFT dataset snapshot (train 2139 / val 113)`
+- 동기화: `## main...origin/main`
 
 ## 최근 커밋
 
 ```
-10849f9 fix(learn): distill 완료 안내의 낡은 'round2:finish' 힌트를 round-agnostic으로
-7a0c5db docs(judge): judge 권장 정정(Gemini 확정) + 멀티키 처리량 현실 + traces AH 게이트 수정
-346aa32 feat(eval): judge 모델을 커밋 로그에 기록 + 증류 라운드 실행기록 표 + judge 정책
-d205ce2 Merge pull request #47 from Sujin-Arin-DataWorld/claude/exec-record-rule
-aa9d832 feat(rules): 규율 9·10 신설 + 규율 1·4 강화 (사용자 선택 A·B·C)
-d409f39 feat(rules): 실행기록 의무 규율8 + STATUS 상태줄 버그 수정 + QLoRA 두 축 정정
+397d96f chacha: add v6 SFT dataset snapshot (train 2139 / val 113)
+632c54c chacha: restore round4 persona distillation (597 rules, 108/108 sections)
+4db06cc Merge pull request #48 from Sujin-Arin-DataWorld/claude/hide-answers-py-r-sql
+0381162 Merge remote-tracking branch 'origin/main' into claude/hide-answers-py-r-sql
+0a6d517 Merge pull request #49 from Sujin-Arin-DataWorld/claude/postgres-concept-cards
+8a87d31 Merge remote-tracking branch 'origin/main' into claude/postgres-concept-cards
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -25,11 +25,11 @@ d409f39 feat(rules): 실행기록 의무 규율8 + STATUS 상태줄 버그 수�
 | Nemotron 550B (원격 NIM, 40RPM) | teacher·복잡 작업 | 요청 시 페르소나 주입 (server.js) — 키는 .env (저장소 밖) |
 | chacha-qwen-fable / llama-fable (3B) | 라운드1 완료판 | coach 페르소나 내장 (라운드1: 4.13 / 3.08점) |
 | chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 페르소나 5/5 (아래 줄 실측) |
-| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | 학습 실행 2건 기록됨 (finetune.md 실행기록) — GGUF는 로컬/레지스트리(git 제외). 배포 상태는 표의 '판정' 열 참조 |
+| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF chacha-qwen35-fable-ft-v3.gguf, chacha-qwen35-fable-ft.gguf |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
-- 학습 파이프라인 마지막 런: fable-2026-07-06T20-07-50-494Z — 마지막 이벤트 2026-07-06T20:28:01.074Z [distill] 섹션 cc-code-review 증류 완료 (규칙 6개 → coding)
-- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
+- 학습 파이프라인 마지막 런: fable-2026-07-07T21-08-15-102Z — 마지막 이벤트 2026-07-07T22:15:04.157Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
+- 증류 캐시: 108개 섹션 저장됨 (재실행 시 재사용)
 
 ## 자산 수치 (실측)
 
@@ -40,7 +40,7 @@ d409f39 feat(rules): 실행기록 의무 규율8 + STATUS 상태줄 버그 수�
 | 로컬 힌트 | 14개 · exemplar 402건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
-| 파이프라인 로그 | 349행 (logs/learning_pipeline.jsonl) |
+| 파이프라인 로그 | 819행 (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)
 
