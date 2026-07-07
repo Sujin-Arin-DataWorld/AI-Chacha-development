@@ -14,6 +14,7 @@
       "starter": "-- 여기에 구역 수와 총 인구를 한 행으로 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT COUNT(*) AS anzahl, SUM(einwohner) AS gesamt FROM ortsbezirke;",
       "grader": { "type": "result_set", "order_matters": false },
+      "concept": {"name":"전체 집계 — COUNT·SUM 으로 표를 한 행으로","summary":"집계 함수는 여러 행을 하나의 값으로 압축한다. COUNT(*)는 행 수를, SUM(컬럼)은 그 컬럼의 총합을 낸다. GROUP BY 없이 SELECT 에 넣으면 표 전체가 요약 한 행이 된다 — 대시보드 헤더 KPI 의 기본형.","example":"SELECT COUNT(*) AS anzahl, SUM(preis) AS summe FROM obst;"},
       "hints": ["이 문제는 '테이블 전체를 하나의 요약 행으로 압축'하는 전체 집계 패턴이다."],
       "explanation": "대시보드 상단 헤더 KPI의 기본형 — 전체 규모를 한눈에. COUNT 와 SUM 을 한 SELECT 에 넣어 '구역 N개, 인구 합 M명'을 만든다.",
       "faq": [ { "q": "구역별로 나오게 하려면?", "a": "GROUP BY ortsbezirk_id 를 붙이면 구역별 행이 된다. 여기선 GROUP BY 없이 전체 집계라 한 행." } ]
@@ -25,6 +26,7 @@
       "starter": "-- 여기에 투표율 상위 3개 구역을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name, wahlbeteiligung FROM ortsbezirke ORDER BY wahlbeteiligung DESC LIMIT 3;",
       "grader": { "type": "result_set", "order_matters": true },
+      "concept": {"name":"정렬 + LIMIT — 상위 N개 뽑기","summary":"ORDER BY 는 결과를 특정 컬럼 기준으로 줄 세우고(DESC 는 큰 값부터), LIMIT 는 앞에서 몇 행만 남긴다. 둘을 합치면 \"가장 큰/작은 N개\"를 얻는다. 정렬 없이 LIMIT 만 쓰면 어떤 N개가 나올지 보장되지 않는다.","example":"SELECT sorte, ernte FROM felder ORDER BY ernte DESC LIMIT 2;"},
       "hints": ["이 문제는 '기준값으로 줄 세운 뒤 앞에서 몇 개만' 뽑는 상위 N개(Top-N) 패턴이다."],
       "explanation": "정렬 + LIMIT 로 Top-N. 대시보드의 '가장 높은/낮은 구역' 하이라이트에 쓰는 기본 패턴. 여기선 Heßloch·Sonnenberg·Dotzheim 이 상위.",
       "faq": [ { "q": "동점이면 LIMIT 이 위험하지 않나?", "a": "동점 경계에서 어느 행이 잘릴지 불확정이다. 그럴 땐 ORDER BY 에 tie-breaker(예: name)를 추가하거나 RANK 로 동점을 명시 처리한다." } ]
@@ -36,6 +38,7 @@
       "starter": "-- 여기에 각 구역의 투표율과 전체 평균 대비 차이를 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name, wahlbeteiligung, ROUND(wahlbeteiligung - AVG(wahlbeteiligung) OVER (), 1) AS vs_schnitt FROM ortsbezirke;",
       "grader": { "type": "result_set", "order_matters": false },
+      "concept": {"name":"윈도우 집계 OVER() — 행을 전체 평균과 비교","summary":"보통 집계는 행을 뭉쳐 없애지만, 집계 함수에 OVER() 를 붙이면 행은 그대로 두고 각 행 옆에 전체 요약값을 나란히 붙인다. 그래서 \"이 행의 값 − 전체 평균\" 같은 개별-대-전체 비교를 한 쿼리로 할 수 있다.","example":"SELECT stadt, temp, temp - AVG(temp) OVER () AS abweichung FROM wetter;"},
       "hints": ["이 문제는 '각 행 옆에 전체 요약값을 나란히 붙이는' 윈도우 집계 패턴이다."],
       "explanation": "Lagebild 의 시그니처 — 모든 KPI를 'vs Stadt-Durchschnitt'로 보여준다. OVER () 윈도우가 전체 평균을 각 행에 붙여, 한 쿼리로 '이 구역은 평균보다 +/− 얼마'를 만든다. GROUP BY로는 원본 행을 유지하며 이걸 못 한다.",
       "faq": [ { "q": "왜 서브쿼리 대신 윈도우?", "a": "둘 다 되지만 윈도우가 한 번의 스캔으로 각 행 옆에 평균을 붙여 간결하다. `- (SELECT AVG(...) FROM ...)` 서브쿼리도 같은 결과." } ]
@@ -47,6 +50,7 @@
       "starter": "-- 여기에 각 구역을 임대료 내림차순으로 순위를 매기는 쿼리를 작성하세요",
       "solution_sql": "SELECT name, kaltmiete, RANK() OVER (ORDER BY kaltmiete DESC) AS rang FROM ortsbezirke ORDER BY rang;",
       "grader": { "type": "result_set", "order_matters": true },
+      "concept": {"name":"RANK() OVER — 순위 매기기","summary":"RANK() OVER (ORDER BY 컬럼)은 정렬 기준에 따라 각 행에 1,2,3… 순위를 매긴다. 값이 같으면 같은 순위를 주고 다음 순위는 건너뛴다. 순번을 사람이 세지 않고 DB가 붙여 주는 윈도우 함수다.","example":"SELECT team, punkte, RANK() OVER (ORDER BY punkte DESC) AS rang FROM liga;"},
       "hints": ["이 문제는 '정렬 기준에 따라 등수를 매기는' 순위 윈도우 패턴이다."],
       "explanation": "RANK 윈도우로 지표별 랭킹. 코로플레스 지도의 색상 순서나 '가장 비싼/싼 구역' 리스트에 쓴다. RANK 는 동점을 같은 순위로 처리(다음 순위는 건너뜀)하는 게 ROW_NUMBER 와의 차이.",
       "faq": [ { "q": "RANK vs DENSE_RANK?", "a": "동점 뒤 처리가 다르다. RANK: 1,1,3(건너뜀). DENSE_RANK: 1,1,2(연속). '몇 등인가'엔 RANK, '몇 단계인가'엔 DENSE_RANK." } ]
@@ -58,6 +62,7 @@
       "starter": "-- 여기에 나이가 가장 어린 구역과 가장 많은 구역만 남기는 쿼리를 작성하세요",
       "solution_sql": "SELECT name, durchschnittsalter FROM ortsbezirke WHERE durchschnittsalter = (SELECT MIN(durchschnittsalter) FROM ortsbezirke) OR durchschnittsalter = (SELECT MAX(durchschnittsalter) FROM ortsbezirke) ORDER BY durchschnittsalter;",
       "grader": { "type": "result_set", "order_matters": true },
+      "concept": {"name":"서브쿼리로 극단값 행 뽑기","summary":"최솟값·최댓값을 가진 \"행 전체\"가 필요할 때는, 먼저 서브쿼리로 그 극단값을 구하고 WHERE 에서 그 값과 같은 행을 고른다. MIN/MAX 만 쓰면 값 하나만 나오지만, 이 방식은 그 값을 가진 행의 다른 컬럼까지 가져온다.","example":"SELECT tier, gewicht FROM zoo WHERE gewicht = (SELECT MIN(gewicht) FROM zoo) OR gewicht = (SELECT MAX(gewicht) FROM zoo);"},
       "hints": ["이 문제는 '전체의 양 극단(가장 작은 값과 가장 큰 값)에 해당하는 행만 골라내는' 극단 추출 패턴이다."],
       "explanation": "대시보드 '데이터 스토리'의 전형 — 극단 대비. 서브쿼리로 최소·최대를 구해 양 끝 구역을 뽑는다. 결과(Westend 33.5 ↔ Heßloch 46.5)의 차이가 곧 스토리(13년). '평균'만 보면 놓치는 불평등을 극단이 드러낸다.",
       "faq": [ { "q": "격차(13년)만 한 값으로 구하려면?", "a": "SELECT MAX(durchschnittsalter) - MIN(durchschnittsalter) FROM ortsbezirke. 여기선 어느 구역인지도 보여주려고 양 끝 행을 뽑았다." } ]
@@ -69,6 +74,7 @@
       "starter": "-- 여기에 투표율이 시평균 미만이고 임대료가 시평균 초과인 구역을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name FROM (SELECT name, wahlbeteiligung, kaltmiete, AVG(wahlbeteiligung) OVER () AS aw, AVG(kaltmiete) OVER () AS ak FROM ortsbezirke) t WHERE wahlbeteiligung < aw AND kaltmiete > ak ORDER BY name;",
       "grader": { "type": "result_set", "order_matters": true },
+      "concept": {"name":"파생표에서 윈도우 평균을 조건으로","summary":"WHERE 에서는 AVG() OVER() 같은 윈도우 값을 직접 조건에 못 쓴다(계산 순서 때문). 그래서 안쪽 SELECT 에서 평균을 컬럼으로 만들어 두고, 그 파생표를 바깥에서 WHERE 로 거른다. \"전체 평균보다 큰/작은 행\"류 필터의 표준 형태.","example":"SELECT name FROM (SELECT name, note, AVG(note) OVER () AS schnitt FROM schueler) t WHERE note > schnitt ORDER BY name;"},
       "hints": ["이 문제는 '전체 평균 같은 요약을 각 행에 붙인 뒤 다시 조건으로 거르는' 2단계 필터 패턴이다."],
       "explanation": "여러 KPI를 결합한 분석 질의 — '투표 참여는 낮은데 주거비는 높은' 구역을 찾아 정책 우선순위를 제안한다. 윈도우 평균은 WHERE 에서 바로 못 쓰므로 파생 테이블로 감싼 뒤 비교하는 게 핵심 패턴. 결과: Mitte·Westend/Bleichstraße.",
       "faq": [ { "q": "윈도우를 WHERE 에 바로 쓰면?", "a": "안 된다 — WHERE 는 윈도우 계산 전에 평가된다. 파생 테이블/CTE로 한 번 구체화한 뒤 바깥에서 필터한다. 서브쿼리 AVG로도 대체 가능." } ]

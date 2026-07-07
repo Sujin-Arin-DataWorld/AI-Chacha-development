@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-07T09:44:57.124Z · 브랜치 `claude/exec-record-rule` · HEAD `a8e587e Merge pull request #43 from Sujin-Arin-DataWorld/claude/coach-persona-honesty-fix`
-- 동기화: `## claude/exec-record-rule...origin/main`
+- 생성: 2026-07-07T11:01:28.560Z · 브랜치 `claude/postgres-concept-cards` · HEAD `d205ce2 Merge pull request #47 from Sujin-Arin-DataWorld/claude/exec-record-rule`
+- 동기화: `## claude/postgres-concept-cards...origin/main`
 
 ## 최근 커밋
 
 ```
+d205ce2 Merge pull request #47 from Sujin-Arin-DataWorld/claude/exec-record-rule
+aa9d832 feat(rules): 규율 9·10 신설 + 규율 1·4 강화 (사용자 선택 A·B·C)
+d409f39 feat(rules): 실행기록 의무 규율8 + STATUS 상태줄 버그 수정 + QLoRA 두 축 정정
 a8e587e Merge pull request #43 from Sujin-Arin-DataWorld/claude/coach-persona-honesty-fix
 d27456b Merge remote-tracking branch 'origin/main' into claude/coach-persona-honesty-fix
 e32276d Merge pull request #46 from Sujin-Arin-DataWorld/claude/fix-leakage-gate-prompts
-953f1ff fix(problems): 누출게이트 5건 소거 — 심화/현업 prompt의 정답 함수명 제거
-e7b94ee Merge pull request #45 from Sujin-Arin-DataWorld/claude/fix-kode-fixture-criteria
-69b3aad fix(fable-eval): ko-de-compactness에서 no_answer_leak 오적용 제거
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -109,6 +109,12 @@ e7b94ee Merge pull request #45 from Sujin-Arin-DataWorld/claude/fix-kode-fixture
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **postgres 잔여 3세트 concept 카드 신설** (세션 AH, 2026-07-07, 브랜치 claude/postgres-concept-cards, draft PR) —
+  PR#48(py/r/sql 39세트)에서 발견한 사각지대: lagebild-kpi·szenario-opendata·szenario-waerme 18문제가
+  concept 없음. 순수 삽입(6줄 추가·0삭제/파일)으로 concept만 신설, 채점필드 origin/main 0 diff. example은
+  다른 도메인 데이터·리터럴로 개념만 시연. 이로써 postgres도 concept 100%(단 py/r/sql 100%는 PR#48 머지 후).
+  ⚠️ audit:leakage --strict 게이트 2건은 origin/main r-stats-01 q6/q7 hints의 lm/coef 선존재 회귀(내 delta 0,
+  PR#48 머지 시 소거) — 이 브랜치와 무관.
 - **실행기록 의무 규칙 신설 + STATUS 상태줄 버그 수정** (세션 AG, 2026-07-07, 사용자 지시) —
   v3·v4 QLoRA가 실제로 돌았는데 finetune.md 실행기록 표가 비어 STATUS가 "미실행"이라 **오판 유발**.
   원인 2중: (1) 실행 산출을 리포에 적을 의무 규칙이 없었음 → **CLAUDE.md 규율 8 신설**(측정 산출물
