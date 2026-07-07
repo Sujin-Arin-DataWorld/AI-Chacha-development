@@ -591,10 +591,17 @@ const HEADING_SOURCES = [
   // Chacha가 문제를 만들 때 지켜야 하는 규칙을 페르소나로 증류한다 (b4e8f40 재발 방지).
   {
     key: 'problemset-authoring',
-    label: '문제 저작 규율 (스타터 유출 금지 기계 게이트·힌트 3단 규약)',
+    label: '문제 저작 규율 (스타터 유출 금지·힌트 최소화·concept 카드·검증 파이프라인)',
     file: () => path.join(ROOT, 'prompts', 'generate-problemset.md'),
     target: 'coach',
-    headings: ['힌트 3단 규약', '스타터 유출 금지'],
+    // 2026-07-06: 최신 규범을 증류에 포함 — 정답 은닉 강화·힌트 1개·concept 카드 저작·검증 게이트.
+    headings: [
+      '힌트 3단 규약',
+      '스타터 유출 금지',
+      '정답 은닉 강화',
+      'concept 카드 저작',
+      '검증 파이프라인',
+    ],
   },
   // ---- v5 능력 확장 (2026-07-06) — 리서치·글쓰기·시각화 방법론 4종. additive:
   // 기존 key·clip 계약 불변, 신규 4섹션만 원격콜 ≈ +6~8분. 소스는 get_my_smarty 발굴.
