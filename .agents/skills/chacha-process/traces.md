@@ -1397,6 +1397,34 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   수치를 모르면 지어내지 말고 "미회수"라 명시하되 "미실행"으로 두지 마라. 그리고 자동 상태점검이
   잘못된 신호(.gitignore된 파일 유무)를 보고 있으면 근본 신호(기록 원장)를 읽게 도구를 고쳐라.
 
+## 2026-07-07 · 세션 AI (postgres 잔여 3세트 concept 카드 신설 — 18문제)
+
+- **모델**: Claude (claude-sonnet-5), CCR 컨테이너 세션, 새 브랜치 claude/postgres-concept-cards
+  (origin/main d205ce2 분기 — 규율6 새 이름).
+- **상황**: 직전 세션(AE, PR #48 claude/hide-answers-py-r-sql)에서 py/r/sql 39세트 concept 100%를
+  달성하며 실측으로 발견한 사각지대 — postgres 3파일(wiesbaden-lagebild-kpi·szenario-opendata·
+  szenario-waerme)의 18문제가 아직 concept 카드가 없었다. STATUS·PR#48 본문에 후속 과제로 명시해
+  두었고, 사용자가 "그 postgres 잔여분까지 새 브랜치로 처리"하라 지시. 힌트는 이미 전부 1개라
+  순수 concept 신설 작업.
+- **해결·검증·코딩**: 18문제에 concept 카드 신설(각 {name, summary, example}). 개념 스펙트럼 —
+  전체집계(COUNT·SUM)·정렬+LIMIT·윈도우 OVER()·RANK()·극단값 서브쿼리·파생표 필터(lagebild),
+  JOIN·CASE 치환·FILTER+HAVING·합계대조·안티조인·MAX+CASE 피벗(opendata), 비율·CASE 분류·
+  가중평균·CTE+CEIL·복합조건·누적합+LAG(waerme). concept.example은 전부 **이 문제의 테이블·컬럼·
+  리터럴을 쓰지 않고 다른 도메인 데이터**(obst·felder·wetter·liga·zoo·schueler·buchung·bestand·
+  pruefung·kasse·verkauf·laden·test·belegung·lauf·produkt·umsatz)로 개념만 시연 — w4는 목표/간격
+  리터럴을 문제의 20/8 대신 30/5로 바꿔 리터럴 재사용까지 회피. **삽입 방식**: 순수 문자열 삽입
+  스크립트(포맷 보존)로 concept 키만 추가, 나머지 필드(solution_sql·grader·starter·prompt·hints·
+  explanation·faq·seed) 바이트 불변을 스크립트 내에서 자가검증. **실측**: 3파일 채점필드 origin/main
+  파싱값 0 diff(ALL GRADING INTACT) · 3파일 concept 보유율 100% · problems:verify 3파일 PGlite 실행
+  OK(starter 미통과·solution 통과 = 유출 아님) · problems:audit 위반 0(473) · router:eval 24/24 ·
+  learn:fable:dry problemset-authoring ✓ 활성. **정직**: audit:leakage --strict 게이트 2건이 뜨는데
+  내 postgres 변경을 stash해도 동일 — origin/main의 r-stats-01 q6/q7 hints가 lm/coef를 노출하는
+  선존재 회귀(내 delta 0). 이건 PR #48(r-stats-01 hints를 1개로 재작성)이 머지되면 사라진다.
+- **→Chacha 교육**: 한 언어(py/r/sql)의 규범을 세우고 검증하면 그 잣대로 이웃 언어(postgres)의
+  사각지대가 드러난다 — 완료 선언 전 "같은 기준을 아직 안 받은 형제 세트가 있는가"를 물어라(이번
+  postgres 18문제가 그렇게 나왔다). 그리고 회귀망 게이트가 red면 내 변경분을 stash해 delta를
+  실측하라 — 남이 들여온 선존재 red(r-stats-01 lm/coef)를 내 것으로 오인해 엉뚱한 파일을 고치지
+  않게 한다. concept.example은 개념만 다른 데이터로, 문제의 리터럴(임계·간격 숫자)까지 바꿔라.
 ## 2026-07-07 · 세션 AH (점수 하락 원인 = judge 교체 실측 + judge를 커밋 로그에 기록)
 
 - **모델**: Claude Opus 4.8 (컨테이너 세션 — 3 Explore 병렬 진단 + judge 로깅 배선).

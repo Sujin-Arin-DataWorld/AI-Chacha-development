@@ -119,6 +119,12 @@ d409f39 feat(rules): 실행기록 의무 규율8 + STATUS 상태줄 버그 수�
   finetune.md "증류 라운드 실행기록" 표 신설(round1~4 실측+judge), .env.example judge 고정 원칙(7B 금지·
   Gemini 권장), 런북 §5.7(judge 고정→재평가→적용→v5). **판정 원칙**: judge 고정 + 같은 judge로만 비교.
   버그: STATUS execRuns 파서가 본문 "## 실행 기록" 인용에 오작동(14건 오집계)→줄머리 앵커로 수정.
+- **postgres 잔여 3세트 concept 카드 신설** (세션 AI, 2026-07-07, 브랜치 claude/postgres-concept-cards) —
+  PR#48(py/r/sql 39세트)에서 발견한 사각지대: lagebild-kpi·szenario-opendata·szenario-waerme 18문제가
+  concept 없음. 순수 삽입(6줄 추가·0삭제/파일)으로 concept만 신설, 채점필드 origin/main 0 diff. example은
+  다른 도메인 데이터·리터럴로 개념만 시연. 이로써 postgres도 concept 100%(단 py/r/sql 100%는 PR#48 머지 후).
+  audit:leakage --strict 게이트 2건은 origin/main r-stats-01 q6/q7 hints의 lm/coef 선존재 회귀(내 delta 0,
+  PR#48 머지 시 소거) — 이 브랜치와 무관.
 - **실행기록 의무 규칙 신설 + STATUS 상태줄 버그 수정** (세션 AG, 2026-07-07, 사용자 지시) —
   v3·v4 QLoRA가 실제로 돌았는데 finetune.md 실행기록 표가 비어 STATUS가 "미실행"이라 **오판 유발**.
   원인 2중: (1) 실행 산출을 리포에 적을 의무 규칙이 없었음 → **CLAUDE.md 규율 8 신설**(측정 산출물
