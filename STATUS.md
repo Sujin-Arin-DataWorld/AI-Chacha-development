@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-07T08:43:41.923Z · 브랜치 `claude/chacha-hide-answers-minhints-ollama` · HEAD `b709257 Merge remote-tracking branch 'origin/main' into claude/chacha-hide-answers-minhints-ollama`
-- 동기화: `## claude/chacha-hide-answers-minhints-ollama...origin/claude/chacha-hide-answers-minhints-ollama [ahead 11]`
+- 생성: 2026-07-07T09:44:57.124Z · 브랜치 `claude/exec-record-rule` · HEAD `a8e587e Merge pull request #43 from Sujin-Arin-DataWorld/claude/coach-persona-honesty-fix`
+- 동기화: `## claude/exec-record-rule...origin/main`
 
 ## 최근 커밋
 
 ```
-b709257 Merge remote-tracking branch 'origin/main' into claude/chacha-hide-answers-minhints-ollama
-fa32970 feat(problems): postgres 26세트 starter 완전 은닉 + 힌트 1개 (난이도 차등 철회)
-20530b4 Merge pull request #42 from Sujin-Arin-DataWorld/claude/coach-honesty-kode-and-only-fixtures
-d2a4625 docs(status,traces): 세션 Z-2 코치 fixture 2건 정합 + --only-fixtures 크레딧 절약 기록
-49b94e6 fix(coach-persona): knowledge-cutoff-honesty·ko-de-compactness fixture 정합
-823873e feat(fable-eval): --only-fixtures — 지정 fixture만 재채점, 나머지는 직전 점수 이월
+a8e587e Merge pull request #43 from Sujin-Arin-DataWorld/claude/coach-persona-honesty-fix
+d27456b Merge remote-tracking branch 'origin/main' into claude/coach-persona-honesty-fix
+e32276d Merge pull request #46 from Sujin-Arin-DataWorld/claude/fix-leakage-gate-prompts
+953f1ff fix(problems): 누출게이트 5건 소거 — 심화/현업 prompt의 정답 함수명 제거
+e7b94ee Merge pull request #45 from Sujin-Arin-DataWorld/claude/fix-kode-fixture-criteria
+69b3aad fix(fable-eval): ko-de-compactness에서 no_answer_leak 오적용 제거
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -25,7 +25,7 @@ d2a4625 docs(status,traces): 세션 Z-2 코치 fixture 2건 정합 + --only-fixt
 | Nemotron 550B (원격 NIM, 40RPM) | teacher·복잡 작업 | 요청 시 페르소나 주입 (server.js) — 키는 .env (저장소 밖) |
 | chacha-qwen-fable / llama-fable (3B) | 라운드1 완료판 | coach 페르소나 내장 (라운드1: 4.13 / 3.08점) |
 | chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 페르소나 5/5 (아래 줄 실측) |
-| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF 없음 — Colab 미실행 (finetune.md 실행기록 비어있음) |
+| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | 학습 실행 2건 기록됨 (finetune.md 실행기록) — GGUF는 로컬/레지스트리(git 제외). 배포 상태는 표의 '판정' 열 참조 |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-06T20-07-50-494Z — 마지막 이벤트 2026-07-06T20:28:01.074Z [distill] 섹션 cc-code-review 증류 완료 (규칙 6개 → coding)
@@ -77,21 +77,16 @@ d2a4625 docs(status,traces): 세션 Z-2 코치 fixture 2건 정합 + --only-fixt
    - 저작 프로토콜: 인라인 또는 Workflow. **필수** `node scripts/problems-verify.js --file <경로>`
      위반 0 + concept·힌트3단·solution_code·placeholder-only starter. manifest 등록은 오케스트레이터.
    - 신규 세트가 postgres 로드맵 밖이면 stage 주석 없이 등록(python/r은 자체 트랙).
-1. **라운드 3a: 첫 QLoRA 실행** (docs/chacha-round3-plan.md) — 노트북에서 라운드2 `--synthesize`
-   완주 확인 → `chacha:self-update -- --snapshot`(v2, origin 집계+시드 46 단언) → 새 브랜치로
-   커밋·푸시 → Colab behavior 트랙 (베이스 `qwen3-8b` — Qwen3.5-9B 아님, 알려진 함정; 노트북 v2,
-   학습 셀 SFTConfig API) → **같은 런·같은 judge** 게이트 (`--models=qwen35,qwen35ft`) +
-   coach 6/6 · problemset 4/4 → 통과 시에만 .env 교체 + finetune.md 표 기록.
-   **재증류보다 먼저** — 재증류는 합성 캐시 ~262콜을 무효화한다.
-   - **⚠️ QLoRA 전 PR #41(코치 소조각 정합) 선반영 필수**: 2026-07-06 로컬 `--synthesize` 산출
-     (train 1111/val 59, 출처 nemotron-rule 968)은 **PR #41 이전 상태** — `graduated-snippet-at-attempt3`
-     규칙과 세션 Z 트레이스가 미포함이다(로컬 페르소나 규칙 262 vs 브랜치 263, trace 28 vs 34, 캐시 전량
-     재사용이 로컬 미반영의 증거). 이 데이터셋으로 학습하면 코치 수정이 가중치에 안 들어간다. 브랜치 pull
-     (또는 PR #41 머지) 후 `--synthesize` 재실행(새 규칙 1개만 캐시미스=Nemotron 1콜) → 그 train/val로 QLoRA.
-2. 라운드 3b (라운드3 PR #17 머지 후, 런북 5.5절): `chacha:learn:round3:distill` **36소스**
-   (PDF 추출 교본 `pdf-extraction-lesson` 8섹션 + `problemset-authoring` 포함, PR 미머지 시 pull 선행)
-   → `chacha:session:harvest` 초안 큐레이션 →
-   `chacha:dataset -- --synthesize --nvidia-evals` → 스냅샷 v3 → QLoRA 2차 → 게이트.
+1. **QLoRA 현황 + 다음 학습(v5)** — v3·v4는 **이미 실행됨**(finetune.md 실행기록 표 2행, 수치
+   미회수·Ollama 미등록). **순차 학습 불필요**(각 v는 베이스에서 독립·직전의 superset — 자세히는
+   finetune.md "두 축" 절). 다음 경로: **round4 재증류**(지금 사용자 기기 진행 — #43 정직성 가드 반영)
+   → `chacha:dataset -- --synthesize`로 **v5 데이터셋** 빌드 → `chacha:self-update -- --snapshot`(v5)
+   → 노트북 behavior 트랙 **v5 QLoRA 1회**(베이스 `qwen3-8b`, 노트북 v2 SFTConfig) → **같은 런·같은
+   judge** 게이트(`--models=qwen35,qwen35ft`) + coach 6/6·problemset 4/4 → 통과 시 .env 교체 +
+   **finetune.md 표 기록(규율 8)**. v3·v4는 v5가 대체하므로 별도 배포 없이 건너뜀(당장 임시 모델이
+   필요할 때만 최신 v4 하나 등록).
+2. **v3·v4 실행 수치 회수**(규율 8 후속) — 노트북 ⑨셀 게이트 출력·⑥-1 베이스 로드 ID를 받으면
+   finetune.md 실행기록 표의 "미회수" 칸을 실측으로 채우고 `chacha:status` 재생성.
 3. **노트북: PDF 추출 셋업 (PR #20)** — pull → `.venv\Scripts\pip install -r requirements-office.txt`
    재실행(pdfplumber·pytesseract 추가됨) → `npm run office:smoke`(6/6)·pytest(17) 재확인 →
    스캔 PDF 다룰 때만 tesseract 설치(UB-Mannheim, deu+kor 언어팩 —
@@ -114,6 +109,15 @@ d2a4625 docs(status,traces): 세션 Z-2 코치 fixture 2건 정합 + --only-fixt
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **실행기록 의무 규칙 신설 + STATUS 상태줄 버그 수정** (세션 AG, 2026-07-07, 사용자 지시) —
+  v3·v4 QLoRA가 실제로 돌았는데 finetune.md 실행기록 표가 비어 STATUS가 "미실행"이라 **오판 유발**.
+  원인 2중: (1) 실행 산출을 리포에 적을 의무 규칙이 없었음 → **CLAUDE.md 규율 8 신설**(측정 산출물
+  만든 세션은 실행기록 표+STATUS 무조건 갱신, 실행됨≠기록됨≠배포됨 구분, "미회수"는 명시하되 "미실행"
+  금지). (2) `chacha-status.js`가 상태를 **.gguf 파일 유무로만** 판정했는데 GGUF는 .gitignore라 항상
+  "미실행"으로 찍힘 → 실행기록 표 행 수를 읽도록 수정. v3·v4 2행 back-fill(수치 미회수·Ollama 미등록).
+  **QLoRA 축 정정**: v1~v5는 누적 아님 — 각 스냅샷은 베이스에서 독립 학습·직전의 superset이라 **최신
+  하나만 1회 학습**하면 된다(순차 학습 불필요). 증류 라운드(round)와 학습 스냅샷(v)은 별개 축
+  (finetune.md "두 축" 절). 검증: node --check·router 24/24·rag 11/11·leakage 게이트0·STATUS 재생성 확인.
 - **코치 fixture 2건 정합 + eval 크레딧 절약** (세션 Z-2, 2026-07-06, 브랜치 claude/coach-honesty-kode-and-only-fixtures) —
   knowledge-cutoff-honesty·ko-de-compactness가 모델 전반 낮았다. 원인: (1) personaKo가 "컷오프 이후 웹 검색으로 보완"
   이라 지시하나 **코치 배포엔 검색 도구가 없다**(server.js COACH_SYSTEM_PROMPT·/api/ai/help 미배선 — 검색은 별도
