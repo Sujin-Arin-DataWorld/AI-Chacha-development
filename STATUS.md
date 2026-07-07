@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-07T11:58:36.816Z · 브랜치 `claude/judge-record-and-v5-runbook` · HEAD `d205ce2 Merge pull request #47 from Sujin-Arin-DataWorld/claude/exec-record-rule`
-- 동기화: `## claude/judge-record-and-v5-runbook...origin/main`
+- 생성: 2026-07-07T13:42:27.749Z · 브랜치 `claude/judge-record-and-v5-runbook` · HEAD `10849f9 fix(learn): distill 완료 안내의 낡은 'round2:finish' 힌트를 round-agnostic으로`
+- 동기화: `## claude/judge-record-and-v5-runbook...origin/claude/judge-record-and-v5-runbook`
 
 ## 최근 커밋
 
 ```
+10849f9 fix(learn): distill 완료 안내의 낡은 'round2:finish' 힌트를 round-agnostic으로
+7a0c5db docs(judge): judge 권장 정정(Gemini 확정) + 멀티키 처리량 현실 + traces AH 게이트 수정
+346aa32 feat(eval): judge 모델을 커밋 로그에 기록 + 증류 라운드 실행기록 표 + judge 정책
 d205ce2 Merge pull request #47 from Sujin-Arin-DataWorld/claude/exec-record-rule
 aa9d832 feat(rules): 규율 9·10 신설 + 규율 1·4 강화 (사용자 선택 A·B·C)
 d409f39 feat(rules): 실행기록 의무 규율8 + STATUS 상태줄 버그 수정 + QLoRA 두 축 정정
-a8e587e Merge pull request #43 from Sujin-Arin-DataWorld/claude/coach-persona-honesty-fix
-d27456b Merge remote-tracking branch 'origin/main' into claude/coach-persona-honesty-fix
-e32276d Merge pull request #46 from Sujin-Arin-DataWorld/claude/fix-leakage-gate-prompts
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -44,6 +44,7 @@ e32276d Merge pull request #46 from Sujin-Arin-DataWorld/claude/fix-leakage-gate
 
 ## 문서 지도 (필요할 때만 따라가기)
 
+- **파이프라인 지도(명령·스크립트·파일·"학습 여부")**: docs/chacha-pipeline-map.md — "지금 하는 게 학습이야 데이터셋이야?" 혼동 방지
 - **라운드 3 정본**: docs/chacha-round3-plan.md (3a 첫 QLoRA → 3b 루프 확장 — 순서 고정)
 - 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절, 라운드3은 5.5절)
 - **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 `chacha:self-update` · 월간 재학습
