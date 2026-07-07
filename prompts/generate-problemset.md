@@ -182,6 +182,44 @@ wiesbaden-pg-advanced-ops(6/6)·wiesbaden-pg-recursive(5/6) 등에서 재발했�
 - **자동 게이트**: `chacha:audit:leakage`(계층2p를 전 난이도로 강화) + `problems:audit`
   (starter-gate) + `problems:verify`(starter 실행 시 채점 통과하면 유출). 위반 0.
 
+### concept 카드 저작 (2026-07-06 — 힌트 최소화의 짝)
+
+힌트를 1개로 줄인 대신 **개념 설명은 `concept` 카드가 전담**한다. **모든 문제에 `concept`를
+둔다**(없으면 신설). 형식은 세 필드다:
+
+```json
+"concept": { "name": "…", "summary": "…", "example": "…" }
+```
+
+- **name**: 개념 이름 한 줄. 예: `"WHERE — 조건으로 거르기"`, `"리스트 컴프리헨션 — 걸러서 새 리스트"`,
+  `"WITH RECURSIVE — 계층 구조를 따라 내려가기"`.
+- **summary**: 그 개념이 무엇이고 왜·언제 쓰는지 2~4문장. **함수명·문법을 설명에 써도 된다** —
+  concept는 개념을 가르치는 카드이지 문제의 정답이 아니기 때문이다.
+- **example**: 개념을 보여주는 **이 문제와 다른 데이터**의 미니 예시(완성 코드/식이어도 된다).
+  **이 문제의 테이블·컬럼·변수·리터럴 값은 절대 쓰지 않는다** — 힌트 3단 규약과 같은 정신으로,
+  학습자가 예시를 보고 자기 문제로 옮겨 적게(transfer) 한다. 예: 그룹합계 개념이면 이 문제의
+  컬럼 대신 과일 데이터로 `aggregate(preis ~ obst, df, sum)`.
+
+**concept가 힌트를 대신한다**: 학습자는 concept 카드로 개념을 배우고, 힌트 1개로 방향만 얻어
+자기 문제에 적용한다. 그래서 concept.example은 개념을 충분히 보여주되(완성 예시 OK), 이 문제의
+정답을 베낄 수는 없어야 한다(다른 데이터). **판정: `concept.example`이 이 문제의 컬럼/변수/
+리터럴을 쓰면 위반**(그건 정답 노출이다).
+
+### 검증 파이프라인 (문제를 만들거나 고친 뒤 반드시 통과)
+
+한 세트를 만들거나 정답 노출을 고친 뒤에는 다음 게이트를 **전부** 통과시킨다. 채점 데이터
+(`solution_sql`/`solution_code`/`grader`/`seed_sql`)는 **한 글자도 바꾸지 않는다** — 손대는 것은
+`starter`·`prompt`·`hints`·`concept`뿐이다.
+
+1. **정적 유출 게이트** `npm run problems:audit` — starter-gate(starter가 정답을 담았는지)·중복
+   id·필수 필드·고아 파일. 위반 0.
+2. **정답어 게이트** `node scripts/chacha-audit-leakage.js --strict` — starter≈solution·prompt/
+   starter 함수명·hints 조립. 게이트 0.
+3. **실행 게이트** `npm run problems:verify` — 정답을 진짜 엔진(postgres=PGlite·sql=sqlite·
+   python=python3)에서 실행해 결정적으로 통과하는지, 그리고 **starter를 그대로 실행하면 채점을
+   통과하지 못하는지**(=정답 아님)를 확인. 시그니처만 남은 starter는 여기서 유출로 안 잡힌다.
+4. 채점 불변 대조: `git show HEAD:<파일>`과 파싱값으로 `solution*`/`grader`/`seed_sql` 0 diff.
+
 ### 힌트 운용 보강 (2026-07-05 — 튜터링 프롬프트 분석 반영)
 
 `docs/smarty-integration-analysis.md` 항목 1에서 확인한 튜터링 모드 원문 규칙을 코치 응대에 적용한다:

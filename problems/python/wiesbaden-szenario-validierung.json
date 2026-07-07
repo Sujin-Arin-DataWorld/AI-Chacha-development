@@ -9,7 +9,7 @@
       "id": "p1",
       "level": "기초",
       "prompt": "① 형식 검사: CSV 첫 줄 header 와 선언 인코딩 encoding 이 주어질 때, 표준 위반 규칙 코드를 리스트로 반환하는 solve(header, encoding) 를 작성하라. 규칙: 구분자가 ';' 가 아니면 'R-SEP', header 가 BOM('\\ufeff')로 시작하면 'R-ENC'. 위반 없으면 빈 리스트. (순서: R-SEP 먼저, R-ENC 나중)",
-      "starter": "def solve(header, encoding):\n    # TODO: 표준 위반 규칙 코드를 정해진 순서로 리스트에 담아 반환\n    ...",
+      "starter": "def solve(header, encoding):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -20,7 +20,12 @@
           { "call": "solve('\\ufeffa,b', 'utf-8')", "expected": "['R-SEP', 'R-ENC']" }
         ]
       },
-      "hints": ["이 문제는 '문자열 형식 검사 체크리스트' 패턴 — 입력 문자열이 여러 규칙을 각각 지키는지 판정하고, 위반한 규칙의 코드를 정해진 순서로 리스트에 모은다.", "예: 파일명 검사기를 만든다고 하자 — '이름에 공백이 들어있는가'는 포함 여부 연산으로, '임시 마커 문자로 시작하는가'는 접두 판정 메서드로 확인한다. 각 검사가 위반이면 미리 정한 코드('F-SPACE', 'F-TMP')를 결과 리스트에 추가하면, 위반이 없을 때는 자연히 빈 리스트가 된다.", "함정: 검사를 수행하는 순서가 곧 결과 리스트의 순서다 — 문제가 정한 순서대로 검사를 배치하라. 또 이스케이프 표기(백슬래시+유니코드)는 코드에서 실제 한 글자임에 유의."],
+      "hints": ["이 문제는 '문자열 형식 검사 체크리스트' 패턴 — 입력 문자열이 여러 규칙을 각각 지키는지 판정하고, 위반한 규칙의 코드를 정해진 순서로 리스트에 모은다."],
+      "concept": {
+        "name": "형식 검사 — 규칙 위반을 코드로 모으기",
+        "summary": "여러 규칙을 하나씩 검사해 위반한 것만 미리 약속한 코드 문자열로 리스트에 모으는 패턴이다. 각 규칙은 참/거짓을 내는 판정이고, 위반이면 코드를 결과에 추가한다. 위반이 하나도 없으면 자연히 빈 리스트가 되고, 검사하는 순서가 곧 결과 리스트의 순서가 된다.",
+        "example": "def check(pw):\n    fehler = []\n    if len(pw) < 8:\n        fehler.append('F-KURZ')\n    if pw.islower():\n        fehler.append('F-KLEIN')\n    return fehler\n# check('abc') -> ['F-KURZ', 'F-KLEIN']"
+      },
       "explanation": "파이프라인의 입구 검사 — 표준은 세미콜론 구분자 + UTF-8(BOM 없음)이다. BOM은 엑셀 호환용으로 붙지만 표준 출력엔 금지(파서가 첫 컬럼명을 깨뜨림). 형식 위반을 가장 먼저 걸러 다운스트림을 보호한다.",
       "faq": [
         { "q": "왜 콤마가 아니라 세미콜론?", "a": "독일은 소수점이 콤마라, 필드 구분자로 콤마를 쓰면 '9,6'이 두 필드로 쪼개진다. 그래서 표준 구분자는 세미콜론." }
@@ -30,7 +35,7 @@
       "id": "p2",
       "level": "기초",
       "prompt": "② 숫자 표준(R-NUM): 셀 문자열 리스트 cells 에서 천단위 점 표기(예 '1.234', '12.000')를 쓴 셀의 개수를 반환하는 solve(cells) 를 작성하라. 천단위 패턴 = '숫자 1~3자리.숫자 3자리'(소수 콤마 '9,6' 는 위반 아님).",
-      "starter": "def solve(cells):\n    # 천단위 점 패턴을 쓴 셀 개수를 센다\n    ...",
+      "starter": "def solve(cells):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -39,7 +44,12 @@
           { "call": "solve(['100', '9,6', ''])", "expected": "0" }
         ]
       },
-      "hints": ["이 문제는 '정규식으로 형식 위반 셀 세기' 패턴이다 — 각 셀이 특정 구조에 맞는지 정규식으로 판정하고 매치되는 개수를 합산한다.", "예: 우편번호처럼 'XX-YYYY' 형식(두 자리-네 자리)으로 쓰인 항목이 리스트에 몇 개인지 세려면, import re 후 각 항목에 정규식 매치를 적용해 매치된 것만 카운트한다 — 매치 여부는 True/False 로 나오니 합산하거나 반복문 카운터를 늘리면 된다.", "함정: 정규식에서 자릿수를 고정폭으로 강제할지({n}) 가변폭으로 허용할지({n,m})는 의미가 다르다. 이 문제의 프롬프트가 '숫자 몇 자리'라고 규정하는 조건을 다시 정확히 읽고, 소수 콤마 표기(9,6)가 실수로 매치되지 않도록 점(.) 앞뒤 구조를 정확히 반영하라."],
+      "hints": ["이 문제는 '정규식으로 형식 위반 셀 세기' 패턴이다 — 각 셀이 특정 구조에 맞는지 판정하고 조건에 맞는 셀의 개수를 합산한다."],
+      "concept": {
+        "name": "정규식 — 패턴에 맞는 항목 세기",
+        "summary": "문자열이 특정 구조를 갖는지 정규식으로 판정하고, 조건에 맞는 것의 개수를 세는 패턴이다. import re 후 re.fullmatch 또는 re.match 로 각 항목을 검사하고 매치된 것만 카운트한다. 자릿수 고정은 {n}, 범위 허용은 {n,m} 으로 쓰며 이 둘은 의미가 다르다.",
+        "example": "import re\ncodes = ['A-1234', 'AB-12', 'C-9999']\n# '영문 1자 - 숫자 4자' 형식만 센다\nn = sum(1 for c in codes if re.fullmatch(r'[A-Z]-\\d{4}', c))\n# n -> 2"
+      },
       "explanation": "표준은 출력에서 천단위 구분자를 금지한다(1000 not 1.000). 이유: '1.234'가 1234인지 1.234인지 모호해지고, 파서가 잘못 읽는다. 입력에서 천단위 점을 탐지해 표준화 대상으로 표시한다(R-NUM).",
       "faq": [
         { "q": "'1.234'가 진짜 1.234(소수)일 수도 있잖아?", "a": "독일 표준에선 소수는 콤마('1,234')다. 점 3자리 묶음은 천단위로 해석한다. 모호하면 원 출처에 zurückfragen." }
@@ -49,7 +59,7 @@
       "id": "p3",
       "level": "심화",
       "prompt": "③ 이름/ID 감사(R-OB-NAME): 데이터셋 행 rows(각 {'ortsbezirk_id','ortsbezirk_name'})와 참조 referenz(id→공식명)로 이름이 깨진 행에 대해 finding 딕셔너리 리스트를 반환하는 solve(rows, referenz) 를 작성하라. 각 finding = {'id': id, 'regel': 'R-OB-NAME', 'schwere': 'FEHLER'}. id 오름차순.",
-      "starter": "def solve(rows, referenz):\n    # TODO: 공식 참조와 어긋난 행을 찾아 finding 목록으로 반환\n    ...",
+      "starter": "def solve(rows, referenz):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -58,7 +68,12 @@
           { "call": "solve([{'ortsbezirk_id': '01', 'ortsbezirk_name': 'Mitte'}], {'01': 'Mitte'})", "expected": "[]" }
         ]
       },
-      "hints": ["이 문제는 '참조 사전 대조(lookup validation)' 패턴 — 각 레코드의 값을 기준 사전에서 키로 찾은 공식 값과 비교하고, 어긋난 것만 구조화된 레코드로 수집한다.", "예: 국가코드 참조 {'DE': 'Deutschland', 'FR': 'Frankreich'} 와 주문 목록(각 주문에 코드·국가명 필드)이 있을 때 — 주문마다 코드로 참조를 조회해 공식 국가명과 비교하고, 다르면 {'코드', '위반규칙', '등급'} 세 키를 가진 딕셔너리를 만들어 리스트에 담은 뒤 코드 기준 오름차순으로 정렬해 반환한다.", "함정: 반환 딕셔너리의 키 이름과 값 문자열은 문제 명세와 한 글자만 달라도 채점에 실패한다. 정렬 조건도 잊지 말 것."],
+      "hints": ["이 문제는 '참조 사전 대조(lookup validation)' 패턴 — 각 레코드의 값을 기준 사전에서 키로 찾은 공식 값과 비교하고, 어긋난 것만 구조화된 레코드로 모아 정렬해 반환한다."],
+      "concept": {
+        "name": "참조 대조 — 기준 사전과 비교해 어긋난 것 찾기",
+        "summary": "각 레코드의 값을 기준 사전(dict)에서 키로 조회한 공식 값과 비교하고, 다른 것만 구조화된 레코드로 수집하는 검증 패턴이다. 반환 레코드의 키 이름·값 문자열, 그리고 정렬 조건은 명세와 한 글자라도 달라선 안 된다.",
+        "example": "def audit(rows, ref):\n    out = []\n    for r in rows:\n        if ref.get(r['code']) != r['name']:\n            out.append({'code': r['code'], 'ok': False})\n    return sorted(out, key=lambda x: x['code'])\n# ref={'DE': 'Deutschland'}, rows=[{'code': 'DE', 'name': 'Germany'}]\n# -> [{'code': 'DE', 'ok': False}]"
+      },
       "explanation": "제안 ①에서 실제로 잡은 오류를 구조화된 finding 으로 만든다. 검증 결과를 '{규칙, 심각도, 위치}' 형태의 기계가독 레코드로 남겨야 집계·재현·자동화가 가능하다(Prüfbericht).",
       "faq": [
         { "q": "왜 FEHLER 인가?", "a": "이름/ID 불일치는 조인·표시를 깨뜨려 발행을 막아야 하는 오류(FEHLER)다. 인코딩 BOM 같은 건 보통 WARNUNG(고치되 발행은 가능)." }
@@ -68,7 +83,7 @@
       "id": "p4",
       "level": "심화",
       "prompt": "④ 합계행 검사(R-OB-GES): ortsbezirk_id 리스트 ids 에서 합계행 '00' 의 상태를 dict 로 반환하는 solve(ids) 를 작성하라. 반환: {'total_count': '00' 등장 횟수, 'duplicate': 2회 이상이면 True}.",
-      "starter": "def solve(ids):\n    # TODO: 합계행의 등장 횟수와 중복 여부를 dict 로 반환\n    ...",
+      "starter": "def solve(ids):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -78,7 +93,12 @@
           { "call": "solve(['01', '02'])", "expected": "{'total_count': 0, 'duplicate': False}" }
         ]
       },
-      "hints": ["이 문제는 '특정 값의 출현 빈도 집계' 패턴 — 리스트에서 관심 값이 몇 번 나오는지 세고, 그 횟수에서 파생 판정(불리언)을 만들어 함께 반환한다.", "예: 출석부 ['Kim', 'Lee', 'Kim', 'Park'] 에서 특정 이름이 몇 번 적혔는지는 리스트의 개수 세기 메서드 한 번으로 얻는다. '두 번 이상 적혔는가'는 그 횟수를 임계값과 비교한 결과(True/False)를 그대로 쓰면 된다.", "함정: 0번 등장도 유효한 상태다 — 횟수가 0일 때와 1일 때 모두 중복 아님(False)이어야 하고, 반환 dict 의 키 이름은 명세 그대로여야 한다."],
+      "hints": ["이 문제는 '특정 값의 출현 빈도 집계' 패턴 — 리스트에서 관심 값이 몇 번 나오는지 세고, 그 횟수에서 파생 판정(불리언)을 만들어 함께 반환한다."],
+      "concept": {
+        "name": "빈도 세기 — 특정 값이 몇 번 나오나",
+        "summary": "리스트에서 관심 있는 값이 몇 번 등장하는지 세고, 그 횟수로부터 파생 판정(예: 임계값 이상인가)을 만들어 함께 돌려주는 패턴이다. 리스트의 count 메서드나 반복 카운터를 쓴다. 0번 등장도 유효한 상태이니 0과 1 모두에서 올바른 결과가 나오는지 확인한다.",
+        "example": "def zaehle(namen):\n    c = namen.count('Kim')\n    return {'anzahl': c, 'mehrfach': c >= 2}\n# zaehle(['Kim', 'Lee', 'Kim']) -> {'anzahl': 2, 'mehrfach': True}"
+      },
       "explanation": "제안 ①에서 발견한 합계행 문제 — 공식 참조에 '00 Wiesbaden'이 두 번 든 진짜 중복. 합계행은 있어도(도시 전체) 유일해야 하고, 데이터셋마다 유무가 제각각이면 granularity 규칙으로 명시 관리한다.",
       "faq": [
         { "q": "합계행이 0번이면 문제인가?", "a": "데이터셋 성격에 따라 다르다. '구역별만' 이면 정상, '전체 포함' 이면 누락. 그래서 유무를 규칙으로 명시(있다/없다를 문서화)하는 게 핵심." }
@@ -88,7 +108,7 @@
       "id": "p5",
       "level": "현업",
       "prompt": "⑤ Prüfbericht 집계: finding 리스트 findings(각 {'regel','schwere'})와 검사한 데이터셋 수 geprueft 로 요약 리포트를 반환하는 solve(findings, geprueft) 를 작성하라. 반환: {'geprueft': geprueft, 'nach_regel': {규칙: 개수}, 'nach_schwere': {심각도: 개수}, 'mit_fehler': FEHLER 개수}.",
-      "starter": "def solve(findings, geprueft):\n    # 규칙별·심각도별 집계 + FEHLER 개수\n    ...",
+      "starter": "def solve(findings, geprueft):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -97,7 +117,12 @@
           { "call": "solve([], 10)", "expected": "{'geprueft': 10, 'nach_regel': {}, 'nach_schwere': {}, 'mit_fehler': 0}" }
         ]
       },
-      "hints": ["이 문제는 '범주별 빈도 집계로 요약 리포트 만들기' 패턴 — 레코드 리스트에서 서로 다른 두 필드 각각에 대해 값별 등장 횟수를 세고, 정해진 키 구조의 요약 dict 로 조립한다.", "예: 도서 대출 기록(각 레코드에 장르·상태 필드)을 요약한다면 — 장르별 건수와 상태별 건수를 각각 집계한다. 표준 라이브러리의 빈도 집계 도구를 쓰거나, 빈 dict 에서 키가 없으면 0에서 시작해 1씩 더하는 수동 루프로도 된다. 특정 상태('연체')만 세는 항목은 조건에 맞는 레코드만 골라 센다.", "함정: 입력이 빈 리스트여도 요약의 모든 키가 존재해야 한다(집계는 빈 dict, 건수는 0). 채점이 일반 dict 와 동등 비교하므로 특수 컨테이너를 그대로 반환하지 말고 일반 dict 로 변환해 두는 편이 안전하다."],
+      "hints": ["이 문제는 '범주별 빈도 집계로 요약 리포트 만들기' 패턴 — 레코드 리스트에서 서로 다른 두 필드 각각에 대해 값별 등장 횟수를 세고, 정해진 키 구조의 요약 dict 로 조립한다."],
+      "concept": {
+        "name": "집계 리포트 — 범주별 건수를 요약 dict 로",
+        "summary": "레코드 리스트에서 여러 필드 각각에 대해 값별 등장 횟수를 세어 정해진 키 구조의 요약 dict 로 조립하는 패턴이다. collections.Counter 나 '없으면 0에서 시작해 1씩 더하기' 수동 루프를 쓴다. 입력이 비어도 모든 키가 존재해야 하고, 특수 컨테이너는 일반 dict 로 변환해 반환하는 편이 안전하다.",
+        "example": "from collections import Counter\ngenres = ['SF', 'Roman', 'SF']\nnach_genre = dict(Counter(genres))\n# nach_genre -> {'SF': 2, 'Roman': 1}"
+      },
       "explanation": "감사가능성(Nachvollziehbarkeit)의 핵심 산출물 — 기계가독 Prüfbericht. '무엇을, 어떤 규칙으로, 몇 건' 검사했는지 JSON 으로 남기면 재현·자동 알림·데이터 스튜어드 통지가 가능해진다. 실제 파이프라인은 239개 중 7 FEHLER 를 이렇게 집계했다.",
       "faq": [
         { "q": "왜 리포트를 JSON(dict) 으로?", "a": "사람이 읽는 표뿐 아니라 기계가 후속 처리(실패만 재검사, 알림)를 하려면 구조화된 형태여야 한다. 감사추적(audit trail)의 기본." }
@@ -107,7 +132,7 @@
       "id": "p6",
       "level": "현업",
       "prompt": "⑥ 발행 게이트: ⑤의 요약 bericht(키 'mit_fehler' 포함)를 받아 발행 결정을 반환하는 solve(bericht) 를 작성하라. FEHLER 가 1건이라도 있으면 'rejected', 없으면 'published'. (Leitprinzip: 검사를 통과한 것만 발행)",
-      "starter": "def solve(bericht):\n    # TODO: 리포트의 치명 오류 건수로 발행 여부 문자열을 반환\n    ...",
+      "starter": "def solve(bericht):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -116,7 +141,12 @@
           { "call": "solve({'geprueft': 239, 'mit_fehler': 0})", "expected": "'published'" }
         ]
       },
-      "hints": ["이 문제는 '임계값 게이트' 패턴 — 요약 dict 에서 결정 기준이 되는 필드 하나를 읽어, 임계값 초과 여부에 따라 두 상태 문자열 중 하나를 반환한다.", "예: 서버 점검 리포트 {'checks': 50, 'kritisch': 3} 을 받아 치명 건수가 하나라도 있으면 'stop', 없으면 'go' 를 돌려주는 게이트라면 — dict 에서 해당 키의 값을 꺼내 0 과 비교한 결과로 분기하면 된다.", "함정: 경고 등급의 건수는 결정에 쓰지 않는다 — 명세가 지정한 단 하나의 키만 본다. 반환 문자열은 철자·대소문자까지 명세와 정확히 일치해야 한다."],
+      "hints": ["이 문제는 '임계값 게이트' 패턴 — 요약 dict 에서 결정 기준이 되는 필드 하나를 읽어, 임계값 초과 여부에 따라 두 상태 문자열 중 하나를 반환한다."],
+      "concept": {
+        "name": "임계값 게이트 — 기준 하나로 두 상태 분기",
+        "summary": "요약 dict 에서 결정 기준이 되는 필드 하나만 읽어, 임계값을 넘는지 여부로 두 상태 문자열 중 하나를 반환하는 패턴이다. 경고 등 다른 값은 결정에 쓰지 않고 명세가 지정한 단 하나의 키만 본다. 반환 문자열은 철자·대소문자까지 명세와 정확히 일치해야 한다.",
+        "example": "def gate(report):\n    return 'stop' if report['kritisch'] > 0 else 'go'\n# gate({'checks': 50, 'kritisch': 3}) -> 'stop'"
+      },
       "explanation": "WAP 의 핵심 — Audit 게이트. FEHLER 가 있으면 exit code 1 로 발행(publish)을 막는다. 이것이 '조용히 나쁜 데이터가 새는' 것을 구조적으로 차단한다. WARNUNG·HINWEIS 는 기록하되 발행은 허용 — 심각도 구분이 게이트의 지능이다.",
       "faq": [
         { "q": "WARNUNG도 막아야 하지 않나?", "a": "막으면 사소한 이슈로 발행이 멈춰 실용성이 떨어진다. FEHLER(치명)만 게이트, WARNUNG/HINWEIS 는 로그로 남겨 점진 개선. 심각도 분류가 그래서 중요하다." }

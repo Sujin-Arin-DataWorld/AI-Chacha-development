@@ -322,6 +322,31 @@ npm run chacha:self-update -- --snapshot      # → finetune/datasets/v5-<날짜
 ```
 **끝나면 두 표를 기록**(규율 8): 증류 라운드 표(고정 judge 재평가 숫자) + QLoRA 실행기록 표(v5 학습).
 
+## 5.8 라운드 5 — 문제 저작 규범 최신화 재증류 (concept 카드·시그니처 starter·힌트 1개)
+
+라운드 5도 새 메커니즘이 아니라 **소스가 갱신된 뒤의 재증류 패스**다(round4와 동일 명령). 별칭을
+따로 둔 이유는 순서 분리다 — **지금 진행 중인 round4를 먼저 마치고**, 이번 문제 저작 규범 변경은
+그 다음 round5로 흡수시켜 진행 중인 round4 결과에 섞이지 않게 한다.
+
+```powershell
+git pull origin main          # 문제 저작 규범 갱신(prompts/generate-problemset.md)이 main에 있어야 함
+npm run chacha:learn:round5:distill   # = round4:distill. problemset-authoring 신규 섹션만 원격콜
+npm run chacha:learn:round5:finish
+```
+
+이 패스에서 **새로 증류되는 것**:
+- **문제 저작 규범 최신화**(`problemset-authoring`, coach) — 그동안 '힌트 3단 규약·스타터 유출 금지'
+  두 섹션만 증류돼 최신 규범이 페르소나에 안 들어가던 갭을 메운다. 추가 3섹션:
+  - **정답 은닉 강화 + 힌트 최소화**: starter는 시그니처만, prompt에서 정답 함수명 제거, 힌트 1개.
+  - **concept 카드 저작**: 모든 문제에 `{name, summary, example}` — example은 이 문제와 **다른 데이터**로.
+  - **검증 파이프라인**: `problems:audit` + `audit:leakage --strict` + `problems:verify`(실제 엔진 실행) +
+    채점 불변 대조. 문제를 만들거나 고친 뒤 반드시 통과.
+- 근거: 이 규범대로 postgres 26세트(PR #44)·python/r/sql 39세트(claude/hide-answers-py-r-sql)를
+  재작성했다. Chacha가 같은 방식으로 문제·concept를 만들도록 배운다.
+
+round4와 마찬가지로 v5 QLoRA 데이터셋은 이 재증류로 갱신된 coach 페르소나를 담는다 — round5 finish
+뒤 `dataset --synthesize`를 돌리면 최신 규범이 v5에 반영된다(round5 → v5 순서).
+
 ## 6. .env 전환 — 학습된 모델을 실사용에 투입 (단계식, 실측 게이트 통과분만)
 
 **1단계 — 지금 (라운드2 실측 근거 있음):**

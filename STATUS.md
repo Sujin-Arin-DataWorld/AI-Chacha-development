@@ -56,7 +56,13 @@ d409f39 feat(rules): 실행기록 의무 규율8 + STATUS 상태줄 버그 수�
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
-0. **초보자 마스터 개편 후속** (세션 U+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
+0. **~~python 29·r 5·sql 5 = 39세트 concept 신설 + 힌트 1개~~ 완료** (세션 AE, 브랜치
+   claude/hide-answers-py-r-sql, draft PR) — 35파일 재작성: concept 카드 신설(수정 파일 보유율 100%)·
+   힌트 전부 1개·sql 절 골격 시그니처화. 채점필드 origin/main 0 diff · audit:leakage --strict 게이트 0 ·
+   problems:audit 0 · problems:verify 0(pandas·scipy 설치 후). concept.example은 이 문제 리터럴 금지
+   원칙 적용(적대 검증자가 grader 리터럴 재사용 6문제 적발·수선). ⚠️ postgres 3파일(lagebild-kpi·
+   szenario-opendata·szenario-waerme 18문제)은 아직 concept 없음 — 이 브랜치 범위 밖(후속 과제).
+0-b. **초보자 마스터 개편 후속** (세션 U+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
    - ~~py-stats 03~06 (신뢰구간·상관/회귀·z검정·효과크기)~~ **완료** (세션 S-후속 — scipy 없이
      stdlib statistics로 39문제, r-stats-01 포함, 전량 실행 검증)
    - ~~py-stats 07 (t검정·카이제곱·ANOVA — scipy)~~ **완료** (세션 V — python-runner.js scipy
@@ -134,6 +140,11 @@ d409f39 feat(rules): 실행기록 의무 규율8 + STATUS 상태줄 버그 수�
   **QLoRA 축 정정**: v1~v5는 누적 아님 — 각 스냅샷은 베이스에서 독립 학습·직전의 superset이라 **최신
   하나만 1회 학습**하면 된다(순차 학습 불필요). 증류 라운드(round)와 학습 스냅샷(v)은 별개 축
   (finetune.md "두 축" 절). 검증: node --check·router 24/24·rag 11/11·leakage 게이트0·STATUS 재생성 확인.
+- **힌트 1개 정책은 concept 카드 신설과 짝** (세션 AJ, 2026-07-07) — 힌트를 1개로 줄이면 그 학습 부하를
+  concept 카드가 떠받쳐야 한다. concept.example은 힌트 3단 규약과 같은 정신 — 이 문제의 컬럼·변수·리터럴을
+  절대 재사용하지 말고 다른 도메인 데이터로 개념을 보인다. audit:leakage는 concept.example까지는 스캔하지
+  않으므로(사각지대) 적대 검증자가 grader 리터럴 재사용을 사람 눈으로 잡아야 한다(이번에 6문제 적발). 저작
+  규범을 새로 만들면 반드시 chacha-learn-fable.js HEADING_SOURCES 헤딩에 등록해야 실제 증류돼 학습된다.
 - **코치 fixture 2건 정합 + eval 크레딧 절약** (세션 Z-2, 2026-07-06, 브랜치 claude/coach-honesty-kode-and-only-fixtures) —
   knowledge-cutoff-honesty·ko-de-compactness가 모델 전반 낮았다. 원인: (1) personaKo가 "컷오프 이후 웹 검색으로 보완"
   이라 지시하나 **코치 배포엔 검색 도구가 없다**(server.js COACH_SYSTEM_PROMPT·/api/ai/help 미배선 — 검색은 별도

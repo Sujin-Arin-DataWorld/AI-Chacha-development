@@ -26,7 +26,7 @@
       "id": "q1",
       "level": "기초",
       "prompt": "지도 데이터와 통계 데이터 합치기 — 조인 준비: 이름만 든 Feature 하나(feature)와 구역명을 키로 하는 통계 dict(statistik)를 받아, 이 Feature 가 가리키는 구역의 통계 dict 를 통계 데이터에서 찾아 반환하는 solve(feature, statistik) 를 작성하라. 지도용 Feature 는 '이름'만 들고 있고 인구·면적 같은 수치는 별도 통계 표에 있다 — 같은 구역명을 키로 둘을 잇는 것이 조인의 출발이다.",
-      "starter": "def solve(feature, statistik):\n    # 목표: 지도 자료의 구역 이름을 키로, 통계 표에서 그 구역의 통계 표를 찾아 반환\n    ...",
+      "starter": "def solve(feature, statistik):\n    ...",
       "solution_code": "def solve(feature, statistik):\n    name = feature[\"properties\"][\"name\"]\n    return statistik[name]",
       "grader": {
         "type": "io_cases",
@@ -52,9 +52,7 @@
         "example": "우편번호를 키로 지도 구역과 인구표를 잇기 — plz2ew = {'55116': 8200} 이고 구역의 plz 가 '55116' 이면 plz2ew['55116'] → 8200."
       },
       "hints": [
-        "개념: 조인은 한쪽의 키로 다른 쪽 표를 찾아보는 일 — 지도 쪽은 이름표만, 수치는 통계 표에 따로 있다",
-        "다른 재료 예시: 표 {'A': {'ew': 100}} 에서 이름이 'A' 이면 그 표를 'A' 로 인덱싱해 {'ew': 100} 을 얻는다",
-        "함정: 구역 이름표는 지도 자료의 속성 칸 안에 한 층 들어가 있다 — 바로 위에서 이름을 찾지 말고, 속성 칸을 먼저 연 뒤 그 이름으로 통계 표를 인덱싱한다"
+        "이 문제는 한쪽의 키로 다른 쪽 표를 찾아 잇는 조인 패턴이다."
       ],
       "explanation": "지도는 위치를, 통계는 수치를 각자 잘 관리하도록 둘을 분리해 두는 것이 보통이다 — 그래서 색칠·팝업 직전에 '조인'으로 합친다. 키(구역명·id)가 양쪽에서 정확히 일치해야 짝이 맞으므로, 조인의 절반은 키를 깨끗이 맞추는 일이다. 코드는 인덱싱 두 번이지만, 이 습관이 뒤의 컬렉션 전체 병합(q5)으로 그대로 확장된다.",
       "faq": [
@@ -77,7 +75,7 @@
       "id": "q2",
       "level": "기초",
       "prompt": "구역별 포인트 개수 — 공간 집계의 첫걸음: 측정 포인트 리스트 punkte 를 받아 각 포인트의 'bezirk'(속한 구역) 값별로 몇 개인지 세어 {구역명: 개수} dict 를 반환하는 solve(punkte) 를 작성하라. 각 포인트는 {'bezirk': 구역명, 'coordinates': [경도, 위도], 'wert': 값} 형태다. '어느 구역에 속하나'를 키로 묶는 것이 공간 집계의 핵심이고, 여기서는 그 소속 키가 이미 포인트 안에 들어 있다.",
-      "starter": "def solve(punkte):\n    # 목표: 각 포인트의 소속 구역별로 개수를 세어 {구역: 개수} 표로 반환\n    ...",
+      "starter": "def solve(punkte):\n    ...",
       "solution_code": "def solve(punkte):\n    zaehl = {}\n    for p in punkte:\n        b = p[\"bezirk\"]\n        zaehl[b] = zaehl.get(b, 0) + 1\n    return zaehl",
       "grader": {
         "type": "io_cases",
@@ -107,9 +105,7 @@
         "example": "설문 응답 [{'stadtteil': 'A'}, {'stadtteil': 'B'}, {'stadtteil': 'A'}] → {'A': 2, 'B': 1}."
       },
       "hints": [
-        "개념: 빈 표를 두고, 각 항목의 구역 키가 나올 때마다 그 칸의 값을 1 올린다",
-        "다른 재료 예시: ['서울', '부산', '서울'] 을 세면 {'서울': 2, '부산': 1} — 처음 보는 키는 0 에서 시작해 1 을 더한다",
-        "함정: 처음 등장한 키를 곧바로 1 올리면 없는 키라 오류가 난다 — 없으면 기본값 0 을 먼저 꺼낸 뒤 1 을 더한다"
+        "이 문제는 소속 키별로 항목 개수를 세는 그룹핑 패턴이다."
       ],
       "explanation": "'어느 구역에 속하나'로 데이터를 무리 짓는 것이 공간 집계의 본질이다. 진짜 지도에서는 점이 구역 폴리곤 안에 드는지 계산해 소속을 정하지만(레슨③, 비채점), 여기서는 그 소속이 이미 키로 붙어 있어 순수 파이썬 그룹핑만 남는다. 개수 세기는 그 그룹핑의 가장 단순한 형태이고, 합계·평균(q6)도 같은 골격이다.",
       "faq": [
@@ -128,7 +124,7 @@
       "id": "q3",
       "level": "기초",
       "prompt": "점이 사각 영역 안인가 (포인트-인-박스): 좌표 coord=[경도, 위도] 하나와 경계 상자 bbox=[최소경도, 최소위도, 최대경도, 최대위도] 를 받아, 그 점이 사각형 안(경계선 위 포함)에 있으면 True, 아니면 False 를 반환하는 solve(coord, bbox) 를 작성하라. 경도가 bbox 의 가로 범위 안이고 위도가 세로 범위 안에 동시에 들어와야 안이다.",
-      "starter": "def solve(coord, bbox):\n    # 목표: 좌표가 사각 영역 안(경계선 포함)이면 True, 아니면 False\n    ...",
+      "starter": "def solve(coord, bbox):\n    ...",
       "solution_code": "def solve(coord, bbox):\n    lng, lat = coord\n    return bbox[0] <= lng <= bbox[2] and bbox[1] <= lat <= bbox[3]",
       "grader": {
         "type": "io_cases",
@@ -158,9 +154,7 @@
         "example": "상자 [0, 0, 10, 10] 에서 점 [5, 5] 는 안(True), [12, 5] 는 밖(False)."
       },
       "hints": [
-        "개념: 점이 상자 안 = 경도가 가로 범위 안 그리고 위도가 세로 범위 안, 두 조건 모두 참",
-        "다른 재료 예시: 상자 [0, 0, 10, 10] 에서 [5, 5] 는 안(True), [11, 5] 는 가로를 벗어나 밖(False)",
-        "함정: 상자 순서는 [최소경도, 최소위도, 최대경도, 최대위도] — 최대 두 값이 뒤쪽이다. 경계선 위(같은 값)를 안으로 치려면 작거나같음(<=) 비교를 쓴다"
+        "이 문제는 값이 양쪽 범위에 모두 드는지 보는 포함 판정 패턴이다."
       ],
       "explanation": "지도 상호작용의 상당수가 '이 점이 이 영역 안인가'로 귀결된다 — 화면(뷰포트) 안 마커만 그리기, 검색 영역 안 결과만 보이기 등. 경계 상자 판정은 그중 가장 값싼 형태로, 곱셈 없이 비교 네 번이면 된다. 정확한 폴리곤 포함 판정보다 훨씬 싸서, 무거운 계산 전에 후보를 걸러내는 1차 필터로도 쓴다.",
       "faq": [
@@ -179,7 +173,7 @@
       "id": "q4",
       "level": "기초",
       "prompt": "경로 길이 (유클리드 근사): [경도, 위도] 좌표들의 리스트 koords 를 받아, 앞에서부터 이웃한 두 점 사이의 직선(유클리드) 거리를 모두 더한 총 경로 길이를 소수 넷째 자리로 반올림해 반환하는 solve(koords) 를 작성하라. 좌표가 한 개 이하이면 이동이 없으므로 0.0 이다. (경위도를 평면처럼 다룬 유클리드 거리는 근사값 — 정확한 지표 거리는 레슨 참조.)",
-      "starter": "def solve(koords):\n    # 목표: 이웃한 좌표 사이 직선거리의 합을 소수 넷째 자리로 반환\n    ...",
+      "starter": "def solve(koords):\n    ...",
       "solution_code": "def solve(koords):\n    total = 0.0\n    for a, b in zip(koords, koords[1:]):\n        total += math.hypot(b[0] - a[0], b[1] - a[1])\n    return round(total, 4)",
       "grader": {
         "type": "io_cases",
@@ -209,9 +203,7 @@
         "example": "점 [0,0]→[0,3]→[4,3] 의 경로 길이는 3 + 4 = 7.0."
       },
       "hints": [
-        "개념: 총 길이 = 이웃한 점 쌍마다 직선거리를 구해 모두 더하기",
-        "다른 재료 예시: [0,0]→[0,3]→[4,3] 의 길이는 3 + 4 = 7.0 — 각 구간은 √((가로차)²+(세로차)²)",
-        "함정: 점이 n 개면 구간은 n−1 개다 — 마지막 점 뒤에는 짝이 없다. 점이 0~1 개면 이동이 없으니 0.0 을 돌려준다"
+        "이 문제는 이웃한 항목 쌍마다 값을 구해 모두 더하는 패턴이다."
       ],
       "explanation": "경로 길이는 이웃 점 사이 거리의 단순 합이라 구조가 명료하다 — 핵심은 '점 n 개 → 구간 n−1 개'라는 쌍 짓기다. 다만 경위도를 평면 좌표처럼 빼서 거리를 내는 것은 근사다: 위도에 따라 경도 1도의 실제 폭이 달라지기 때문이다. 정확한 지표 거리는 하버사인(구면) 공식이나 미터 투영(레슨③)이 필요하지만, 짧은 도심 구간의 상대 비교엔 유클리드 근사로 충분한 경우가 많다.",
       "faq": [
@@ -229,8 +221,8 @@
     {
       "id": "q5",
       "level": "심화",
-      "prompt": "통계 조인해서 properties 에 주입: 이름만 든 지물들의 FeatureCollection fc 와 구역명을 키로 하는 통계 dict statistik 를 받아, 각 Feature 의 properties 에 그 구역의 통계 항목을 합쳐 넣은 새 FeatureCollection 을 반환하는 solve(fc, statistik) 를 작성하라. 원래 속성(예: name)은 유지하고 통계 dict 의 항목(예: einwohner, flaeche_km2)을 추가한다. 통계에 없는 구역이면 원래 속성을 그대로 둔다. 입력 fc 를 훼손하지 말고 properties 는 복사본을 만들어 넣어라. (심화이므로 dict.update 같은 도구명을 써도 된다.)",
-      "starter": "def solve(fc, statistik):\n    # 목표: 각 지물의 속성에 그 구역 통계를 합쳐 넣은 새 컬렉션을 반환\n    ...",
+      "prompt": "통계 조인해서 properties 에 주입: 이름만 든 지물들의 FeatureCollection fc 와 구역명을 키로 하는 통계 dict statistik 를 받아, 각 Feature 의 properties 에 그 구역의 통계 항목을 합쳐 넣은 새 FeatureCollection 을 반환하는 solve(fc, statistik) 를 작성하라. 원래 속성(예: name)은 유지하고 통계 dict 의 항목(예: einwohner, flaeche_km2)을 추가한다. 통계에 없는 구역이면 원래 속성을 그대로 둔다. 입력 fc 를 훼손하지 말고 properties 는 복사본을 만들어 넣어라.",
+      "starter": "def solve(fc, statistik):\n    ...",
       "solution_code": "def solve(fc, statistik):\n    features = []\n    for f in fc[\"features\"]:\n        name = f[\"properties\"][\"name\"]\n        neue_props = dict(f[\"properties\"])\n        neue_props.update(statistik.get(name, {}))\n        features.append({\n            \"type\": \"Feature\",\n            \"properties\": neue_props,\n            \"geometry\": f[\"geometry\"],\n        })\n    return {\"type\": \"FeatureCollection\", \"features\": features}",
       "grader": {
         "type": "io_cases",
@@ -256,9 +248,7 @@
         "example": "지물의 속성이 {'name': 'X'} 이고 통계가 {'X': {'ew': 100}} 이면 병합 후 {'name': 'X', 'ew': 100}."
       },
       "hints": [
-        "개념: 컬렉션 전체 조인 = 낱개들을 하나씩 돌며 각자의 키로 통계를 찾아 속성에 더하기",
-        "다른 재료 예시: 속성 {'id': 7} 에 통계 {7: {'wert': 9}} 를 더하면 {'id': 7, 'wert': 9} — 복사본에 더한다",
-        "함정: 원래 속성 칸을 직접 바꾸면 입력 자료가 훼손된다 — 복사한 새 표에 통계를 더하고, 통계에 없는 구역이면 원래 속성만 남긴다"
+        "이 문제는 컬렉션을 돌며 각 항목에 키로 찾은 값을 병합해 넣는 패턴이다."
       ],
       "explanation": "q1 의 낱개 조인을 컬렉션 전체로 끌어올린 것이 실제 지도 데이터 준비의 마무리 단계다 — 통계를 품은 FeatureCollection 하나면 지도 라이브러리는 그걸로 색·팝업·필터를 다 만든다. 관건 둘: 원본을 훼손하지 않도록 속성을 복사해 병합할 것, 그리고 통계에 없는 구역을 조용히 건너뛸 것(그렇지 않으면 한 구역의 결측이 전체를 멈춘다).",
       "faq": [
@@ -281,7 +271,7 @@
       "id": "q6",
       "level": "심화",
       "prompt": "구역별 합계·평균 (공간 집계): 측정 포인트 리스트 punkte 를 받아 'bezirk' 별로 묶어, 각 구역마다 {'anzahl': 개수, 'summe': wert 합계, 'mittel': 평균(소수 넷째 자리 반올림)} 을 값으로 갖는 dict 를 반환하는 solve(punkte) 를 작성하라. 반환 형태는 {구역명: {'anzahl': …, 'summe': …, 'mittel': …}} 이다. 지도 옆 요약 패널이나 choropleth 색칠에 바로 쓰는 구역 단위 통계다.",
-      "starter": "def solve(punkte):\n    # 목표: 구역별로 값을 모아 개수·합계·평균 표를 만들어 반환\n    ...",
+      "starter": "def solve(punkte):\n    ...",
       "solution_code": "def solve(punkte):\n    gruppen = {}\n    for p in punkte:\n        gruppen.setdefault(p[\"bezirk\"], []).append(p[\"wert\"])\n    ergebnis = {}\n    for bezirk, werte in gruppen.items():\n        ergebnis[bezirk] = {\n            \"anzahl\": len(werte),\n            \"summe\": sum(werte),\n            \"mittel\": round(sum(werte) / len(werte), 4),\n        }\n    return ergebnis",
       "grader": {
         "type": "io_cases",
@@ -307,9 +297,7 @@
         "example": "값 묶음 {'A': [10, 20, 30]} → {'A': {'anzahl': 3, 'summe': 60, 'mittel': 20.0}}."
       },
       "hints": [
-        "개념: 먼저 구역 키별로 값들을 한 묶음에 모으고, 그 다음 묶음마다 개수·합계·평균을 낸다",
-        "다른 재료 예시: {'A': [10, 20, 30]} 이면 개수 3, 합계 60, 평균 20.0 — 평균은 합계÷개수",
-        "함정: 평균은 소수가 되기 쉬우니 반올림으로 자리를 고정해야 채점이 결정적이다 — 개수·합계는 정수 그대로 둔다"
+        "이 문제는 키별로 값을 모은 뒤 각 묶음을 개수·합계·평균으로 축약하는 패턴이다."
       ],
       "explanation": "구역 단위 통계는 대시보드의 뼈대다 — 지도가 '어디'를, 이 집계가 '얼마나'를 말한다. 패턴은 늘 둘로 나뉜다: 먼저 소속 키로 값을 모으고(그룹핑), 그 다음 모인 값에 개수·합계·평균 같은 축약을 적용한다. 평균처럼 소수가 나오는 값은 반올림으로 자리를 고정해야 채점·재현이 안정된다. 이 골격은 밀도·중앙값·최댓값 등 어떤 집계로도 그대로 바뀐다.",
       "faq": [
@@ -328,7 +316,7 @@
       "id": "q7",
       "level": "심화",
       "prompt": "두 경계 상자의 교차 여부: 두 bbox(box_a, box_b — 각각 [최소경도, 최소위도, 최대경도, 최대위도])를 받아 두 사각형이 겹치면(경계선 접촉 포함) True, 전혀 겹치지 않으면 False 를 반환하는 solve(box_a, box_b) 를 작성하라. 가로(경도) 구간과 세로(위도) 구간이 양쪽 모두 겹칠 때만 사각형이 교차한다. 타일 요청·뷰포트 컬링에서 '이 영역이 화면과 겹치나'를 판정하는 바로 그 연산이다.",
-      "starter": "def solve(box_a, box_b):\n    # 목표: 두 사각 영역이 겹치면 True, 전혀 안 겹치면 False\n    ...",
+      "starter": "def solve(box_a, box_b):\n    ...",
       "solution_code": "def solve(box_a, box_b):\n    return (box_a[0] <= box_b[2] and box_b[0] <= box_a[2]\n            and box_a[1] <= box_b[3] and box_b[1] <= box_a[3])",
       "grader": {
         "type": "io_cases",
@@ -362,9 +350,7 @@
         "example": "[0,0,2,2] 와 [1,1,3,3] 은 겹침(True), [0,0,2,2] 와 [3,3,4,4] 는 분리(False)."
       },
       "hints": [
-        "개념: 두 사각형은 가로 구간과 세로 구간이 둘 다 겹칠 때만 교차한다",
-        "다른 재료 예시: [0,0,2,2] 와 [1,1,3,3] 은 두 축 모두 겹쳐 True, [0,0,2,2] 와 [5,0,6,2] 는 가로가 떨어져 False",
-        "함정: 한 축이라도 떨어지면 전체가 분리다 — 네 부등식(양축에서 한 상자의 최소 ≤ 다른 상자의 최대)을 모두 그리고(and)로 묶는다. 접촉을 겹침으로 볼지 작거나같음으로 정한다"
+        "이 문제는 두 구간이 양축에서 모두 겹치는지 보는 교차 판정 패턴이다."
       ],
       "explanation": "'두 영역이 겹치나'는 지도 성능의 핵심 질문이다 — 화면 뷰포트와 겹치는 타일·객체만 그리면(뷰포트 컬링) 렌더링이 빨라진다. 축 정렬 사각형의 교차 판정은 놀랍도록 싸다: 각 축에서 구간이 겹치는지만 보면 되고, 한 축이라도 분리면 전체가 분리다. 이 논리는 충돌 감지·공간 인덱스(R-tree)의 밑돌이기도 하다.",
       "faq": [
@@ -383,7 +369,7 @@
       "id": "q8",
       "level": "심화",
       "prompt": "정규화 밀도를 properties 에 써넣기 (색칠 준비 완결): 각 Feature 의 properties 에 einwohner(인구)와 flaeche_km2(면적)가 든 FeatureCollection fc 를 받아, 구역마다 밀도 dichte = einwohner / flaeche_km2 를 구하고, 전체 구역에 대한 min-max 정규화값 dichte_norm = (밀도 − 최소밀도) / (최대밀도 − 최소밀도) 를 계산해, 두 값을 각각 properties['dichte'] 와 properties['dichte_norm'] 에 소수 넷째 자리로 써넣은 새 FeatureCollection 을 반환하는 solve(fc) 를 작성하라. 구역이 하나뿐이거나 모든 밀도가 같아 분모가 0 이면 dichte_norm 은 0.0 으로 둔다. 정규화값(0~1)은 색 스케일 입력으로 바로 쓴다.",
-      "starter": "def solve(fc):\n    # 목표: 구역 밀도를 0~1 로 정규화해 속성에 써넣은 새 컬렉션을 반환\n    ...",
+      "starter": "def solve(fc):\n    ...",
       "solution_code": "def solve(fc):\n    dichten = []\n    for f in fc[\"features\"]:\n        p = f[\"properties\"]\n        dichten.append(p[\"einwohner\"] / p[\"flaeche_km2\"])\n    dmin, dmax = min(dichten), max(dichten)\n    spanne = dmax - dmin\n    features = []\n    for f, d in zip(fc[\"features\"], dichten):\n        norm = (d - dmin) / spanne if spanne else 0.0\n        neue = dict(f[\"properties\"])\n        neue[\"dichte\"] = round(d, 4)\n        neue[\"dichte_norm\"] = round(norm, 4)\n        features.append({\n            \"type\": \"Feature\",\n            \"properties\": neue,\n            \"geometry\": f[\"geometry\"],\n        })\n    return {\"type\": \"FeatureCollection\", \"features\": features}",
       "grader": {
         "type": "io_cases",
@@ -409,9 +395,7 @@
         "example": "밀도 [500, 1000, 1500] → 정규화 [0.0, 0.5, 1.0]."
       },
       "hints": [
-        "개념: 먼저 구역마다 밀도(인구÷면적)를 구하고, 전체의 최소·최대로 각 밀도를 0~1 로 편다",
-        "다른 재료 예시: 밀도 [500, 1000, 1500] 의 정규화는 [0.0, 0.5, 1.0] — (값−500)÷(1500−500)",
-        "함정: 최댓값과 최솟값이 같으면 분모가 0 이 되어 나눗셈이 터진다 — 그때는 정규화값을 0.0 으로 두고, 두 결과값 모두 반올림한다"
+        "이 문제는 값들을 최소·최대로 0~1 범위에 펴는 정규화 패턴이다."
       ],
       "explanation": "choropleth 의 정직성은 '무엇을 칠하느냐'에서 갈린다 — 절대 인구를 칠하면 그냥 큰 구역이 진해지는 지도가 된다. 그래서 밀도(인구÷면적)로 크기 효과를 걷어내고, min-max 정규화로 0~1 스케일에 맞춰 색 표현식에 바로 먹인다. 정규화를 데이터 준비 단계(파이썬)에서 끝내 두면 지도 쪽은 0~1 을 색으로만 바꾸면 되어 파이썬↔JS 분업이 깔끔해진다. 분모 0(값이 모두 같음)을 0 으로 처리하는 방어가 없으면 단색 데이터에서 통째로 터진다.",
       "faq": [

@@ -28,8 +28,8 @@
     {
       "id": "q1",
       "level": "심화",
-      "prompt": "독립 2표본 t검정: 두 독립 그룹 a, b의 평균이 유의하게 다른지 검정해 양측 p값을 round(값, 4)로 반환하는 solve(a, b)를 작성하라. scipy.stats.ttest_ind를 쓰고 결과의 .pvalue를 꺼낸다(기본값: 양측·등분산).",
-      "starter": "from scipy import stats\n\ndef solve(a, b):\n    # 목표: 두 독립 표본의 평균 차이 검정 — 양측 p값을 round(값, 4)로\n    ...",
+      "prompt": "독립 2표본 t검정: 두 독립 그룹 a, b의 평균이 유의하게 다른지 검정해 양측 p값을 round(값, 4)로 반환하는 solve(a, b)를 작성하라(기본값: 양측·등분산).",
+      "starter": "from scipy import stats\n\ndef solve(a, b):\n    ...",
       "solution_code": "from scipy import stats\n\ndef solve(a, b):\n    return round(stats.ttest_ind(a, b).pvalue, 4)",
       "grader": {
         "type": "io_cases",
@@ -55,9 +55,7 @@
         "example": "from scipy import stats\nstats.ttest_ind([5.1,4.8,5.3],[6.0,5.9,6.2]).pvalue"
       },
       "hints": [
-        "이 문제는 '독립된 두 집단의 평균 차이 검정' 개념이다 — 두 그룹이 서로 다른 대상일 때 쓴다.",
-        "다른 재료 예시: 두 반의 평균 키가 다른지 볼 때 from scipy import stats; stats.ttest_ind(반A, 반B).pvalue 로 양측 p값을 얻는다 — 같은 방식을 이 문제의 두 리스트에 적용하라.",
-        "함정: ttest_ind는 기본이 등분산 가정(Student)이다. 분산이 크게 다르면 equal_var=False(Welch)가 맞지만, 이 문제는 기본값을 쓴다. 반환 객체에서 .statistic이 아니라 .pvalue를 꺼내야 한다."
+        "이 문제는 서로 다른 두 집단의 평균 차이가 우연인지 검정하는 패턴이다."
       ],
       "explanation": "독립 2표본 t검정은 서로 다른 두 집단의 평균이 통계적으로 다른지 판단하는 가장 기본적인 검정이다. p값은 '귀무가설(두 평균이 같다)이 참일 때 이만큼의 차이가 우연히 나올 확률'이며, 작을수록 차이가 유의하다. 세 번째 케이스처럼 두 그룹이 동일하면 p값이 1에 가깝다.",
       "faq": [
@@ -75,8 +73,8 @@
     {
       "id": "q2",
       "level": "심화",
-      "prompt": "대응표본 t검정: 같은 대상의 처리 전(before)과 후(after) 측정값이 유의하게 달라졌는지 검정해 양측 p값을 round(값, 4)로 반환하는 solve(before, after)를 작성하라. scipy.stats.ttest_rel을 쓴다.",
-      "starter": "from scipy import stats\n\ndef solve(before, after):\n    # 목표: 같은 대상의 전·후 값 차이 검정 — 양측 p값을 round(값, 4)로\n    ...",
+      "prompt": "대응표본 t검정: 같은 대상의 처리 전(before)과 후(after) 측정값이 유의하게 달라졌는지 검정해 양측 p값을 round(값, 4)로 반환하는 solve(before, after)를 작성하라.",
+      "starter": "from scipy import stats\n\ndef solve(before, after):\n    ...",
       "solution_code": "from scipy import stats\n\ndef solve(before, after):\n    return round(stats.ttest_rel(before, after).pvalue, 4)",
       "grader": {
         "type": "io_cases",
@@ -102,9 +100,7 @@
         "example": "from scipy import stats\nstats.ttest_rel([70,72,68],[68,70,66]).pvalue"
       },
       "hints": [
-        "이 문제는 '같은 대상의 전후 변화 검정(대응표본)' 개념이다.",
-        "다른 재료 예시: 운동 프로그램 전후 심박수 변화는 from scipy import stats; stats.ttest_rel(전, 후).pvalue — 같은 사람의 짝지어진 값이라 대응검정을 쓴다.",
-        "함정: 두 리스트는 반드시 같은 길이여야 하고 순서가 짝을 이뤄야 한다(i번째 before ↔ i번째 after). 순서가 어긋나면 결과가 무의미해진다."
+        "이 문제는 같은 대상을 두 번 측정한 짝지어진 값의 변화를 검정하는 패턴이다."
       ],
       "explanation": "대응표본 t검정은 짝지어진 관측(같은 개체의 전·후)에서 처리 효과를 검정한다. 개체별 차이(after-before)를 취해 그 평균이 0인지 보므로, 개체 간 변동이 큰 데이터에서 독립검정보다 검정력이 높다.",
       "faq": [
@@ -120,8 +116,8 @@
     {
       "id": "q3",
       "level": "심화",
-      "prompt": "단일표본 t검정: 한 표본 data의 평균이 기준값 popmean과 유의하게 다른지 검정해 양측 p값을 round(값, 4)로 반환하는 solve(data, popmean)을 작성하라. scipy.stats.ttest_1samp을 쓴다.",
-      "starter": "from scipy import stats\n\ndef solve(data, popmean):\n    # 목표: 표본 평균이 기준값과 다른지 검정 — 양측 p값을 round(값, 4)로\n    ...",
+      "prompt": "단일표본 t검정: 한 표본 data의 평균이 기준값 popmean과 유의하게 다른지 검정해 양측 p값을 round(값, 4)로 반환하는 solve(data, popmean)을 작성하라.",
+      "starter": "from scipy import stats\n\ndef solve(data, popmean):\n    ...",
       "solution_code": "from scipy import stats\n\ndef solve(data, popmean):\n    return round(stats.ttest_1samp(data, popmean).pvalue, 4)",
       "grader": {
         "type": "io_cases",
@@ -147,9 +143,7 @@
         "example": "from scipy import stats\nstats.ttest_1samp([48,52,49,51], 50).pvalue"
       },
       "hints": [
-        "이 문제는 '한 표본을 기준값과 비교하는 단일표본 검정' 개념이다.",
-        "다른 재료 예시: 공장 부품 무게가 규격 50g과 다른지는 from scipy import stats; stats.ttest_1samp(측정값들, 50).pvalue 로 검정한다.",
-        "함정: 모든 값이 기준값과 같으면 분산이 0이라 결과가 NaN이 될 수 있다. 세 번째 케이스는 값이 모두 같아도 popmean과 일치하면 p값이 NaN이 아닌 특수값이 나올 수 있으니 반환 형태를 확인하라."
+        "이 문제는 한 집단의 평균을 고정된 기준값과 비교하는 패턴이다."
       ],
       "explanation": "단일표본 t검정은 표본 평균이 지정한 모평균(기준값)에서 유의하게 벗어나는지 본다. 품질관리(규격 대비), 목표 대비 실적 판단에 쓰인다. 표본이 기준값 주위에 고르게 있으면 p값이 크다(차이 없음).",
       "faq": [
@@ -162,8 +156,8 @@
     {
       "id": "q4",
       "level": "심화",
-      "prompt": "일원분산분석(ANOVA): 세 그룹 g1, g2, g3의 평균이 모두 같은지 한 번에 검정해 양측 p값을 round(값, 4)로 반환하는 solve(g1, g2, g3)를 작성하라. scipy.stats.f_oneway를 쓴다.",
-      "starter": "from scipy import stats\n\ndef solve(g1, g2, g3):\n    # 목표: 세 그룹 평균이 모두 같은지 한 번에 검정 — p값을 round(값, 4)로\n    ...",
+      "prompt": "일원분산분석(ANOVA): 세 그룹 g1, g2, g3의 평균이 모두 같은지 한 번에 검정해 양측 p값을 round(값, 4)로 반환하는 solve(g1, g2, g3)를 작성하라.",
+      "starter": "from scipy import stats\n\ndef solve(g1, g2, g3):\n    ...",
       "solution_code": "from scipy import stats\n\ndef solve(g1, g2, g3):\n    return round(stats.f_oneway(g1, g2, g3).pvalue, 4)",
       "grader": {
         "type": "io_cases",
@@ -189,9 +183,7 @@
         "example": "from scipy import stats\nstats.f_oneway([80,82,79],[88,90,87],[75,77,74]).pvalue"
       },
       "hints": [
-        "이 문제는 '세 그룹 이상 평균을 한 번에 비교하는 ANOVA' 개념이다.",
-        "다른 재료 예시: 세 지점의 매출 평균 차이는 from scipy import stats; stats.f_oneway(지점A, 지점B, 지점C).pvalue 로 한 번에 검정한다.",
-        "함정: ANOVA는 '적어도 하나가 다르다'만 알려주지 어느 그룹이 다른지는 말하지 않는다(사후검정 필요). 모든 그룹이 동일하면 p값이 1에 가깝다."
+        "이 문제는 세 집단 이상의 평균을 한 번에 비교하는 패턴이다."
       ],
       "explanation": "일원분산분석은 여러 그룹의 평균을 동시에 비교해 '모든 평균이 같다'는 귀무가설을 검정한다. 그룹 간 분산과 그룹 내 분산의 비(F통계량)로 판단하며, t검정 반복의 다중비교 문제를 피한다.",
       "faq": [
@@ -208,8 +200,8 @@
     {
       "id": "q5",
       "level": "심화",
-      "prompt": "카이제곱 적합도 검정: 관측 빈도 observed가 기대 빈도 expected 분포에 맞는지 검정해 p값을 round(값, 4)로 반환하는 solve(observed, expected)를 작성하라. scipy.stats.chisquare를 쓴다(두 리스트의 합은 같아야 한다).",
-      "starter": "from scipy import stats\n\ndef solve(observed, expected):\n    # 목표: 관측 빈도가 기대 분포에 맞는지 검정 — p값을 round(값, 4)로\n    ...",
+      "prompt": "카이제곱 적합도 검정: 관측 빈도 observed가 기대 빈도 expected 분포에 맞는지 검정해 p값을 round(값, 4)로 반환하는 solve(observed, expected)를 작성하라(두 리스트의 합은 같아야 한다).",
+      "starter": "from scipy import stats\n\ndef solve(observed, expected):\n    ...",
       "solution_code": "from scipy import stats\n\ndef solve(observed, expected):\n    return round(stats.chisquare(observed, expected).pvalue, 4)",
       "grader": {
         "type": "io_cases",
@@ -235,9 +227,7 @@
         "example": "from scipy import stats\nstats.chisquare([22,18,20,20],[20,20,20,20]).pvalue"
       },
       "hints": [
-        "이 문제는 '관측 빈도가 기대 분포에 맞는지 보는 적합도 검정' 개념이다.",
-        "다른 재료 예시: 주사위 60번 굴려 각 눈 관측수가 기대(각 10)와 맞는지 from scipy import stats; stats.chisquare(관측, 기대).pvalue 로 본다.",
-        "함정: observed와 expected의 총합이 같아야 한다(기대는 관측 총합을 분포에 맞춰 나눈 값). 기대 빈도가 너무 작으면(보통 5 미만) 검정이 부정확해진다."
+        "이 문제는 관측된 범주별 빈도가 기대 분포에 맞는지 보는 패턴이다."
       ],
       "explanation": "카이제곱 적합도 검정은 한 범주형 변수의 관측 분포가 기대(이론) 분포와 일치하는지 본다. (관측-기대)²/기대의 합이 검정통계량이며, 클수록 분포가 어긋난다. 관측과 기대가 같으면 통계량 0, p값 1이다.",
       "faq": [
@@ -253,8 +243,8 @@
     {
       "id": "q6",
       "level": "현업",
-      "prompt": "카이제곱 독립성 검정: 2×2 교차표 table에서 두 범주 변수가 독립인지 검정해 p값을 round(값, 4)로 반환하는 solve(table)을 작성하라. scipy.stats.chi2_contingency를 쓰고 반환 결과에서 p값을 꺼낸다(2×2는 Yates 보정이 기본 적용됨).",
-      "starter": "from scipy import stats\n\ndef solve(table):\n    # 목표: 교차표의 두 범주가 독립인지 검정 — p값을 round(값, 4)로\n    ...",
+      "prompt": "카이제곱 독립성 검정: 2×2 교차표 table에서 두 범주 변수가 독립인지 검정해 p값을 round(값, 4)로 반환하는 solve(table)을 작성하라(2×2는 Yates 보정이 기본 적용됨).",
+      "starter": "from scipy import stats\n\ndef solve(table):\n    ...",
       "solution_code": "from scipy import stats\n\ndef solve(table):\n    return round(stats.chi2_contingency(table).pvalue, 4)",
       "grader": {
         "type": "io_cases",
@@ -280,9 +270,7 @@
         "example": "from scipy import stats\nstats.chi2_contingency([[20,30],[35,15]]).pvalue"
       },
       "hints": [
-        "이 문제는 '두 범주 변수가 독립인지 보는 교차표 검정' 개념이다.",
-        "다른 재료 예시: 흡연 여부와 질병 여부의 관련성은 from scipy import stats; stats.chi2_contingency(교차표).pvalue 로 본다.",
-        "함정: scipy는 2×2 교차표에 기본으로 Yates 연속성 보정을 넣는다(correction=True) — 보정을 끄면(correction=False) p값이 달라진다. chi2_contingency 반환은 (통계량, p, 자유도, 기대표) 순이라 .pvalue 또는 인덱스 [1]로 p를 꺼낸다."
+        "이 문제는 교차표에서 두 범주 변수가 서로 독립인지 보는 패턴이다."
       ],
       "explanation": "카이제곱 독립성 검정은 교차표의 두 범주 변수가 독립이라는 귀무가설을 검정한다. 관측 빈도와 '독립이라면 기대되는 빈도'의 차이를 카이제곱 통계량으로 잰다. 2×2에서 scipy는 Yates 보정을 기본 적용해 소표본의 과대추정을 줄인다.",
       "faq": [
@@ -300,8 +288,8 @@
     {
       "id": "q7",
       "level": "현업",
-      "prompt": "검정 파이프라인: 두 독립 그룹 a, b에 독립 2표본 t검정을 수행해 (검정통계량, 양측 p값, 기각여부) 튜플을 반환하는 solve(a, b, alpha)를 작성하라. 통계량과 p값은 round(값, 4), 기각여부는 p값이 alpha보다 작으면 True. scipy.stats.ttest_ind의 .statistic과 .pvalue를 쓴다.",
-      "starter": "from scipy import stats\n\ndef solve(a, b, alpha):\n    # 목표: 독립 2표본 t검정 → (통계량 round4, p값 round4, p<alpha 기각여부)\n    ...",
+      "prompt": "검정 파이프라인: 두 독립 그룹 a, b에 독립 2표본 t검정을 수행해 (검정통계량, 양측 p값, 기각여부) 튜플을 반환하는 solve(a, b, alpha)를 작성하라. 통계량과 p값은 round(값, 4), 기각여부는 p값이 alpha보다 작으면 True.",
+      "starter": "from scipy import stats\n\ndef solve(a, b, alpha):\n    ...",
       "solution_code": "from scipy import stats\n\ndef solve(a, b, alpha):\n    res = stats.ttest_ind(a, b)\n    return (round(res.statistic, 4), round(res.pvalue, 4), bool(res.pvalue < alpha))",
       "grader": {
         "type": "io_cases",
@@ -327,9 +315,7 @@
         "example": "from scipy import stats\nres = stats.ttest_ind([1,2,3],[4,5,6])\n(round(res.statistic,4), round(res.pvalue,4), res.pvalue < 0.05)"
       },
       "hints": [
-        "이 문제는 '검정 실행 + 유의수준 판정'을 한 함수로 묶는 개념이다.",
-        "다른 재료 예시: 신약 효과 검정에서 res = stats.ttest_ind(약, 위약); (res.statistic, res.pvalue, res.pvalue < 0.05) 처럼 통계량·p·판정을 함께 낸다.",
-        "함정: 기각 판정은 반올림 전의 p값으로 하는 게 안전하다(경계에서 반올림이 결론을 바꿀 수 있음). 이 문제는 round된 p와 원래 p가 같은 쪽이 되도록 설계됐지만, 실무에선 원본 p로 비교하라. 반환은 튜플 (통계량, p, bool) 순서."
+        "이 문제는 검정을 실행한 뒤 통계량·p값·유의수준 판정을 함께 내는 패턴이다."
       ],
       "explanation": "실무 검정은 통계량·p값·판정을 함께 보고한다. p < α는 '귀무가설 하에서 이 결과가 우연일 확률이 α보다 작다 → 기각'을 뜻한다. 기각 실패는 '차이가 없다'는 증명이 아니라 '차이의 증거가 부족하다'는 뜻임에 주의한다.",
       "faq": [
@@ -345,8 +331,8 @@
     {
       "id": "q8",
       "level": "현업",
-      "prompt": "ANOVA 판정: 세 그룹 g1, g2, g3에 일원분산분석을 수행해 (F통계량, p값, 기각여부) 튜플을 반환하는 solve(g1, g2, g3, alpha)를 작성하라. F와 p는 round(값, 4), 기각여부는 p값이 alpha보다 작으면 True. scipy.stats.f_oneway의 .statistic과 .pvalue를 쓴다.",
-      "starter": "from scipy import stats\n\ndef solve(g1, g2, g3, alpha):\n    # 목표: 일원 ANOVA → (F통계량 round4, p값 round4, p<alpha 기각여부)\n    ...",
+      "prompt": "ANOVA 판정: 세 그룹 g1, g2, g3에 일원분산분석을 수행해 (F통계량, p값, 기각여부) 튜플을 반환하는 solve(g1, g2, g3, alpha)를 작성하라. F와 p는 round(값, 4), 기각여부는 p값이 alpha보다 작으면 True.",
+      "starter": "from scipy import stats\n\ndef solve(g1, g2, g3, alpha):\n    ...",
       "solution_code": "from scipy import stats\n\ndef solve(g1, g2, g3, alpha):\n    res = stats.f_oneway(g1, g2, g3)\n    return (round(res.statistic, 4), round(res.pvalue, 4), bool(res.pvalue < alpha))",
       "grader": {
         "type": "io_cases",
@@ -372,9 +358,7 @@
         "example": "from scipy import stats\nres = stats.f_oneway([1,2,3],[7,8,9],[4,5,6])\n(round(res.statistic,4), round(res.pvalue,4), res.pvalue < 0.05)"
       },
       "hints": [
-        "이 문제는 'ANOVA 실행 + 유의수준 판정' 개념이다.",
-        "다른 재료 예시: 세 교육법의 성적 비교에서 res = stats.f_oneway(A,B,C); (res.statistic, res.pvalue, res.pvalue < 0.05) 로 F·p·판정을 낸다.",
-        "함정: 기각이 나와도 '어느 그룹이 다른지'는 ANOVA만으로 알 수 없다(사후검정 필요). 모든 그룹이 같으면 F가 0에 가깝고 p는 1에 가까워 기각 실패한다. 반환은 (F, p, bool) 순서."
+        "이 문제는 세 집단 비교 검정을 실행하고 통계량·p값·판정을 함께 내는 패턴이다."
       ],
       "explanation": "일원 ANOVA의 결과 판정은 F통계량과 p값으로 '모든 그룹 평균이 같다'는 귀무가설을 판단한다. F가 크고 p < α면 기각. 단 어느 그룹이 다른지는 사후검정(예: Tukey)이 필요하다 — ANOVA는 '차이의 존재'만 말한다.",
       "faq": [

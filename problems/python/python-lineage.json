@@ -9,7 +9,7 @@
       "id": "l1",
       "level": "기초",
       "prompt": "정규(canonical) 정렬로 재현성 확보: 레코드 리스트 records(각 {'id':…, …})를 id 오름차순으로 정렬해 반환하는 solve(records) 를 작성하라. 같은 데이터면 입력 순서와 무관하게 항상 같은 출력이 나오게.",
-      "starter": "def solve(records):\n    # id 오름차순 정렬\n    ...",
+      "starter": "def solve(records):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -18,7 +18,8 @@
           { "call": "solve([])", "expected": "[]" }
         ]
       },
-      "hints": ["이 문제는 '정규(canonical) 정렬로 출력 순서를 못 박는' 패턴 — 어떤 순서로 들어와도 고정된 기준으로 재배열하면 항상 같은 출력이 나온다.", "예: 도시 dict 목록을 도시 이름의 알파벳순으로 항상 같은 순서로 내보내고 싶다면, 정렬 함수에 '각 항목에서 비교 기준 값을 꺼내는 방법'을 키 인자로 넘긴다 — 항목이 dict 라면 해당 키의 값을 꺼내 주는 작은 함수를 넘기면 된다.", "함정: 빈 리스트가 들어오면 빈 리스트가 나와야 한다 — 원본을 제자리에서 바꾸기보다 새 리스트를 반환하는 쪽이 안전하다."],
+      "hints": ["이 문제는 '정규(canonical) 정렬로 출력 순서를 못 박는' 패턴 — 어떤 순서로 들어와도 고정된 기준으로 재배열하면 항상 같은 출력이 나온다."],
+      "concept": {"name": "정렬 키 — 기준을 정해 정렬하기", "summary": "리스트를 정렬할 때, 원소가 단순 값이 아니라 dict 나 튜플이면 '무엇을 기준으로 비교할지'를 따로 알려줘야 한다. 정렬 함수의 key 인자에 '각 원소에서 비교값을 꺼내는 작은 함수'를 넘기면, 원소는 그대로 두고 그 기준값만으로 순서가 정해진다. 같은 기준을 쓰면 입력 순서와 무관하게 항상 같은 결과가 나온다.", "example": "sorted([{'name': 'Birne', 'preis': 3}, {'name': 'Apfel', 'preis': 1}], key=lambda d: d['preis'])"},
       "explanation": "재현성의 토대 — 출력 순서를 고정하면 재실행·재수집해도 같은 결과가 나와 비교(diff)·검증이 가능해진다. 순서가 들쭉날쭉하면 '바뀐 게 없는데 diff 가 뜨는' 가짜 변경이 생긴다. 파이프라인 끝에 canonical 정렬을 두는 이유.",
       "faq": [ { "q": "왜 순서 고정이 재현성인가?", "a": "재현성 = 같은 입력 → 같은 출력. dict/set 순회나 병렬 처리는 순서가 비결정적일 수 있어, 마지막에 정렬로 못 박아야 바이트 단위로 재현된다." } ]
     },
@@ -26,7 +27,7 @@
       "id": "l2",
       "level": "기초",
       "prompt": "결정로그(Entscheidungsprotokoll) 항목: 필드명 feld, 처리 aktion, 출처 quelle, 기준일 stand 로 구조화된 결정 기록 dict {'feld','aktion','quelle','stand'} 를 반환하는 solve(feld, aktion, quelle, stand) 를 작성하라.",
-      "starter": "def solve(feld, aktion, quelle, stand):\n    # 4개 키의 결정 기록 dict\n    ...",
+      "starter": "def solve(feld, aktion, quelle, stand):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -34,7 +35,8 @@
           { "call": "solve('einwohner', 'abgeleitet', 'GENESIS 61111', '2024-01')", "expected": "{'feld': 'einwohner', 'aktion': 'abgeleitet', 'quelle': 'GENESIS 61111', 'stand': '2024-01'}" }
         ]
       },
-      "hints": ["이 문제는 '여러 개별 값을 고정된 스키마의 레코드 하나로 묶기' 패턴 — 함수 인자로 들어온 값들을 미리 정해진 키 이름 아래 재배치하는 것.", "예: 도시 이름 stadt, 인구 einwohner 두 값을 받아 {'name': stadt, 'bevoelkerung': einwohner} 형태의 dict 하나로 합치는 함수를 만든다면 — 인자 이름과 dict 키 이름이 다를 수 있다는 점, 그리고 인자 개수만큼 키가 생긴다는 점만 유지하면 된다.", "함정: 키 이름은 문제가 요구하는 4개 필드명과 정확히 일치해야 한다 — 오타나 순서 착각이 나기 쉬우니 prompt 의 필드명을 다시 확인."],
+      "hints": ["이 문제는 '여러 개별 값을 고정된 스키마의 레코드 하나로 묶기' 패턴 — 함수 인자로 들어온 값들을 미리 정해진 키 이름 아래 재배치하는 것."],
+      "concept": {"name": "dict 리터럴 — 값을 키에 담아 레코드 만들기", "summary": "여러 개의 낱개 값을 하나의 구조로 묶고 싶을 때 dict 를 쓴다. 중괄호 안에 '키: 값' 쌍을 나열하면 되고, 값 자리에는 변수나 함수 인자를 그대로 넣을 수 있다. 키 이름과 변수 이름은 서로 달라도 되며, 정해진 키 이름이 곧 레코드의 스키마가 된다.", "example": "def make(stadt, land):\n    return {'ort': stadt, 'staat': land}"},
       "explanation": "모든 파생·보정·추정을 구조화된 기록으로 남긴다: '무슨 필드를, 어떻게(korrigieren/ableiten/…), 어떤 출처로, 언제 기준으로'. 나중에 '이 숫자 왜 이래?' 질문에 재현·설명할 수 있어야 신뢰가 생긴다(Nachvollziehbarkeit). 이 기록이 감사추적의 원자단위.",
       "faq": [ { "q": "왜 로그를 구조화(dict)로?", "a": "자유서술은 검색·집계·자동화가 안 된다. {필드,처리,출처,기준일} 구조라야 '추정값만 모아 보기' 같은 후속 처리가 가능하다." } ]
     },
@@ -42,7 +44,7 @@
       "id": "l3",
       "level": "심화",
       "prompt": "데이터 계보(Lineage) 체인: 처리 단계 이름 리스트 schritte(순서대로)를 ' → ' 로 이어 한 문자열로 반환하는 solve(schritte) 를 작성하라.",
-      "starter": "def solve(schritte):\n    # ' → ' 로 연결\n    ...",
+      "starter": "def solve(schritte):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -51,7 +53,8 @@
           { "call": "solve(['quelle'])", "expected": "'quelle'" }
         ]
       },
-      "hints": ["이 문제는 '문자열 리스트를 구분자 하나로 이어붙여 경로(체인) 문자열을 만드는' 패턴.", "예: 도시 리스트 ['Berlin', 'Hamburg', 'München'] 을 ' / ' 구분자로 이으면 'Berlin / Hamburg / München' — 구분자 문자열 쪽에서 리스트를 인자로 받는 문자열 메서드를 쓰면 원소 사이에만 구분자가 들어간다.", "함정: 원소가 하나뿐이면 구분자 없이 그 원소만 그대로 나와야 한다 — 앞뒤에 구분자가 붙지 않는지 확인."],
+      "hints": ["이 문제는 '문자열 리스트를 구분자 하나로 이어붙여 경로(체인) 문자열을 만드는' 패턴."],
+      "concept": {"name": "join — 리스트를 구분자로 잇기", "summary": "문자열 리스트를 하나의 문자열로 합칠 때 쓴다. '사이에 넣을 구분자' 문자열 쪽에서 리스트를 받는 방식이라, 원소와 원소 사이에만 구분자가 들어가고 맨 앞·뒤에는 붙지 않는다. 원소가 하나뿐이면 그 원소만 그대로 나온다.", "example": "' / '.join(['Berlin', 'Hamburg', 'Köln'])"},
       "explanation": "Lineage(계보)는 '이 데이터가 어디서 와서 무엇을 거쳤나'를 보여준다: 원천(GENESIS) → 정제 → 집계 → 공개. 문제가 생기면 어느 단계에서 깨졌는지 역추적할 수 있고, 재현할 때 이 체인을 그대로 재실행한다. 데이터 거버넌스의 지도.",
       "faq": [ { "q": "실무 lineage 도구는?", "a": "dbt 의 DAG, OpenLineage, Marquez 등이 단계·의존성을 자동 기록한다. 여기선 개념(체인)만. 핵심은 '출처→변환→산출'을 추적 가능하게 남기는 것." } ]
     },
@@ -59,7 +62,7 @@
       "id": "l4",
       "level": "심화",
       "prompt": "버전 비교(추가·삭제): 이전 id 리스트 alt 와 새 id 리스트 neu 로 {'added': 새로 생긴 id(정렬), 'removed': 사라진 id(정렬)} 를 반환하는 solve(alt, neu) 를 작성하라.",
-      "starter": "def solve(alt, neu):\n    # 새로 생긴 id 와 사라진 id 를 각각 정렬해 반환\n    ...",
+      "starter": "def solve(alt, neu):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -68,7 +71,8 @@
           { "call": "solve(['01'], ['01'])", "expected": "{'added': [], 'removed': []}" }
         ]
       },
-      "hints": ["이 문제는 '두 스냅샷의 원소 집합을 방향을 바꿔 두 번 비교해 추가분과 삭제분을 뽑는' 패턴.", "예: 작년 회원 명단과 올해 회원 명단이 있으면, 올해에만 있는 이름 = 신규 가입, 작년에만 있는 이름 = 탈퇴 — 리스트를 집합으로 바꾸면 한쪽에만 있는 원소를 차집합 연산 한 번으로 구할 수 있고, 방향을 바꿔 한 번 더 하면 반대쪽이 나온다.", "함정: 집합은 순회 순서가 비결정적이므로 반환 전에 반드시 정렬해 재현 가능한 출력으로 만든다."],
+      "hints": ["이 문제는 '두 스냅샷의 원소 집합을 방향을 바꿔 두 번 비교해 추가분과 삭제분을 뽑는' 패턴."],
+      "concept": {"name": "집합 차집합 — 한쪽에만 있는 원소", "summary": "두 목록을 비교해 '한쪽에만 있는 것'을 찾을 때 집합(set)으로 바꾸면 편하다. 집합끼리 빼기 연산을 하면 앞쪽에는 있지만 뒤쪽에는 없는 원소만 남는다. 방향을 바꿔 한 번 더 빼면 반대쪽만 있는 원소가 나온다. 집합은 순서가 없으므로 결과를 정렬해야 재현 가능한 출력이 된다.", "example": "set(['Apfel', 'Birne']) - set(['Birne', 'Kirsche'])"},
       "explanation": "데이터셋이 갱신될 때 '무엇이 추가·삭제됐나'를 기록하면, 변화를 추적·설명할 수 있다(버전 관리). 구역 신설·폐지, 데이터셋 개편이 여기 잡힌다. 값 변경(l5)과 함께 보면 완전한 버전 diff 가 된다.",
       "faq": [ { "q": "왜 정렬해서 반환?", "a": "재현성(l1) — set 순회는 순서가 비결정적이라, 정렬해야 재실행 시 같은 diff 가 나온다." } ]
     },
@@ -76,7 +80,7 @@
       "id": "l5",
       "level": "현업",
       "prompt": "버전 비교(값 변경): 이전·새 스냅샷 dict alt, neu(id→값)에서 양쪽에 다 있으면서 값이 바뀐 id 를 오름차순 리스트로 반환하는 solve(alt, neu) 를 작성하라.",
-      "starter": "def solve(alt, neu):\n    # 공통 id 중 값이 다른 것(정렬)\n    ...",
+      "starter": "def solve(alt, neu):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -85,7 +89,8 @@
           { "call": "solve({'01': 100}, {'01': 100})", "expected": "[]" }
         ]
       },
-      "hints": ["이 문제는 '두 dict 스냅샷의 공통 키만 돌며 값이 달라진 키를 골라내는' 패턴 — 먼저 양쪽에 모두 있는 키로 좁힌 뒤 값을 비교한다.", "예: 작년·올해 도시별 인구 dict 두 개가 있을 때, 양쪽 모두에 등장하는 도시만 순회하면서 두 dict 에서 꺼낸 인구가 서로 다르면 그 도시 이름을 결과 리스트에 담는다.", "함정: 한쪽에만 있는 키는 '값 변경'이 아니라 추가/삭제이므로 제외한다 — 그리고 결과는 정렬해 반환해야 재실행 때 같은 diff 가 나온다."],
+      "hints": ["이 문제는 '두 dict 스냅샷의 공통 키만 돌며 값이 달라진 키를 골라내는' 패턴 — 먼저 양쪽에 모두 있는 키로 좁힌 뒤 값을 비교한다."],
+      "concept": {"name": "dict 공통 키와 값 비교", "summary": "두 dict 를 비교할 때, 양쪽 모두에 있는 키만 골라 값을 대조하면 '무엇이 바뀌었는지'를 알 수 있다. 한쪽에만 있는 키는 변경이 아니라 추가·삭제이므로 제외한다. 공통 키는 키 집합의 교집합으로 구하고, 각 키에서 두 dict 의 값을 꺼내 다른지 확인한 뒤 결과를 정렬한다.", "example": "vorher = {'Apfel': 3, 'Birne': 2}\nnachher = {'Apfel': 3, 'Birne': 5}\n[k for k in vorher if k in nachher and vorher[k] != nachher[k]]"},
       "explanation": "정정(Korrektur)이 왔을 때 '어느 구역 값이 바뀌었나'를 잡는다. 원천에서 수정이 내려오면(verlinkt nicht gespiegelt), 무엇이 왜 바뀌었는지 기록해 다운스트림·보고에 반영한다. l4(추가/삭제) + l5(값 변경) = 완전한 감사용 버전 diff.",
       "faq": [ { "q": "값 변경을 어떻게 다루나?", "a": "정정이면 새 값 반영 + 결정로그(l2)에 '출처 정정, 기준일' 기록. 원인 불명이면 zurückfragen. 조용히 덮어쓰지 않는다." } ]
     },
@@ -93,7 +98,7 @@
       "id": "l6",
       "level": "현업",
       "prompt": "파생값 표시(kennzeichnen): 레코드 리스트 records(각 {'id','wert','geschaetzt':bool})에서 각 값에 신뢰 표시를 붙여 [{'id','wert','kennzeichen'}] 를 반환하는 solve(records) 를 작성하라. geschaetzt=True → 'geschätzt', False → 'gesichert'. 입력 순서 유지.",
-      "starter": "def solve(records):\n    # geschaetzt 여부로 kennzeichen 부여\n    ...",
+      "starter": "def solve(records):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -101,7 +106,8 @@
           { "call": "solve([{'id': '01', 'wert': 100, 'geschaetzt': False}, {'id': '02', 'wert': 200, 'geschaetzt': True}])", "expected": "[{'id': '01', 'wert': 100, 'kennzeichen': 'gesichert'}, {'id': '02', 'wert': 200, 'kennzeichen': 'geschätzt'}]" }
         ]
       },
-      "hints": ["이 문제는 '불리언 플래그를 사람이 읽는 라벨로 매핑'하는 패턴 — 참/거짓 두 상태를 각각 다른 문자열로 바꿔 새 필드에 얹는 것.", "예: 상품 레코드에 im_angebot(bool) 이 있을 때, 참이면 'reduziert', 거짓이면 'regulär' 라는 라벨을 붙인 새 dict 를 만들고 싶다면 — 조건식 하나로 두 문자열 중 하나를 고르고, 원래 필드는 그대로 옮기면 된다.", "함정: 원래 dict 를 직접 고치지 말고 새 dict 를 만들어라(원본 불변) — 그리고 여러 레코드를 처리할 때 입력 순서를 바꾸지 않아야 한다."],
+      "hints": ["이 문제는 '불리언 플래그를 사람이 읽는 라벨로 매핑'하는 패턴 — 참/거짓 두 상태를 각각 다른 문자열로 바꿔 새 필드에 얹는 것."],
+      "concept": {"name": "조건식 — 참/거짓에 따라 값 고르기", "summary": "불리언 값을 사람이 읽는 라벨로 바꿀 때 조건식(삼항 표현식)을 쓴다. '참일 때 값 if 조건 else 거짓일 때 값' 형태로, 한 줄에서 두 문자열 중 하나를 고른다. 원래 dict 는 직접 고치지 말고 새 dict 를 만들어 필드를 옮기면 원본이 보존되고 입력 순서도 유지된다.", "example": "label = 'reduziert' if im_angebot else 'regulär'"},
       "explanation": "투명성의 마지막 단계 — 확정값(gesichert)과 추정값(geschätzt)을 섞지 않고 각 값에 신뢰 표시를 붙인다. 면접 원칙 그대로: '거짓 확신이 아니라 데이터 품질에 대한 개방성으로 신뢰를 얻는다.' 추정값은 반드시 kennzeichnen 해서 이용자가 구분할 수 있게.",
       "faq": [ { "q": "표시만 하면 되나?", "a": "표시 + 분리 제시 + 방법 문서화가 세트다. 대시보드면 배지·각주로, 표면 별도 컬럼으로. gesicherte KPI 와 vorläufige 를 시각적으로도 구분한다." } ]
     }
