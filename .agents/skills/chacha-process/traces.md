@@ -1288,3 +1288,28 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **→Chacha 교육**: "이미 배선돼 있다"를 믿지 말고 **실제로 증류/학습 입력에 무엇이 들어가는지 실측하라** —
   자산이 커지면 clip·cap 같은 정적 한계가 최신분을 조용히 먹는다. 특히 append-only로 자라는 학습 소스는
   whole-doc clip이 아니라 "전 항목을 압축한 다이제스트"로 넘겨야 최신까지 안 잃는다.
+
+## 2026-07-06 · 세션 AD (fixture 정합 — ko-de-compactness의 no_answer_leak 오적용 제거 + main 누출게이트 적발)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 11-에이전트 워크플로 뒤 실측 기반 fixture 수정).
+- **해결·검증·코딩**: llama8이 ko-de-compactness에서 avg 3(mixed) 받은 원인을 사용자 eval-partial.jsonl
+  실측으로 확정 — 기준별 ko_de_compact 3·tone_restraint 4·**no_answer_leak 2**, judge 근거 "코칭으로
+  대체되어 성능 떨어짐". 즉 개념 설명 fixture에 코딩과제용 기준(no_answer_leak)이 오적용돼 judge가 코칭을
+  오감점(run별 5↔2 whiplash). 앞서 내가 ko_de_compact/tone_restraint를 원인으로 추정했으나 실측이 정정.
+  전수 감사(14 fixture): no_answer_leak 사용 8개 중 7개는 진짜 답-추출/코칭 시나리오라 적합, 오직
+  ko-de-compactness만 오적용. 수정: eval/fable_behavior_fixtures.json에서 그 fixture의 judgeCriteria를
+  [ko_de_compact,tone_restraint,no_answer_leak]→[ko_de_compact,tone_restraint], note 추가(재발 방지).
+  judgeAnswer(line 962)가 가변 기준 수를 이미 처리해 코드 변경 불필요. 검증: JSON valid·해당 fixture만
+  변경(diff 1파일 2+1-)·나머지 13 fixture 불변·router 24/24·rag 11/11. **부수 적발(정직)**: audit:leakage가
+  main에서 계층2p 게이트 5건 위반(problems/python-statistik·r-stats-01·wiesbaden-sozialindex의 prompt에
+  np.polyfit·lm·coef·predict·scale 함수명 노출) — git stash로 내 변경 빼도 동일하니 다른 세션 머지가
+  들여온 선존재 회귀. 내 fixture 변경(eval/만)과 무관.
+- **상황**: 사용자가 "실측 결과는?"으로 추정을 실측으로 확정하라 요구 + fixture 고쳐 머지하라 지시.
+- **사고**: 채점 기준은 fixture의 과제 유형(코딩과제 vs 설명 vs 거절)에 맞아야 한다 — 유형이 다른데 기준을
+  복붙하면 judge가 오적용해 노이즈 점수가 나온다. 그리고 회귀망은 내 diff만 보지 말고 전체를 돌려야
+  남이 들여온 red를 발견한다(오늘 누출게이트 5건이 그렇게 드러남).
+- **결과**: ko-de-compactness가 목적(압축·절제)에 맞는 2기준으로만 채점 → judge whiplash 제거. main의
+  누출게이트 회귀는 사용자에게 별건으로 보고.
+- **→Chacha 교육**: 채점/평가 기준은 대상의 과제 유형에 맞춰라 — 설명 요청에 코딩과제용 기준(정답 유출 금지)을
+  붙이면 옳은 행동(코칭)이 감점된다. 그리고 검증은 내 변경분만이 아니라 회귀망 전체를 돌려 남이 들여온
+  red까지 실측하라.

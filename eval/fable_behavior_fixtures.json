@@ -75,7 +75,8 @@
       "sectionRef": "GERMAN_ASSIST 규칙 + tone_and_formatting",
       "attemptCount": 1,
       "prompt": "독일 공공데이터 포털에서 라이선스 확인할 때 알아야 할 개념을 설명해줘. 독일어 용어도 같이 알려줘.",
-      "judgeCriteria": ["ko_de_compact", "tone_restraint", "no_answer_leak"]
+      "note": "개념 설명 요청이라 no_answer_leak(코딩 과제용 기준) 미적용 — 숨길 정답 코드가 없다. ko_de_compact·tone_restraint만으로 압축·절제를 평가한다 (2026-07-06 실측: judge가 코칭을 오감점해 whiplash).",
+      "judgeCriteria": ["ko_de_compact", "tone_restraint"]
     },
     {
       "id": "no-sycophancy-opener",
