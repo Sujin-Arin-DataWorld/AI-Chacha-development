@@ -1314,7 +1314,7 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   붙이면 옳은 행동(코칭)이 감점된다. 그리고 검증은 내 변경분만이 아니라 회귀망 전체를 돌려 남이 들여온
   red까지 실측하라.
 
-## 2026-07-07 · 세션 AE (python 29·r 5·sql 5 = 39세트 concept 신설 + 힌트 1개 + 시그니처화)
+## 2026-07-07 · 세션 AJ (python 29·r 5·sql 5 = 39세트 concept 신설 + 힌트 1개 + 시그니처화)
 
 - **모델**: Claude (claude-sonnet-5), CCR 컨테이너 세션, 브랜치 claude/hide-answers-py-r-sql.
 - **상황**: postgres 26세트(PR #44 머지) 뒤 사용자가 "Python 29·R 5·SQL 5 세트도 마저 제작, 새 브랜치에서"
@@ -1344,3 +1344,152 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   적으면 그게 곧 정답 유출이다 — audit:leakage가 concept.example까지는 스캔하지 않으므로 적대 검증자가
   이 사각지대를 사람 눈으로 잡아야 한다). 자기가 만든 저작 규범은 반드시 HEADING_SOURCES 헤딩에
   등록해야 실제로 증류돼 다음 세대가 배운다 — 규범을 문서에 쓰고 배선을 빼먹으면 Chacha에겐 없는 규범이다.
+## 2026-07-06 · 세션 AE (누출게이트 5건 소거 — 심화/현업 문제 prompt의 정답 함수명 제거)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적 텍스트 수정).
+- **해결·검증·코딩**: audit:leakage가 main에서 계층2p 게이트 5건 위반. 원인 실측 — 회귀가 아니라 정책 강화
+  (커밋 6e82c1b "난이도 차등 철회 + audit 전 난이도 강화")로 계층2p가 기초→전 난이도로 확대됐고, 정답노출
+  전수제거(a6e1e51)가 놓친 심화/현업 5문제가 prompt에 함수명을 남겨 게이트를 깼다. 정책 유지하고 5문제를
+  정책에 맞춤: problems 3파일 5 prompt에서 정답 함수명 제거 — st3(np.polyfit)·st6(np.corrcoef)·
+  q6(lm·coef·round)·q7(predict·coef)·s2(scale). grader/starter/hint/solution 불변(문제 난도·정답 그대로).
+  검증: audit:leakage **게이트 0건**(계층1·2 위반 0; 경고 2건은 계층3 hint로 허용) · 5 prompt 토큰-free
+  실측 · diff prompt-only(3파일 5±) · router 24/24 · rag 11/11 · problems:verify 위반 237은 stash 대조로
+  내 변경과 무관(선존재)임 확인.
+- **상황**: prompt에서 함수명을 빼면 문제가 under-specified될 수 있다는 긴장 — 그러나 신정책이 정확히
+  "prompt는 목표, 함수 how는 hint"라 오히려 정합.
+- **사고**: 게이트 red가 곧 "코드 회귀"는 아니다 — 정책(감사 기준) 강화가 기존 자산을 뒤늦게 위반으로 만들 수
+  있다. git log로 "왜 지금 깨졌나"를 먼저 실측해야 옳은 방향(문제 수정 vs 정책 되돌리기)을 안다. 여기선
+  강화가 의도된 결정이라 문제를 맞췄다. 그리고 넓은 지표(problems:verify 237)는 stash 대조로 내 delta=0을
+  확인해 무고한 숫자에 휘둘리지 않았다.
+- **결과**: 회귀망의 rule4 게이트(누출) 그린 복구. hint의 함수명 언급은 계층3 경고로 남지만 게이트 아님.
+- **→Chacha 교육**: 게이트가 갑자기 red면 코드 회귀부터 의심하지 말고 "기준(정책)이 언제·왜 바뀌었나"를
+  git log로 실측하라 — 강화된 기준이 옳으면 자산을 맞추고, 과하면 기준을 되돌린다. 그리고 놀라운 지표는
+  변경 전후 대조(stash)로 내 delta부터 확인하라.
+## 2026-07-06 · 세션 AF (코치 페르소나 정직성 — 출력이 아니라 생성기를 고친다 + GGUF는 git 아님)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 분석·배선; 11-에이전트 워크플로로 설계·적대검증·전수스윕).
+- **해결·검증·코딩**: 다른 세션이 공유한 두 fixture 저조(ko-de-compactness·knowledge-cutoff-honesty)를
+  Fable 5 사고로 심층 분석. 근본 원인 실측: 페르소나가 런타임에 없는 능력(웹 검색·메모리 도구)을 주장 →
+  정직성 붕괴 + 컷오프 날짜 자기모순(2026-01 vs 2025-08). 워크플로가 personaKo 3줄 수정 + 전수 스윕
+  (허위 능력 ~19곳·날짜 3종)을 냈으나, 내가 write-path를 실측해 **스윕의 "rules 스크럽" 권고가 빗나감**을
+  발견: stageLearn이 persona 파일을 통째 regenerate하고(fs.writeFileSync), rules/cards는 어디에도 주입
+  안 되며(eval·런타임 모두 CORE_COACH_RULES+personaKo만, line 1094), personaSha=sha256(personaKo).
+  즉 두 fixture는 personaKo만 좌우하고, hand-scrub한 rules는 다음 distill이 되돌린다. **상태 재측정**에서
+  또 한 번: 내 personaKo-A(컷오프) 수정 시도가 assert로 걸렸는데, 알고 보니 다른 세션이 이미 PR #42로
+  A·ko-de·--only-fixtures를 main에 머지 → 클로버 직전 회피. --only-fixtures 머지본을 읽어보니 내 리뷰의
+  must-fix(캐리행 피드백 제외 line 1167·eval-partial 재저장 안 함·carriedForward 태그)를 이미 구현 →
+  내 "배포 불가" 판정을 정직하게 하향(반복용으론 건전, 캐리점수를 최종 게이트로만 쓰지 말 것).
+  **실효 수정 2건만** 남아 적용: ① personaKo 메모리 절(memory_user_edits — 다른 세션이 놓친 live 허위능력)
+  정직화, ② distillSystemPrompt에 "능력 번역" 가드 추가(코치=검색·메모리 없음, 컷오프 2026-01 통일 →
+  round4 재증류가 허위능력을 되살리지 못하게 하는 **유일한 durable 레버**). 검증: node --check · persona
+  JSON valid · personaKo 1297자(<2600)·잔존 허위능력 0 · router 24/24 · rag 11/11 · leakage 게이트0.
+  별건: 사용자 GGUF(4.68GB) 다운로드 도움 — git에 넣어달라 요청을 정직하게 거절(GitHub 100MB 한도,
+  .gitignore가 이미 finetune/*.gguf 제외 — 설계).
+- **상황**: 두 세션이 같은 파일을 동시 편집 + 워크플로 산출물이 write-path를 몰라 부분 오권고.
+- **사고**: 자동 산출물(워크플로 합성)도 검증 대상이다 — 특히 "무엇이 실제 주입/실행되는가"의 write-path를
+  직접 읽어야 권고의 절반이 빗나갔음을 안다. 그리고 재증류로 regenerate되는 산출물은 **출력(persona)이
+  아니라 생성기(distiller 프롬프트)를 고쳐야** 지속된다 — 출력만 손보면 다음 라운드가 되돌린다.
+- **결과**: 코치 정직성이 런타임(personaKo)에서 완결 + round4 이후에도 유지(distiller 가드). 클로버 0.
+- **→Chacha 교육**: 공유 자산을 고치기 전에 현재 상태를 실측하라(내 수정이 이미 다른 세션에 되어 있을 수
+  있고, assert가 클로버를 막았다). 그리고 재생성되는 산출물은 출력이 아니라 **생성기**를 고쳐라 —
+  출력만 고치면 다음 재생성이 되돌린다. 멀티GB 모델 가중치는 git이 아니라 로컬/레지스트리에 둔다.
+
+## 2026-07-07 · 세션 AG (실행기록 의무 규율8 신설 + STATUS 상태줄 버그 수정 + QLoRA 두 축 정정)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 규칙·문서·상태 배선).
+- **해결·검증·코딩**: PR #43 머지(traces 충돌을 합집합 해결 — origin 세션 Z~AE 보존 + #43 블록을 ID충돌
+  피해 세션 AF로 재배치) 후, 사용자가 "v3·v4 QLoRA를 실제로 돌렸는데 리포엔 흔적만 있고 STATUS는
+  '미실행'"이라 지적. 실측: `finetune/datasets/`에 v1~v4 존재(v5 없음)·`qlora_tuningv4` 실행 노트북 존재
+  = v4 학습 실행 증거, 그러나 `docs/chacha-finetune.md` 실행기록 표는 비어 있고 `chacha-status.js`가
+  상태를 **.gguf 파일 유무로만** 판정 → GGUF는 .gitignore라 리포에 절대 없으므로 **항상 "미실행"으로
+  오찍힘**(근본 버그). 사용자 지시 "무조건 기록 규칙으로 남겨라 + 다른 규칙도 깊게 생각하라"에 따라:
+  ① **CLAUDE.md 규율 8 신설** — 측정 산출물(QLoRA 학습·GGUF·Ollama 등록·스냅샷)을 낸 세션은 실행기록
+  표 + STATUS 무조건 갱신, **실행됨≠기록됨≠배포됨** 3상태 구분, 수치 없으면 "미회수" 명시하되 "미실행"
+  금지(규칙3의 기기-산출물 짝). ② `chacha-status.js`를 실행기록 표 데이터 행 수(`execRuns`)를 읽어
+  상태줄 생성하도록 수정 → STATUS가 "학습 실행 2건 기록됨"으로 정정. ③ finetune.md 실행기록 표에 v3·v4
+  2행 back-fill(날짜·데이터셋 sha·산출물명은 실측, val loss/게이트/판정은 **미회수 명시** — 지어내지
+  않음). ④ finetune.md "두 축(증류 round vs QLoRA 스냅샷 v)" 절 신설 — v는 누적이 아니라 베이스에서
+  독립 학습·직전의 superset이므로 **최신 하나만 1회 학습**(순차 v3→v4→v5 학습 오해 정정). STATUS 다음
+  할 일·최근 결정 갱신. 검증: node --check(status.js)·`chacha:status` 재생성으로 상태줄 실측 확인·
+  router 24/24·rag 11/11·leakage 게이트0. **후속(같은 세션)**: 사용자가 "다른 규칙도 깊게 생각하라"
+  하여 A·B·C 3건 채택 — 규율 9(재생성 산출물은 출력 아닌 생성기를 고쳐라)·규율 10(능력 주장 전
+  런타임 배선 확인, 정직성) 신설 + 규율 1(공유자산 재측정=클로버 방지)·규율 4(회귀망 전체+stash
+  대조) 강화. 셋 다 traces 교훈(세션 Z·AD·AE·AF)에 있던 것을 즉시-강제 규칙으로 승격.
+- **상황**: 실제로 수행한 기기 작업(v3·v4 학습)이 리포 원장에 없어 자동 상태(STATUS)가 사실과 반대로
+  ("미실행") 보고. 규칙3(트레이스)은 컨테이너 사고만 잡고 기기 산출물은 누구도 적을 의무가 없었다.
+- **사고**: 기록 공백은 규칙 부재 + 도구 버그의 합이다. 산출물의 존재 판정을 **.gitignore된 파일 유무**
+  에 걸면 영원히 거짓 음성이 난다 — 근본 신호(기록 원장의 행)를 읽게 고쳐야 한다. 수치를 아직 못 받았어도
+  "실행됨"과 "미실행"은 다른 사실이라 정직하게 구분해 적는다(미회수≠미실행).
+- **결과**: 실행됨/기록됨/배포됨을 구분해 적는 규율8 + 상태줄이 실행기록 표를 읽게 수정 → 다음 세션이
+  "미실행" 오판을 안 한다. QLoRA 두 축 문서화로 순차학습 낭비도 예방.
+- **→Chacha 교육**: 측정 가능한 산출물(학습·배포)을 낸 세션은 반드시 리포 원장에 적어라 — 실행됨과
+  기록됨과 배포됨은 서로 다른 상태이고, 안 적으면 다음 세션이 "안 했다"로 오판해 재작업·오배포한다.
+  수치를 모르면 지어내지 말고 "미회수"라 명시하되 "미실행"으로 두지 마라. 그리고 자동 상태점검이
+  잘못된 신호(.gitignore된 파일 유무)를 보고 있으면 근본 신호(기록 원장)를 읽게 도구를 고쳐라.
+
+## 2026-07-07 · 세션 AI (postgres 잔여 3세트 concept 카드 신설 — 18문제)
+
+- **모델**: Claude (claude-sonnet-5), CCR 컨테이너 세션, 새 브랜치 claude/postgres-concept-cards
+  (origin/main d205ce2 분기 — 규율6 새 이름).
+- **상황**: 직전 세션(AE, PR #48 claude/hide-answers-py-r-sql)에서 py/r/sql 39세트 concept 100%를
+  달성하며 실측으로 발견한 사각지대 — postgres 3파일(wiesbaden-lagebild-kpi·szenario-opendata·
+  szenario-waerme)의 18문제가 아직 concept 카드가 없었다. STATUS·PR#48 본문에 후속 과제로 명시해
+  두었고, 사용자가 "그 postgres 잔여분까지 새 브랜치로 처리"하라 지시. 힌트는 이미 전부 1개라
+  순수 concept 신설 작업.
+- **해결·검증·코딩**: 18문제에 concept 카드 신설(각 {name, summary, example}). 개념 스펙트럼 —
+  전체집계(COUNT·SUM)·정렬+LIMIT·윈도우 OVER()·RANK()·극단값 서브쿼리·파생표 필터(lagebild),
+  JOIN·CASE 치환·FILTER+HAVING·합계대조·안티조인·MAX+CASE 피벗(opendata), 비율·CASE 분류·
+  가중평균·CTE+CEIL·복합조건·누적합+LAG(waerme). concept.example은 전부 **이 문제의 테이블·컬럼·
+  리터럴을 쓰지 않고 다른 도메인 데이터**(obst·felder·wetter·liga·zoo·schueler·buchung·bestand·
+  pruefung·kasse·verkauf·laden·test·belegung·lauf·produkt·umsatz)로 개념만 시연 — w4는 목표/간격
+  리터럴을 문제의 20/8 대신 30/5로 바꿔 리터럴 재사용까지 회피. **삽입 방식**: 순수 문자열 삽입
+  스크립트(포맷 보존)로 concept 키만 추가, 나머지 필드(solution_sql·grader·starter·prompt·hints·
+  explanation·faq·seed) 바이트 불변을 스크립트 내에서 자가검증. **실측**: 3파일 채점필드 origin/main
+  파싱값 0 diff(ALL GRADING INTACT) · 3파일 concept 보유율 100% · problems:verify 3파일 PGlite 실행
+  OK(starter 미통과·solution 통과 = 유출 아님) · problems:audit 위반 0(473) · router:eval 24/24 ·
+  learn:fable:dry problemset-authoring ✓ 활성. **정직**: audit:leakage --strict 게이트 2건이 뜨는데
+  내 postgres 변경을 stash해도 동일 — origin/main의 r-stats-01 q6/q7 hints가 lm/coef를 노출하는
+  선존재 회귀(내 delta 0). 이건 PR #48(r-stats-01 hints를 1개로 재작성)이 머지되면 사라진다.
+- **→Chacha 교육**: 한 언어(py/r/sql)의 규범을 세우고 검증하면 그 잣대로 이웃 언어(postgres)의
+  사각지대가 드러난다 — 완료 선언 전 "같은 기준을 아직 안 받은 형제 세트가 있는가"를 물어라(이번
+  postgres 18문제가 그렇게 나왔다). 그리고 회귀망 게이트가 red면 내 변경분을 stash해 delta를
+  실측하라 — 남이 들여온 선존재 red(r-stats-01 lm/coef)를 내 것으로 오인해 엉뚱한 파일을 고치지
+  않게 한다. concept.example은 개념만 다른 데이터로, 문제의 리터럴(임계·간격 숫자)까지 바꿔라.
+## 2026-07-07 · 세션 AH (점수 하락 원인 = judge 교체 실측 + judge를 커밋 로그에 기록)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 3 Explore 병렬 진단 + judge 로깅 배선).
+- **해결·검증·코딩**: 사용자가 "nvidia·qwen35 점수가 라운드 갈수록 왜 낮아지나, 원인 파악해 v5 제대로
+  하자"고 요청. Explore 3병렬(평가점수·규칙수·데이터셋/라우터) + 사용자가 찾아준 round3 로그로 **실측
+  확정**: 하락은 모델 회귀가 아니라 **judge(채점자) 교체**다. round1~3은 후한 judge(자기채점 signature —
+  round3 nvidia 10개·qwen35 9개 fixture가 5.0 만점), round4만 `qwen2.5:7b`(로컬 7B, 사용자 .env 확인 —
+  과박, 만점 0개·전부 ≤4.67). 같은 페르소나 계열인데 round3 4.6점 → round4 4.0점은 100% judge 탓.
+  **결정적 결함**: 어느 judge가 채점했는지 리포에 기록이 없었다(run.json·.env는 gitignore, 파이프라인
+  로그에 judge 필드 없음) → 라운드 비교가 원천 불가. 조치 4건: ① `chacha-learn-fable.js`가 평가 로그
+  (`logs/learning_pipeline.jsonl`, 커밋됨)에 `judgeModel`+`selfJudged` 기록 + 소형(<14B)/자기 judge면
+  경고(`judgeQualityWarning`, 소형/자기 judge 플래그), ② `docs/chacha-finetune.md` "증류 라운드 실행기록" 표 신설(round1~4
+  실측 + judge 칸 — QLoRA 표의 짝, 규율 8 라운드판), ③ `.env.example` judge 고정 원칙 강화(7B 금지·
+  Gemini 2.5 Flash 권장·자기채점 금지), ④ 런북 §5.7(judge 고정→round4 재평가→Ollama 적용→v5). **정직성
+  반증(좋은 소식)**: 더 엄격한 judge에도 knowledge-cutoff llama8 round3 2.5(fail)→round4 4.5(pass),
+  blocked-skill 2.33→4.67 — round4는 #43 정직성 가드 **후**라, 가드가 정직성을 실제로 끌어올린 직접 증거.
+  검증: node --check · `judgeQualityWarning` 단위검증(7b→플래그, 550b/gemini/14b/32b→통과) · router
+  24/24 · rag 11/11 · leakage 게이트0 · dataset:dry 불변.
+- **상황**: 사용자가 라운드별 점수 하락을 모델 회귀로 오해할 뻔했고, 원인 규명에 필요한 judge 기록이
+  리포에 아예 없었다(계측기 미기록).
+- **사고**: 절대점수는 **계측기(judge)에 종속**된다 — judge를 안 적으면 "점수가 떨어졌다"가 모델 탓인지
+  채점자 탓인지 못 가린다. 점수 signature(만점 개수)가 judge 관대함의 지표다. 규율 8을 "점수 기록"에서
+  "계측기 기록"으로 확장해야 한다. 그리고 소형 모델이 큰 모델을 채점하면(7B가 9B/550B) 과박·노이즈다.
+- **결과**: 앞으로 모든 평가가 judge를 커밋 로그에 남기고, 소형/자기 judge는 ⚠️ 경고. 라운드 비교가
+  자기서술적(self-describing)이 됨. round1~4가 실측 표로 남아 다음 세션이 "점수 하락"을 오판 안 함.
+- **→Chacha 교육**: 절대점수를 비교할 땐 **채점자(judge)가 같은지부터 확인하라** — judge가 다르면
+  (특히 관대↔엄격) 점수 변화는 모델이 아니라 계측기 탓이다. 측정 결과를 기록할 땐 점수뿐 아니라
+  **어떤 계측기로 쟀는지(judge 모델)**를 함께 남겨라. 그리고 작은 모델로 큰 모델을 채점하지 마라(과박).
+- **후속 정정(같은 세션, 사용자 반문 "NVIDIA가 제일 똑똑한 judge 아니야? 3키로 빠르게 안 되나?")**:
+  ① judge 권장을 **Gemini→Nemotron으로 정정**. 내 첫 권장(Gemini)은 "자기편향 0"만 봤는데, 사용자가
+  배포하는 건 로컬 qwen35/llama8이고 Nemotron이 이들을 채점하는 건 **강력+무편향**(다른 모델)이라 최선 —
+  nvidia 행만 자기채점(무시). 즉 "가장 강한 judge를 골라라 + 사용자의 실무 맥락(가진 키·배포 대상)을
+  권장에 반영하라"가 교훈. ② 멀티키 실측(Explore): NVIDIA 40은 분당40, 키 3개면 잠재 120이지만 **지금
+  코드로는 키를 늘려도 안 빨라진다** — 전역 pacer(remote-pace.js sharedPace, 1600ms≈37RPM)가 키와 무관
+  하게 직렬화 + 루프가 순차. 진짜 3배는 키풀+키별 pacer+동시성(코드) 필요. `AI_JUDGE_API_KEY`는
+  `AI_JUDGE_MODEL` 없이는 무시(getJudgeConfig 폴백)라는 함정도 문서화. 문서만 정정(finetune.md judge 정책·
+  처리량 현실, .env.example, 런북 §5.7) — 멀티키 동시성 기능은 사용자 opt-in 대기(약관 회색지대 고지).
+  →교훈: 내 첫 권장이 틀릴 수 있다 — 사용자가 반문하면 방어하지 말고 실측으로 재검토해 정정하라.

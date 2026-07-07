@@ -69,6 +69,7 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {"name":"비율 계산 — 나눗셈 + 반올림 + 정렬","summary":"두 컬럼을 나누면 밀도·단가·1인당 같은 비율 지표가 나온다. ROUND(식, 자리)로 소수 자리를 맞추고 ORDER BY 로 큰 순서대로 세운다. 절대량이 아니라 \"단위당 얼마\"로 비교할 때 쓴다.","example":"SELECT id, ROUND(umsatz / flaeche, 1) AS pro_qm FROM laden ORDER BY pro_qm DESC;"},
       "hints": [
         "이 문제는 '어떤 총량을 기준량으로 나눠 단위당 값으로 정규화하는' 밀도(집약도) 산출 패턴이다."
       ],
@@ -94,6 +95,7 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {"name":"CASE WHEN — 임계값으로 라벨 분류","summary":"연속된 수치를 경계값 기준으로 범주 라벨로 바꿀 때 CASE WHEN 값 >= 경계 THEN 'A' ELSE 'B' END 를 쓴다. 하나의 임계로 둘로 가르는 이분 분류의 기본형이다.","example":"SELECT id, CASE WHEN punkte >= 60 THEN 'bestanden' ELSE 'durchgefallen' END AS status FROM test;"},
       "hints": [
         "이 문제는 '한 지표가 문턱값 이상인지에 따라 대상을 두 범주로 라벨링하는' 기준선 이분 분류 패턴이다."
       ],
@@ -115,6 +117,7 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {"name":"가중평균 — SUM(가중치·값) / SUM(가중치)","summary":"항목마다 중요도(가중치)가 다르면 단순 평균이 아니라 가중평균을 쓴다. 각 값에 가중치를 곱해 더한 뒤 가중치 총합으로 나눈다. GROUP BY 로 묶은 그룹별로 이 비를 구한다.","example":"SELECT fach, ROUND(SUM(note * kredit) / SUM(kredit), 3) AS schnitt FROM belegung GROUP BY fach;"},
       "hints": [
         "이 문제는 '각 항목을 그 무게로 곱해 더한 뒤 무게의 합으로 나누는' 가중평균 패턴이다(그룹 단위로 묶는다)."
       ],
@@ -136,6 +139,7 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {"name":"CTE + CEIL — 목표까지 단계 수 올림","summary":"WITH 로 중간 결과(CTE)에 이름을 붙여 두면 바깥 쿼리가 그것을 표처럼 쓴다. 시작값에서 목표값까지 일정 간격으로 줄일 때 필요한 횟수는 (시작−목표)/간격 을 CEIL 로 올림해 구한다(딱 안 떨어져도 한 번 더).","example":"WITH s AS (SELECT name, start_pct FROM lauf) SELECT name, CEIL((start_pct - 30) / 5.0) AS schritte FROM s;"},
       "hints": [
         "이 문제는 '그룹 집계 결과를 임시 표로 만든 뒤 그 위에 2차 계산(현재값과 목표의 격차를 한 스텝 크기로 나눔)을 얹는' 2단계 파생 패턴이다."
       ],
@@ -157,6 +161,7 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {"name":"복합 조건 필터 + JOIN","summary":"계산식에 대한 조건 여러 개를 AND 로 묶어 우선순위 후보를 좁힌다. WHERE 는 SELECT 별칭 대신 원래 식을 다시 쓰고, 이름 같은 설명 컬럼은 JOIN 으로 붙인다.","example":"SELECT p.id, k.name FROM produkt p JOIN kategorie k ON p.kat_id = k.id WHERE p.preis / p.menge >= 10 AND p.marge >= 0.5 ORDER BY p.id;"},
       "hints": [
         "이 문제는 '여러 기준을 동시에 만족하는(교집합) 행만 남기는' 복합 조건 걸러내기 패턴이다."
       ],
@@ -178,6 +183,7 @@
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {"name":"누적합 + LAG — 이동 집계와 전기 대비","summary":"SUM(값) OVER (ORDER BY 시간)은 시간순으로 값을 쌓아 누적합을 만든다. LAG(값) OVER (ORDER BY 시간)은 바로 앞 행의 값을 당겨와, 현재−이전 으로 증감을 구하게 해 준다(첫 행은 이전이 없어 NULL).","example":"SELECT monat, wert, SUM(wert) OVER (ORDER BY monat) AS kumuliert, wert - LAG(wert) OVER (ORDER BY monat) AS delta FROM umsatz;"},
       "hints": [
         "이 문제는 '행을 정렬한 순서 위에서 러닝 합계(누적)와 직전 행과의 차이(변화량)를 만드는' 순서 기반 계산 패턴이다."
       ],

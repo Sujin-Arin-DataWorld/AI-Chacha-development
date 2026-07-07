@@ -106,6 +106,31 @@ function main() {
     try { return fs.readdirSync(path.join(ROOT, 'finetune')).filter((f) => f.endsWith('.gguf')); } catch (e) { return []; }
   })();
 
+  // 실행기록 표(docs/chacha-finetune.md)의 데이터 행 수 — GGUF는 .gitignore라 리포에 없으므로
+  // "학습 실행 여부"는 .gguf 유무가 아니라 이 표로 판정한다 (CLAUDE.md 규율 8, 2026-07-07).
+  const execRuns = (() => {
+    try {
+      const md = fs.readFileSync(path.join(ROOT, 'docs/chacha-finetune.md'), 'utf-8');
+      // QLoRA 실행기록 표 헤더는 줄머리 "## 실행 기록 ..." 하나뿐. 본문 인용(문장 속 "## 실행 기록")과
+      // 섞이지 않도록 줄머리 앵커로 잡고 그 뒤(EOF까지)만 센다 — 다른 표(증류 라운드·TRACK)를 오집계 방지.
+      const hm = md.match(/\n## 실행 기록[^\n]*\n([\s\S]*)$/);
+      const sec = hm ? hm[1] : '';
+      return sec.split('\n').filter((l) => {
+        const t = l.trim();
+        if (!t.startsWith('|')) return false;               // 표 행만
+        if (/^\|[\s|:-]+\|?$/.test(t)) return false;        // 구분선(---)
+        if (t.includes('날짜') && t.includes('트랙')) return false; // 헤더
+        if (t.includes('아직 없음')) return false;          // placeholder
+        return true;
+      }).length;
+    } catch (e) { return 0; }
+  })();
+  const ftStatus = ggufs.length
+    ? `GGUF ${ggufs.join(', ')}`
+    : (execRuns > 0
+      ? `학습 실행 ${execRuns}건 기록됨 (finetune.md 실행기록) — GGUF는 로컬/레지스트리(git 제외). 배포 상태는 표의 '판정' 열 참조`
+      : '학습 실행 기록 없음 (finetune.md 실행기록 표 비어있음)');
+
   const auto = `# Chacha 프로젝트 현재 상태
 
 > **이 파일이 진입점이다.** 새 세션(클로드 앱·VS Code·컨테이너·노트북 어디서든)은 이 파일을
@@ -128,7 +153,7 @@ ${recent}
 | Nemotron 550B (원격 NIM, 40RPM) | teacher·복잡 작업 | 요청 시 페르소나 주입 (server.js) — 키는 .env (저장소 밖) |
 | chacha-qwen-fable / llama-fable (3B) | 라운드1 완료판 | coach 페르소나 내장 (라운드1: 4.13 / 3.08점) |
 | chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 페르소나 ${personaDone}/${personaTargets.length} (아래 줄 실측) |
-| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF ${ggufs.length ? ggufs.join(', ') : '없음 — Colab 미실행 (finetune.md 실행기록 비어있음)'} |
+| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | ${ftStatus} |
 
 - 페르소나 파일 (라운드2 산출물): ${personaLine}
 - 학습 파이프라인 마지막 런: ${lastRun}
@@ -147,6 +172,7 @@ ${recent}
 
 ## 문서 지도 (필요할 때만 따라가기)
 
+- **파이프라인 지도(명령·스크립트·파일·"학습 여부")**: docs/chacha-pipeline-map.md — "지금 하는 게 학습이야 데이터셋이야?" 혼동 방지
 - **라운드 3 정본**: docs/chacha-round3-plan.md (3a 첫 QLoRA → 3b 루프 확장 — 순서 고정)
 - 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절, 라운드3은 5.5절)
 - **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 \`chacha:self-update\` · 월간 재학습
