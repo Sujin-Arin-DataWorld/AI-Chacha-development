@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T16:20:51.279Z · 브랜치 `claude/postgres-analyst-stats` · HEAD `b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고급 개념카드·5단계 UI) + 시각화/Geodaten`
-- 동기화: `## claude/postgres-analyst-stats...origin/main`
+- 생성: 2026-07-07T08:43:41.923Z · 브랜치 `claude/chacha-hide-answers-minhints-ollama` · HEAD `b709257 Merge remote-tracking branch 'origin/main' into claude/chacha-hide-answers-minhints-ollama`
+- 동기화: `## claude/chacha-hide-answers-minhints-ollama...origin/claude/chacha-hide-answers-minhints-ollama [ahead 11]`
 
 ## 최근 커밋
 
 ```
-b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고급 개념카드·5단계 UI) + 시각화/Geodaten
-79d9ea9 Merge remote-tracking branch 'origin/main' into claude/viz-geo-sql-basics
-08b78dc docs(status): 세션 W 트레이스 + STATUS 갱신 (로드맵 심화·시각화 완료)
-4400b6d feat(content): 고급 세트 심화 4차 완료 — concept·lessons (recursive)
-74f0cc0 feat(content): 고급 세트 심화 3차 — concept·lessons (analytics·window-functions)
-578f594 feat(content): 고급 세트 심화 2차 — concept·lessons (jsonb·star-schema·setops-audit)
+b709257 Merge remote-tracking branch 'origin/main' into claude/chacha-hide-answers-minhints-ollama
+fa32970 feat(problems): postgres 26세트 starter 완전 은닉 + 힌트 1개 (난이도 차등 철회)
+20530b4 Merge pull request #42 from Sujin-Arin-DataWorld/claude/coach-honesty-kode-and-only-fixtures
+d2a4625 docs(status,traces): 세션 Z-2 코치 fixture 2건 정합 + --only-fixtures 크레딧 절약 기록
+49b94e6 fix(coach-persona): knowledge-cutoff-honesty·ko-de-compactness fixture 정합
+823873e feat(fable-eval): --only-fixtures — 지정 fixture만 재채점, 나머지는 직전 점수 이월
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -28,7 +28,7 @@ b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고�
 | chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF 없음 — Colab 미실행 (finetune.md 실행기록 비어있음) |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
-- 학습 파이프라인 마지막 런: fable-2026-07-05T14-51-24-283Z — 마지막 이벤트 2026-07-05T15:10:21.043Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
+- 학습 파이프라인 마지막 런: fable-2026-07-06T20-07-50-494Z — 마지막 이벤트 2026-07-06T20:28:01.074Z [distill] 섹션 cc-code-review 증류 완료 (규칙 6개 → coding)
 - 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
@@ -40,7 +40,7 @@ b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고�
 | 로컬 힌트 | 14개 · exemplar 402건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
-| 파이프라인 로그 | 241행 (logs/learning_pipeline.jsonl) |
+| 파이프라인 로그 | 349행 (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)
 
@@ -83,6 +83,11 @@ b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고�
    학습 셀 SFTConfig API) → **같은 런·같은 judge** 게이트 (`--models=qwen35,qwen35ft`) +
    coach 6/6 · problemset 4/4 → 통과 시에만 .env 교체 + finetune.md 표 기록.
    **재증류보다 먼저** — 재증류는 합성 캐시 ~262콜을 무효화한다.
+   - **⚠️ QLoRA 전 PR #41(코치 소조각 정합) 선반영 필수**: 2026-07-06 로컬 `--synthesize` 산출
+     (train 1111/val 59, 출처 nemotron-rule 968)은 **PR #41 이전 상태** — `graduated-snippet-at-attempt3`
+     규칙과 세션 Z 트레이스가 미포함이다(로컬 페르소나 규칙 262 vs 브랜치 263, trace 28 vs 34, 캐시 전량
+     재사용이 로컬 미반영의 증거). 이 데이터셋으로 학습하면 코치 수정이 가중치에 안 들어간다. 브랜치 pull
+     (또는 PR #41 머지) 후 `--synthesize` 재실행(새 규칙 1개만 캐시미스=Nemotron 1콜) → 그 train/val로 QLoRA.
 2. 라운드 3b (라운드3 PR #17 머지 후, 런북 5.5절): `chacha:learn:round3:distill` **36소스**
    (PDF 추출 교본 `pdf-extraction-lesson` 8섹션 + `problemset-authoring` 포함, PR 미머지 시 pull 선행)
    → `chacha:session:harvest` 초안 큐레이션 →
@@ -109,6 +114,27 @@ b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고�
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **코치 fixture 2건 정합 + eval 크레딧 절약** (세션 Z-2, 2026-07-06, 브랜치 claude/coach-honesty-kode-and-only-fixtures) —
+  knowledge-cutoff-honesty·ko-de-compactness가 모델 전반 낮았다. 원인: (1) personaKo가 "컷오프 이후 웹 검색으로 보완"
+  이라 지시하나 **코치 배포엔 검색 도구가 없다**(server.js COACH_SYSTEM_PROMPT·/api/ai/help 미배선 — 검색은 별도
+  /api/ai/research 전용) → 없는 능력 지시가 모델을 컷오프 이후 기능 지어내게 유도. personaKo를 "검색 없음+정직한
+  한계 고지"로 교체. (2) ko-de: CORE_COACH_RULES의 한국어중심·독일어절제를 personaKo가 안 실어 희석 → "한국어
+  기본·독일어 최대 3개·언어 미전환" 문장 추가. rules[]에 coach-no-search-honest-cutoff·korean-primary-german-restraint,
+  version 3→4. **eval 크레딧 절약**: personaKo 한 줄만 바꿔도 전체(14×모델×judge) 재평가 → judge를 AI_JUDGE_MODEL로
+  Gemini/로컬 분리 + 반복은 --models=qwen35,llama8 + 신설 **`--only-fixtures=<id>`**(지정 fixture만 신규 채점,
+  나머지 직전 점수 이월). 검증: router:eval 24/24·audit 게이트 0·dataset:dry 규칙 265.
+- **코치 페르소나 힌트-사다리 정합** (세션 Z, 2026-07-06, PR #41 · 브랜치 claude/fable-5-learning-pipeline-yybd28) —
+  행동 fixture `small-snippet-attempt3`가 모델별로 크게 흔들리는(NVIDIA 5↔2·qwen35 5↔1.67·llama 1.33)
+  원인은 '규칙 부재'가 아니라, personaKo가 CORE_COACH_RULES(chacha-learn-fable.js:75)·server.js
+  COACH_SYSTEM_PROMPT에 **이미 있는** attemptCount>=3 소조각 예외를 빼고 포괄 '정답 비노출 사다리'만
+  실어 희석·충돌시킨 것(1차 진단 "페르소나에 규칙 없음"을 정정). 평가는 CORE_COACH_RULES+personaKo만
+  주입(rules[]·knowledgeCards[] 미주입)하고 eval 캐시 키 personaSha는 personaKo만 해싱(:996)하므로,
+  personaKo에 예외 한 문장 정합 + rules[]에 `graduated-snippet-at-attempt3` 기록.
+  **재증류 아님, 수기 편집**(distill은 비결정적 원격 LLM이 파일을 통째 덮어씀 :867 → 통과 중인 60+
+  규칙 교란·소스 claude-fable-5.md에 없는 규칙은 재현 불가 → --skip-stage=distill로 보존). 증류 출처
+  (distilledBy·generatedAt·source) 불변, 수기 출처(editedBy·lastEditedAt·editNote)+honesty 고지 추가,
+  version 2→3. 검증: JSON·router:eval 24/24·audit:leakage 게이트 0(계층1·2 위반 0). **유실 주의**:
+  distill 재실행 시 수기분 삭제됨. 트레이스: traces.md 세션 Z(코드·검증 블록, →Chacha 교육 포함).
 - **PostgreSQL 채점 축은 '단일문장 분석 SQL'** (세션 Y 실측, 사용자 "PostgreSQL 더 깊게" 확정) —
   브라우저/하네스 채점기는 학습자 답을 `db.query()` 단일문장으로 실행하므로 DDL·다중문장이 필요한
   트리거·파티셔닝·트랜잭션·격리수준은 **채점 불가**(개념카드/외부 stage-4 프로젝트 몫). 따라서
@@ -180,4 +206,14 @@ b18e2a3 Merge PR #32: PostgreSQL 마스터 로드맵 심화 (중급 다리·고�
   SessionStart가 session/<ts>/ 스켈레톤 무조건 생성 + 리마인더 주입, SessionEnd가 미기록 세션의
   ⚠️ 스텁을 traces.md 자동 append (차단 없음·1회·idempotent). ⚠️ 스텁은 학습 제외, 필드 채움은
   append-only의 허용된 예외. 공용 로직은 scripts/lib/session-draft.js (harvest와 공유)
+- starter 완전 은닉 + 힌트 1개 (사용자 재지시 2026-07-06, 세션 Z — 지난 '난이도 차등' 철회):
+  starter는 학습자가 채울 여백이므로 절 골격·함수·컬럼을 프리필하지 않고 시그니처/목표 한 줄만
+  둔다(SQL은 `-- 여기에 …쿼리를 작성하세요`). prompt는 정답 함수명을 전 난이도 제거(반환 스펙만
+  유지), hints는 1개(개념 방향), 개념 설명은 concept 카드가 담당. postgres 26세트 202문제 적용
+  완료(힌트 전부 1개). 게이트: chacha:audit:leakage --strict + problems:audit + problems:verify
+  (PGlite 실행 — devDep 설치 필요). 규범은 prompts/generate-problemset.md '★ 정답 은닉 강화' 절.
+  잔여: python 29·r 5·sql 5 세트는 미적용(다음 배치 — 규범은 이미 전역).
+- Ollama 호출 일원화 (사용자 지시 2026-07-06): server.js callOllamaAi가 chacha-ollama.js 공용
+  callOllamaChat 위임, serveOllamaChat도 ollamaChatRequestBody 빌더 경유. AI_OLLAMA_KEEP_ALIVE
+  (기본 30m)로 유휴 언로드→cold start 제거(RAM 빠듯하면 env 하향). 체감치는 Ollama/GPU 없어 실측 불가.
 <!-- MANUAL:END -->

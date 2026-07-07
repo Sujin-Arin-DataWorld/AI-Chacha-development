@@ -29,6 +29,8 @@ function firstExisting(candidates) {
 
 // get_my_smarty 클론 위치: 맥/윈도우/컨테이너 모두 저장소 옆에 나란히 클론하는 것이 기본.
 const GMS_ROOT = process.env.CHACHA_GMS_DIR || path.join(ROOT, '..', 'get_my_smarty');
+// NvidiaSkill 클론 위치 — nvidia-evals-sft.js의 CHACHA_NVSKILL_DIR 관례와 동형(저장소 옆 sibling).
+const NVSKILL_ROOT = process.env.CHACHA_NVSKILL_DIR || path.join(ROOT, '..', 'NvidiaSkill');
 const DEFAULT_SOURCE = firstExisting([
   '/Users/sujinpark/Downloads/claude-fable-5.md',
   path.join(GMS_ROOT, 'Anthropic', 'claude-fable-5.md'),
@@ -58,6 +60,20 @@ function loadEvalPartial(personaSha) {
       const row = JSON.parse(line);
       if (row.personaSha === personaSha && row.ok && row.judge) rows.set(`${row.model}::${row.fixtureId}`, row);
     } catch (e) { /* 손상 라인은 무시 — 다음 append가 정상 라인을 잇는다 */ }
+  }
+  return rows;
+}
+
+// personaSha 무관하게 (모델, fixture)별 가장 최근 채점 행을 돌려준다 — --only-fixtures 이월용.
+function loadLatestEvalRows(modelName) {
+  const rows = new Map();
+  if (!fs.existsSync(EVAL_PARTIAL)) return rows;
+  for (const line of fs.readFileSync(EVAL_PARTIAL, 'utf-8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const row = JSON.parse(line);
+      if (row.model === modelName && row.ok && row.judge) rows.set(row.fixtureId, row); // 마지막 행이 최신
+    } catch (e) { /* 손상 라인은 무시 */ }
   }
   return rows;
 }
@@ -187,11 +203,12 @@ const MODELS = [
 // ---------- CLI ----------
 
 function parseArgs(argv) {
-  const args = { source: DEFAULT_SOURCE, source2: null, dryRun: false, skipStages: [], models: ['nvidia', 'qwen', 'llama'], limit: 0, resume: false, minSamples: 3, freshEval: false };
+  const args = { source: DEFAULT_SOURCE, source2: null, dryRun: false, skipStages: [], models: ['nvidia', 'qwen', 'llama'], limit: 0, resume: false, minSamples: 3, freshEval: false, onlyFixtures: [] };
   for (const raw of argv) {
     if (raw === '--dry-run') args.dryRun = true;
     else if (raw === '--resume') args.resume = true;
     else if (raw === '--fresh-eval') args.freshEval = true;
+    else if (raw.startsWith('--only-fixtures=')) args.onlyFixtures = raw.slice(16).split(',').map((s) => s.trim()).filter(Boolean);
     else if (raw.startsWith('--source2=')) args.source2 = raw.slice(10);
     else if (raw.startsWith('--source=')) args.source = raw.slice(9);
     else if (raw.startsWith('--skip-stage=')) args.skipStages = raw.slice(13).split(',').map((s) => s.trim()).filter(Boolean);
@@ -578,6 +595,187 @@ const HEADING_SOURCES = [
     file: () => path.join(ROOT, 'prompts', 'generate-problemset.md'),
     target: 'coach',
     headings: ['힌트 3단 규약', '스타터 유출 금지'],
+  },
+  // ---- v5 능력 확장 (2026-07-06) — 리서치·글쓰기·시각화 방법론 4종. additive:
+  // 기존 key·clip 계약 불변, 신규 4섹션만 원격콜 ≈ +6~8분. 소스는 get_my_smarty 발굴.
+  // 도메인 특화(비스바덴 파이프라인·자기소개서·maplibre)는 프롬프트가 없어 seed_dataset로 앵커링하고,
+  // 여기서는 재사용 가능한 "방법론"만 증류한다 (리서치 절차·리포트 포맷·시각화 형태선택·격식 글쓰기).
+  {
+    key: 'cc-deep-research',
+    label: 'Claude Code 딥리서치 하네스 (분해→병렬검색→적대적검증→인용합성 절차)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'deep-research', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'openai-deep-research',
+    label: 'OpenAI 딥리서치 리포트 포맷 (범위 확인 질문·마크다운 구조·인용 보존)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'tool-deep-research.md'),
+    target: 'research',
+  },
+  {
+    key: 'dataviz-choosing-form',
+    label: '데이터시각화 형태 선택 (차트인가 아닌가·job→type·시리즈 수 사다리)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'choosing-a-form.md'),
+    target: 'design',
+  },
+  {
+    key: 'writing-styles',
+    label: '격식 글쓰기 스타일 (이력서·자기소개서·번역용 Formal·Concise 레지스터)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'default-styles.md'),
+    target: 'office',
+    headings: ['Formal', 'Concise'],
+  },
+  // ---- taste-skill 발굴 (2026-07-06) — Sujin-Arin-DataWorld/taste-skill (MIT, © Leonxlnx)의
+  // 안티-슬롭 프론트엔드 스킬에서 "재사용 가능한 craft"만 각색해 vendored (reference/taste-skill/).
+  // 랜딩페이지 전용 규칙(em-dash 금지·hero/bento/marquee)은 의도적으로 제외 — Chacha(코치·오피스·
+  // 리서치·시각화)에 일반화되지 않고 한국어 산문에 em-dash 금지는 오히려 틀리다. additive: 신규 4섹션.
+  {
+    key: 'taste-design',
+    label: '안티-슬롭 디자인 (브리핑 파악·기본값 저항·슬롭 콘텐츠 규율·감사-우선 리디자인)',
+    file: () => path.join(ROOT, 'reference', 'taste-skill', 'anti-slop.md'),
+    target: 'design',
+    headings: ['Read the room before generating', 'Anti-slop content discipline', 'Redesign audit-first process'],
+  },
+  {
+    key: 'taste-craft',
+    label: '완결 출력·프리플라이트 자기점검 (플레이스홀더 금지·완료 전 체크리스트)',
+    file: () => path.join(ROOT, 'reference', 'taste-skill', 'anti-slop.md'),
+    target: 'coding',
+    headings: ['Complete output, no placeholders', 'Pre-flight self-check'],
+  },
+  // ---- 코딩 능력 확장 (2026-07-06) — get_my_smarty 코딩 프롬프트 5종. 중복 4종 스킵:
+  // qwen-3.6-plus=100%도구스키마 · plan_mode=vendored codex-plan-mode와 동일 · fable-5=DEFAULT_SOURCE_CODE
+  // · docs-assistant=문서지원 라우팅. 순수 자연어 행동만, 도구 JSON 스키마 제외(각 9000자 이내 실측).
+  {
+    key: 'agent-mode-autonomy',
+    label: 'GPT-5 에이전트 모드 (자율성·모호성 처리 — 가정 명시 후 진행)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'chatgpt-gpt-5-agent-mode.md'),
+    target: 'coding',
+    headings: ['Autonomy', 'Clarifications'],
+  },
+  {
+    key: 'codex-gpt55-engineering',
+    label: 'Codex GPT-5.5 엔지니어링 판단·편집 제약·자율·보고 (350KB 도구스키마 제외)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'Codex', 'gpt-5.5.md'),
+    target: 'coding',
+    headings: ['Engineering judgment', 'Editing constraints', 'Special user requests', 'Autonomy and persistence', 'Working with the user'],
+  },
+  {
+    key: 'opus48-behavior',
+    label: 'Claude Opus 4.8 행동 (서식·실수 대응·도구 발견 규율)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Official', '2026-05-28-claude-opus-4.8.md'),
+    target: 'coding',
+    xmlTag: ['tone_and_formatting', 'responding_to_mistakes_and_criticism', 'tool_discovery'],
+  },
+  {
+    key: 'claude-code-opus48',
+    label: 'Claude Code (Opus 4.8) 비도구 섹션 (하네스·컨텍스트 관리·결단)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'claude-code-2.1.172-opus-4.8.md'),
+    target: 'coding',
+    stopAt: /^#\s+Tools\b/,
+  },
+  {
+    key: 'gpt55-thinking-tooluse',
+    label: 'GPT-5.5 Thinking 도구 사용 규율 (없는 도구 약속 금지·OCR 최후수단)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'gpt-5.5-thinking.md'),
+    target: 'coding',
+    headings: ['Tips for Using Tools'],
+  },
+  // ---- Claude Code bundled-skills 방법론 (2026-07-06) — 전이되는 것만. 운영/하네스(init·keybindings·
+  // schedule·loop·debug로그드라이버…)·도구스키마·중복(simplify·code-review 변형)은 스킵. 전부 whole-doc
+  // (핵심이 무헤딩 프리앰블/ALL-CAPS라 headings 필터가 오히려 놓침; 9000 clip 꼬리는 하네스 보일러플레이트).
+  {
+    key: 'cc-verify',
+    label: 'Claude Code 검증 스킬 (런타임 관찰=검증·표면 매핑·PASS/FAIL/BLOCKED 판정)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'verify.md'),
+    target: 'coding',
+  },
+  {
+    key: 'cc-security-review',
+    label: 'Claude Code 보안리뷰 스킬 (취약점 체크리스트·오탐 선례·확신도>80% 규율)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'security-review.md'),
+    target: 'coding',
+  },
+  {
+    key: 'cc-dataviz-color-formula',
+    label: '데이터시각화 색 공식 (색 4역할·6검사·눈대중 금지)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'color-formula.md'),
+    target: 'design',
+  },
+  {
+    key: 'cc-dataviz-anti-patterns',
+    label: '데이터시각화 안티패턴 (이중축·필터시 재색·무지개램프·1막대차트 금지)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'anti-patterns.md'),
+    target: 'design',
+  },
+  {
+    key: 'cc-dataviz-marks',
+    label: '데이터시각화 마크·해부 (마크 스펙·두 스페이서·선택적 라벨·스탯타일 계약)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'marks-and-anatomy.md'),
+    target: 'design',
+  },
+  {
+    key: 'cc-dataviz-interaction',
+    label: '데이터시각화 인터랙션 (툴팁 보강·필터 1행·값은 hover 없이도 도달)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'interaction.md'),
+    target: 'design',
+  },
+  // ---- NvidiaSkill 데이터역할 방법론 (2026-07-06) — SKILL.md 산문 증류. 지금까지 파이프라인은
+  // eval JSON만 시드로 소비했고 산문은 미증류(미사용 레버). 엔지니어·아키텍트=coding, 분석가=research.
+  // infra/deploy YAML/openapi/명령블록은 distiller가 자연어만 남기고 버림. 237스킬 중 ~200 GPU인프라는 스킵.
+  {
+    key: 'nv-cudf-etl',
+    label: 'NVIDIA cuDF ETL 규율 (사이즈게이트·경계변환·슬라이스 패리티검증·null 의미)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'accelerated-computing-cudf', 'SKILL.md'),
+    target: 'coding',
+  },
+  {
+    key: 'nv-retriever-ingest',
+    label: 'NVIDIA NeMo Retriever 수집 규율 (확장자 인벤토리·한번색인/싸게질의·파일+페이지 인용)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'nemo-retriever', 'SKILL.md'),
+    target: 'coding',
+  },
+  {
+    key: 'nv-data-designer',
+    label: 'NVIDIA Data Designer (합성 데이터셋 파이프라인 설계 — 선언적 config·샘플러·검증열·judge열)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'data-designer', 'SKILL.md'),
+    target: 'coding',
+  },
+  {
+    key: 'nv-rag-blueprint',
+    label: 'NVIDIA RAG Blueprint 아키텍처 (서비스 분해·의도 라우팅·설정 결정표·배포 토폴로지)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'rag-blueprint', 'SKILL.md'),
+    target: 'coding',
+  },
+  {
+    key: 'nv-rag-eval',
+    label: 'NVIDIA RAG 평가 방법론 (RAGAS 지표·has_context=N+저정확=검색문제·워스트행 리포팅)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'rag-eval', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'nv-rag-perf',
+    label: 'NVIDIA RAG 성능분석 (TTFT/지연/처리량 해석·합성쿼리 생성)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'rag-perf', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'nv-evaluator',
+    label: 'NVIDIA NeMo Evaluator (평가 스펙·LLM-judge·정확일치·집계vs행 점수)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'nemo-evaluator-plugin', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'nv-eval-flywheel',
+    label: '평가 플라이휠 (점수→리더보드→결정트리 진행/루프백/중단·데이터유출 고지 정직규칙)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'digital-health-clinical-asr-eval', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'nv-preflight',
+    label: '처리 전 검증-우선 게이트 (프리플라이트 검증 — 데이터 정제 게이트로 일반화)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'dicom-series-preflight', 'SKILL.md'),
+    target: 'coding',
   },
 ];
 
@@ -1006,7 +1204,7 @@ async function judgeAnswer(config, criteriaDefs, fixture, answer) {
   };
 }
 
-async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures, criteriaDefs, log, freshEval = false) {
+async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures, criteriaDefs, log, freshEval = false, onlyFixtures = []) {
   const rows = [];
   const baseUrl = ollamaBaseUrl();
   // 성공 즉시 저장: 채점 완료 fixture는 EVAL_PARTIAL에 append — 재실행 시 같은 페르소나면 건너뛴다.
@@ -1025,13 +1223,34 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
     log('evaluate', model.kind, 'start', `--fresh-eval: 채점 캐시 무시(옛 캐시 ${prunedEval.dropped}건·파이프라인 피드백 ${prunedFeedback.dropped}건 제거), 전체 재평가`);
   }
   log('evaluate', model.kind, 'start', `행동 fixture ${fixtures.length}개 평가 시작 (${model.label})`);
-  const pendingFixtures = fixtures.filter((fixture) => !cachedRows.has(`${modelName}::${fixture.id}`));
+  let pendingFixtures = fixtures.filter((fixture) => !cachedRows.has(`${modelName}::${fixture.id}`));
   if (pendingFixtures.length < fixtures.length) {
     log('evaluate', model.kind, 'ok', `채점 완료분 ${fixtures.length - pendingFixtures.length}건 캐시 재사용 (호출 생략) — 남은 ${pendingFixtures.length}건만 평가`);
     for (const fixture of fixtures) {
       const cached = cachedRows.get(`${modelName}::${fixture.id}`);
       if (cached) rows.push(cached);
     }
+  }
+  // --only-fixtures: 지정한 fixture만 신규 채점하고, 나머지 미채점분은 직전(다른 personaSha) 점수를
+  // 이월(carry-forward)해 원격 judge 콜을 아낀다. 이월분은 stale(페르소나 변경 미반영)이므로
+  // carriedForward로 표시하고 EVAL_PARTIAL에 재저장하지 않으며 피드백(stageFeedback)에서도 제외한다.
+  if (onlyFixtures.length) {
+    const only = new Set(onlyFixtures);
+    const latest = loadLatestEvalRows(modelName);
+    const stillPending = [];
+    let carried = 0;
+    for (const fixture of pendingFixtures) {
+      if (only.has(fixture.id)) { stillPending.push(fixture); continue; }
+      const prior = latest.get(fixture.id);
+      if (prior && prior.judge) {
+        rows.push({ ...prior, personaSha, carriedForward: true, carriedFromPersonaSha: prior.personaSha });
+        carried += 1;
+      } else {
+        stillPending.push(fixture); // 이월할 직전 점수 없음 → 신규 채점
+      }
+    }
+    if (carried) log('evaluate', model.kind, 'ok', `이월 ${carried}건 — --only-fixtures 밖 fixture는 직전 점수 재사용(페르소나 변경 미반영). 신규 채점 ${stillPending.length}건`);
+    pendingFixtures = stillPending;
   }
   if (!pendingFixtures.length) {
     const judgedCached = rows.filter((row) => row.judge && row.judge.avg != null);
@@ -1146,6 +1365,7 @@ function stageFeedback(evalRows, fixturesById, runId, log) {
   ensureDir(path.dirname(FEEDBACK_FILE));
   let written = 0;
   for (const row of evalRows) {
+    if (row.carriedForward) continue; // 이월분은 직전 실행에서 이미 피드백에 기록됨 — 중복·stale 방지
     if (!row.judge || row.judge.avg == null) continue;
     const fixture = fixturesById[row.fixtureId] || { prompt: row.fixtureId };
     const record = {
@@ -1282,6 +1502,7 @@ async function main() {
     console.log('[드라이런] 실행 계획:');
     for (const stage of plan.stages) console.log(`  ${STAGES.indexOf(stage.stage) + 1}. ${stage.ko}(${stage.stage})`);
     console.log(`[드라이런] 모델: ${plan.models.map((m) => `${m.kind}${m.baseModel ? `(${m.baseModel})` : ''}`).join(', ')} · fixture ${fixtures.length}개`);
+    if (args.onlyFixtures.length) console.log(`[드라이런] --only-fixtures: ${args.onlyFixtures.join(', ')} 만 신규 채점 · 나머지는 직전 점수 이월(원격콜 절약)`);
     console.log(`[드라이런] 헤딩 소스: ${headingInfo.map((h) => `${h.key}${h.found ? '✓' : '✗'}`).join(', ')}`);
     console.log(`[드라이런] 페르소나 타깃: ${Object.keys(plan.personaTargets).join(', ')}`);
     console.log(`[드라이런] 계획 저장: ${path.relative(ROOT, dryFile)}`);
@@ -1410,7 +1631,7 @@ async function main() {
       continue;
     }
     try {
-      const rows = await stageEvaluateModel(model, config, judgeConfig, persona, fixtures, fixturesDoc.criteria, log, args.freshEval);
+      const rows = await stageEvaluateModel(model, config, judgeConfig, persona, fixtures, fixturesDoc.criteria, log, args.freshEval, args.onlyFixtures);
       run.evalRows.push(...rows);
       const judged = rows.filter((row) => row.judge && row.judge.avg != null);
       perModel.evaluate = {

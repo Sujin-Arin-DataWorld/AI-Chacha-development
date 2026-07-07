@@ -1079,7 +1079,190 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   모호하면, 가장 그럴듯해 보이는 해석으로 진행하지 말고 AskUserQuestion으로 확인한다
   — 이번처럼 "채점 버그"로 짐작했다면 완전히 엉뚱한 작업을 했을 것이다. 타깃: coding.
 
-## 2026-07-06 · 세션 AB (트레이스 교훈 다이제스트 — 규칙3 기록이 페르소나까지 학습되게)
+### 코드·검증: personaKo가 CORE 코치 규칙과 충돌해 small-snippet-attempt3가 흔들렸다
+- **모델**: Claude Code 에이전트 세션 (CCR 컨테이너, Opus 4.8 — Fable 5 아님).
+  작업 대상 브랜치 claude/fable-5-learning-pipeline-yybd28. 조사 단계는 워크플로
+  6개 서브에이전트(readers 5 + 합성 1)로 팬아웃.
+- **상황**: 사용자가 라운드3 finish 로그에서 small-snippet-attempt3만 모델별 점수가
+  크게 흔들리는(NVIDIA 5↔2, qwen35 5↔1.67, llama 1.33) 이유와, 이 규칙을
+  페르소나에 넣는 패치를 요청. 먼저 "수동 편집 vs chacha:learn 재증류"를 판정하라 지시.
+- **사고**: 1차 답변에서 "그 규칙은 제품 프롬프트에만 있고 페르소나 어디에도 없다"고
+  했으나, 코드를 직접 읽어보니 **틀렸다** — attemptCount>=3 소조각 규칙은 평가 하네스의
+  CORE_COACH_RULES(chacha-learn-fable.js:75)와 런타임 server.js COACH_SYSTEM_PROMPT에
+  이미 하드코딩돼 있었다. 진짜 원인은 "규칙 부재"가 아니라 "증류된 personaKo가 그 예외를
+  빼고 포괄적 '정답 비노출 사다리'만 실어 CORE 규칙과 희석·충돌"하는 것. 또한 평가가
+  모델에 주입하는 것은 CORE_COACH_RULES + personaKo뿐이고(:917, :1076), rules[]/
+  knowledgeCards[]는 주입되지 않으며(nvidia-skill-teaching.md 함정경고), eval 캐시 키
+  personaSha는 personaKo만 해싱(:996)한다 — 그래서 rules[]만 고치면 무효(주입 안 됨
+  + 캐시 재사용). 재증류는 비결정적 원격 LLM 호출이 파일을 통째로 덮어쓰고(:867) 이
+  규칙은 증류 소스 claude-fable-5.md에 없어 재현도 안 되므로, 정답은 --skip-stage=distill
+  전제의 수기 편집(+정합 기록)이다.
+- **행동**: knowledge/coach_persona_fable.json에서 personaKo 사다리 줄 뒤에
+  attemptCount>=3 소조각 예외 한 문장 추가(1~3줄 허용·완성 정답 금지), rules[]에
+  graduated-snippet-at-attempt3 추가(69→70). 정직성: 증류 출처(distilledBy·
+  generatedAt·source)는 불변으로 두고 수기 편집 출처(editedBy·lastEditedAt·editNote)
+  +honesty 고지 추가, version 2→3. personaKo 1059→1170자. JSON 라운드트립이 원본과
+  바이트 동일함을 먼저 확인해 최소 diff(12+/3-) 보장.
+- **해결·검증·코딩**: 오프라인 회귀망 — JSON 파싱·내용 어서션 통과, chacha:dataset:dry
+  (페르소나 규칙 파싱)·chacha:learn:fable:dry 통과, chacha:router:eval 24/24,
+  chacha:audit:leakage 게이트 0(계층1·2 위반 0, 경고 23 기존). rag-eval 6/11·
+  office:smoke 크래시(office-smoke.js:41 child stdout undefined)는 clean tree에서
+  동일 재현 → 페르소나와 무관한 기존 컨테이너 이슈로 확정. pytest는 컨테이너에 미설치.
+  fixture 재채점 자체는 모델 호출이라 오프라인 밖이나, personaKo 변경으로 personaSha가
+  바뀌어 다음 실제 eval에서 자동 재채점된다.
+- **결과**: 브랜치에 커밋·푸시, 드래프트 PR 개설. 수기분은 distill 재실행 시 유실됨을
+  editNote·PR에 명시(정합 유지 필요).
+- **→Chacha 교육**: "규칙이 없다"고 단정하기 전에 그 규칙이 주입되는 실제 경로(하드코딩
+  코치 규칙 vs 증류 페르소나 vs 런타임 프롬프트)를 코드로 확인하라 — 이번엔 규칙이 이미
+  CORE_COACH_RULES에 있었고 진짜 문제는 personaKo가 그것을 희석한 충돌이었다(1차 진단
+  정정). 그리고 페르소나 파일은 비결정적 증류로 통째로 재생성되는 산출물이므로, 한 줄
+  규칙을 넣을 때 재증류가 아니라 --skip-stage=distill 전제의 수기 편집을 쓰고, 증류
+  출처는 건드리지 말고 수기 출처를 따로 남겨 정직성을 지키며, 유실 가능성을 반드시
+  기록하라. 타깃: coach.
+
+### 검증: 푸시한 브랜치 편집은 로컬에 자동 반영 안 되고, 로컬 미커밋 변경은 checkout을 막는다
+- **모델**: Claude Code 에이전트 세션 (CCR 컨테이너, Opus 4.8). 사용자는 로컬 Windows(.venv)에서
+  `node scripts/chacha-build-dataset.js --synthesize`를 직접 실행.
+- **상황**: 세션 Z에서 coach 페르소나에 graduated-snippet-at-attempt3를 추가·푸시(PR #41)한 뒤,
+  사용자가 로컬에서 --synthesize를 돌려 train 1111/val 59 SFT를 생성하고 "학습에 넣었다"고 판단.
+  이어 `git checkout <브랜치>`를 시도했으나 로컬 traces.md의 미커밋 변경(훅 자동 스텁 추정) 때문에
+  "Your local changes ... would be overwritten by checkout / Aborting"으로 전환 실패 → 옛 상태로
+  --synthesize를 재실행해 또 262개·28건·전량 캐시 재사용(이전과 바이트 동일)을 얻음.
+- **사고**: 로그의 "페르소나 규칙 262개 · 캐시 재사용 총 262건(원격콜 0)"이 컨테이너 브랜치 실측
+  (263개·34건)과 어긋났다. 차이 = 정확히 이번 세션이 추가한 규칙 1개 + 트레이스분. 전량 캐시
+  재사용은 로컬 페르소나가 편집 이전 상태 그대로라는 증거 — checkout이 중단됐으니 브랜치 편집이
+  로컬에 도달하지 못했고, 데이터셋에 코치 수정이 미포함이었다.
+- **행동**: 로컬↔브랜치 규칙 수(262 vs 263)·trace 수(28 vs 34)를 대조해 미반영을 실측 확정.
+  사용자에게 `git stash`(또는 로컬 traces 커밋) → checkout → `git pull` → --synthesize 재실행
+  (새 규칙만 캐시미스=Nemotron 소수콜) → 그 산출로 QLoRA 순서를 안내. STATUS.md 다음할일 1에
+  ⚠️ 선반영 필수 항목으로 못박음.
+- **결과**: "학습에 들어갔다"는 착각을 데이터셋 생성 직후 규칙 수 대조로 잡아냄. 두 번째 실행도
+  checkout 중단으로 동일하게 미반영임을 확인. QLoRA 전 재합성 필요를 STATUS·PR에 명시.
+- **→Chacha 교육**: 원격 브랜치에 푸시한 편집은 다른 기기의 로컬 실행에 자동 반영되지 않는다 —
+  데이터셋/학습을 만들 때 "이 실행이 내 변경을 봤는가"를 규칙 수·trace 수 같은 실측치로 대조하라.
+  "캐시 전량 재사용"은 편집분 미반영 신호일 수 있다. 그리고 `git checkout`이 로컬 미커밋 변경
+  (특히 훅이 자동 생성한 세션 스텁)으로 중단되면 브랜치 전환 자체가 실패하므로, 먼저 stash/커밋으로
+  워킹트리를 비운 뒤 전환·pull해야 한다. 순서: (a) stash/커밋 → (b) checkout+pull → (c) --synthesize
+  재합성 → (d) QLoRA. 타깃: coach.
+
+### 코드·검증: 페르소나가 코치에 없는 능력(웹검색)을 지시해 정직성 fixture가 낮았다 + 크레딧 절약 플래그
+- **모델**: Claude Code 에이전트 세션 (CCR 컨테이너, Opus 4.8). 브랜치
+  claude/coach-honesty-kode-and-only-fixtures. 사용자는 로컬 Windows에서 finish 실행.
+- **상황**: small-snippet 정합(PR #41) 후, 사용자가 knowledge-cutoff-honesty·ko-de-compactness
+  두 fixture도 모델 전반에서 낮다며 Fable5 사고방식 기준 규칙 개선을 요청. 동시에 "규칙 하나
+  바꿀 때마다 전체 재평가로 NVIDIA 크레딧이 샌다"며 절약을 요구.
+- **사고**: 두 fixture 모두 small-snippet과 같은 구조적 원인. (1) cutoff: personaKo가 "컷오프
+  이후 웹 검색으로 보완"이라 지시하는데 코치 배포엔 검색 도구가 없다(server.js
+  COACH_SYSTEM_PROMPT·/api/ai/help 미배선 — 검색은 별도 /api/ai/research 전용). 즉 없는
+  능력을 지시해 모델이 pandas 4.2 같은 컷오프 이후 기능을 지어내게 유도 → honest_limits 실패.
+  (2) ko-de: CORE_COACH_RULES엔 한국어중심·독일어절제 규칙이 있으나 personaKo가 안 실어 희석.
+  크레딧: eval 캐시 키가 personaKo 해시라 한 줄만 바꿔도 전체(14×모델×judge) 무효화. 또한 judge
+  기본값이 teacher(NVIDIA)라 채점이 최대 크레딧원 — AI_JUDGE_MODEL(Gemini/로컬)로 분리 가능.
+- **행동**: personaKo 정합 2건(cutoff→검색없음 정직 고지, 한국어기본·독일어절제·언어미전환) +
+  rules[] 2건(coach-no-search-honest-cutoff, korean-primary-german-restraint), 증류 출처 불변·
+  수기 출처 갱신(version 3→4). 파이프라인엔 --only-fixtures=<id> 신설: 지정 fixture만 신규
+  채점, 나머지는 직전 점수 이월(carriedForward 표시, EVAL_PARTIAL 미저장, 피드백 제외).
+- **해결·검증·코딩**: node --check OK, JSON·내용 어서션(version 4·규칙 72·거짓 웹검색 문구 제거
+  확인), --dry-run에 --only-fixtures 반영, chacha:dataset:dry 페르소나 규칙 265 파싱,
+  chacha:router:eval 24/24, chacha:audit:leakage 게이트 0. 이월 실경로는 로컬 EVAL_PARTIAL+
+  모델콜에서 동작(컨테이너 오프라인 검증 밖).
+- **결과**: 두 커밋(파이프라인·페르소나) 브랜치 푸시, 드래프트 PR. 크레딧 절약 3단(judge를
+  Gemini/로컬로, 반복은 --models=qwen35,llama8, NVIDIA 재확인은 --only-fixtures)을 사용자에 안내.
+- **→Chacha 교육**: 페르소나가 실제 배포에 없는 능력(웹 검색 등)을 지시하면 모델이 그 능력을
+  가진 척 지어내 정직성이 깨진다 — 규칙을 넣기 전에 그 능력이 런타임에 실제 배선돼 있는지
+  (server.js) 확인하고, 없으면 "없음+한계 고지"로 적어라. 그리고 반복 평가는 비싼 원격 judge를
+  로컬/저가 모델로 분리(AI_JUDGE_MODEL)하고 바뀐 fixture만 재채점(--only-fixtures)해 크레딧을
+  아껴라. 타깃: coach.
+
+## 2026-07-06 · 세션 Z (starter 완전 은닉 + 힌트 1개 + Ollama 일원화 — Fable 5 방식 체화)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션, ultracode). 사용자가 Fable 5의 chat·code 시스템
+  프롬프트 두 파일을 주며 "모델명이 아니라 Fable 5처럼 사고·행동·작업하라"고 지시 —
+  Workflow 서브에이전트도 Opus 4.8 상속(세션 모델).
+- **상황**: PR #19 머지 후에도 사용자가 "starter에 정답이 아직 많이 보인다. 답 안 적히게,
+  힌트도 최소화" + "두 Ollama 호출은 결국 chacha-ollama가 되어야 한다"고 재지시. 실측하니
+  main이 41→65세트 473문제로 커졌고 problems-audit/verify·concept 카드·placeholder 규범이
+  이미 생겨 있었다(내 1차 작업 위에 다른 세션들이 발전).
+- **사고**: 지난 '난이도 차등'(심화·현업은 prompt 함수명 유지)이 사용자 불만의 원인 —
+  starter에 절 골격이 남아 "쓸 게 없다"가 됐다. concept 카드가 개념 설명을 전담하게 된 것을
+  근거로, starter를 시그니처만 남기고 힌트를 1개로 줄여도 학습이 무너지지 않는다. Ollama는
+  chacha-ollama.js에 이미 callOllamaChat 공용 헬퍼가 있는데 server.js 두 함수가 안 쓰고
+  자체 fetch + keep_alive 미설정이었다 — 사용자 지적이 정확.
+- **해결·검증·코딩**: (1) 응답속도 — chacha-ollama.js에 ollamaChatRequestBody body 빌더 신설,
+  callOllamaAi를 공용 callOllamaChat으로 위임, serveOllamaChat도 같은 빌더 경유,
+  AI_OLLAMA_KEEP_ALIVE(30m) 신설로 유휴 5분 언로드→CPU 재로딩(cold start) 제거. 단위 4/4.
+  (2) 정답 은닉 강화 — 난이도 차등 철회, starter를 목표 한 줄 주석으로(SQL), prompt 함수명
+  전 난이도 제거(반환 스펙 유지), 힌트 1개(개념 방향). postgres 26세트 202문제를 Workflow
+  (fix→적대검증 2역할, 채점 불변 자가게이트)로 재작성 + 적대검증 지적 3건 직접 완화.
+  (3) 규범 — generate-problemset.md에 '정답 은닉 강화+힌트 최소화' 절, chacha-audit-leakage.js
+  계층2p를 전 난이도로 강화. 검증(실측): 채점(solution/grader/concept/seed) 0 diff ·
+  audit:leakage --strict 게이트 0 · problems:audit 473문제 위반 0 · problems:verify(PGlite —
+  devDep 설치해 살림) 26세트 실행 위반 0(starter는 채점 통과 못 함=유출 아님) · router:eval 24 ·
+  pytest 1 · 힌트 202문제 전부 1개. keep_alive/스트리밍 체감 수치는 Ollama/GPU 없어 실측 불가(원리 확실).
+- **→Chacha 교육**: 두 가지. 학습 콘텐츠에서 starter는 학습자가 채울 '여백'이지 정답 미리보기가
+  아니다 — 개념은 concept 카드가 담고 starter는 비워서 스스로 쓰게 한다(골격을 채워두면 게이트는
+  통과해도 학습이 아니라 빈칸 채우기가 된다). 그리고 일하는 방식: "완료되면 이어가겠다"며 멈추지
+  말고, 되돌릴 수 있는 일은 검증까지 끝까지 밀어붙인 뒤 담백하게 결과만 보고한다(Fable 5 방식 —
+  완결성·자율·산문·실측정직을 모델 라벨과 무관하게 체화). 타깃: coding.
+
+## 2026-07-06 · 세션 AA (v5 능력 확장 배선 — 리서치·글쓰기·시각화 + taste-skill 발굴)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적/오프라인 배선). 합성·학습은 v4 평가 후 사용자 기기.
+- **해결·검증·코딩**: 사용자 v5 요청(리서치·이력서/독일어 번역·자소서·비스바덴 정제 파이프라인·
+  data explorer·maplibre 지오시각화)에 대해 **재료만 스테이징**(v4 측정 우선 원칙 준수).
+  ① get_my_smarty 발굴 — 이미 36소스 채굴됨을 실측 확인, 신규 가치 4종만 추가(cc-deep-research·
+  openai-deep-research=research, dataviz-choosing-form=design, writing-styles[Formal·Concise]=office).
+  ② taste-skill(신규 repo, add_repo+clone b177427) 발굴 — 랜딩 안티슬롭 스킬에서 재사용 craft만
+  각색해 `reference/taste-skill/anti-slop.md`(MIT © Leonxlnx) vendored, 사용자 선택으로 redesign
+  감사-우선 프로세스 추가 → taste-design(design 3섹션)·taste-craft(coding 2섹션). em-dash 금지 등
+  랜딩 전용 규칙은 의도적 제외(한국어 산문 일반화 불가). ③ 도메인 공백(비스바덴·자소서·maplibre)은
+  프롬프트가 없어 seed_dataset 앵커 12건 append(54→66) — 저장소 실자산(corpus/seed-maplibre-geodata.md·
+  projects/hackathon-kit·PostGIS)에 근거, 정직성(로컬 실시간검색 불가·경력 미조작) 내장.
+  HEADING_SOURCES 36→42. 검증: node --check ✓ · learn:fable:dry 42소스 전량 파싱 ✓ · dataset:dry
+  시드 66 전량 통과(필터 거부 0 — "검색 못 해요" 부정형이 fabricated-retrieval 게이트 통과) ·
+  trace-process 28행 자동 유입 · router 24/24 · rag 11/11 · leakage 게이트 0 · office:smoke 6/6.
+  pytest 6실패는 컨테이너 pdfplumber 미설치(내 diff는 python 0건 — 환경 문제, 회귀 아님).
+- **상황**: 사용자가 v5 기능 5종 + "get_my_smarty 프롬프트 찾아 넣자" + "규칙3 트레이스도 학습" +
+  세션 중간에 taste-skill repo 추가 요청. v4는 Colab에서 학습 마무리 중.
+- **사고**: "다음판에 추가"라는 프레이밍 = 지금 합성/학습이 아니라 배선. v4를 먼저 측정한다는
+  합의를 지키려면 "재료 스테이징"과 "합성 실행"을 분리해야 한다 — 전자는 안전·가역, 후자는 GPU 몫.
+  발굴은 정직하게: get_my_smarty는 이미 대부분 채굴됐고 도메인 특화는 프롬프트가 아예 없다는 사실을
+  숨기지 않고, 그 공백을 저장소 실자산 기반 시드로 메웠다. 외부 스킬(taste-skill)은 통째로 태우지
+  않고 우리 도메인에 일반화되는 부분만 각색(em-dash 금지 배제) — 소스의 맥락을 그대로 베끼면 오염.
+- **결과**: v5 재료가 커밋 가능 상태로 준비됨(합성은 v4 평가 후 1커맨드 시퀀스). 신규 repo가
+  vendored라 사이드 클론 의존 없음.
+- **→Chacha 교육**: 외부 자료를 학습에 넣을 땐 통째로 베끼지 말고 "내 도메인에 일반화되는
+  행동"만 각색해 태워라 — 소스 고유의 맥락 규칙(예: 랜딩페이지 em-dash 금지)을 그대로 가져오면
+  능력이 아니라 편향이 학습된다. 그리고 "다음에 추가"는 지금 실행이 아니라 지금 배선이다.
+
+## 2026-07-06 · 세션 AB (코딩·스킬·데이터역할 가중치학습 소스 대확장 — HEADING_SOURCES 42→62)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적/오프라인 배선 + Explore 서브에이전트 3종 병렬 발굴).
+  실제 증류·합성·학습은 v4 평가 후 사용자 기기.
+- **해결·검증·코딩**: 사용자 3연속 요청(코딩 프롬프트 9종 가중치학습 + Claude Code bundled-skills 전체 +
+  NvidiaSkill 데이터역할 "싹")에 대해 **전이 가능한 방법론만** 큐레이션해 HEADING_SOURCES 20종 추가(42→62).
+  Explore 3병렬로 각 소스 구조·중복·스키마 판정: ① 코딩 9종 중 **4종 정직하게 스킵**(qwen-3.6-plus=100%
+  도구JSON스키마, plan_mode=vendored와 바이트동일, fable-5=이미 DEFAULT_SOURCE_CODE, docs-assistant=문서지원)
+  → 5종만 배선(headings/xmlTag/stopAt로 350KB 스키마 회피). ② bundled-skills 다수가 하네스운영(init·
+  keybindings·schedule·loop·debug로그드라이버…)이라 로컬 전이 불가 → 스킵, 방법론 6종만(cc-verify·
+  cc-security-review·dataviz refs 4). ③ NvidiaSkill 237스킬 중 ~200 GPU인프라 → SKILL.md 산문 9종만
+  (엔지니어·아키텍트=coding, 분석가=research). NVSKILL_ROOT 상수 1개 신설(nvidia-evals-sft 관례 동형).
+  검증: node --check ✓ · 62소스 전량 파싱·스킵0 ✓ · 표준 추출 재현 스크립트로 20종 전량 비어있지않음+
+  9000clip 이내 실측 ✓ · 스키마누출 휴리스틱 2건 플래그→육안검사로 **오탐 판정**(nv-data-designer=파이썬
+  사용예시, nv-eval-flywheel=입력 JSONL 포맷예시 — 도구스키마 아니라 방법론 예시) · router 24/24 ·
+  rag 11/11 · leakage 게이트0 · dataset:dry 불변(시드66 — 추가분은 distill 경로만 영향, 오프라인 무영향 확인).
+- **상황**: "다 넣어/싹 가져와" 최대주의 요청 vs 콘텐츠 다수가 스키마·운영·인프라라 가중치학습 전이 불가.
+- **사고**: taste-skill 교훈 재적용 — 통째로 안 태우고 "전이되는 행동/방법론"만. "전부"가 물리적으로
+  불가능한 부분(도구 스키마는 증류 불가, 하네스 운영은 로컬에서 무의미, 인프라 YAML은 방법론 아님)을
+  **정직하게 사용자에게 고지**하고 폭을 물어봄(코어+옵션 20종 선택 받음). 발굴은 Explore 병렬로 3면 동시.
+  스키마 판정은 휴리스틱→육안 2단계(플래그를 무조건 배제 않고 실제 내용 보고 오탐 판정).
+- **결과**: 코딩/design/research 페르소나가 증류할 소스 폭이 크게 넓어짐(+20). 컨테이너 배선 완료,
+  합성은 v4 평가 후. 코드 로직 불변(상수 1개 + 배열 20항목, 파싱 로직은 단일#·백틱태그 이미 지원).
+- **→Chacha 교육**: 사용자가 "전부 넣어"라고 해도 전이 불가능한 것(도구 스키마·하네스 운영·인프라)은
+  정직하게 골라내고 이유를 고지하라 — 맹목적 "전부"는 능력이 아니라 노이즈를 학습시킨다. 그리고 자동
+  필터가 플래그를 올리면 무조건 버리지 말고 실제 내용을 눈으로 확인해 오탐인지 판정하라.
+
+## 2026-07-06 · 세션 AC (트레이스 교훈 다이제스트 — 규칙3 기록이 페르소나까지 학습되게)
 
 - **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적/오프라인 배선). 실제 재증류는 사용자 기기 round4.
 - **해결·검증·코딩**: "round4 준비된 것?" 질문에서 출발해 **규칙3 트레이스 학습 경로의 절반이 잘려있음을
