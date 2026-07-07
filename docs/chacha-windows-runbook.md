@@ -266,6 +266,56 @@ npm run chacha:learn:round4:finish
 
 재증류가 rule 텍스트를 바꾸면 합성 캐시(~262콜)가 무효화되므로, **QLoRA(3a)를 먼저 끝낸 뒤** 돌린다(§5.5 순서 규칙).
 
+## 5.7 라운드4 후 — judge 고정 · round4 적용 · v5 진행 (2026-07-07)
+
+### ① judge 먼저 고정 (평가를 믿으려면 필수)
+round4는 `AI_JUDGE_MODEL=qwen2.5:7b`(로컬 7B)로 채점됐는데, **7B는 9B/8B/550B 출력 채점엔 과박**이라
+점수가 짜게 나왔다(round3 후한 judge 4.6점 → round4 4.0점은 모델이 아니라 **judge가 달라서** 생긴 착시 —
+docs/chacha-finetune.md "증류 라운드 실행기록"). 파이프라인이 이제 평가 로그에 judge 모델 + ⚠️ 소형/자기
+judge 경고를 남긴다. `.env`에서 judge를 **강한 것으로 고정**하라(권장 Gemini 2.5 Flash, 오프라인이면 ≥14B):
+
+```ini
+AI_JUDGE_MODEL=gemini-2.5-flash
+AI_JUDGE_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+AI_JUDGE_API_KEY=<AI Studio 키>
+# 오프라인 고수: AI_JUDGE_MODEL=qwen2.5:14b · BASE_URL=http://localhost:11434/v1 · API_KEY=ollama
+```
+
+그런 다음 **round4 페르소나를 그 고정 judge로 재평가**해 배포 판단 숫자를 얻는다(7B 점수 말고):
+```powershell
+npm run chacha:learn:round4:finish     # 고정 judge로 재채점 (증류 재사용, 평가만)
+```
+
+### ② round4 페르소나를 Ollama·서버에 적용 (빠름)
+`round4:finish`가 이미 `chacha-qwen35-fable`·`chacha-llama8-fable`(SYSTEM 레이어만, 가중치 불변)을
+생성해 뒀다. 서버가 이미 3000 포트를 물고 있으면(`EADDRINUSE`) **그 프로세스부터 종료** 후 `.env` 반영·재시작:
+```ini
+AI_OLLAMA_MODEL=chacha-qwen35-fable
+AI_LLAMA_MODEL=chacha-llama8-fable
+AI_PERSONA_FILE=knowledge/coach_persona_fable.json   # round4 재증류판(정직성 가드 반영)
+AI_ROUTER_LEARNING=1
+```
+```powershell
+# 기존 서버 종료(포트 3000): Get-Process node | Stop-Process   # 또는 해당 창 Ctrl+C
+node server.js
+```
+
+### ③ 어제 받은 v4 GGUF(진짜 가중치) 등록 — 선택
+SYSTEM 레이어(위 ②)와 **별개**다. QLoRA 가중치를 쓰려면:
+```powershell
+ollama create chacha-qwen35-fable-ft -f finetune/Modelfile.qwen35-ft
+```
+등록했으면 `docs/chacha-finetune.md` **QLoRA 실행기록 표** v4 행의 "미회수/미등록"을 실측으로 갱신(규율 8).
+단 v4는 v5가 곧 대체하므로 급하지 않으면 건너뛰어도 된다("두 축" 절 — 최신 스냅샷 하나만).
+
+### ④ v5 진행
+```powershell
+npm run chacha:dataset -- --synthesize        # round4 정직 페르소나로 합성 (진행 중이면 완주)
+npm run chacha:self-update -- --snapshot      # → finetune/datasets/v5-<날짜>/
+# 노트북 behavior 트랙: 데이터셋 dir만 v5로 → 학습 1회 → 고정 judge로 평가 → 게이트 → GGUF → 등록
+```
+**끝나면 두 표를 기록**(규율 8): 증류 라운드 표(고정 judge 재평가 숫자) + QLoRA 실행기록 표(v5 학습).
+
 ## 6. .env 전환 — 학습된 모델을 실사용에 투입 (단계식, 실측 게이트 통과분만)
 
 **1단계 — 지금 (라운드2 실측 근거 있음):**

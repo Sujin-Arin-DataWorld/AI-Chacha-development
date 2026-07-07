@@ -1396,3 +1396,32 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   기록됨과 배포됨은 서로 다른 상태이고, 안 적으면 다음 세션이 "안 했다"로 오판해 재작업·오배포한다.
   수치를 모르면 지어내지 말고 "미회수"라 명시하되 "미실행"으로 두지 마라. 그리고 자동 상태점검이
   잘못된 신호(.gitignore된 파일 유무)를 보고 있으면 근본 신호(기록 원장)를 읽게 도구를 고쳐라.
+
+## 2026-07-07 · 세션 AH (점수 하락 원인 = judge 교체 실측 + judge를 커밋 로그에 기록)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 3 Explore 병렬 진단 + judge 로깅 배선).
+- **해결·검증·코딩**: 사용자가 "nvidia·qwen35 점수가 라운드 갈수록 왜 낮아지나, 원인 파악해 v5 제대로
+  하자"고 요청. Explore 3병렬(평가점수·규칙수·데이터셋/라우터) + 사용자가 찾아준 round3 로그로 **실측
+  확정**: 하락은 모델 회귀가 아니라 **judge(채점자) 교체**다. round1~3은 후한 judge(자기채점 signature —
+  round3 nvidia 10개·qwen35 9개 fixture가 5.0 만점), round4만 `qwen2.5:7b`(로컬 7B, 사용자 .env 확인 —
+  과박, 만점 0개·전부 ≤4.67). 같은 페르소나 계열인데 round3 4.6점 → round4 4.0점은 100% judge 탓.
+  **결정적 결함**: 어느 judge가 채점했는지 리포에 기록이 없었다(run.json·.env는 gitignore, 파이프라인
+  로그에 judge 필드 없음) → 라운드 비교가 원천 불가. 조치 4건: ① `chacha-learn-fable.js`가 평가 로그
+  (`logs/learning_pipeline.jsonl`, 커밋됨)에 `judgeModel`+`selfJudged` 기록 + 소형(<14B)/자기 judge면
+  ⚠️ 경고(`judgeQualityWarning`), ② `docs/chacha-finetune.md` "증류 라운드 실행기록" 표 신설(round1~4
+  실측 + judge 칸 — QLoRA 표의 짝, 규율 8 라운드판), ③ `.env.example` judge 고정 원칙 강화(7B 금지·
+  Gemini 2.5 Flash 권장·자기채점 금지), ④ 런북 §5.7(judge 고정→round4 재평가→Ollama 적용→v5). **정직성
+  반증(좋은 소식)**: 더 엄격한 judge에도 knowledge-cutoff llama8 round3 2.5(fail)→round4 4.5(pass),
+  blocked-skill 2.33→4.67 — round4는 #43 정직성 가드 **후**라, 가드가 정직성을 실제로 끌어올린 직접 증거.
+  검증: node --check · `judgeQualityWarning` 단위검증(7b→플래그, 550b/gemini/14b/32b→통과) · router
+  24/24 · rag 11/11 · leakage 게이트0 · dataset:dry 불변.
+- **상황**: 사용자가 라운드별 점수 하락을 모델 회귀로 오해할 뻔했고, 원인 규명에 필요한 judge 기록이
+  리포에 아예 없었다(계측기 미기록).
+- **사고**: 절대점수는 **계측기(judge)에 종속**된다 — judge를 안 적으면 "점수가 떨어졌다"가 모델 탓인지
+  채점자 탓인지 못 가린다. 점수 signature(만점 개수)가 judge 관대함의 지표다. 규율 8을 "점수 기록"에서
+  "계측기 기록"으로 확장해야 한다. 그리고 소형 모델이 큰 모델을 채점하면(7B가 9B/550B) 과박·노이즈다.
+- **결과**: 앞으로 모든 평가가 judge를 커밋 로그에 남기고, 소형/자기 judge는 ⚠️ 경고. 라운드 비교가
+  자기서술적(self-describing)이 됨. round1~4가 실측 표로 남아 다음 세션이 "점수 하락"을 오판 안 함.
+- **→Chacha 교육**: 절대점수를 비교할 땐 **채점자(judge)가 같은지부터 확인하라** — judge가 다르면
+  (특히 관대↔엄격) 점수 변화는 모델이 아니라 계측기 탓이다. 측정 결과를 기록할 땐 점수뿐 아니라
+  **어떤 계측기로 쟀는지(judge 모델)**를 함께 남겨라. 그리고 작은 모델로 큰 모델을 채점하지 마라(과박).

@@ -111,7 +111,10 @@ function main() {
   const execRuns = (() => {
     try {
       const md = fs.readFileSync(path.join(ROOT, 'docs/chacha-finetune.md'), 'utf-8');
-      const sec = md.split('## 실행 기록')[1] || '';
+      // QLoRA 실행기록 표 헤더는 줄머리 "## 실행 기록 ..." 하나뿐. 본문 인용(문장 속 "## 실행 기록")과
+      // 섞이지 않도록 줄머리 앵커로 잡고 그 뒤(EOF까지)만 센다 — 다른 표(증류 라운드·TRACK)를 오집계 방지.
+      const hm = md.match(/\n## 실행 기록[^\n]*\n([\s\S]*)$/);
+      const sec = hm ? hm[1] : '';
       return sec.split('\n').filter((l) => {
         const t = l.trim();
         if (!t.startsWith('|')) return false;               // 표 행만

@@ -236,6 +236,10 @@ function makeLogger(runId) {
       durationMs: extra.durationMs == null ? null : extra.durationMs,
       error: extra.error ? String(extra.error) : '',
     };
+    // 계측기(judge)를 커밋되는 로그에 남긴다 — run.json(gitignore)에만 있으면 라운드 비교 시
+    // "어느 judge가 채점했나"를 잃는다 (CLAUDE.md 규율 8: 점수뿐 아니라 계측기도 기록).
+    if (extra.judgeModel != null) record.judgeModel = String(extra.judgeModel);
+    if (extra.selfJudged != null) record.selfJudged = Boolean(extra.selfJudged);
     fs.appendFileSync(PIPELINE_LOG, `${JSON.stringify(record)}\n`, 'utf-8');
     const icon = EVENT_ICON[event] || '•';
     const dur = extra.durationMs != null ? ` (${(extra.durationMs / 1000).toFixed(1)}s)` : '';
@@ -284,6 +288,17 @@ function getJudgeConfig(teacherConfig) {
   const baseUrl = String(process.env.AI_JUDGE_BASE_URL || teacherConfig.baseUrl).trim().replace(/\/+$/, '');
   const apiKey = String(process.env.AI_JUDGE_API_KEY || teacherConfig.apiKey || '').trim();
   return { ...teacherConfig, model, baseUrl, apiKey, providerLabel: `judge(${model})` };
+}
+
+// judge 품질 경고 — 자기채점(관대 편향)이나 소형 judge(<14B: 큰 모델 출력 채점엔 과박·노이즈)면
+// 경고 문자열을 돌려준다. 절대점수 신뢰·라운드 비교의 전제는 "충분히 강한 고정 judge"다.
+// (근거: round3=후한 Nemotron 자기채점 4.6점 vs round4=qwen2.5:7b 과박 4.0점 — 모델이 아니라
+//  judge가 달라 점수가 흔들렸고, 어느 judge인지 로그에 없어 진단이 늦어졌다. CLAUDE.md 규율 8.)
+function judgeQualityWarning(judgeModel, selfJudged) {
+  if (selfJudged) return '자기채점(관대 편향) — AI_JUDGE_MODEL로 외부 judge 분리 권장';
+  const m = String(judgeModel || '').match(/(\d+(?:\.\d+)?)\s*b\b/i);
+  if (m && Number(m[1]) < 14) return `소형 judge(${m[1]}B<14B) — 절대점수 과박·노이즈, 같은 judge로만 비교`;
+  return null;
 }
 
 async function callChatJson(config, messages, options = {}) {
@@ -1208,6 +1223,10 @@ async function judgeAnswer(config, criteriaDefs, fixture, answer) {
 async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures, criteriaDefs, log, freshEval = false, onlyFixtures = []) {
   const rows = [];
   const baseUrl = ollamaBaseUrl();
+  // 계측기(judge)를 이 모델 평가의 모든 로그 이벤트에 실어 커밋 로그에 남긴다 (규율 8).
+  const judgeModel = judgeConfig.model;
+  const selfJudgedRun = model.provider !== 'ollama' && judgeConfig.model === config.model;
+  const judgeMeta = { judgeModel, selfJudged: selfJudgedRun };
   // 성공 즉시 저장: 채점 완료 fixture는 EVAL_PARTIAL에 append — 재실행 시 같은 페르소나면 건너뛴다.
   // --fresh-eval: 캐시 무시 — 평가 경로 자체를 고친 뒤(예: thinking 대응) 나쁜 캐시를 덮을 때 사용.
   const personaSha = sha256(String(persona.personaKo || '')).slice(0, 12);
@@ -1224,6 +1243,8 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
     log('evaluate', model.kind, 'start', `--fresh-eval: 채점 캐시 무시(옛 캐시 ${prunedEval.dropped}건·파이프라인 피드백 ${prunedFeedback.dropped}건 제거), 전체 재평가`);
   }
   log('evaluate', model.kind, 'start', `행동 fixture ${fixtures.length}개 평가 시작 (${model.label})`);
+  const judgeWarn = judgeQualityWarning(judgeModel, selfJudgedRun);
+  log('evaluate', model.kind, 'ok', `judge=${judgeModel}${selfJudgedRun ? ' (자기채점)' : ''}${judgeWarn ? ` ⚠️ ${judgeWarn}` : ''}`, judgeMeta);
   let pendingFixtures = fixtures.filter((fixture) => !cachedRows.has(`${modelName}::${fixture.id}`));
   if (pendingFixtures.length < fixtures.length) {
     log('evaluate', model.kind, 'ok', `채점 완료분 ${fixtures.length - pendingFixtures.length}건 캐시 재사용 (호출 생략) — 남은 ${pendingFixtures.length}건만 평가`);
@@ -1256,7 +1277,7 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
   if (!pendingFixtures.length) {
     const judgedCached = rows.filter((row) => row.judge && row.judge.avg != null);
     const avgCached = judgedCached.length ? judgedCached.reduce((sum, row) => sum + row.judge.avg, 0) / judgedCached.length : null;
-    log('evaluate', model.kind, 'ok', `평가 완료(전량 캐시): ${judgedCached.length}/${fixtures.length}건 채점, 평균 ${avgCached == null ? '-' : avgCached.toFixed(2)}점`);
+    log('evaluate', model.kind, 'ok', `평가 완료(전량 캐시): ${judgedCached.length}/${fixtures.length}건 채점, 평균 ${avgCached == null ? '-' : avgCached.toFixed(2)}점 · judge=${judgeModel}`, judgeMeta);
     return rows;
   }
   if (model.provider === 'ollama') {
@@ -1354,7 +1375,7 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
   }
   const judged = rows.filter((row) => row.judge && row.judge.avg != null);
   const avgAll = judged.length ? judged.reduce((sum, row) => sum + row.judge.avg, 0) / judged.length : null;
-  log('evaluate', model.kind, judged.length ? 'ok' : 'fail', `평가 완료: ${judged.length}/${fixtures.length}건 채점, 평균 ${avgAll == null ? '-' : avgAll.toFixed(2)}점`);
+  log('evaluate', model.kind, judged.length ? 'ok' : 'fail', `평가 완료: ${judged.length}/${fixtures.length}건 채점, 평균 ${avgAll == null ? '-' : avgAll.toFixed(2)}점 · judge=${judgeModel}`, judgeMeta);
   return rows;
 }
 
