@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-07T09:44:57.124Z · 브랜치 `claude/exec-record-rule` · HEAD `a8e587e Merge pull request #43 from Sujin-Arin-DataWorld/claude/coach-persona-honesty-fix`
-- 동기화: `## claude/exec-record-rule...origin/main`
+- 생성: 2026-07-07T13:42:27.749Z · 브랜치 `claude/judge-record-and-v5-runbook` · HEAD `10849f9 fix(learn): distill 완료 안내의 낡은 'round2:finish' 힌트를 round-agnostic으로`
+- 동기화: `## claude/judge-record-and-v5-runbook...origin/claude/judge-record-and-v5-runbook`
 
 ## 최근 커밋
 
 ```
-a8e587e Merge pull request #43 from Sujin-Arin-DataWorld/claude/coach-persona-honesty-fix
-d27456b Merge remote-tracking branch 'origin/main' into claude/coach-persona-honesty-fix
-e32276d Merge pull request #46 from Sujin-Arin-DataWorld/claude/fix-leakage-gate-prompts
-953f1ff fix(problems): 누출게이트 5건 소거 — 심화/현업 prompt의 정답 함수명 제거
-e7b94ee Merge pull request #45 from Sujin-Arin-DataWorld/claude/fix-kode-fixture-criteria
-69b3aad fix(fable-eval): ko-de-compactness에서 no_answer_leak 오적용 제거
+10849f9 fix(learn): distill 완료 안내의 낡은 'round2:finish' 힌트를 round-agnostic으로
+7a0c5db docs(judge): judge 권장 정정(Gemini 확정) + 멀티키 처리량 현실 + traces AH 게이트 수정
+346aa32 feat(eval): judge 모델을 커밋 로그에 기록 + 증류 라운드 실행기록 표 + judge 정책
+d205ce2 Merge pull request #47 from Sujin-Arin-DataWorld/claude/exec-record-rule
+aa9d832 feat(rules): 규율 9·10 신설 + 규율 1·4 강화 (사용자 선택 A·B·C)
+d409f39 feat(rules): 실행기록 의무 규율8 + STATUS 상태줄 버그 수정 + QLoRA 두 축 정정
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -44,6 +44,7 @@ e7b94ee Merge pull request #45 from Sujin-Arin-DataWorld/claude/fix-kode-fixture
 
 ## 문서 지도 (필요할 때만 따라가기)
 
+- **파이프라인 지도(명령·스크립트·파일·"학습 여부")**: docs/chacha-pipeline-map.md — "지금 하는 게 학습이야 데이터셋이야?" 혼동 방지
 - **라운드 3 정본**: docs/chacha-round3-plan.md (3a 첫 QLoRA → 3b 루프 확장 — 순서 고정)
 - 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절, 라운드3은 5.5절)
 - **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 `chacha:self-update` · 월간 재학습
@@ -109,6 +110,15 @@ e7b94ee Merge pull request #45 from Sujin-Arin-DataWorld/claude/fix-kode-fixture
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **라운드 점수 하락 원인 = judge 교체(모델 회귀 아님) + judge를 커밋 로그에 기록** (세션 AH, 2026-07-07) —
+  "nvidia·qwen35 점수가 라운드 갈수록 왜 낮아지나" 실측: round1~3은 후한 judge(자기채점 signature —
+  round3 nvidia 10·qwen35 9개 만점), round4만 **`qwen2.5:7b`(로컬 7B, 과박·만점 0개)**. 같은 페르소나
+  계열인데 round3 4.6→round4 4.0은 **100% judge 탓**. 정직성은 오히려 상승(knowledge-cutoff llama8
+  2.5fail→4.5pass — #43 가드 효과 직접 증거). 결함: 어느 judge가 채점했는지 리포에 기록 없었음(run.json·
+  .env gitignore) → `chacha-learn-fable.js` 평가 로그에 `judgeModel`+소형/자기 judge ⚠️ 경고 기록,
+  finetune.md "증류 라운드 실행기록" 표 신설(round1~4 실측+judge), .env.example judge 고정 원칙(7B 금지·
+  Gemini 권장), 런북 §5.7(judge 고정→재평가→적용→v5). **판정 원칙**: judge 고정 + 같은 judge로만 비교.
+  버그: STATUS execRuns 파서가 본문 "## 실행 기록" 인용에 오작동(14건 오집계)→줄머리 앵커로 수정.
 - **실행기록 의무 규칙 신설 + STATUS 상태줄 버그 수정** (세션 AG, 2026-07-07, 사용자 지시) —
   v3·v4 QLoRA가 실제로 돌았는데 finetune.md 실행기록 표가 비어 STATUS가 "미실행"이라 **오판 유발**.
   원인 2중: (1) 실행 산출을 리포에 적을 의무 규칙이 없었음 → **CLAUDE.md 규율 8 신설**(측정 산출물

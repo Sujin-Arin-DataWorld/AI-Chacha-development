@@ -111,7 +111,10 @@ function main() {
   const execRuns = (() => {
     try {
       const md = fs.readFileSync(path.join(ROOT, 'docs/chacha-finetune.md'), 'utf-8');
-      const sec = md.split('## 실행 기록')[1] || '';
+      // QLoRA 실행기록 표 헤더는 줄머리 "## 실행 기록 ..." 하나뿐. 본문 인용(문장 속 "## 실행 기록")과
+      // 섞이지 않도록 줄머리 앵커로 잡고 그 뒤(EOF까지)만 센다 — 다른 표(증류 라운드·TRACK)를 오집계 방지.
+      const hm = md.match(/\n## 실행 기록[^\n]*\n([\s\S]*)$/);
+      const sec = hm ? hm[1] : '';
       return sec.split('\n').filter((l) => {
         const t = l.trim();
         if (!t.startsWith('|')) return false;               // 표 행만
@@ -169,6 +172,7 @@ ${recent}
 
 ## 문서 지도 (필요할 때만 따라가기)
 
+- **파이프라인 지도(명령·스크립트·파일·"학습 여부")**: docs/chacha-pipeline-map.md — "지금 하는 게 학습이야 데이터셋이야?" 혼동 방지
 - **라운드 3 정본**: docs/chacha-round3-plan.md (3a 첫 QLoRA → 3b 루프 확장 — 순서 고정)
 - 실행 절차: docs/chacha-windows-runbook.md (재증류는 4.5·5절, 라운드3은 5.5절)
 - **자가 개선 루프 (구독 제로 운영)**: docs/chacha-self-learning.md — 주간 \`chacha:self-update\` · 월간 재학습
