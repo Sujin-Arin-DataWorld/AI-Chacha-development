@@ -26,7 +26,7 @@
     {
       "id": "s2",
       "level": "심화",
-      "prompt": "② z-표준화: 숫자 벡터 werte를 z-표준화(scale)해 소수3으로 반올림한 숫자 벡터로 반환하는 solve <- function(werte)를 작성하라.",
+      "prompt": "② z-표준화: 숫자 벡터 werte를 z-표준화해 소수3으로 반올림한 숫자 벡터로 반환하는 solve <- function(werte)를 작성하라.",
       "starter": "solve <- function(werte) {\n  # TODO: 표준화한 값을 소수3자리 숫자벡터로 반환\n}",
       "grader": {
         "type": "io_cases",
