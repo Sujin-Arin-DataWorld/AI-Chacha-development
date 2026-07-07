@@ -1493,3 +1493,40 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   `AI_JUDGE_MODEL` 없이는 무시(getJudgeConfig 폴백)라는 함정도 문서화. 문서만 정정(finetune.md judge 정책·
   처리량 현실, .env.example, 런북 §5.7) — 멀티키 동시성 기능은 사용자 opt-in 대기(약관 회색지대 고지).
   →교훈: 내 첫 권장이 틀릴 수 있다 — 사용자가 반문하면 방어하지 말고 실측으로 재검토해 정정하라.
+
+## 2026-07-07~08 · 세션 AK (git checkout -- . 이 지운 round4 persona 복구 + judge URL 오타 수정 + 회귀망 재검증)
+
+- **모델**: Claude Sonnet 5 (VSCode 확장 에이전트 세션, 윈도우 로컬).
+- **상황**: 사용자가 `STATUS.md` pull 충돌을 풀려고 `git reset` → `git checkout -- .` → `git pull`을
+  실행했는데, 이 `checkout -- .`가 **커밋 전이던 round4 페르소나 증류 산출물**(coach/coding/office/
+  design/research_persona_fable.json, 581규칙, 그날 오전 `round4:finish`로 갓 합성됨)을 tracked 파일
+  이라는 이유로 통째로 되돌려 round2 상태(2026-07-05, 총 265규칙)로 만들었다. 사용자는 "클로드가
+  지우라고 해서"라며 자책했고 세션 종료 전 "자면서 다 원상복구해놔"라 위임.
+- **사고**: git으로 커밋 안 된 워킹트리 변경은 복구 불가(reflog는 커밋 객체만 추적) — 재생성이 유일한
+  경로. 재생성 비용을 추측하지 않고 `scripts/chacha-learn-fable.js`와 `session/finetune/
+  synthesis-cache.json`(content-hash 캐시, untracked라 checkout 영향 없음)을 직접 읽어 "대부분
+  캐시 재사용이라 사실상 무료"임을 실측 확인한 뒤에만 재실행을 결정했다 — 45분짜리 원격콜 재현이라고
+  겁먹지 않고 코드부터 봤다.
+- **행동**: ① `chacha:learn:round4:distill` 재실행 → 108/108섹션 성공(캐시재사용105), 597규칙(coach139·
+  coding188·office78·design122·research70) 복구 → **이번엔 유실 전에 즉시 커밋**(632c54c). ② 사용자가
+  별도로 만든 v6 데이터셋(`--max=2500`로 581규칙 전량 합성, train2139·val113, v5는 max=1200 cap에 걸려
+  coach+coding만 담겼던 걸 대체)을 별도 커밋+push(397d96f). ③ `.env`의 `AI_JUDGE_BASE_URL`에
+  `/v19` 오타 발견(끝에 잘못된 "9") → `/v1`로 수정 → `round4:finish` 재실행으로 실제
+  `meta/llama-3.3-70b-instruct` judge 채점 확보: nvidia 4.33·qwen35 4.76·llama8 3.64(13/14, 1건은
+  NVIDIA `DEGRADED function` 400으로 미채점) — 라우터 조정 2.55·3.08·1.14. ④ `docs/chacha-finetune.md`
+  증류라운드표+QLoRA 실행기록표에 실측 기록, **문서-실제 불일치도 숨기지 않고 명기**(문서는 2026-07-07
+  확정 judge가 Gemini 2.5 Flash라 적혀 있는데 `.env`엔 llama-3.3-70b가 들어있었음 — Gemini 무료
+  할당 20회/일이 42건 평가엔 부족해 실무상 전환된 것으로 추정되나 재확정 안 됨, 다음 세션 몫으로 남김).
+  ⑤ `npm run chacha:status`로 STATUS.md 재생성·커밋(db630be). ⑥ 완료 선언 전 회귀망 **전체** 재확인
+  (규율4 — 내 diff만이 아니라): router 24/24·rag-eval 11/11·office:smoke 6/6·pytest 16 passed+1
+  skipped·leakage 게이트 0건 — 전부 통과, 내 변경이 들여온 red 없음.
+- **결과**: round4 페르소나(597규칙)·v6 데이터셋(2139/113)·재평가(정직 judge) 전부 원격에 안전 커밋됨.
+  사용자가 잠든 사이 복구·재평가·문서화·회귀검증까지 완결.
+- **→Chacha 교육**: (a) 재생성 가능한 산출물(persona json 등)은 **만들어지자마자 커밋**하라 — "나중에
+  커밋"은 다음 git 충돌(checkout/reset/pull)에 그대로 다시 노출된다(규율9의 산 사례). (b) pull이 로컬
+  변경과 충돌하면 `checkout -- .`로 지우기 전에 "이 파일이 재생성 산출물인가, 지금 아니면 곧 커밋될
+  거였나"부터 물어라 — 맞다면 먼저 커밋, 그 다음에 pull. (c) 재생성 비용을 겁먹고 추정하지 말고
+  캐시·코드를 직접 읽어 실측하라 — content-hash 캐시가 있으면 "하루 날린 작업"이 사실 몇 분짜리다.
+  (d) `.env` 같은 설정 파일도 가끔 실측 점검하라 — 문자 하나(`/v19`)가 판정 파이프라인 전체를 조용히
+  망가뜨릴 수 있다. (e) 문서가 "확정"이라 적은 정책과 실제 설정이 다르면 침묵하지 말고 불일치를
+  기록해 다음 세션이 재확인하게 하라 — 조용히 문서에 맞추거나 조용히 실제값을 정답 취급하지 마라.
