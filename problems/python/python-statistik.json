@@ -44,7 +44,7 @@
     {
       "id": "st3",
       "level": "심화",
-      "prompt": "선형회귀(최소제곱): x 리스트 xs 와 y 리스트 ys 에 직선을 최소제곱으로 적합해 (기울기, 절편)을 각각 소수2자리 튜플로 반환하는 solve(xs, ys) 를 작성하라. (np.polyfit 사용 가능)",
+      "prompt": "선형회귀(최소제곱): x 리스트 xs 와 y 리스트 ys 에 직선을 최소제곱으로 적합해 (기울기, 절편)을 각각 소수2자리 튜플로 반환하는 solve(xs, ys) 를 작성하라.",
       "starter": "def solve(xs, ys):\n    # TODO: 최소제곱 직선의 (기울기, 절편)을 각 소수2자리 튜플로\n    ...",
       "grader": {
         "type": "io_cases",
@@ -95,7 +95,7 @@
     {
       "id": "st6",
       "level": "현업",
-      "prompt": "상관계수(Pearson): 두 변수 xs, ys 의 피어슨 상관계수 r 을 소수3자리로 반환하는 solve(xs, ys) 를 작성하라. r ∈ [−1, 1]. (np.corrcoef 사용 가능)",
+      "prompt": "상관계수(Pearson): 두 변수 xs, ys 의 피어슨 상관계수 r 을 소수3자리로 반환하는 solve(xs, ys) 를 작성하라. r ∈ [−1, 1].",
       "starter": "def solve(xs, ys):\n    # TODO: 두 변수의 피어슨 상관계수 r을 소수3자리로 반환\n    ...",
       "grader": {
         "type": "io_cases",
