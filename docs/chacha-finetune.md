@@ -242,7 +242,7 @@ build.nvidia.com의 "Self-Hosted Deployments" 탭(90일 NVIDIA AI Enterprise 평
 | 날짜 | 트랙 | 데이터셋 (스냅샷·건수) | 베이스(실제) | 산출물 | val loss | 게이트 | 판정 평균 (SYSTEM판 → FT판) |
 |---|---|---|---|---|---|---|---|
 | 2026-07-06 | behavior | v3-2026-07-06 (train 1082·val 57, sha256 cf6305a…) | 미회수 | chacha-qwen35-fable-ft·chacha-llama8-fable-ft | 미회수 | 미회수 | **미회수 · Ollama 미등록** (사용자 증언 2026-07-07: "v3 qlora 돌렸으나 round3 수정·round4 착수로 파일만 깃에 있고 등록 안 함") |
-| 2026-07-06 | behavior | v4-2026-07-06 (train 1102·val 58, sha256 93944f9…) | 미회수 | chacha-qwen35-fable-ft·chacha-llama8-fable-ft | 미회수 | 미회수 | **미회수** (실행 노트북 `qlora_tuningv4`가 리포에 있음=학습 실행 증거. 게이트/GGUF/배포 수치는 노트북 ⑨셀 값 필요) |
+| 2026-07-06 | behavior | v4-2026-07-06 (train 1102·val 58, sha256 93944f9…) | 미회수 | chacha-qwen35-fable-ft·chacha-llama8-fable-ft | 미회수 | 미회수 | **GGUF 로컬 존재** (`finetune/chacha-qwen35-fable-ft.gguf` 4.68GB, 2026-07-07 확인 — git 제외). **Ollama 미등록**(`ollama create …-ft`로 등록 가능). val loss/게이트 수치는 미회수(노트북 ⑨셀). Drive/HF 사본은 사용자 삭제, 로컬 원본·v4 데이터셋 보존이라 재현 가능 |
 
 > **수치 미회수 주의 (CLAUDE.md 규율 8):** 위 두 행은 학습이 **실행된 사실**(v3=사용자 증언, v4=실행
 > 노트북)만 확정이고 val loss·게이트 통과·판정 평균은 아직 리포로 회수되지 않았다. 노트북 ⑨셀
