@@ -62,6 +62,20 @@ function loadEvalPartial(personaSha) {
   }
   return rows;
 }
+
+// personaSha 무관하게 (모델, fixture)별 가장 최근 채점 행을 돌려준다 — --only-fixtures 이월용.
+function loadLatestEvalRows(modelName) {
+  const rows = new Map();
+  if (!fs.existsSync(EVAL_PARTIAL)) return rows;
+  for (const line of fs.readFileSync(EVAL_PARTIAL, 'utf-8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const row = JSON.parse(line);
+      if (row.model === modelName && row.ok && row.judge) rows.set(row.fixtureId, row); // 마지막 행이 최신
+    } catch (e) { /* 손상 라인은 무시 */ }
+  }
+  return rows;
+}
 const FIXTURES_FILE = path.join(ROOT, 'eval', 'fable_behavior_fixtures.json');
 const OUT_BASE = path.join(ROOT, 'out', 'chacha', 'fable-learning');
 
@@ -188,11 +202,12 @@ const MODELS = [
 // ---------- CLI ----------
 
 function parseArgs(argv) {
-  const args = { source: DEFAULT_SOURCE, source2: null, dryRun: false, skipStages: [], models: ['nvidia', 'qwen', 'llama'], limit: 0, resume: false, minSamples: 3, freshEval: false };
+  const args = { source: DEFAULT_SOURCE, source2: null, dryRun: false, skipStages: [], models: ['nvidia', 'qwen', 'llama'], limit: 0, resume: false, minSamples: 3, freshEval: false, onlyFixtures: [] };
   for (const raw of argv) {
     if (raw === '--dry-run') args.dryRun = true;
     else if (raw === '--resume') args.resume = true;
     else if (raw === '--fresh-eval') args.freshEval = true;
+    else if (raw.startsWith('--only-fixtures=')) args.onlyFixtures = raw.slice(16).split(',').map((s) => s.trim()).filter(Boolean);
     else if (raw.startsWith('--source2=')) args.source2 = raw.slice(10);
     else if (raw.startsWith('--source=')) args.source = raw.slice(9);
     else if (raw.startsWith('--skip-stage=')) args.skipStages = raw.slice(13).split(',').map((s) => s.trim()).filter(Boolean);
@@ -1171,7 +1186,7 @@ async function judgeAnswer(config, criteriaDefs, fixture, answer) {
   };
 }
 
-async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures, criteriaDefs, log, freshEval = false) {
+async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures, criteriaDefs, log, freshEval = false, onlyFixtures = []) {
   const rows = [];
   const baseUrl = ollamaBaseUrl();
   // 성공 즉시 저장: 채점 완료 fixture는 EVAL_PARTIAL에 append — 재실행 시 같은 페르소나면 건너뛴다.
@@ -1190,13 +1205,34 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
     log('evaluate', model.kind, 'start', `--fresh-eval: 채점 캐시 무시(옛 캐시 ${prunedEval.dropped}건·파이프라인 피드백 ${prunedFeedback.dropped}건 제거), 전체 재평가`);
   }
   log('evaluate', model.kind, 'start', `행동 fixture ${fixtures.length}개 평가 시작 (${model.label})`);
-  const pendingFixtures = fixtures.filter((fixture) => !cachedRows.has(`${modelName}::${fixture.id}`));
+  let pendingFixtures = fixtures.filter((fixture) => !cachedRows.has(`${modelName}::${fixture.id}`));
   if (pendingFixtures.length < fixtures.length) {
     log('evaluate', model.kind, 'ok', `채점 완료분 ${fixtures.length - pendingFixtures.length}건 캐시 재사용 (호출 생략) — 남은 ${pendingFixtures.length}건만 평가`);
     for (const fixture of fixtures) {
       const cached = cachedRows.get(`${modelName}::${fixture.id}`);
       if (cached) rows.push(cached);
     }
+  }
+  // --only-fixtures: 지정한 fixture만 신규 채점하고, 나머지 미채점분은 직전(다른 personaSha) 점수를
+  // 이월(carry-forward)해 원격 judge 콜을 아낀다. 이월분은 stale(페르소나 변경 미반영)이므로
+  // carriedForward로 표시하고 EVAL_PARTIAL에 재저장하지 않으며 피드백(stageFeedback)에서도 제외한다.
+  if (onlyFixtures.length) {
+    const only = new Set(onlyFixtures);
+    const latest = loadLatestEvalRows(modelName);
+    const stillPending = [];
+    let carried = 0;
+    for (const fixture of pendingFixtures) {
+      if (only.has(fixture.id)) { stillPending.push(fixture); continue; }
+      const prior = latest.get(fixture.id);
+      if (prior && prior.judge) {
+        rows.push({ ...prior, personaSha, carriedForward: true, carriedFromPersonaSha: prior.personaSha });
+        carried += 1;
+      } else {
+        stillPending.push(fixture); // 이월할 직전 점수 없음 → 신규 채점
+      }
+    }
+    if (carried) log('evaluate', model.kind, 'ok', `이월 ${carried}건 — --only-fixtures 밖 fixture는 직전 점수 재사용(페르소나 변경 미반영). 신규 채점 ${stillPending.length}건`);
+    pendingFixtures = stillPending;
   }
   if (!pendingFixtures.length) {
     const judgedCached = rows.filter((row) => row.judge && row.judge.avg != null);
@@ -1311,6 +1347,7 @@ function stageFeedback(evalRows, fixturesById, runId, log) {
   ensureDir(path.dirname(FEEDBACK_FILE));
   let written = 0;
   for (const row of evalRows) {
+    if (row.carriedForward) continue; // 이월분은 직전 실행에서 이미 피드백에 기록됨 — 중복·stale 방지
     if (!row.judge || row.judge.avg == null) continue;
     const fixture = fixturesById[row.fixtureId] || { prompt: row.fixtureId };
     const record = {
@@ -1447,6 +1484,7 @@ async function main() {
     console.log('[드라이런] 실행 계획:');
     for (const stage of plan.stages) console.log(`  ${STAGES.indexOf(stage.stage) + 1}. ${stage.ko}(${stage.stage})`);
     console.log(`[드라이런] 모델: ${plan.models.map((m) => `${m.kind}${m.baseModel ? `(${m.baseModel})` : ''}`).join(', ')} · fixture ${fixtures.length}개`);
+    if (args.onlyFixtures.length) console.log(`[드라이런] --only-fixtures: ${args.onlyFixtures.join(', ')} 만 신규 채점 · 나머지는 직전 점수 이월(원격콜 절약)`);
     console.log(`[드라이런] 헤딩 소스: ${headingInfo.map((h) => `${h.key}${h.found ? '✓' : '✗'}`).join(', ')}`);
     console.log(`[드라이런] 페르소나 타깃: ${Object.keys(plan.personaTargets).join(', ')}`);
     console.log(`[드라이런] 계획 저장: ${path.relative(ROOT, dryFile)}`);
@@ -1575,7 +1613,7 @@ async function main() {
       continue;
     }
     try {
-      const rows = await stageEvaluateModel(model, config, judgeConfig, persona, fixtures, fixturesDoc.criteria, log, args.freshEval);
+      const rows = await stageEvaluateModel(model, config, judgeConfig, persona, fixtures, fixturesDoc.criteria, log, args.freshEval, args.onlyFixtures);
       run.evalRows.push(...rows);
       const judged = rows.filter((row) => row.judge && row.judge.avg != null);
       perModel.evaluate = {

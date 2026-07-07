@@ -31,7 +31,7 @@
       "id": "q1",
       "level": "기초",
       "prompt": "수강생의 전체 이름을 만들자. 각 행의 이름(vorname)과 성(nachname)을 사이에 공백 하나를 넣어 하나의 문자열로 이어 붙여라. 컬럼: id, voller_name. id 오름차순.",
-      "starter": "SELECT id,\n       /* ??? */ AS voller_name   -- TODO: 이름과 성을 공백 하나를 사이에 두고 하나로 이어 붙인다\nFROM anmeldungen\nORDER BY id;",
+      "starter": "-- 여기에 이름과 성을 공백 하나로 이어 붙여 전체 이름을 만드는 쿼리를 작성하세요",
       "solution_sql": "SELECT id, vorname || ' ' || nachname AS voller_name FROM anmeldungen ORDER BY id;",
       "grader": {
         "type": "result_set",
@@ -43,9 +43,7 @@
         "example": "SELECT vorwahl || '-' || nummer AS telefon FROM kontakte;"
       },
       "hints": [
-        "이 문제는 '여러 문자열을 하나로 잇기' 개념이다 — 두 값 사이에 원하는 구분자를 끼워 붙인다.",
-        "예: kontakte(ort, land) 에서 'Wiesbaden, Deutschland' 처럼 만들려면 ort || ', ' || land 로 잇는다 — 같은 방식을 이 문제의 이름 컬럼과 성 컬럼에 적용해 보라.",
-        "사이에 공백을 빼먹으면 'AnnaBecker'처럼 딱 붙어 버린다. 구분자 자리에 ' '(공백 한 칸짜리 문자열)를 반드시 끼워야 'Anna Becker'가 된다."
+        "이 문제는 '여러 문자열을 하나로 잇기' 개념이다."
       ],
       "explanation": "이름·주소·코드를 사람이 읽는 한 줄로 합치는 일은 라벨·CSV·보고서 출력의 기본이다. || 는 양쪽 값을 이어 붙이며, 사이 구분자(공백·쉼표)를 직접 끼운다. 한쪽이 NULL이면 결과 전체가 NULL이 되는 함정도 함께 기억해 두면(그때는 COALESCE로 채운다) 나중에 데이터가 비었을 때 당황하지 않는다.",
       "faq": [
@@ -64,7 +62,7 @@
       "id": "q2",
       "level": "기초",
       "prompt": "성을 대문자로 통일해 보여주자. 각 수강생의 성(nachname)을 모두 대문자로 바꾼 값을 반환하라. 컬럼: id, nachname_gross. id 오름차순.",
-      "starter": "SELECT id,\n       /* ??? */ AS nachname_gross   -- TODO: 성을 모두 큰 글자(대문자)로 바꾼 값\nFROM anmeldungen\nORDER BY id;",
+      "starter": "-- 여기에 성을 대문자로 바꿔 보여주는 쿼리를 작성하세요",
       "solution_sql": "SELECT id, upper(nachname) AS nachname_gross FROM anmeldungen ORDER BY id;",
       "grader": {
         "type": "result_set",
@@ -76,9 +74,7 @@
         "example": "SELECT lower(benutzername) AS login FROM konten;"
       },
       "hints": [
-        "이 문제는 '대소문자를 한쪽으로 통일' 개념이다 — 값을 전부 큰 글자로 바꾼다.",
-        "예: laender(kuerzel) 의 'de' 를 'DE' 로 보이게 하려면 upper(kuerzel) 을 쓴다. 반대 방향(전부 작은 글자)이 필요하면 lower 를 쓴다 — 이 문제는 성을 큰 글자로 바꾼다.",
-        "표시용 변환이라 저장된 원본이 바뀌는 건 아니다. 검색을 대소문자 무관하게 하고 싶을 때도 양쪽을 같은 쪽으로 맞춰 비교하는 데 자주 쓴다."
+        "이 문제는 '대소문자를 한쪽으로 통일하기' 개념이다."
       ],
       "explanation": "대소문자 통일은 데이터 정리의 기본기다. 사람이 손으로 입력한 값은 'DE', 'de', 'De' 가 뒤섞이기 마련인데, 조회 시점에 upper 나 lower 로 한쪽으로 맞추면 표시도 비교도 일관돼진다. 원본을 건드리지 않고 결과에서만 통일하는 것이 안전한 습관이다.",
       "faq": [
@@ -96,7 +92,7 @@
       "id": "q3",
       "level": "기초",
       "prompt": "등록이 몇 년도인지 뽑아내자. 신청일(anmeldedatum)에서 연도(4자리)만 정수로 뽑아라. 컬럼: id, jahr. id 오름차순.",
-      "starter": "SELECT id,\n       /* ??? */ AS jahr   -- TODO: 신청일에서 연도(4자리)만 정수로 뽑아낸다\nFROM anmeldungen\nORDER BY id;",
+      "starter": "-- 여기에 신청일에서 연도(4자리)만 정수로 뽑아내는 쿼리를 작성하세요",
       "solution_sql": "SELECT id, EXTRACT(YEAR FROM anmeldedatum)::int AS jahr FROM anmeldungen ORDER BY id;",
       "grader": {
         "type": "result_set",
@@ -108,9 +104,7 @@
         "example": "SELECT EXTRACT(MONTH FROM rechnungsdatum) AS monat FROM rechnungen;"
       },
       "hints": [
-        "이 문제는 '날짜에서 조각(연·월·일) 하나만 꺼내기' 개념이다.",
-        "예: rechnungen(datum) 에서 날짜의 한 조각을 숫자로 얻으려면 EXTRACT(...) 또는 date_part('month', datum) 같은 도구를 쓴다 — 필요한 조각 이름만 바꾸면 된다. 이 문제는 '연도'가 필요하다.",
-        "정수 정렬·계산에는 이렇게 숫자로 뽑는 게 편하다. 화면에 'YYYY-MM' 같은 문자열 형식으로 보여주는 건 뒤 문제에서 배우는 형식화 도구의 몫이니 여기서는 숫자만 얻으면 된다."
+        "이 문제는 '날짜에서 조각(연·월·일) 하나만 꺼내기' 개념이다."
       ],
       "explanation": "'몇 년', '몇 월'처럼 날짜의 한 조각만 필요한 경우는 아주 흔하다(연도별 집계, 월별 추이). EXTRACT 는 날짜에서 원하는 필드를 숫자로 꺼내 준다. 결과가 numeric 이라 필요하면 ::int 로 깔끔한 정수로 바꿔 준다 — 조각을 뽑는 감각이 뒤의 date_trunc·to_char 로 자연스럽게 이어진다.",
       "faq": [
@@ -127,8 +121,8 @@
     {
       "id": "q4",
       "level": "심화",
-      "prompt": "이메일을 정리하고 특정 도메인만 거르자. 앞뒤 공백을 제거하고(trim) 모두 소문자로 바꾼 이메일을 email_norm 으로 반환하되, 정리한 이메일이 web.de 도메인으로 끝나는 행만 남겨라(대소문자 무시 → ILIKE). 컬럼: id, email_norm. id 오름차순.",
-      "starter": "SELECT id,\n       /* ??? */ AS email_norm   -- TODO: 앞뒤 공백을 없애고 모두 작은 글자로 정리한 이메일\nFROM anmeldungen\nWHERE /* ??? */   -- TODO: 정리한 이메일이 web.de 도메인으로 끝나는 행만 (대소문자 무시)\nORDER BY id;",
+      "prompt": "이메일을 정리하고 특정 도메인만 거르자. 앞뒤 공백을 없애고 모두 소문자로 바꾼 이메일을 email_norm 으로 반환하되, 정리한 이메일이 web.de 도메인으로 끝나는 행만 남겨라(대소문자 무시). 컬럼: id, email_norm. id 오름차순.",
+      "starter": "-- 여기에 이메일을 앞뒤 공백 제거·소문자로 정리하고 web.de 도메인으로 끝나는 행만 남기는 쿼리를 작성하세요",
       "solution_sql": "SELECT id, lower(trim(email)) AS email_norm FROM anmeldungen WHERE trim(email) ILIKE '%@web.de' ORDER BY id;",
       "grader": {
         "type": "result_set",
@@ -140,9 +134,7 @@
         "example": "SELECT trim(name) FROM firmen WHERE trim(name) ILIKE '%gmbh';"
       },
       "hints": [
-        "이 문제는 '문자열을 다듬은 뒤 패턴으로 거르기' 개념이다 — 정리 → 필터의 2단계다.",
-        "예: firmen(bezeichnung) 에서 앞뒤 공백을 없애고 소문자로 맞춘 뒤 특정 꼬리표로 끝나는 것만 남기려면, 다듬은 값에 ILIKE '%muster' 를 건다 — % 는 '앞에 무엇이 와도 좋다'는 뜻이다.",
-        "함정: 원본 이메일 컬럼에는 앞뒤 공백이 섞인 행이 있다. 필터 조건에서도 다듬은 값(공백 제거한 값)을 기준으로 비교해야 그 행이 새지 않는다. 표시용 값과 필터용 값 모두 같은 방식으로 다듬는 것이 핵심이다."
+        "이 문제는 '문자열을 다듬은 뒤 패턴으로 거르기' 개념이다 — 정리 → 필터의 2단계다."
       ],
       "explanation": "실무 이메일·이름·코드는 대소문자와 앞뒤 공백이 제각각이라, 거르기 전에 먼저 다듬어야 한다. trim 으로 공백을 없애고 lower 로 소문자화한 뒤 ILIKE 로 패턴을 맞추면, 'Web.DE', ' web.de ' 같은 변형도 하나로 걸린다. 표시(SELECT)와 필터(WHERE) 양쪽에서 같은 다듬기를 적용하는 것이 누락을 막는 요령이다.",
       "faq": [
@@ -165,7 +157,7 @@
       "id": "q5",
       "level": "심화",
       "prompt": "강좌 코드(kurs_code)를 세 가지로 가공하자. (1) 모든 '-'를 '/'로 바꾼 값 code_slash, (2) 4번째 글자부터 4글자를 잘라낸 연도 부분 jahr_teil, (3) 코드 전체 글자 수 code_laenge. 컬럼: id, code_slash, jahr_teil, code_laenge. id 오름차순.",
-      "starter": "SELECT id,\n       /* ??? */ AS code_slash,   -- TODO: 코드의 모든 '-'를 '/'로 바꾼 값\n       /* ??? */ AS jahr_teil,    -- TODO: 코드의 4번째 글자부터 4글자만 잘라낸 부분\n       /* ??? */ AS code_laenge   -- TODO: 코드의 전체 글자 수\nFROM anmeldungen\nORDER BY id;",
+      "starter": "-- 여기에 강좌 코드를 구분자 치환·부분 추출·길이 계산으로 가공하는 쿼리를 작성하세요",
       "solution_sql": "SELECT id, replace(kurs_code, '-', '/') AS code_slash, substring(kurs_code FROM 4 FOR 4) AS jahr_teil, length(kurs_code) AS code_laenge FROM anmeldungen ORDER BY id;",
       "grader": {
         "type": "result_set",
@@ -177,9 +169,7 @@
         "example": "SELECT substring(artikelnr FROM 1 FOR 3) AS gruppe, length(artikelnr) AS stellen FROM artikel;"
       },
       "hints": [
-        "이 문제는 '문자열을 바꾸고 · 잘라내고 · 길이 재기' 개념이다 — 세 도구를 나란히 쓴다.",
-        "예: artikel(nummer) 형식이 'DE-2024-0007' 이라면, 구분자를 바꾸려면 replace(nummer, '-', '.'), 특정 구간만 떼려면 substring(nummer FROM 4 FOR 4), 자릿수는 length(nummer) 로 얻는다 — 같은 세 도구를 이 문제의 코드 컬럼에 적용하라.",
-        "substring 의 시작 위치는 1부터 센다. 'WI-2024-...' 에서 4번째 글자가 연도의 첫 자리다. 길이가 4면 정확히 'YYYY' 네 글자가 잡힌다."
+        "이 문제는 '문자열을 바꾸고·잘라내고·길이 재기' 개념이다."
       ],
       "explanation": "코드·식별자·전화번호처럼 형식이 정해진 문자열은 조각을 떼거나 구분자를 바꿔 다른 시스템에 맞추는 일이 잦다. replace 로 구분자를 통일하고, substring 으로 의미 있는 구간(연도·분류코드)을 떼고, length 로 형식이 맞는지 점검한다. 위치 기반 substring 은 형식이 일정할 때 가장 간단하고 빠른 도구다.",
       "faq": [
@@ -201,7 +191,7 @@
       "id": "q6",
       "level": "심화",
       "prompt": "월별 신청 건수를 집계하자. 신청일(anmeldedatum)을 '연-월'(YYYY-MM) 형식의 문자열로 만들고, 같은 달끼리 묶어 건수를 세라. 컬럼: monat, anzahl. monat 오름차순.",
-      "starter": "SELECT /* ??? */ AS monat,   -- TODO: 신청일을 '연-월'(YYYY-MM) 형태의 문자열로\n       COUNT(*) AS anzahl\nFROM anmeldungen\nGROUP BY /* ??? */   -- TODO: 같은 달끼리 묶기 위한 기준(월 단위)\nORDER BY monat;",
+      "starter": "-- 여기에 신청일을 월 단위로 묶어 월별 신청 건수를 세는 쿼리를 작성하세요",
       "solution_sql": "SELECT to_char(date_trunc('month', anmeldedatum), 'YYYY-MM') AS monat, COUNT(*) AS anzahl FROM anmeldungen GROUP BY date_trunc('month', anmeldedatum) ORDER BY monat;",
       "grader": {
         "type": "result_set",
@@ -213,9 +203,7 @@
         "example": "SELECT to_char(zahlung, 'YYYY-MM') AS monat, SUM(betrag) AS summe FROM umsaetze GROUP BY date_trunc('month', zahlung) ORDER BY monat;"
       },
       "hints": [
-        "이 문제는 '날짜를 월 단위로 묶어 집계' 개념이다 — 묶는 기준과 보여줄 형식을 나눠 생각한다.",
-        "예: umsaetze(zahlung) 를 월별로 세려면, 묶기는 date_trunc('month', zahlung) 로 같은 달을 한 덩어리로 만들고, 표시는 to_char(...,'YYYY-MM') 로 '2024-03' 문자열을 만든다 — 이 문제의 신청일 컬럼에 같은 짝을 적용하라.",
-        "형식 문자열은 숫자 위주(YYYY, MM)를 쓰는 게 안전하다. 월 이름('March', 'März')은 로캘·언어 설정에 따라 달라질 수 있어, 여기서는 숫자 형식으로 통일한다."
+        "이 문제는 '날짜를 월 단위로 묶어 집계하기' 개념이다 — 묶는 기준과 보여줄 형식을 나눠 생각한다."
       ],
       "explanation": "월별·분기별 추이는 대시보드의 단골 요구다. 핵심은 '묶는 기준'과 '보여줄 라벨'을 분리하는 것이다: date_trunc 로 같은 달을 한 그룹으로 뭉치고, to_char 로 사람이 읽는 '2024-03' 라벨을 만든다. 숫자 위주 형식(YYYY-MM)은 로캘과 무관하게 항상 같은 결과를 주고, 문자열 정렬만으로도 시간순 정렬이 되는 이점이 있다.",
       "faq": [
@@ -238,7 +226,7 @@
       "id": "q7",
       "level": "심화",
       "prompt": "1회 납부액을 계산하자. 수강료(betrag)를 분할 횟수(raten)로 나눈 값을 소수 둘째 자리까지 rate 로 반환하라. 단 수강료가 비어 있으면(NULL) 0으로 보고, 분할 횟수가 0이면 0으로 나누는 오류가 나지 않도록 결과를 NULL 로 비워라. 컬럼: id, rate. id 오름차순.",
-      "starter": "SELECT id,\n       /* ??? */ AS rate   -- TODO: 1회 납부액 = 수강료 ÷ 분할 횟수 (소수 2자리)\n                           --   · 수강료가 비어 있으면 0으로 본다\n                           --   · 분할 횟수가 0이면 나눗셈이 되지 않게 하여 결과를 비운다(NULL)\nFROM anmeldungen\nORDER BY id;",
+      "starter": "-- 여기에 수강료를 분할 횟수로 나눈 1회 납부액을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT id, ROUND(COALESCE(betrag, 0)::numeric / NULLIF(raten, 0), 2) AS rate FROM anmeldungen ORDER BY id;",
       "grader": {
         "type": "result_set",
@@ -250,9 +238,7 @@
         "example": "SELECT COALESCE(gewinn, 0)::numeric / NULLIF(tage, 0) AS pro_tag FROM projekte;"
       },
       "hints": [
-        "이 문제는 'NULL 채우기(COALESCE) · NULL 만들기(NULLIF) · 타입 바꾸기(CAST)'를 한 식에 엮는 개념이다.",
-        "예: projekte(gewinn, tage) 에서 하루당 이익은 COALESCE(gewinn, 0)::numeric / NULLIF(tage, 0) 로 쓴다 — 비어 있는 이익은 0으로 채우고, 0일은 NULL로 만들어 나눗셈이 죽지 않게 한다. 같은 골격을 이 문제의 금액·횟수 컬럼에 적용하라.",
-        "순서가 핵심이다: 분모가 0이면 NULLIF가 먼저 NULL로 만들고, 무엇을 0÷... 이 아니라 ...÷NULL 이 되어 결과가 통째로 NULL이 된다. 정수 나눗셈 함정을 피하려면 나누기 전에 한쪽을 ::numeric 으로 바꿔야 소수가 살아남고, 그 위에 ROUND 로 소수 2자리를 맞춘다."
+        "이 문제는 '빈 값 채우기·0으로 나누기 방지·타입 변환'을 한 식에 엮는 개념이다."
       ],
       "explanation": "실무 계산식은 '빈 값'과 '0으로 나누기'라는 두 지뢰를 동시에 밟기 쉽다. COALESCE 로 결측을 안전한 기본값으로 채우고, NULLIF(분모, 0) 으로 0 분모를 NULL로 바꿔 오류 대신 '결과 없음'이 되게 한다. 여기에 ::numeric 캐스트로 정수 나눗셈 함정(소수 잘림)까지 피하면, 한 줄로 견고한 계산식이 완성된다 — 세 도구가 각자 다른 위험을 막는다.",
       "faq": [
@@ -274,7 +260,7 @@
       "id": "q8",
       "level": "현업",
       "prompt": "수강 신청 대장 요약을 만들자. 각 신청에 대해 (1) 이름과 성을 공백으로 붙인 teilnehmer, (2) 신청 월을 'YYYY-MM'으로 만든 monat, (3) 결제 상태 kategorie 를 다음 규칙으로 분류하라 — 결제일(bezahlt_am)이 없으면 'offen'; 결제된 건 중에서는 신청일부터 결제까지 7일을 넘겼으면 'spaet bezahlt', 수강료(betrag)가 비어 있으면 'kostenlos', 그 밖에는 'ok'. 컬럼: id, teilnehmer, monat, kategorie. id 오름차순.",
-      "starter": "SELECT id,\n       vorname || ' ' || nachname AS teilnehmer,\n       /* ??? */ AS monat,   -- TODO: 신청일을 '연-월'(YYYY-MM) 문자열로\n       CASE\n         WHEN bezahlt_am IS NULL THEN 'offen'\n         ELSE CASE\n                WHEN /* ??? */ THEN 'spaet bezahlt'   -- TODO: 신청일부터 결제까지 7일을 넘긴 경우\n                WHEN /* ??? */ THEN 'kostenlos'        -- TODO: 수강료가 비어 있는 경우\n                ELSE 'ok'\n              END\n       END AS kategorie\nFROM anmeldungen\nORDER BY id;",
+      "starter": "-- 여기에 수강 신청 대장 요약(전체 이름·신청 월·결제 상태 분류)을 만드는 쿼리를 작성하세요",
       "solution_sql": "SELECT id, vorname || ' ' || nachname AS teilnehmer, to_char(anmeldedatum, 'YYYY-MM') AS monat, CASE WHEN bezahlt_am IS NULL THEN 'offen' ELSE CASE WHEN bezahlt_am - anmeldedatum > 7 THEN 'spaet bezahlt' WHEN betrag IS NULL THEN 'kostenlos' ELSE 'ok' END END AS kategorie FROM anmeldungen ORDER BY id;",
       "grader": {
         "type": "result_set",
@@ -286,9 +272,7 @@
         "example": "SELECT CASE WHEN status IS NULL THEN 'neu' ELSE CASE WHEN betrag > 100 THEN 'gross' ELSE 'klein' END END AS typ FROM auftraege;"
       },
       "hints": [
-        "이 문제는 '큰 갈래를 먼저 나누고 그 안에서 다시 나누는 중첩 분류' 개념이다 — q3·q6에서 배운 날짜 가공과 결측 판정이 여기서 합쳐진다.",
-        "예: auftraege(eingang, wert) 에서 접수일이 없으면 'wartet', 있으면 다시 값에 따라 나누려면 — 바깥 CASE 로 'IS NULL' 을 먼저 가르고, ELSE 안에 또 CASE 를 넣어 세부 조건을 위에서부터 배치한다. 처음 맞는 가지가 이긴다.",
-        "함정: 안쪽 분기의 순서가 결과를 바꾼다. '기한 초과'를 먼저 볼지 '금액 결측'을 먼저 볼지에 따라 같은 행이 다른 범주로 간다 — 문제의 규칙에 적힌 순서(초과 → 결측 → 나머지) 그대로 위에서 아래로 두어야 한다. 두 날짜의 차이는 그냥 빼면(늦은 날짜 - 이른 날짜) 일수가 나온다."
+        "이 문제는 '큰 갈래를 먼저 나누고 그 안에서 다시 나누는 중첩 분류' 개념이다."
       ],
       "explanation": "실무 대장·상태판은 '한 컬럼에 여러 규칙을 우선순위대로' 담는 경우가 많다. 중첩 CASE 는 바깥에서 큰 갈래(결제 여부)를 가르고, 안쪽에서 세부 갈래(기한·금액)를 우선순위대로 판정한다. NULL 분기를 맨 위에 두는 원칙, 날짜 차이를 빼서 얻는 법, 문자열을 붙여 이름을 만드는 법, 날짜를 형식화하는 법 — 이 세트에서 배운 도구가 한 쿼리로 모인다. 분기 순서가 곧 규칙의 우선순위임을 잊지 않는 것이 핵심이다.",
       "faq": [

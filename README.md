@@ -11,24 +11,49 @@ JD(채용공고)·학습 주제·분석하고 싶은 내용을 주면 **기초 �
 - **문제 생성 / Chacha AI 코치(선택)**: OpenAI-compatible API 키가 있으면 앱 안에서 새 문제 세트를 만들고, 각 문제에서 힌트·오류 분석·SQL/MySQL 차이·Python/R 함수 설명·독일 공공데이터·데이터 파이프라인·API 수집·PDF/표 추출·데이터 정제·Wiesbaden/GENESIS·Geodaten·MapLibre·시각화 코칭을 요청할 수 있음. 기본값은 NVIDIA NIM/Nemotron.
 - **무료 우선 VS Code 루트**: API 키가 없어도 로컬 템플릿 힌트, 캐시, `npm run free:check`, Continue+Ollama 조합으로 기본 설명/검사를 먼저 처리할 수 있음.
 
-## 실행
+## 실행 — 터미널에서 로컬호스트 띄우기
 
-```bash
-cd Uebung-macht-Meister
-node server.js          # 또는: npm start
-# → http://localhost:3000
+1. 터미널을 열고 이 저장소 폴더로 이동한다.
 
-cd /Users/sujinpark/Developer/python-sql-trainer
-npm start
+   ```bash
+   cd /path/to/Uebung-macht-Meister   # 실제 클론한 경로로 바꾸기
+   ```
 
-node server.js
-```
+2. 의존성 설치 + 프런트엔드 빌드 (최초 1회, 또는 `web/` 변경 후에만 다시).
+   프런트엔드가 React/Vite로 이전되어 이 단계가 필요하다.
 
-> 의존성 없음(`npm install` 불필요). Node 18+ 면 됨.
-> 실행 엔진(sql.js·Pyodide)·에디터(CodeMirror)는 CDN에서 로드되므로 **인터넷 연결 필요**.
+   ```bash
+   npm install
+   npm run web:build        # web/ 소스를 dist-web/ 로 빌드 (트레이너·허브·chacha)
+   ```
+
+3. 서버를 실행한다 (아래 둘 중 아무거나 — 결과는 같다).
+
+   ```bash
+   node server.js
+   # 또는
+   npm start
+   ```
+
+4. 터미널에 아래처럼 뜨면 정상 기동이다.
+
+   ```
+   ▶ Übung macht den Meister  http://localhost:3000
+   ```
+
+5. 브라우저에서 **http://localhost:3000** 접속.
+
+6. 끌 때는 서버가 실행 중인 터미널에서 `Ctrl + C`.
+
+> 기본 포트는 **3000**. 다른 포트로 띄우려면: `PORT=4000 node server.js` (Windows PowerShell은
+> `$env:PORT=4000; node server.js`).
+> Node 18+ 면 됨. 실행 엔진(sql.js·Pyodide)·에디터(CodeMirror)는 CDN에서 로드되므로 **인터넷 연결 필요**.
 > Pyodide+pandas는 최초 1회 수 초~십수 초 다운로드(이후 캐시).
 >
-> 트레이너·프로젝트·게이트·Power BI **전체 실행 방법**은 **[RUN.md](RUN.md)** 참고.
+> **프런트엔드 개발 중**에는 두 터미널로: `npm start` (API 서버, :3000) + `npm run web:dev`
+> (Vite dev 서버, :5173 — `/api`·`/ollama`·`/problems`·`/chacha/{data,office,problems}` 는
+> :3000 으로 프록시됨). 트레이너·프로젝트·게이트·Power BI **전체 실행 방법**은
+> **[RUN.md](RUN.md)** 참고.
 
 ### Chacha AI 코치 켜기 (선택)
 
