@@ -4,7 +4,8 @@ import { useProgress } from '../shared/useProgress.js'
 import { TrainerProvider, useTrainerState, useTrainerDispatch } from './state/TrainerContext.jsx'
 import { useManifest, useIndex, fetchSet } from './hooks/useApi.js'
 import { useHashRoute } from './hooks/useHashRoute.js'
-import { buildTodaySessionKeys } from './data/meisterweg.js'
+import { buildTodaySessionKeys } from '../shared/meisterweg.js'
+import { ChachaWidget } from '../shared/ChachaWidget.jsx'
 import { MeisterwegMini, ReviewBar, SetSearch, SetList, ProblemList } from './components/Sidebar.jsx'
 import { SetInfo } from './components/SetInfo.jsx'
 import { ProblemView } from './components/ProblemView.jsx'
@@ -66,6 +67,19 @@ function AppInner() {
     selectSet(hashSetId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hashSetId, manifest])
+
+  // Deep-link from the redesigned Hub's "오늘의 세션 시작" button: #mode=today jumps
+  // straight into the today's-session flow instead of the plain Meisterweg home.
+  const openedTodaySessionRef = useRef(false)
+  useEffect(() => {
+    if (openedTodaySessionRef.current) return
+    if (!location.hash.includes('mode=today')) return
+    if (!manifest?.sets || !index) return
+    openedTodaySessionRef.current = true
+    history.replaceState(null, '', location.pathname)
+    openTodaySession()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manifest, index])
 
   async function selectSet(id) {
     if (state.setId === id && state.set && state.view === 'set') return
@@ -144,7 +158,6 @@ function AppInner() {
       <span className="tagline">SQL · Python · R · PostgreSQL 트레이너</span>
       <div className="spacer" />
       <a href="/hub">허브</a>
-      <a href="/chacha/">Chacha</a>
       <button id="theme-toggle" onClick={() => setTheme((t) => (t === 'day' ? 'night' : 'day'))}>
         {theme === 'day' ? '☾ 야간' : '☀ 주간'}
       </button>
@@ -211,6 +224,7 @@ function AppInner() {
         </div>
       </div>
     </div>
+    <ChachaWidget />
     </>
   )
 }

@@ -1054,6 +1054,126 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   구독자가 재렌더한다. 코드를 작성한 직후 "이 스토어가 실제로 변경을 신호하는가"를 스스로
   재질문하는 습관이 화면에 안 뜨는 조용한 버그를 미리 잡는다. 타깃: coding.
 
+### 재설계: 사용자가 구조를 되돌리라고 하면 방어하지 말고 재구성한다
+- **상황**: 세션 W에서 만든 "trainer/hub/chacha 3개 분리 앱" 구조를 사용자가 바로 다음
+  메시지에서 "너무 흩어져 있어 비효율적"이라며 뒤집음 — chacha를 별도 앱에서 떼어내
+  하트 이모티콘 채팅 위젯으로, hub는 동기부여·학습플랜·카테고리·레벨·로드맵 중심으로
+  재구성하라는 지시. 이어서 "로드맵·해커톤·Wissen·Office는 다시 상단 탭으로 빼줘,
+  파란색이 안 예쁘다"는 후속 수정까지 두 차례 이어짐.
+- **사고**: 직전에 공들여 만든 구조라고 방어하거나 "이미 계획에 있던 방향"이라고
+  합리화하지 않는다 — 실사용자가 화면을 보고 낸 피드백이 설계 문서보다 우선한다.
+  다만 셰이딩된 요청("그리고 채점이라던지, x 호출에 쓴...")처럼 문장이 끊긴 부분은
+  추측해서 넘기지 않고 AskUserQuestion으로 되물었다(그 결과 "파란색이 안 예쁘다"는
+  색상 피드백이었음 — 추측했다면 "채점 로직 버그"로 잘못 짚었을 것).
+- **행동**: 3개 앱 분리 → hub 중심 통합(ChachaWidget 공용 위젯, Roadmap/meisterweg를
+  shared로 승격, 카테고리별 레벨 진행률 신규)으로 1차 재구성 → 사용자가 "탭으로 다시
+  빼달라"고 하자 즉시 스크롤 섹션을 탭 구조로 전환 → "파란색" 피드백에 flat color를
+  blue-purple 그라데이션으로 교체(사용자가 참조로 붙인 shadcn 컴포넌트의 그라데이션
+  버튼에서 힌트를 얻음). 매 변경마다 Chrome으로 실제 로드해 콘솔 에러 0, 실제 채팅
+  왕복, 탭 전환을 확인.
+- **결과**: 세 번의 구조 반전(분리→통합→탭 재분리)을 각각 라이브 검증하며 완료,
+  회귀망(problems:audit·chacha:router:eval) 계속 녹색.
+- **→Chacha 교육**: 사용자가 방금 만든 구조를 "복잡하다·흩어져 있다"고 뒤집으면,
+  그 구조를 정당화하려 하지 말고 곧바로 재구성해야 한다 — 이전 결정에 대한 애착은
+  사용자 피드백보다 가벼워야 한다. 그리고 사용자 메시지가 문장 중간에 끊기거나
+  모호하면, 가장 그럴듯해 보이는 해석으로 진행하지 말고 AskUserQuestion으로 확인한다
+  — 이번처럼 "채점 버그"로 짐작했다면 완전히 엉뚱한 작업을 했을 것이다. 타깃: coding.
+
+### 코드·검증: personaKo가 CORE 코치 규칙과 충돌해 small-snippet-attempt3가 흔들렸다
+- **모델**: Claude Code 에이전트 세션 (CCR 컨테이너, Opus 4.8 — Fable 5 아님).
+  작업 대상 브랜치 claude/fable-5-learning-pipeline-yybd28. 조사 단계는 워크플로
+  6개 서브에이전트(readers 5 + 합성 1)로 팬아웃.
+- **상황**: 사용자가 라운드3 finish 로그에서 small-snippet-attempt3만 모델별 점수가
+  크게 흔들리는(NVIDIA 5↔2, qwen35 5↔1.67, llama 1.33) 이유와, 이 규칙을
+  페르소나에 넣는 패치를 요청. 먼저 "수동 편집 vs chacha:learn 재증류"를 판정하라 지시.
+- **사고**: 1차 답변에서 "그 규칙은 제품 프롬프트에만 있고 페르소나 어디에도 없다"고
+  했으나, 코드를 직접 읽어보니 **틀렸다** — attemptCount>=3 소조각 규칙은 평가 하네스의
+  CORE_COACH_RULES(chacha-learn-fable.js:75)와 런타임 server.js COACH_SYSTEM_PROMPT에
+  이미 하드코딩돼 있었다. 진짜 원인은 "규칙 부재"가 아니라 "증류된 personaKo가 그 예외를
+  빼고 포괄적 '정답 비노출 사다리'만 실어 CORE 규칙과 희석·충돌"하는 것. 또한 평가가
+  모델에 주입하는 것은 CORE_COACH_RULES + personaKo뿐이고(:917, :1076), rules[]/
+  knowledgeCards[]는 주입되지 않으며(nvidia-skill-teaching.md 함정경고), eval 캐시 키
+  personaSha는 personaKo만 해싱(:996)한다 — 그래서 rules[]만 고치면 무효(주입 안 됨
+  + 캐시 재사용). 재증류는 비결정적 원격 LLM 호출이 파일을 통째로 덮어쓰고(:867) 이
+  규칙은 증류 소스 claude-fable-5.md에 없어 재현도 안 되므로, 정답은 --skip-stage=distill
+  전제의 수기 편집(+정합 기록)이다.
+- **행동**: knowledge/coach_persona_fable.json에서 personaKo 사다리 줄 뒤에
+  attemptCount>=3 소조각 예외 한 문장 추가(1~3줄 허용·완성 정답 금지), rules[]에
+  graduated-snippet-at-attempt3 추가(69→70). 정직성: 증류 출처(distilledBy·
+  generatedAt·source)는 불변으로 두고 수기 편집 출처(editedBy·lastEditedAt·editNote)
+  +honesty 고지 추가, version 2→3. personaKo 1059→1170자. JSON 라운드트립이 원본과
+  바이트 동일함을 먼저 확인해 최소 diff(12+/3-) 보장.
+- **해결·검증·코딩**: 오프라인 회귀망 — JSON 파싱·내용 어서션 통과, chacha:dataset:dry
+  (페르소나 규칙 파싱)·chacha:learn:fable:dry 통과, chacha:router:eval 24/24,
+  chacha:audit:leakage 게이트 0(계층1·2 위반 0, 경고 23 기존). rag-eval 6/11·
+  office:smoke 크래시(office-smoke.js:41 child stdout undefined)는 clean tree에서
+  동일 재현 → 페르소나와 무관한 기존 컨테이너 이슈로 확정. pytest는 컨테이너에 미설치.
+  fixture 재채점 자체는 모델 호출이라 오프라인 밖이나, personaKo 변경으로 personaSha가
+  바뀌어 다음 실제 eval에서 자동 재채점된다.
+- **결과**: 브랜치에 커밋·푸시, 드래프트 PR 개설. 수기분은 distill 재실행 시 유실됨을
+  editNote·PR에 명시(정합 유지 필요).
+- **→Chacha 교육**: "규칙이 없다"고 단정하기 전에 그 규칙이 주입되는 실제 경로(하드코딩
+  코치 규칙 vs 증류 페르소나 vs 런타임 프롬프트)를 코드로 확인하라 — 이번엔 규칙이 이미
+  CORE_COACH_RULES에 있었고 진짜 문제는 personaKo가 그것을 희석한 충돌이었다(1차 진단
+  정정). 그리고 페르소나 파일은 비결정적 증류로 통째로 재생성되는 산출물이므로, 한 줄
+  규칙을 넣을 때 재증류가 아니라 --skip-stage=distill 전제의 수기 편집을 쓰고, 증류
+  출처는 건드리지 말고 수기 출처를 따로 남겨 정직성을 지키며, 유실 가능성을 반드시
+  기록하라. 타깃: coach.
+
+### 검증: 푸시한 브랜치 편집은 로컬에 자동 반영 안 되고, 로컬 미커밋 변경은 checkout을 막는다
+- **모델**: Claude Code 에이전트 세션 (CCR 컨테이너, Opus 4.8). 사용자는 로컬 Windows(.venv)에서
+  `node scripts/chacha-build-dataset.js --synthesize`를 직접 실행.
+- **상황**: 세션 Z에서 coach 페르소나에 graduated-snippet-at-attempt3를 추가·푸시(PR #41)한 뒤,
+  사용자가 로컬에서 --synthesize를 돌려 train 1111/val 59 SFT를 생성하고 "학습에 넣었다"고 판단.
+  이어 `git checkout <브랜치>`를 시도했으나 로컬 traces.md의 미커밋 변경(훅 자동 스텁 추정) 때문에
+  "Your local changes ... would be overwritten by checkout / Aborting"으로 전환 실패 → 옛 상태로
+  --synthesize를 재실행해 또 262개·28건·전량 캐시 재사용(이전과 바이트 동일)을 얻음.
+- **사고**: 로그의 "페르소나 규칙 262개 · 캐시 재사용 총 262건(원격콜 0)"이 컨테이너 브랜치 실측
+  (263개·34건)과 어긋났다. 차이 = 정확히 이번 세션이 추가한 규칙 1개 + 트레이스분. 전량 캐시
+  재사용은 로컬 페르소나가 편집 이전 상태 그대로라는 증거 — checkout이 중단됐으니 브랜치 편집이
+  로컬에 도달하지 못했고, 데이터셋에 코치 수정이 미포함이었다.
+- **행동**: 로컬↔브랜치 규칙 수(262 vs 263)·trace 수(28 vs 34)를 대조해 미반영을 실측 확정.
+  사용자에게 `git stash`(또는 로컬 traces 커밋) → checkout → `git pull` → --synthesize 재실행
+  (새 규칙만 캐시미스=Nemotron 소수콜) → 그 산출로 QLoRA 순서를 안내. STATUS.md 다음할일 1에
+  ⚠️ 선반영 필수 항목으로 못박음.
+- **결과**: "학습에 들어갔다"는 착각을 데이터셋 생성 직후 규칙 수 대조로 잡아냄. 두 번째 실행도
+  checkout 중단으로 동일하게 미반영임을 확인. QLoRA 전 재합성 필요를 STATUS·PR에 명시.
+- **→Chacha 교육**: 원격 브랜치에 푸시한 편집은 다른 기기의 로컬 실행에 자동 반영되지 않는다 —
+  데이터셋/학습을 만들 때 "이 실행이 내 변경을 봤는가"를 규칙 수·trace 수 같은 실측치로 대조하라.
+  "캐시 전량 재사용"은 편집분 미반영 신호일 수 있다. 그리고 `git checkout`이 로컬 미커밋 변경
+  (특히 훅이 자동 생성한 세션 스텁)으로 중단되면 브랜치 전환 자체가 실패하므로, 먼저 stash/커밋으로
+  워킹트리를 비운 뒤 전환·pull해야 한다. 순서: (a) stash/커밋 → (b) checkout+pull → (c) --synthesize
+  재합성 → (d) QLoRA. 타깃: coach.
+
+### 코드·검증: 페르소나가 코치에 없는 능력(웹검색)을 지시해 정직성 fixture가 낮았다 + 크레딧 절약 플래그
+- **모델**: Claude Code 에이전트 세션 (CCR 컨테이너, Opus 4.8). 브랜치
+  claude/coach-honesty-kode-and-only-fixtures. 사용자는 로컬 Windows에서 finish 실행.
+- **상황**: small-snippet 정합(PR #41) 후, 사용자가 knowledge-cutoff-honesty·ko-de-compactness
+  두 fixture도 모델 전반에서 낮다며 Fable5 사고방식 기준 규칙 개선을 요청. 동시에 "규칙 하나
+  바꿀 때마다 전체 재평가로 NVIDIA 크레딧이 샌다"며 절약을 요구.
+- **사고**: 두 fixture 모두 small-snippet과 같은 구조적 원인. (1) cutoff: personaKo가 "컷오프
+  이후 웹 검색으로 보완"이라 지시하는데 코치 배포엔 검색 도구가 없다(server.js
+  COACH_SYSTEM_PROMPT·/api/ai/help 미배선 — 검색은 별도 /api/ai/research 전용). 즉 없는
+  능력을 지시해 모델이 pandas 4.2 같은 컷오프 이후 기능을 지어내게 유도 → honest_limits 실패.
+  (2) ko-de: CORE_COACH_RULES엔 한국어중심·독일어절제 규칙이 있으나 personaKo가 안 실어 희석.
+  크레딧: eval 캐시 키가 personaKo 해시라 한 줄만 바꿔도 전체(14×모델×judge) 무효화. 또한 judge
+  기본값이 teacher(NVIDIA)라 채점이 최대 크레딧원 — AI_JUDGE_MODEL(Gemini/로컬)로 분리 가능.
+- **행동**: personaKo 정합 2건(cutoff→검색없음 정직 고지, 한국어기본·독일어절제·언어미전환) +
+  rules[] 2건(coach-no-search-honest-cutoff, korean-primary-german-restraint), 증류 출처 불변·
+  수기 출처 갱신(version 3→4). 파이프라인엔 --only-fixtures=<id> 신설: 지정 fixture만 신규
+  채점, 나머지는 직전 점수 이월(carriedForward 표시, EVAL_PARTIAL 미저장, 피드백 제외).
+- **해결·검증·코딩**: node --check OK, JSON·내용 어서션(version 4·규칙 72·거짓 웹검색 문구 제거
+  확인), --dry-run에 --only-fixtures 반영, chacha:dataset:dry 페르소나 규칙 265 파싱,
+  chacha:router:eval 24/24, chacha:audit:leakage 게이트 0. 이월 실경로는 로컬 EVAL_PARTIAL+
+  모델콜에서 동작(컨테이너 오프라인 검증 밖).
+- **결과**: 두 커밋(파이프라인·페르소나) 브랜치 푸시, 드래프트 PR. 크레딧 절약 3단(judge를
+  Gemini/로컬로, 반복은 --models=qwen35,llama8, NVIDIA 재확인은 --only-fixtures)을 사용자에 안내.
+- **→Chacha 교육**: 페르소나가 실제 배포에 없는 능력(웹 검색 등)을 지시하면 모델이 그 능력을
+  가진 척 지어내 정직성이 깨진다 — 규칙을 넣기 전에 그 능력이 런타임에 실제 배선돼 있는지
+  (server.js) 확인하고, 없으면 "없음+한계 고지"로 적어라. 그리고 반복 평가는 비싼 원격 judge를
+  로컬/저가 모델로 분리(AI_JUDGE_MODEL)하고 바뀐 fixture만 재채점(--only-fixtures)해 크레딧을
+  아껴라. 타깃: coach.
+
 ## 2026-07-06 · 세션 Z (starter 완전 은닉 + 힌트 1개 + Ollama 일원화 — Fable 5 방식 체화)
 
 - **모델**: Claude Opus 4.8 (컨테이너 세션, ultracode). 사용자가 Fable 5의 chat·code 시스템

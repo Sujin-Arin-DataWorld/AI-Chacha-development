@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { StaggerGroup, fadeInUp } from '../../shared/motion.jsx'
 import { motion } from 'framer-motion'
-import { LEVEL_ORDER, progressByLevel } from '../data/meisterweg.js'
+import { LEVEL_ORDER, progressByLevel } from '../../shared/meisterweg.js'
 
 const LANG_LABEL = { sql: 'SQL', postgres: 'PG', python: 'PYTHON', r: 'R' }
 const LANG_GROUP_ORDER = ['python', 'postgres', 'sql', 'r']

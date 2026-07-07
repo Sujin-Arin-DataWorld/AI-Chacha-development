@@ -1943,7 +1943,7 @@ function serveGenerateSetEvents(req, res) {
 }
 
 // Serves a specific file from dist-web/ (React build output) with the same path-traversal
-// guard as serveStatic(). Used both for the fixed HTML-shell routes (/, /hub, /chacha) and
+// guard as serveStatic(). Used both for the fixed HTML-shell routes (/, /hub) and
 // for the shared /assets/* directory Vite's multi-page build emits its hashed bundles into.
 function serveDistWeb(res, relPath) {
   const base = path.resolve(DIST_WEB);
@@ -2240,10 +2240,12 @@ const server = http.createServer((req, res) => {
     return servePublicProblem(req, res, p);
   }
   // ── React/Vite migration cutover (Phase 6) ─────────────────────────────────
-  // Narrow routes to the new build for the trainer/hub/chacha HTML shells + their shared
-  // hashed asset directory. Deeper chacha paths (/chacha/data/*, /chacha/problems/*,
-  // /chacha/office/*) intentionally fall through unchanged to serveStatic below, since the
-  // new chacha Trainer tab still reads those static files straight from public/chacha/.
+  // Narrow routes to the new build for the trainer/hub HTML shells + their shared hashed
+  // asset directory. Chacha no longer has its own app/route (folded into the Hub as
+  // sections) — /chacha and /chacha/ redirect there. Deeper chacha paths (/chacha/data/*,
+  // /chacha/problems/*, /chacha/office/*) intentionally fall through unchanged to
+  // serveStatic below, since the Hub's folded-in sections still read those static files
+  // straight from public/chacha/.
   if (p.startsWith('/assets/')) {
     return serveDistWeb(res, p);
   }
@@ -2254,7 +2256,8 @@ const server = http.createServer((req, res) => {
     return serveDistWeb(res, '/hub/index.html');
   }
   if (p === '/chacha' || p === '/chacha/') {
-    return serveDistWeb(res, '/chacha/index.html');
+    res.writeHead(301, { Location: '/hub' });
+    return res.end();
   }
   return serveStatic(res, p);
 });
