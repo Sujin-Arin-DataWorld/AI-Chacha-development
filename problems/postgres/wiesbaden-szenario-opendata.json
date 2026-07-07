@@ -10,11 +10,11 @@
     {
       "id": "o1",
       "level": "기초",
-      "prompt": "① 출처 조인: melde(merkmal='Geburten')에 구역 이름을 붙여라. 컬럼: name, jahr, anzahl. name, jahr 오름차순.",
-      "starter": "SELECT b.name, m.jahr, m.anzahl\nFROM melde m\nJOIN bezirke b ON /* ??? */  -- TODO: 두 표를 코드-이름 대응키로 연결\nWHERE /* ??? */  -- TODO: 대상 특성만 남기기\nORDER BY b.name, m.jahr;",
+      "prompt": "① 출처 결합: melde(merkmal='Geburten')의 각 행에 해당 구역 이름을 붙여라. 컬럼: name, jahr, anzahl. name, jahr 오름차순.",
+      "starter": "-- 여기에 구역 이름을 붙인 출생 데이터를 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT b.name, m.jahr, m.anzahl FROM melde m JOIN bezirke b ON m.bezirk_id = b.id WHERE m.merkmal = 'Geburten' ORDER BY b.name, m.jahr;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 '코드값을 사람이 읽는 이름으로 바꾸는 조회 조인(lookup join)' 패턴이다 — 한 표의 식별 코드를 다른 표의 대응 행과 연결해 이름을 가져온다", "예: 주문 표에 kunde_nr(고객번호)만 있고 고객 표에 번호와 상호명이 있다면, 두 표를 번호가 같은 행끼리 이어 상호명을 붙인다. 특정 상품군만 볼 때는 이어붙인 결과에서 그 분류에 해당하는 행만 남긴다", "연결 키가 한쪽에만 있는 행은 결과에서 빠질 수 있으니, '모든 원본 행이 남아야 하는지'를 먼저 정한다"],
+      "hints": ["이 문제는 코드값을 사람이 읽는 이름으로 바꾸는 조회 결합(lookup) 패턴이다 — 한 표의 식별 코드를 다른 표의 대응 행과 이어 이름을 가져온다"],
       "explanation": "공개 파이프라인의 첫 단계 — 코드(bezirk_id)를 사람이 읽을 이름으로 풀어 원천 데이터를 정리한다.",
       "faq": []
     },
@@ -22,10 +22,10 @@
       "id": "o2",
       "level": "심화",
       "prompt": "② 1차 비밀보호(Primärsperrung): anzahl이 3 미만인 셀은 공개를 차단(NULL)하고, 그 외는 그대로 두어라. 컬럼: name, jahr, anzahl_frei. name, jahr 오름차순.",
-      "starter": "SELECT b.name, m.jahr,\n  /* ??? */ AS anzahl_frei  -- TODO: 규정 기준 미만인 소수 사례 셀은 공개 불가로, 그 밖은 원값 유지\nFROM melde m\nJOIN bezirke b ON m.bezirk_id = b.id\nWHERE m.merkmal = 'Geburten'\nORDER BY b.name, m.jahr;",
+      "starter": "-- 여기에 소수 사례 셀을 비공개 처리한 공개값을 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT b.name, m.jahr, CASE WHEN m.anzahl < 3 THEN NULL ELSE m.anzahl END AS anzahl_frei FROM melde m JOIN bezirke b ON m.bezirk_id = b.id WHERE m.merkmal = 'Geburten' ORDER BY b.name, m.jahr;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 '조건에 따라 값을 가리거나 그대로 두는 조건부 치환' 패턴이다 — 한 행의 값이 특정 기준을 넘는지에 따라 공개값을 다르게 낸다", "예: 설문 결과표에서 응답자 수가 규정 기준에 못 미치는 항목은 평균 점수 대신 비공개 표시를 내보내고, 충분한 항목은 실제 평균을 낸다 — 행마다 조건을 따져 두 갈래 중 하나를 고른다", "가린 자리는 빈 값으로 두어 이후 집계에서 자동 제외되게 하는 편이 안전하다 — 0으로 채우면 합계가 왜곡된다"],
+      "hints": ["이 문제는 조건에 따라 값을 가리거나 그대로 두는 조건부 치환 패턴이다 — 행마다 기준을 따져 두 갈래 중 하나의 공개값을 낸다"],
       "explanation": "statistische Geheimhaltung(통계 비밀보호, §16 BStatG): 사례수가 너무 적으면(보통 < 3) 개인이 역으로 식별될 수 있어 셀을 차단(Zellsperrung)한다. Open Data 공개 전 필수 단계.",
       "faq": [
         { "q": "면접 멘트?", "a": "„Werte mit Fallzahlen unter 3 werden nach der Geheimhaltungsregel gesperrt, da sonst Rückschlüsse auf Einzelpersonen möglich wären (§16 BStatG).\" / 사례수 3 미만은 개인 식별 위험으로 차단." },
@@ -36,10 +36,10 @@
       "id": "o3",
       "level": "심화",
       "prompt": "③ 2차 차단 필요(Sekundärsperrung): 연도별로 차단된 셀(anzahl<3)이 정확히 1개면, 합계로 역산이 가능해 2차 차단이 필요하다. 그런 연도를 찾아라. 컬럼: jahr, gesperrt. jahr 오름차순.",
-      "starter": "SELECT jahr, /* ??? */ AS gesperrt  -- TODO: 연도별로 소수 사례 셀이 몇 개인지 세기\nFROM melde\nWHERE merkmal = 'Geburten'\nGROUP BY jahr\nHAVING /* ??? */  -- TODO: 그 개수가 정확히 하나인 연도만\nORDER BY jahr;",
+      "starter": "-- 여기에 2차 차단이 필요한 연도를 찾는 쿼리를 작성하세요",
       "solution_sql": "SELECT jahr, COUNT(*) FILTER (WHERE anzahl < 3) AS gesperrt FROM melde WHERE merkmal = 'Geburten' GROUP BY jahr HAVING COUNT(*) FILTER (WHERE anzahl < 3) = 1 ORDER BY jahr;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 '그룹마다 특정 조건을 만족하는 행이 몇 개인지 센 뒤, 그 개수를 기준으로 그룹을 걸러내는' 패턴이다", "예: 반별 시험 결과에서 불합격 학생 수를 반마다 센 다음, 불합격이 딱 한 명인 반만 추려낸다고 하자 — 먼저 그룹 단위로 조건에 맞는 행만 골라 개수를 구하고, 그 집계값에 대한 조건으로 그룹을 남길지 버릴지 판단한다", "행 하나하나를 거르는 조건과 그룹 전체를 거르는 조건은 적용 단계가 다르다 — 집계한 개수에 대한 조건은 개별 행 필터가 아니라 집계가 끝난 뒤 단계에 놓는다"],
+      "hints": ["이 문제는 그룹마다 조건에 맞는 행이 몇 개인지 센 뒤, 그 개수를 기준으로 그룹을 걸러내는 패턴이다 — 개별 행을 거르는 조건과 집계 결과로 그룹을 거르는 조건은 적용 단계가 다르다"],
       "explanation": "1차 차단만으로는 부족하다. 한 행에서 셀이 하나만 가려졌고 합계가 공개되면, 가려진 값 = 합계 − 나머지로 역산된다. 그래서 두 번째 셀도 가리는 Sekundärsperrung이 필요하다. FILTER로 조건부 집계를 우아하게 표현.",
       "faq": [
         { "q": "왜 1개일 때만 위험?", "a": "2개 이상 가려지면 하나의 식으로 풀리지 않아 안전하다. 정확히 1개 가려졌을 때만 합계로 유일하게 복원된다." }
@@ -49,10 +49,10 @@
       "id": "o4",
       "level": "심화",
       "prompt": "④ 정합성 검증(Plausibilität): 연도별 구역 합계와 통제합계(kontrolle.gesamt)를 비교해 차이를 구하라. 컬럼: jahr, gesamt, summe_bezirke, differenz(=gesamt−summe). jahr 오름차순.",
-      "starter": "SELECT k.jahr, k.gesamt,\n  /* ??? */ AS summe_bezirke,  -- TODO: 연도별 구역 값들을 하나로 합치기\n  /* ??? */ AS differenz  -- TODO: 기준 총계에서 위 합을 뺀 어긋남\nFROM kontrolle k\nJOIN melde m ON /* ??? */  -- TODO: 같은 연도끼리 연결 + 대상 특성만\nGROUP BY k.jahr, k.gesamt\nORDER BY k.jahr;",
+      "starter": "-- 여기에 구역 합계와 통제합계의 차이를 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT k.jahr, k.gesamt, SUM(m.anzahl) AS summe_bezirke, k.gesamt - SUM(m.anzahl) AS differenz FROM kontrolle k JOIN melde m ON m.jahr = k.jahr AND m.merkmal = 'Geburten' GROUP BY k.jahr, k.gesamt ORDER BY k.jahr;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 '부분들의 합을 별도의 통제 총계와 대조해 어긋남을 계산하는' 정합성 점검 패턴이다", "예: 창고별 재고를 모두 더한 값과, 회계 시스템이 따로 관리하는 전체 재고 총량을 나란히 놓고 그 차이를 낸다 — 부분을 묶어 하나의 합으로 집계한 뒤, 기준이 되는 총량에서 그 합을 빼 어긋난 양을 본다", "차이가 0이 아니면 어느 한쪽에 누락·중복·분류 불일치가 있다는 신호다 — 부호(어느 쪽이 큰지)가 원인을 좁혀 준다"],
+      "hints": ["이 문제는 부분들의 합을 별도의 통제 총계와 대조해 어긋남을 계산하는 정합성 점검 패턴이다 — 부분을 하나로 묶어 집계한 뒤 기준 총계와 견준다"],
       "explanation": "공개 전 Plausibilitätsprüfung(타당성 점검): 부분합(구역)이 통제총계(도시 전체)와 맞는지 대조한다. 2024년 차이는 Dotzheim 누락 때문 — 다음 단계에서 그 누락을 찾는다.",
       "faq": [
         { "q": "차이가 나면?", "a": "보통 ① 일부 구역 데이터 누락, ② 분류 불일치, ③ 차단·반올림 효과. 원인을 추적해 공개 전에 메모하거나 보정한다." }
@@ -62,10 +62,10 @@
       "id": "o5",
       "level": "현업",
       "prompt": "⑤ 누락 점검: 모든 Bezirk × Jahr(2023, 2024) 조합 중 melde(Geburten)에 데이터가 없는 조합을 찾아라. 컬럼: name, jahr. name, jahr 오름차순.",
-      "starter": "SELECT b.name, j.jahr\nFROM bezirke b\nCROSS JOIN (/* ??? */) j  -- TODO: 기대 축 — 대상 두 해를 각각 한 행으로 만든 작은 목록, 열 이름 jahr\nLEFT JOIN melde m\n  ON /* ??? */  -- TODO: 구역·연도 일치 + 대상 특성만\nWHERE /* ??? */  -- TODO: 짝을 찾지 못한 조합만 남기기\nORDER BY b.name, j.jahr;",
+      "starter": "-- 여기에 데이터가 누락된 구역·연도 조합을 찾는 쿼리를 작성하세요",
       "solution_sql": "SELECT b.name, j.jahr FROM bezirke b CROSS JOIN (SELECT generate_series(2023, 2024) AS jahr) j LEFT JOIN melde m ON m.bezirk_id = b.id AND m.jahr = j.jahr AND m.merkmal = 'Geburten' WHERE m.bezirk_id IS NULL ORDER BY b.name, j.jahr;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 '있어야 할 모든 조합을 먼저 만든 뒤, 실제로 존재하는 데이터와 맞대어 빠진 것을 찾는' 완전성 점검(anti-join) 패턴이다", "예: 강사 5명과 요일 7개가 있을 때, 모든 강사×요일 조합을 만들어 실제 강의 배정표와 왼쪽 기준으로 이어 붙인 뒤, 배정이 비어 있는 칸만 남기면 아직 배정 안 된 시간표가 나온다", "기대 축을 만들 때 존재하는 데이터에서만 값을 뽑으면 한 번도 안 나온 값은 축에서 빠져 누락을 못 잡는다 — 축은 데이터와 독립적으로 완전하게 생성해야 한다"],
+      "hints": ["이 문제는 있어야 할 모든 조합을 먼저 만든 뒤 실제 데이터와 맞대어 빠진 것을 찾는 완전성 점검(anti-join) 패턴이다 — 기대 축은 데이터와 독립적으로 완전하게 생성해야 한다"],
       "explanation": "완전성(Vollständigkeit) 점검 — '있어야 할' 모든 조합을 generate_series로 만들어 실제 데이터와 LEFT JOIN, 빈 곳(anti-join)이 누락이다. Dotzheim 2024가 잡혀 ④의 차이를 설명한다.",
       "faq": [
         { "q": "NOT IN으로는?", "a": "복합키(구역×연도)라 NOT IN이 까다롭다. 기대 축 생성 + LEFT JOIN ... IS NULL이 깔끔하고 NULL 함정도 없다." }
@@ -75,10 +75,10 @@
       "id": "o6",
       "level": "현업",
       "prompt": "⑥ 출판표(머신리더블): 구역을 행, 연도를 열로 피벗하되 차단(anzahl<3)은 NULL로 둔 공개표를 만들어라. 컬럼: name, j2023, j2024. name 오름차순.",
-      "starter": "SELECT b.name,\n  /* ??? */ AS j2023,  -- TODO: 2023 값만 골라 이 구역 행의 한 칸으로 접기 (소수 사례는 비공개)\n  /* ??? */ AS j2024  -- TODO: 2024 값만 골라 이 구역 행의 한 칸으로 접기 (소수 사례는 비공개)\nFROM bezirke b\nLEFT JOIN melde m ON /* ??? */  -- TODO: 구역 일치 + 대상 특성만 (누락 구역도 행 유지)\nGROUP BY b.name\nORDER BY b.name;",
+      "starter": "-- 여기에 구역별·연도별 공개표(피벗)를 만드는 쿼리를 작성하세요",
       "solution_sql": "SELECT b.name, MAX(CASE WHEN m.jahr = 2023 THEN (CASE WHEN m.anzahl < 3 THEN NULL ELSE m.anzahl END) END) AS j2023, MAX(CASE WHEN m.jahr = 2024 THEN (CASE WHEN m.anzahl < 3 THEN NULL ELSE m.anzahl END) END) AS j2024 FROM bezirke b LEFT JOIN melde m ON m.bezirk_id = b.id AND m.merkmal = 'Geburten' GROUP BY b.name ORDER BY b.name;",
       "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 '세로로 쌓인 행을 가로 열로 펼치는 피벗' 패턴이다 — 각 열이 특정 구분값에 해당하는 값만 골라 담는다", "예: 제품별·분기별로 한 줄씩 쌓인 매출을, 제품을 행으로 두고 1분기·2분기를 각각 열로 만들어 한 줄에 모은다 — 각 열은 그 분기에 해당할 때만 값을 취하고 아니면 무시하도록 골라 담는다. 여기에 '기준 미달 값은 빈 칸으로'라는 가림 규칙을 값 선택 안쪽에 한 겹 더 끼워 넣는다", "데이터가 아예 없는 항목도 표에서 한 줄로 보이게 하려면 기준 목록을 왼쪽에 두고 이어 붙여, 값 없는 자리는 빈 칸으로 남긴다"],
+      "hints": ["이 문제는 세로로 쌓인 행을 가로 열로 펼치는 피벗 패턴이다 — 각 열은 해당 구분값일 때만 값을 취하고, 기준 미달 값은 빈 칸으로 가린다"],
       "explanation": "공개용 wide 표 — 피벗(②의 차단 포함)으로 사람이 읽기 좋은 동시에 CSV/Open-Data로 바로 쓸 수 있는 형태를 만든다. 차단·누락이 모두 NULL로 일관 표기되어 안전하게 공개 가능.",
       "faq": [
         { "q": "JSON으로 내보내려면?", "a": "jsonb_object_agg(jahr, anzahl) 또는 jsonb_agg로 구역별 JSON을 만들면 API/Piveau에 바로 싣기 좋다. 차단값은 null로." }

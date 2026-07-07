@@ -1173,3 +1173,34 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   (server.js) 확인하고, 없으면 "없음+한계 고지"로 적어라. 그리고 반복 평가는 비싼 원격 judge를
   로컬/저가 모델로 분리(AI_JUDGE_MODEL)하고 바뀐 fixture만 재채점(--only-fixtures)해 크레딧을
   아껴라. 타깃: coach.
+
+## 2026-07-06 · 세션 Z (starter 완전 은닉 + 힌트 1개 + Ollama 일원화 — Fable 5 방식 체화)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션, ultracode). 사용자가 Fable 5의 chat·code 시스템
+  프롬프트 두 파일을 주며 "모델명이 아니라 Fable 5처럼 사고·행동·작업하라"고 지시 —
+  Workflow 서브에이전트도 Opus 4.8 상속(세션 모델).
+- **상황**: PR #19 머지 후에도 사용자가 "starter에 정답이 아직 많이 보인다. 답 안 적히게,
+  힌트도 최소화" + "두 Ollama 호출은 결국 chacha-ollama가 되어야 한다"고 재지시. 실측하니
+  main이 41→65세트 473문제로 커졌고 problems-audit/verify·concept 카드·placeholder 규범이
+  이미 생겨 있었다(내 1차 작업 위에 다른 세션들이 발전).
+- **사고**: 지난 '난이도 차등'(심화·현업은 prompt 함수명 유지)이 사용자 불만의 원인 —
+  starter에 절 골격이 남아 "쓸 게 없다"가 됐다. concept 카드가 개념 설명을 전담하게 된 것을
+  근거로, starter를 시그니처만 남기고 힌트를 1개로 줄여도 학습이 무너지지 않는다. Ollama는
+  chacha-ollama.js에 이미 callOllamaChat 공용 헬퍼가 있는데 server.js 두 함수가 안 쓰고
+  자체 fetch + keep_alive 미설정이었다 — 사용자 지적이 정확.
+- **해결·검증·코딩**: (1) 응답속도 — chacha-ollama.js에 ollamaChatRequestBody body 빌더 신설,
+  callOllamaAi를 공용 callOllamaChat으로 위임, serveOllamaChat도 같은 빌더 경유,
+  AI_OLLAMA_KEEP_ALIVE(30m) 신설로 유휴 5분 언로드→CPU 재로딩(cold start) 제거. 단위 4/4.
+  (2) 정답 은닉 강화 — 난이도 차등 철회, starter를 목표 한 줄 주석으로(SQL), prompt 함수명
+  전 난이도 제거(반환 스펙 유지), 힌트 1개(개념 방향). postgres 26세트 202문제를 Workflow
+  (fix→적대검증 2역할, 채점 불변 자가게이트)로 재작성 + 적대검증 지적 3건 직접 완화.
+  (3) 규범 — generate-problemset.md에 '정답 은닉 강화+힌트 최소화' 절, chacha-audit-leakage.js
+  계층2p를 전 난이도로 강화. 검증(실측): 채점(solution/grader/concept/seed) 0 diff ·
+  audit:leakage --strict 게이트 0 · problems:audit 473문제 위반 0 · problems:verify(PGlite —
+  devDep 설치해 살림) 26세트 실행 위반 0(starter는 채점 통과 못 함=유출 아님) · router:eval 24 ·
+  pytest 1 · 힌트 202문제 전부 1개. keep_alive/스트리밍 체감 수치는 Ollama/GPU 없어 실측 불가(원리 확실).
+- **→Chacha 교육**: 두 가지. 학습 콘텐츠에서 starter는 학습자가 채울 '여백'이지 정답 미리보기가
+  아니다 — 개념은 concept 카드가 담고 starter는 비워서 스스로 쓰게 한다(골격을 채워두면 게이트는
+  통과해도 학습이 아니라 빈칸 채우기가 된다). 그리고 일하는 방식: "완료되면 이어가겠다"며 멈추지
+  말고, 되돌릴 수 있는 일은 검증까지 끝까지 밀어붙인 뒤 담백하게 결과만 보고한다(Fable 5 방식 —
+  완결성·자율·산문·실측정직을 모델 라벨과 무관하게 체화). 타깃: coding.
