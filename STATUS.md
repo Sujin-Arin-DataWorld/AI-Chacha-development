@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-06T23:42:54.055Z · 브랜치 `claude/chacha-hide-answers-minhints-ollama` · HEAD `36da856 feat(problems): postgres 파일럿 3세트 starter 시그니처화 + 힌트 1개`
-- 동기화: `## claude/chacha-hide-answers-minhints-ollama...origin/main [ahead 3]`
+- 생성: 2026-07-07T08:43:41.923Z · 브랜치 `claude/chacha-hide-answers-minhints-ollama` · HEAD `b709257 Merge remote-tracking branch 'origin/main' into claude/chacha-hide-answers-minhints-ollama`
+- 동기화: `## claude/chacha-hide-answers-minhints-ollama...origin/claude/chacha-hide-answers-minhints-ollama [ahead 11]`
 
 ## 최근 커밋
 
 ```
-36da856 feat(problems): postgres 파일럿 3세트 starter 시그니처화 + 힌트 1개
-6e82c1b docs(policy): starter 시그니처화 + 힌트 1개 규범 (난이도 차등 철회) + audit 전 난이도 강화
-2cb6751 perf(ai): Ollama 호출을 chacha-ollama.js로 일원화 + keep_alive로 cold start 제거
-e20da7a docs(readme): 터미널에서 로컬호스트 띄우는 법 단계별 정리 (#36)
-42d34cb Merge pull request #37 from Sujin-Arin-DataWorld/claude/react-vite-migration
-ce75422 feat(web): migrate frontend to React + Vite + Framer Motion
+b709257 Merge remote-tracking branch 'origin/main' into claude/chacha-hide-answers-minhints-ollama
+fa32970 feat(problems): postgres 26세트 starter 완전 은닉 + 힌트 1개 (난이도 차등 철회)
+20530b4 Merge pull request #42 from Sujin-Arin-DataWorld/claude/coach-honesty-kode-and-only-fixtures
+d2a4625 docs(status,traces): 세션 Z-2 코치 fixture 2건 정합 + --only-fixtures 크레딧 절약 기록
+49b94e6 fix(coach-persona): knowledge-cutoff-honesty·ko-de-compactness fixture 정합
+823873e feat(fable-eval): --only-fixtures — 지정 fixture만 재채점, 나머지는 직전 점수 이월
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -28,7 +28,7 @@ ce75422 feat(web): migrate frontend to React + Vite + Framer Motion
 | chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF 없음 — Colab 미실행 (finetune.md 실행기록 비어있음) |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
-- 학습 파이프라인 마지막 런: fable-2026-07-05T14-51-24-283Z — 마지막 이벤트 2026-07-05T15:10:21.043Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
+- 학습 파이프라인 마지막 런: fable-2026-07-06T20-07-50-494Z — 마지막 이벤트 2026-07-06T20:28:01.074Z [distill] 섹션 cc-code-review 증류 완료 (규칙 6개 → coding)
 - 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
@@ -40,7 +40,7 @@ ce75422 feat(web): migrate frontend to React + Vite + Framer Motion
 | 로컬 힌트 | 14개 · exemplar 402건 |
 | corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
-| 파이프라인 로그 | 241행 (logs/learning_pipeline.jsonl) |
+| 파이프라인 로그 | 349행 (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)
 
