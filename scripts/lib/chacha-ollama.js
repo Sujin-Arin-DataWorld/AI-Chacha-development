@@ -89,17 +89,37 @@ function makeThinkFilter() {
   return { feed, flush };
 }
 
+// Ollama /api/chat 요청 본문의 단일 원천. keep_alive·think·num_predict·num_ctx·클라이언트
+// options 병합을 한 곳에서 구성해, 서버의 내부 호출(callOllamaAi)과 스트리밍 프록시
+// (serveOllamaChat)가 항상 같은 규칙을 쓰게 한다. keep_alive 기본은 호출자가 정한다
+// (미지정 시 '5m' — Ollama 기본과 동일).
+function ollamaChatRequestBody(opts = {}) {
+  const body = {
+    model: opts.model,
+    messages: opts.messages,
+    stream: opts.stream !== false, // 기본 스트리밍
+    keep_alive: opts.keepAlive == null ? '5m' : opts.keepAlive,
+  };
+  const modelOptions = {};
+  if (opts.temperature != null) modelOptions.temperature = Number(opts.temperature);
+  if (Number.isFinite(Number(opts.maxTokens))) modelOptions.num_predict = Number(opts.maxTokens);
+  // 8GB Mac에서는 KV 캐시 메모리를 줄이기 위해 num_ctx 축소가 필요할 수 있다.
+  if (Number.isFinite(Number(opts.numCtx))) modelOptions.num_ctx = Number(opts.numCtx);
+  // 클라이언트(디자인 프론트)가 넘긴 raw options 병합 — 프록시 경로용.
+  if (opts.options && typeof opts.options === 'object') Object.assign(modelOptions, opts.options);
+  body.options = modelOptions;
+  // thinking 모델 비활성화 (qwen3.5 등). 명시적으로 false일 때만 필드를 보낸다 —
+  // think 파라미터를 모르는 구버전 Ollama는 이 필드를 무시한다.
+  if (opts.think === false) body.think = false;
+  return body;
+}
+
 async function callOllamaChat(baseUrl, messages, options = {}) {
   const model = options.model;
   if (!model) throw new Error('callOllamaChat: model 옵션이 필요합니다.');
   const maxTokens = Number.isFinite(Number(options.maxTokens)) ? Number(options.maxTokens) : 700;
   const temperature = options.temperature == null ? 0.25 : Number(options.temperature);
   const timeoutMs = Math.max(5000, Number(options.timeoutMs) || 60000);
-  // keep_alive 0 → 응답 직후 모델 언로드 (8GB RAM에서 3b 모델 2개 동시 상주 방지)
-  const keepAlive = options.keepAlive == null ? '5m' : options.keepAlive;
-  const modelOptions = { temperature, num_predict: maxTokens };
-  // 8GB Mac에서는 KV 캐시 메모리를 줄이기 위해 num_ctx 축소가 필요할 수 있다.
-  if (Number.isFinite(Number(options.numCtx))) modelOptions.num_ctx = Number(options.numCtx);
 
   // stream: true 로 호출한다. 비스트리밍은 전체 응답이 끝나야 헤더가 오는데,
   // Node fetch(undici)의 헤더 타임아웃(~300초)이 먼저 끊어버린다. 스트리밍은 헤더가
@@ -107,16 +127,16 @@ async function callOllamaChat(baseUrl, messages, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const requestBody = {
+    const requestBody = ollamaChatRequestBody({
       model,
       messages,
       stream: true,
-      keep_alive: keepAlive,
-      options: modelOptions,
-    };
-    // thinking 모델 비활성화 (qwen3.5 등). 명시적으로 지정한 경우에만 필드를 보낸다 —
-    // think 파라미터를 모르는 구버전 Ollama는 이 필드를 무시한다.
-    if (options.think === false) requestBody.think = false;
+      temperature,
+      maxTokens,
+      keepAlive: options.keepAlive,
+      numCtx: options.numCtx,
+      think: options.think,
+    });
     const res = await fetch(`${baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -206,6 +226,7 @@ module.exports = {
   makeThinkFilter,
   ollamaAvailable,
   ollamaBaseUrl,
+  ollamaChatRequestBody,
   stripThinking,
   unloadOllamaModel,
 };

@@ -22,7 +22,7 @@ Colab에서도 그대로 돈다 — 윈도우 사용자의 실행 경로가 생�
 | **coach** | `npm run coach:data` (윈도우: `py -3 scripts/coach/make_training_data.py`) | 짧은 SYSTEM만으로 힌트 정책 순종 (정답 비유출·다음 질문:·DE:) | `chacha-qwen-coach` |
 | **problemset** | `npm run problemset:data` (윈도우: `py -3 scripts/problemset/make_training_data.py`) | 문제 1개 JSON 계약 (id/level/prompt/grader) | `chacha-problemset` |
 
-행동 SFT 구성: 수작업 시드 46건(31 행동 + 15 프로세스, `finetune/seed_dataset.jsonl` 커밋됨)
+행동 SFT 구성: 수작업 시드 66건(51 행동 + 15 프로세스, `finetune/seed_dataset.jsonl` 커밋됨 — 2026-07-06 실측)
 + **exemplar 결정적 변환 ~114건**(`knowledge/exemplars.json`의 [핵심 원리]를 "원리 설명" 레코드로
 재배치 — 원격콜 0, 풀이는 user 턴에만. 제외: `--no-exemplars`, 조절: `--exemplar-cap=N`)
 + Nemotron 합성(페르소나 규칙 × 규칙당 4건, 자기평가 4점 미만 컷 — 라운드2 완주 후 페르소나
@@ -31,6 +31,43 @@ Colab에서도 그대로 돈다 — 윈도우 사용자의 실행 경로가 생�
 
 주의: 데이터 구성(exemplar 포함 여부·합성 규모)이 바뀌면 train/val 분할도 재셔플되므로
 **val loss는 같은 구성 안에서만 비교**한다. 실행 기록 표에 구성(건수)을 함께 적는 이유.
+
+## v5 준비 — 능력 확장 배선 (2026-07-06, v4 평가 후 합성)
+
+다음 라운드(v5)는 리서치·글쓰기·시각화를 보강한다. **재료만 스테이징**했고 합성/재학습은
+v4 측정 후 사용자 기기에서 돈다(측정 우선 원칙). 배선 3층:
+
+- **방법론(HEADING_SOURCES, 36→42, additive)** — 재사용 가능한 "행동"만 증류에 태운다:
+  `cc-deep-research`·`openai-deep-research`(리서치 절차·리포트 포맷, research), `dataviz-choosing-form`
+  (차트인가 아닌가·job→type, design), `writing-styles`(default-styles의 Formal·Concise — 이력서·자소서·
+  번역 격식, office), `taste-design`(taste-skill 각색: 브리핑 파악·안티슬롭·리디자인 감사, design),
+  `taste-craft`(완결 출력·프리플라이트 자기점검, coding). 소스: get_my_smarty 4 + taste-skill 2.
+- **도메인 앵커(seed_dataset, +12)** — get_my_smarty엔 프롬프트가 없는 도메인 특화(비스바덴 정제
+  파이프라인·독일어 자소서/번역·maplibre 코로플레스·data explorer 프로파일링·생활 Q&A)를 **저장소
+  실자산에 근거**시킨 시드로 앵커링(`corpus/seed-maplibre-geodata.md`·`projects/hackathon-kit`·PostGIS).
+  전부 정직성 유지 — 로컬은 실시간검색 불가·경력 지어내지 않음.
+- **트레이스(자동)** — 규칙3 3필드 세션이 origin `trace-process`로 자동 합류(trace-sft.js).
+
+**코딩·스킬·데이터역할 확장(2026-07-06, HEADING_SOURCES 42→62, +20 additive)** — 전이 가능한
+방법론만 큐레이션(도구스키마·하네스운영·인프라는 정직하게 제외):
+- **코딩 5(coding)**: `agent-mode-autonomy`(GPT-5 에이전트 자율성)·`codex-gpt55-engineering`(엔지니어링
+  판단·편집제약)·`opus48-behavior`(Opus 4.8 서식·실수대응·도구발견)·`claude-code-opus48`(비도구 섹션,
+  stopAt=Tools)·`gpt55-thinking-tooluse`(도구사용 규율). 스킵: qwen(100%스키마)·plan_mode(중복)·
+  fable5(=DEFAULT_SOURCE_CODE)·docs-assistant(문서지원).
+- **스킬 6(coding/design)**: `cc-verify`·`cc-security-review`(빈 영역 보강) + dataviz refs
+  `cc-dataviz-{color-formula,anti-patterns,marks,interaction}`. bundled-skills 운영/하네스(init·keybindings·
+  schedule·loop·debug로그·run-skill-generator…)는 로컬 전이 불가라 스킵.
+- **NvidiaSkill 9(coding/research)**: 엔지니어 `nv-cudf-etl`·`nv-retriever-ingest`·`nv-data-designer`,
+  아키텍트 `nv-rag-blueprint`, 분석가 `nv-rag-eval`·`nv-rag-perf`·`nv-evaluator`·`nv-eval-flywheel`,
+  검증 `nv-preflight`. 상수 `NVSKILL_ROOT`(=`CHACHA_NVSKILL_DIR`||sibling) 신설. 파이프라인이 지금까지
+  eval JSON만 시드로 썼고 SKILL.md 산문은 미증류였던 것을 처음 태움. 237스킬 중 ~200 GPU인프라는 스킵.
+
+**taste-skill 각색 원칙**: `reference/taste-skill/anti-slop.md`(MIT © Leonxlnx)는 랜딩페이지 전용
+규칙(em-dash 금지·hero/bento/marquee)을 **의도적으로 제외** — 한국어 코치·오피스·리서치·시각화에
+일반화되는 craft만 남겼다(한국어 산문에 em-dash 금지는 오히려 틀리므로).
+
+v5 데이터셋 생성 순서(윈도우, v4 평가 후): `chacha:learn:round3:distill` → `round3:finish`
+(신규 6소스 반영 페르소나 재생성) → `chacha:dataset -- --synthesize` → `chacha:self-update -- --snapshot`.
 
 ## 절차 (윈도우 ↔ Colab)
 

@@ -16,6 +16,7 @@ const { callOllamaChat, createOllamaModel, ollamaAvailable, ollamaBaseUrl, unloa
 const { pacedCallWithRetry } = require('./lib/remote-pace');
 const { collectSkillReferences } = require('./lib/nvidia-skills-runtime');
 const { routeAiRequest } = require('./lib/chacha-router');
+const { collectSessionLessons } = require('./lib/trace-sft');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -28,6 +29,8 @@ function firstExisting(candidates) {
 
 // get_my_smarty 클론 위치: 맥/윈도우/컨테이너 모두 저장소 옆에 나란히 클론하는 것이 기본.
 const GMS_ROOT = process.env.CHACHA_GMS_DIR || path.join(ROOT, '..', 'get_my_smarty');
+// NvidiaSkill 클론 위치 — nvidia-evals-sft.js의 CHACHA_NVSKILL_DIR 관례와 동형(저장소 옆 sibling).
+const NVSKILL_ROOT = process.env.CHACHA_NVSKILL_DIR || path.join(ROOT, '..', 'NvidiaSkill');
 const DEFAULT_SOURCE = firstExisting([
   '/Users/sujinpark/Downloads/claude-fable-5.md',
   path.join(GMS_ROOT, 'Anthropic', 'claude-fable-5.md'),
@@ -485,6 +488,15 @@ const HEADING_SOURCES = [
     target: 'coding',
   },
   {
+    // process-traces는 whole-doc→9000자 클립이라 파일이 커지면 최신 세션이 잘린다(실측: 56KB→A~E만).
+    // 이 소스는 전 적격 세션의 →Chacha 교육 한 줄만 압축해 증류에 넘겨, 규칙3 교훈이 최신까지 페르소나에 든다.
+    key: 'process-traces-lessons',
+    label: '프로세스: 전 세션 교훈 다이제스트 (규칙3 →Chacha 교육 모음 — 9000자 클립 우회)',
+    file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'traces.md'),
+    target: 'coach',
+    digest: 'trace-lessons',
+  },
+  {
     key: 'process-orchestrate',
     label: '프로세스: 오케스트레이션 (분해→병렬 조사→적대적 검증→합성)',
     file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'orchestrate.md'),
@@ -584,6 +596,187 @@ const HEADING_SOURCES = [
     target: 'coach',
     headings: ['힌트 3단 규약', '스타터 유출 금지'],
   },
+  // ---- v5 능력 확장 (2026-07-06) — 리서치·글쓰기·시각화 방법론 4종. additive:
+  // 기존 key·clip 계약 불변, 신규 4섹션만 원격콜 ≈ +6~8분. 소스는 get_my_smarty 발굴.
+  // 도메인 특화(비스바덴 파이프라인·자기소개서·maplibre)는 프롬프트가 없어 seed_dataset로 앵커링하고,
+  // 여기서는 재사용 가능한 "방법론"만 증류한다 (리서치 절차·리포트 포맷·시각화 형태선택·격식 글쓰기).
+  {
+    key: 'cc-deep-research',
+    label: 'Claude Code 딥리서치 하네스 (분해→병렬검색→적대적검증→인용합성 절차)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'deep-research', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'openai-deep-research',
+    label: 'OpenAI 딥리서치 리포트 포맷 (범위 확인 질문·마크다운 구조·인용 보존)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'tool-deep-research.md'),
+    target: 'research',
+  },
+  {
+    key: 'dataviz-choosing-form',
+    label: '데이터시각화 형태 선택 (차트인가 아닌가·job→type·시리즈 수 사다리)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'choosing-a-form.md'),
+    target: 'design',
+  },
+  {
+    key: 'writing-styles',
+    label: '격식 글쓰기 스타일 (이력서·자기소개서·번역용 Formal·Concise 레지스터)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'default-styles.md'),
+    target: 'office',
+    headings: ['Formal', 'Concise'],
+  },
+  // ---- taste-skill 발굴 (2026-07-06) — Sujin-Arin-DataWorld/taste-skill (MIT, © Leonxlnx)의
+  // 안티-슬롭 프론트엔드 스킬에서 "재사용 가능한 craft"만 각색해 vendored (reference/taste-skill/).
+  // 랜딩페이지 전용 규칙(em-dash 금지·hero/bento/marquee)은 의도적으로 제외 — Chacha(코치·오피스·
+  // 리서치·시각화)에 일반화되지 않고 한국어 산문에 em-dash 금지는 오히려 틀리다. additive: 신규 4섹션.
+  {
+    key: 'taste-design',
+    label: '안티-슬롭 디자인 (브리핑 파악·기본값 저항·슬롭 콘텐츠 규율·감사-우선 리디자인)',
+    file: () => path.join(ROOT, 'reference', 'taste-skill', 'anti-slop.md'),
+    target: 'design',
+    headings: ['Read the room before generating', 'Anti-slop content discipline', 'Redesign audit-first process'],
+  },
+  {
+    key: 'taste-craft',
+    label: '완결 출력·프리플라이트 자기점검 (플레이스홀더 금지·완료 전 체크리스트)',
+    file: () => path.join(ROOT, 'reference', 'taste-skill', 'anti-slop.md'),
+    target: 'coding',
+    headings: ['Complete output, no placeholders', 'Pre-flight self-check'],
+  },
+  // ---- 코딩 능력 확장 (2026-07-06) — get_my_smarty 코딩 프롬프트 5종. 중복 4종 스킵:
+  // qwen-3.6-plus=100%도구스키마 · plan_mode=vendored codex-plan-mode와 동일 · fable-5=DEFAULT_SOURCE_CODE
+  // · docs-assistant=문서지원 라우팅. 순수 자연어 행동만, 도구 JSON 스키마 제외(각 9000자 이내 실측).
+  {
+    key: 'agent-mode-autonomy',
+    label: 'GPT-5 에이전트 모드 (자율성·모호성 처리 — 가정 명시 후 진행)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'chatgpt-gpt-5-agent-mode.md'),
+    target: 'coding',
+    headings: ['Autonomy', 'Clarifications'],
+  },
+  {
+    key: 'codex-gpt55-engineering',
+    label: 'Codex GPT-5.5 엔지니어링 판단·편집 제약·자율·보고 (350KB 도구스키마 제외)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'Codex', 'gpt-5.5.md'),
+    target: 'coding',
+    headings: ['Engineering judgment', 'Editing constraints', 'Special user requests', 'Autonomy and persistence', 'Working with the user'],
+  },
+  {
+    key: 'opus48-behavior',
+    label: 'Claude Opus 4.8 행동 (서식·실수 대응·도구 발견 규율)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Official', '2026-05-28-claude-opus-4.8.md'),
+    target: 'coding',
+    xmlTag: ['tone_and_formatting', 'responding_to_mistakes_and_criticism', 'tool_discovery'],
+  },
+  {
+    key: 'claude-code-opus48',
+    label: 'Claude Code (Opus 4.8) 비도구 섹션 (하네스·컨텍스트 관리·결단)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'claude-code-2.1.172-opus-4.8.md'),
+    target: 'coding',
+    stopAt: /^#\s+Tools\b/,
+  },
+  {
+    key: 'gpt55-thinking-tooluse',
+    label: 'GPT-5.5 Thinking 도구 사용 규율 (없는 도구 약속 금지·OCR 최후수단)',
+    file: () => path.join(GMS_ROOT, 'OpenAI', 'gpt-5.5-thinking.md'),
+    target: 'coding',
+    headings: ['Tips for Using Tools'],
+  },
+  // ---- Claude Code bundled-skills 방법론 (2026-07-06) — 전이되는 것만. 운영/하네스(init·keybindings·
+  // schedule·loop·debug로그드라이버…)·도구스키마·중복(simplify·code-review 변형)은 스킵. 전부 whole-doc
+  // (핵심이 무헤딩 프리앰블/ALL-CAPS라 headings 필터가 오히려 놓침; 9000 clip 꼬리는 하네스 보일러플레이트).
+  {
+    key: 'cc-verify',
+    label: 'Claude Code 검증 스킬 (런타임 관찰=검증·표면 매핑·PASS/FAIL/BLOCKED 판정)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'verify.md'),
+    target: 'coding',
+  },
+  {
+    key: 'cc-security-review',
+    label: 'Claude Code 보안리뷰 스킬 (취약점 체크리스트·오탐 선례·확신도>80% 규율)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'security-review.md'),
+    target: 'coding',
+  },
+  {
+    key: 'cc-dataviz-color-formula',
+    label: '데이터시각화 색 공식 (색 4역할·6검사·눈대중 금지)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'color-formula.md'),
+    target: 'design',
+  },
+  {
+    key: 'cc-dataviz-anti-patterns',
+    label: '데이터시각화 안티패턴 (이중축·필터시 재색·무지개램프·1막대차트 금지)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'anti-patterns.md'),
+    target: 'design',
+  },
+  {
+    key: 'cc-dataviz-marks',
+    label: '데이터시각화 마크·해부 (마크 스펙·두 스페이서·선택적 라벨·스탯타일 계약)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'marks-and-anatomy.md'),
+    target: 'design',
+  },
+  {
+    key: 'cc-dataviz-interaction',
+    label: '데이터시각화 인터랙션 (툴팁 보강·필터 1행·값은 hover 없이도 도달)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Claude Code', 'bundled-skills', 'dataviz', 'references', 'interaction.md'),
+    target: 'design',
+  },
+  // ---- NvidiaSkill 데이터역할 방법론 (2026-07-06) — SKILL.md 산문 증류. 지금까지 파이프라인은
+  // eval JSON만 시드로 소비했고 산문은 미증류(미사용 레버). 엔지니어·아키텍트=coding, 분석가=research.
+  // infra/deploy YAML/openapi/명령블록은 distiller가 자연어만 남기고 버림. 237스킬 중 ~200 GPU인프라는 스킵.
+  {
+    key: 'nv-cudf-etl',
+    label: 'NVIDIA cuDF ETL 규율 (사이즈게이트·경계변환·슬라이스 패리티검증·null 의미)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'accelerated-computing-cudf', 'SKILL.md'),
+    target: 'coding',
+  },
+  {
+    key: 'nv-retriever-ingest',
+    label: 'NVIDIA NeMo Retriever 수집 규율 (확장자 인벤토리·한번색인/싸게질의·파일+페이지 인용)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'nemo-retriever', 'SKILL.md'),
+    target: 'coding',
+  },
+  {
+    key: 'nv-data-designer',
+    label: 'NVIDIA Data Designer (합성 데이터셋 파이프라인 설계 — 선언적 config·샘플러·검증열·judge열)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'data-designer', 'SKILL.md'),
+    target: 'coding',
+  },
+  {
+    key: 'nv-rag-blueprint',
+    label: 'NVIDIA RAG Blueprint 아키텍처 (서비스 분해·의도 라우팅·설정 결정표·배포 토폴로지)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'rag-blueprint', 'SKILL.md'),
+    target: 'coding',
+  },
+  {
+    key: 'nv-rag-eval',
+    label: 'NVIDIA RAG 평가 방법론 (RAGAS 지표·has_context=N+저정확=검색문제·워스트행 리포팅)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'rag-eval', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'nv-rag-perf',
+    label: 'NVIDIA RAG 성능분석 (TTFT/지연/처리량 해석·합성쿼리 생성)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'rag-perf', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'nv-evaluator',
+    label: 'NVIDIA NeMo Evaluator (평가 스펙·LLM-judge·정확일치·집계vs행 점수)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'nemo-evaluator-plugin', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'nv-eval-flywheel',
+    label: '평가 플라이휠 (점수→리더보드→결정트리 진행/루프백/중단·데이터유출 고지 정직규칙)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'digital-health-clinical-asr-eval', 'SKILL.md'),
+    target: 'research',
+  },
+  {
+    key: 'nv-preflight',
+    label: '처리 전 검증-우선 게이트 (프리플라이트 검증 — 데이터 정제 게이트로 일반화)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'dicom-series-preflight', 'SKILL.md'),
+    target: 'coding',
+  },
 ];
 
 function parseSections(text) {
@@ -675,7 +868,15 @@ function stagePrepare(args, runDir, log) {
     }
     const text = fs.readFileSync(file, 'utf-8');
     let parts;
-    if (source.xmlTag) {
+    if (source.digest === 'trace-lessons') {
+      // traces.md가 9000자를 넘으며 process-traces가 최신 세션을 잃는 문제를 우회 —
+      // 전 적격 세션의 →Chacha 교육 한 줄만 압축(최신 우선: 미래에 9000 클립돼도 최신 교훈 보존).
+      const lessons = collectSessionLessons(text).reverse();
+      const body = lessons.map((l) => `- (세션 ${l.session}) ${l.lesson}`).join('\n');
+      parts = lessons.length
+        ? [{ name: 'lessons', text: `Chacha 전 세션 실전 교훈 모음 (CLAUDE.md 규칙3 →Chacha 교육 필드 — 최신 세션까지 전부):\n\n${body}` }]
+        : [];
+    } else if (source.xmlTag) {
       // xmlTag: string | string[] — 단일 태그의 섹션 경로(key 그대로)는 불변이라 증류 캐시가 유지된다.
       const tags = Array.isArray(source.xmlTag) ? source.xmlTag : [source.xmlTag];
       const tagBuffers = parseSections(text);

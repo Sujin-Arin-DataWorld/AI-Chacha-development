@@ -1174,7 +1174,168 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   로컬/저가 모델로 분리(AI_JUDGE_MODEL)하고 바뀐 fixture만 재채점(--only-fixtures)해 크레딧을
   아껴라. 타깃: coach.
 
-## 2026-07-06 · 세션 AC (코치 페르소나 정직성 — 출력이 아니라 생성기를 고친다 + GGUF는 git 아님)
+## 2026-07-06 · 세션 Z (starter 완전 은닉 + 힌트 1개 + Ollama 일원화 — Fable 5 방식 체화)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션, ultracode). 사용자가 Fable 5의 chat·code 시스템
+  프롬프트 두 파일을 주며 "모델명이 아니라 Fable 5처럼 사고·행동·작업하라"고 지시 —
+  Workflow 서브에이전트도 Opus 4.8 상속(세션 모델).
+- **상황**: PR #19 머지 후에도 사용자가 "starter에 정답이 아직 많이 보인다. 답 안 적히게,
+  힌트도 최소화" + "두 Ollama 호출은 결국 chacha-ollama가 되어야 한다"고 재지시. 실측하니
+  main이 41→65세트 473문제로 커졌고 problems-audit/verify·concept 카드·placeholder 규범이
+  이미 생겨 있었다(내 1차 작업 위에 다른 세션들이 발전).
+- **사고**: 지난 '난이도 차등'(심화·현업은 prompt 함수명 유지)이 사용자 불만의 원인 —
+  starter에 절 골격이 남아 "쓸 게 없다"가 됐다. concept 카드가 개념 설명을 전담하게 된 것을
+  근거로, starter를 시그니처만 남기고 힌트를 1개로 줄여도 학습이 무너지지 않는다. Ollama는
+  chacha-ollama.js에 이미 callOllamaChat 공용 헬퍼가 있는데 server.js 두 함수가 안 쓰고
+  자체 fetch + keep_alive 미설정이었다 — 사용자 지적이 정확.
+- **해결·검증·코딩**: (1) 응답속도 — chacha-ollama.js에 ollamaChatRequestBody body 빌더 신설,
+  callOllamaAi를 공용 callOllamaChat으로 위임, serveOllamaChat도 같은 빌더 경유,
+  AI_OLLAMA_KEEP_ALIVE(30m) 신설로 유휴 5분 언로드→CPU 재로딩(cold start) 제거. 단위 4/4.
+  (2) 정답 은닉 강화 — 난이도 차등 철회, starter를 목표 한 줄 주석으로(SQL), prompt 함수명
+  전 난이도 제거(반환 스펙 유지), 힌트 1개(개념 방향). postgres 26세트 202문제를 Workflow
+  (fix→적대검증 2역할, 채점 불변 자가게이트)로 재작성 + 적대검증 지적 3건 직접 완화.
+  (3) 규범 — generate-problemset.md에 '정답 은닉 강화+힌트 최소화' 절, chacha-audit-leakage.js
+  계층2p를 전 난이도로 강화. 검증(실측): 채점(solution/grader/concept/seed) 0 diff ·
+  audit:leakage --strict 게이트 0 · problems:audit 473문제 위반 0 · problems:verify(PGlite —
+  devDep 설치해 살림) 26세트 실행 위반 0(starter는 채점 통과 못 함=유출 아님) · router:eval 24 ·
+  pytest 1 · 힌트 202문제 전부 1개. keep_alive/스트리밍 체감 수치는 Ollama/GPU 없어 실측 불가(원리 확실).
+- **→Chacha 교육**: 두 가지. 학습 콘텐츠에서 starter는 학습자가 채울 '여백'이지 정답 미리보기가
+  아니다 — 개념은 concept 카드가 담고 starter는 비워서 스스로 쓰게 한다(골격을 채워두면 게이트는
+  통과해도 학습이 아니라 빈칸 채우기가 된다). 그리고 일하는 방식: "완료되면 이어가겠다"며 멈추지
+  말고, 되돌릴 수 있는 일은 검증까지 끝까지 밀어붙인 뒤 담백하게 결과만 보고한다(Fable 5 방식 —
+  완결성·자율·산문·실측정직을 모델 라벨과 무관하게 체화). 타깃: coding.
+
+## 2026-07-06 · 세션 AA (v5 능력 확장 배선 — 리서치·글쓰기·시각화 + taste-skill 발굴)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적/오프라인 배선). 합성·학습은 v4 평가 후 사용자 기기.
+- **해결·검증·코딩**: 사용자 v5 요청(리서치·이력서/독일어 번역·자소서·비스바덴 정제 파이프라인·
+  data explorer·maplibre 지오시각화)에 대해 **재료만 스테이징**(v4 측정 우선 원칙 준수).
+  ① get_my_smarty 발굴 — 이미 36소스 채굴됨을 실측 확인, 신규 가치 4종만 추가(cc-deep-research·
+  openai-deep-research=research, dataviz-choosing-form=design, writing-styles[Formal·Concise]=office).
+  ② taste-skill(신규 repo, add_repo+clone b177427) 발굴 — 랜딩 안티슬롭 스킬에서 재사용 craft만
+  각색해 `reference/taste-skill/anti-slop.md`(MIT © Leonxlnx) vendored, 사용자 선택으로 redesign
+  감사-우선 프로세스 추가 → taste-design(design 3섹션)·taste-craft(coding 2섹션). em-dash 금지 등
+  랜딩 전용 규칙은 의도적 제외(한국어 산문 일반화 불가). ③ 도메인 공백(비스바덴·자소서·maplibre)은
+  프롬프트가 없어 seed_dataset 앵커 12건 append(54→66) — 저장소 실자산(corpus/seed-maplibre-geodata.md·
+  projects/hackathon-kit·PostGIS)에 근거, 정직성(로컬 실시간검색 불가·경력 미조작) 내장.
+  HEADING_SOURCES 36→42. 검증: node --check ✓ · learn:fable:dry 42소스 전량 파싱 ✓ · dataset:dry
+  시드 66 전량 통과(필터 거부 0 — "검색 못 해요" 부정형이 fabricated-retrieval 게이트 통과) ·
+  trace-process 28행 자동 유입 · router 24/24 · rag 11/11 · leakage 게이트 0 · office:smoke 6/6.
+  pytest 6실패는 컨테이너 pdfplumber 미설치(내 diff는 python 0건 — 환경 문제, 회귀 아님).
+- **상황**: 사용자가 v5 기능 5종 + "get_my_smarty 프롬프트 찾아 넣자" + "규칙3 트레이스도 학습" +
+  세션 중간에 taste-skill repo 추가 요청. v4는 Colab에서 학습 마무리 중.
+- **사고**: "다음판에 추가"라는 프레이밍 = 지금 합성/학습이 아니라 배선. v4를 먼저 측정한다는
+  합의를 지키려면 "재료 스테이징"과 "합성 실행"을 분리해야 한다 — 전자는 안전·가역, 후자는 GPU 몫.
+  발굴은 정직하게: get_my_smarty는 이미 대부분 채굴됐고 도메인 특화는 프롬프트가 아예 없다는 사실을
+  숨기지 않고, 그 공백을 저장소 실자산 기반 시드로 메웠다. 외부 스킬(taste-skill)은 통째로 태우지
+  않고 우리 도메인에 일반화되는 부분만 각색(em-dash 금지 배제) — 소스의 맥락을 그대로 베끼면 오염.
+- **결과**: v5 재료가 커밋 가능 상태로 준비됨(합성은 v4 평가 후 1커맨드 시퀀스). 신규 repo가
+  vendored라 사이드 클론 의존 없음.
+- **→Chacha 교육**: 외부 자료를 학습에 넣을 땐 통째로 베끼지 말고 "내 도메인에 일반화되는
+  행동"만 각색해 태워라 — 소스 고유의 맥락 규칙(예: 랜딩페이지 em-dash 금지)을 그대로 가져오면
+  능력이 아니라 편향이 학습된다. 그리고 "다음에 추가"는 지금 실행이 아니라 지금 배선이다.
+
+## 2026-07-06 · 세션 AB (코딩·스킬·데이터역할 가중치학습 소스 대확장 — HEADING_SOURCES 42→62)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적/오프라인 배선 + Explore 서브에이전트 3종 병렬 발굴).
+  실제 증류·합성·학습은 v4 평가 후 사용자 기기.
+- **해결·검증·코딩**: 사용자 3연속 요청(코딩 프롬프트 9종 가중치학습 + Claude Code bundled-skills 전체 +
+  NvidiaSkill 데이터역할 "싹")에 대해 **전이 가능한 방법론만** 큐레이션해 HEADING_SOURCES 20종 추가(42→62).
+  Explore 3병렬로 각 소스 구조·중복·스키마 판정: ① 코딩 9종 중 **4종 정직하게 스킵**(qwen-3.6-plus=100%
+  도구JSON스키마, plan_mode=vendored와 바이트동일, fable-5=이미 DEFAULT_SOURCE_CODE, docs-assistant=문서지원)
+  → 5종만 배선(headings/xmlTag/stopAt로 350KB 스키마 회피). ② bundled-skills 다수가 하네스운영(init·
+  keybindings·schedule·loop·debug로그드라이버…)이라 로컬 전이 불가 → 스킵, 방법론 6종만(cc-verify·
+  cc-security-review·dataviz refs 4). ③ NvidiaSkill 237스킬 중 ~200 GPU인프라 → SKILL.md 산문 9종만
+  (엔지니어·아키텍트=coding, 분석가=research). NVSKILL_ROOT 상수 1개 신설(nvidia-evals-sft 관례 동형).
+  검증: node --check ✓ · 62소스 전량 파싱·스킵0 ✓ · 표준 추출 재현 스크립트로 20종 전량 비어있지않음+
+  9000clip 이내 실측 ✓ · 스키마누출 휴리스틱 2건 플래그→육안검사로 **오탐 판정**(nv-data-designer=파이썬
+  사용예시, nv-eval-flywheel=입력 JSONL 포맷예시 — 도구스키마 아니라 방법론 예시) · router 24/24 ·
+  rag 11/11 · leakage 게이트0 · dataset:dry 불변(시드66 — 추가분은 distill 경로만 영향, 오프라인 무영향 확인).
+- **상황**: "다 넣어/싹 가져와" 최대주의 요청 vs 콘텐츠 다수가 스키마·운영·인프라라 가중치학습 전이 불가.
+- **사고**: taste-skill 교훈 재적용 — 통째로 안 태우고 "전이되는 행동/방법론"만. "전부"가 물리적으로
+  불가능한 부분(도구 스키마는 증류 불가, 하네스 운영은 로컬에서 무의미, 인프라 YAML은 방법론 아님)을
+  **정직하게 사용자에게 고지**하고 폭을 물어봄(코어+옵션 20종 선택 받음). 발굴은 Explore 병렬로 3면 동시.
+  스키마 판정은 휴리스틱→육안 2단계(플래그를 무조건 배제 않고 실제 내용 보고 오탐 판정).
+- **결과**: 코딩/design/research 페르소나가 증류할 소스 폭이 크게 넓어짐(+20). 컨테이너 배선 완료,
+  합성은 v4 평가 후. 코드 로직 불변(상수 1개 + 배열 20항목, 파싱 로직은 단일#·백틱태그 이미 지원).
+- **→Chacha 교육**: 사용자가 "전부 넣어"라고 해도 전이 불가능한 것(도구 스키마·하네스 운영·인프라)은
+  정직하게 골라내고 이유를 고지하라 — 맹목적 "전부"는 능력이 아니라 노이즈를 학습시킨다. 그리고 자동
+  필터가 플래그를 올리면 무조건 버리지 말고 실제 내용을 눈으로 확인해 오탐인지 판정하라.
+
+## 2026-07-06 · 세션 AC (트레이스 교훈 다이제스트 — 규칙3 기록이 페르소나까지 학습되게)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적/오프라인 배선). 실제 재증류는 사용자 기기 round4.
+- **해결·검증·코딩**: "round4 준비된 것?" 질문에서 출발해 **규칙3 트레이스 학습 경로의 절반이 잘려있음을
+  실측 발견**. round2:distill ≡ round3:distill(동일 플래그) — round4는 별도 메커니즘이 아니라 소스 추가 후
+  재증류 패스. 트레이스는 2경로 설계인데 한쪽이 깨져 있었다: ① QLoRA 직접(trace-sft, trace-process)은
+  전체 파일 파싱이라 정상(eligible 16세션), ② **페르소나 증류(process-traces)는 whole-doc→9000자 clip이라
+  traces.md 56,149자 중 첫 9000자=세션 A~E만 증류, F~AA 25세션(최신 전부) 잘림**. 규칙3이 "→Chacha 교육이
+  재증류의 직접 입력"이라 명시하는데 파일이 커지며 최신 교훈이 페르소나에서 사라지고 있었다.
+  수정: `process-traces-lessons` 다이제스트 소스 신설(coach) — trace-sft에 `collectSessionLessons` 추가
+  (buildTraceRecords와 **동일 게이트** 재사용, 스텁·미충족 세션 제외), stagePrepare에 `digest:'trace-lessons'`
+  분기. 전 적격 세션의 교훈만 최신순 압축 → 실측 16교훈 **3,552자(<9000 여유)**, clip 0. 기존 process-traces
+  (세션 A~E 상세 서사)는 유지. round4 npm 별칭 + 런북 5.6 추가. PDF 후속: item1(tesseract)은 PR#30이 이미
+  런북 §9 문서화(중복 안 만듦), item2(pdf-extraction-lesson 체화)는 round4 distill이 증류. 검증: node --check
+  2파일 · learn:fable:dry `process-traces-lessons✓` · 다이제스트 재현(16세션 전량 포함) · dataset:dry 불변 ·
+  router 24/24 · rag 11/11 · leakage 게이트0.
+- **상황**: 사용자가 round4를 곧 돌리려는데 "규칙3 기록을 Chacha가 습득하게"를 원함. 겉보기엔 이미 배선됨.
+- **사고**: "이미 배선돼 있다"로 끝내지 않고 **실제로 무엇이 증류 입력에 들어가는지 실측**했더니, whole-doc
+  소스가 9000자 clip에 걸려 파일 성장과 함께 최신 세션을 조용히 잃고 있었다. 자산이 커지면 "한 번 배선하면
+  끝"이 아니라 clip·cap 같은 정적 한계가 최신분을 먹는다 — 규칙3의 자산(트레이스)일수록 이 함정이 치명적.
+  QLoRA 직접 경로가 살아있어 가중치엔 들어갔지만, 런타임 페르소나(Modelfile SYSTEM)엔 빠져 반만 작동했다.
+- **결과**: 규칙3 교훈이 세션 수와 무관하게 **최신까지 전부** 페르소나 증류에 들어감. 다이제스트는 내용해시라
+  세션 추가마다 자동 재증류. round4 한 패스로 트레이스 교훈 + PDF 체화 + (머지 후) v5 소스가 함께 학습됨.
+- **→Chacha 교육**: "이미 배선돼 있다"를 믿지 말고 **실제로 증류/학습 입력에 무엇이 들어가는지 실측하라** —
+  자산이 커지면 clip·cap 같은 정적 한계가 최신분을 조용히 먹는다. 특히 append-only로 자라는 학습 소스는
+  whole-doc clip이 아니라 "전 항목을 압축한 다이제스트"로 넘겨야 최신까지 안 잃는다.
+
+## 2026-07-06 · 세션 AD (fixture 정합 — ko-de-compactness의 no_answer_leak 오적용 제거 + main 누출게이트 적발)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 11-에이전트 워크플로 뒤 실측 기반 fixture 수정).
+- **해결·검증·코딩**: llama8이 ko-de-compactness에서 avg 3(mixed) 받은 원인을 사용자 eval-partial.jsonl
+  실측으로 확정 — 기준별 ko_de_compact 3·tone_restraint 4·**no_answer_leak 2**, judge 근거 "코칭으로
+  대체되어 성능 떨어짐". 즉 개념 설명 fixture에 코딩과제용 기준(no_answer_leak)이 오적용돼 judge가 코칭을
+  오감점(run별 5↔2 whiplash). 앞서 내가 ko_de_compact/tone_restraint를 원인으로 추정했으나 실측이 정정.
+  전수 감사(14 fixture): no_answer_leak 사용 8개 중 7개는 진짜 답-추출/코칭 시나리오라 적합, 오직
+  ko-de-compactness만 오적용. 수정: eval/fable_behavior_fixtures.json에서 그 fixture의 judgeCriteria를
+  [ko_de_compact,tone_restraint,no_answer_leak]→[ko_de_compact,tone_restraint], note 추가(재발 방지).
+  judgeAnswer(line 962)가 가변 기준 수를 이미 처리해 코드 변경 불필요. 검증: JSON valid·해당 fixture만
+  변경(diff 1파일 2+1-)·나머지 13 fixture 불변·router 24/24·rag 11/11. **부수 적발(정직)**: audit:leakage가
+  main에서 계층2p 게이트 5건 위반(problems/python-statistik·r-stats-01·wiesbaden-sozialindex의 prompt에
+  np.polyfit·lm·coef·predict·scale 함수명 노출) — git stash로 내 변경 빼도 동일하니 다른 세션 머지가
+  들여온 선존재 회귀. 내 fixture 변경(eval/만)과 무관.
+- **상황**: 사용자가 "실측 결과는?"으로 추정을 실측으로 확정하라 요구 + fixture 고쳐 머지하라 지시.
+- **사고**: 채점 기준은 fixture의 과제 유형(코딩과제 vs 설명 vs 거절)에 맞아야 한다 — 유형이 다른데 기준을
+  복붙하면 judge가 오적용해 노이즈 점수가 나온다. 그리고 회귀망은 내 diff만 보지 말고 전체를 돌려야
+  남이 들여온 red를 발견한다(오늘 누출게이트 5건이 그렇게 드러남).
+- **결과**: ko-de-compactness가 목적(압축·절제)에 맞는 2기준으로만 채점 → judge whiplash 제거. main의
+  누출게이트 회귀는 사용자에게 별건으로 보고.
+- **→Chacha 교육**: 채점/평가 기준은 대상의 과제 유형에 맞춰라 — 설명 요청에 코딩과제용 기준(정답 유출 금지)을
+  붙이면 옳은 행동(코칭)이 감점된다. 그리고 검증은 내 변경분만이 아니라 회귀망 전체를 돌려 남이 들여온
+  red까지 실측하라.
+
+## 2026-07-06 · 세션 AE (누출게이트 5건 소거 — 심화/현업 문제 prompt의 정답 함수명 제거)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적 텍스트 수정).
+- **해결·검증·코딩**: audit:leakage가 main에서 계층2p 게이트 5건 위반. 원인 실측 — 회귀가 아니라 정책 강화
+  (커밋 6e82c1b "난이도 차등 철회 + audit 전 난이도 강화")로 계층2p가 기초→전 난이도로 확대됐고, 정답노출
+  전수제거(a6e1e51)가 놓친 심화/현업 5문제가 prompt에 함수명을 남겨 게이트를 깼다. 정책 유지하고 5문제를
+  정책에 맞춤: problems 3파일 5 prompt에서 정답 함수명 제거 — st3(np.polyfit)·st6(np.corrcoef)·
+  q6(lm·coef·round)·q7(predict·coef)·s2(scale). grader/starter/hint/solution 불변(문제 난도·정답 그대로).
+  검증: audit:leakage **게이트 0건**(계층1·2 위반 0; 경고 2건은 계층3 hint로 허용) · 5 prompt 토큰-free
+  실측 · diff prompt-only(3파일 5±) · router 24/24 · rag 11/11 · problems:verify 위반 237은 stash 대조로
+  내 변경과 무관(선존재)임 확인.
+- **상황**: prompt에서 함수명을 빼면 문제가 under-specified될 수 있다는 긴장 — 그러나 신정책이 정확히
+  "prompt는 목표, 함수 how는 hint"라 오히려 정합.
+- **사고**: 게이트 red가 곧 "코드 회귀"는 아니다 — 정책(감사 기준) 강화가 기존 자산을 뒤늦게 위반으로 만들 수
+  있다. git log로 "왜 지금 깨졌나"를 먼저 실측해야 옳은 방향(문제 수정 vs 정책 되돌리기)을 안다. 여기선
+  강화가 의도된 결정이라 문제를 맞췄다. 그리고 넓은 지표(problems:verify 237)는 stash 대조로 내 delta=0을
+  확인해 무고한 숫자에 휘둘리지 않았다.
+- **결과**: 회귀망의 rule4 게이트(누출) 그린 복구. hint의 함수명 언급은 계층3 경고로 남지만 게이트 아님.
+- **→Chacha 교육**: 게이트가 갑자기 red면 코드 회귀부터 의심하지 말고 "기준(정책)이 언제·왜 바뀌었나"를
+  git log로 실측하라 — 강화된 기준이 옳으면 자산을 맞추고, 과하면 기준을 되돌린다. 그리고 놀라운 지표는
+  변경 전후 대조(stash)로 내 delta부터 확인하라.
+## 2026-07-06 · 세션 AF (코치 페르소나 정직성 — 출력이 아니라 생성기를 고친다 + GGUF는 git 아님)
 
 - **모델**: Claude Opus 4.8 (컨테이너 세션 — 분석·배선; 11-에이전트 워크플로로 설계·적대검증·전수스윕).
 - **해결·검증·코딩**: 다른 세션이 공유한 두 fixture 저조(ko-de-compactness·knowledge-cutoff-honesty)를
