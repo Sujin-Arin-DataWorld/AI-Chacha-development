@@ -1204,3 +1204,60 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   통과해도 학습이 아니라 빈칸 채우기가 된다). 그리고 일하는 방식: "완료되면 이어가겠다"며 멈추지
   말고, 되돌릴 수 있는 일은 검증까지 끝까지 밀어붙인 뒤 담백하게 결과만 보고한다(Fable 5 방식 —
   완결성·자율·산문·실측정직을 모델 라벨과 무관하게 체화). 타깃: coding.
+
+## 2026-07-06 · 세션 AA (v5 능력 확장 배선 — 리서치·글쓰기·시각화 + taste-skill 발굴)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적/오프라인 배선). 합성·학습은 v4 평가 후 사용자 기기.
+- **해결·검증·코딩**: 사용자 v5 요청(리서치·이력서/독일어 번역·자소서·비스바덴 정제 파이프라인·
+  data explorer·maplibre 지오시각화)에 대해 **재료만 스테이징**(v4 측정 우선 원칙 준수).
+  ① get_my_smarty 발굴 — 이미 36소스 채굴됨을 실측 확인, 신규 가치 4종만 추가(cc-deep-research·
+  openai-deep-research=research, dataviz-choosing-form=design, writing-styles[Formal·Concise]=office).
+  ② taste-skill(신규 repo, add_repo+clone b177427) 발굴 — 랜딩 안티슬롭 스킬에서 재사용 craft만
+  각색해 `reference/taste-skill/anti-slop.md`(MIT © Leonxlnx) vendored, 사용자 선택으로 redesign
+  감사-우선 프로세스 추가 → taste-design(design 3섹션)·taste-craft(coding 2섹션). em-dash 금지 등
+  랜딩 전용 규칙은 의도적 제외(한국어 산문 일반화 불가). ③ 도메인 공백(비스바덴·자소서·maplibre)은
+  프롬프트가 없어 seed_dataset 앵커 12건 append(54→66) — 저장소 실자산(corpus/seed-maplibre-geodata.md·
+  projects/hackathon-kit·PostGIS)에 근거, 정직성(로컬 실시간검색 불가·경력 미조작) 내장.
+  HEADING_SOURCES 36→42. 검증: node --check ✓ · learn:fable:dry 42소스 전량 파싱 ✓ · dataset:dry
+  시드 66 전량 통과(필터 거부 0 — "검색 못 해요" 부정형이 fabricated-retrieval 게이트 통과) ·
+  trace-process 28행 자동 유입 · router 24/24 · rag 11/11 · leakage 게이트 0 · office:smoke 6/6.
+  pytest 6실패는 컨테이너 pdfplumber 미설치(내 diff는 python 0건 — 환경 문제, 회귀 아님).
+- **상황**: 사용자가 v5 기능 5종 + "get_my_smarty 프롬프트 찾아 넣자" + "규칙3 트레이스도 학습" +
+  세션 중간에 taste-skill repo 추가 요청. v4는 Colab에서 학습 마무리 중.
+- **사고**: "다음판에 추가"라는 프레이밍 = 지금 합성/학습이 아니라 배선. v4를 먼저 측정한다는
+  합의를 지키려면 "재료 스테이징"과 "합성 실행"을 분리해야 한다 — 전자는 안전·가역, 후자는 GPU 몫.
+  발굴은 정직하게: get_my_smarty는 이미 대부분 채굴됐고 도메인 특화는 프롬프트가 아예 없다는 사실을
+  숨기지 않고, 그 공백을 저장소 실자산 기반 시드로 메웠다. 외부 스킬(taste-skill)은 통째로 태우지
+  않고 우리 도메인에 일반화되는 부분만 각색(em-dash 금지 배제) — 소스의 맥락을 그대로 베끼면 오염.
+- **결과**: v5 재료가 커밋 가능 상태로 준비됨(합성은 v4 평가 후 1커맨드 시퀀스). 신규 repo가
+  vendored라 사이드 클론 의존 없음.
+- **→Chacha 교육**: 외부 자료를 학습에 넣을 땐 통째로 베끼지 말고 "내 도메인에 일반화되는
+  행동"만 각색해 태워라 — 소스 고유의 맥락 규칙(예: 랜딩페이지 em-dash 금지)을 그대로 가져오면
+  능력이 아니라 편향이 학습된다. 그리고 "다음에 추가"는 지금 실행이 아니라 지금 배선이다.
+
+## 2026-07-06 · 세션 AB (코딩·스킬·데이터역할 가중치학습 소스 대확장 — HEADING_SOURCES 42→62)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션 — 결정적/오프라인 배선 + Explore 서브에이전트 3종 병렬 발굴).
+  실제 증류·합성·학습은 v4 평가 후 사용자 기기.
+- **해결·검증·코딩**: 사용자 3연속 요청(코딩 프롬프트 9종 가중치학습 + Claude Code bundled-skills 전체 +
+  NvidiaSkill 데이터역할 "싹")에 대해 **전이 가능한 방법론만** 큐레이션해 HEADING_SOURCES 20종 추가(42→62).
+  Explore 3병렬로 각 소스 구조·중복·스키마 판정: ① 코딩 9종 중 **4종 정직하게 스킵**(qwen-3.6-plus=100%
+  도구JSON스키마, plan_mode=vendored와 바이트동일, fable-5=이미 DEFAULT_SOURCE_CODE, docs-assistant=문서지원)
+  → 5종만 배선(headings/xmlTag/stopAt로 350KB 스키마 회피). ② bundled-skills 다수가 하네스운영(init·
+  keybindings·schedule·loop·debug로그드라이버…)이라 로컬 전이 불가 → 스킵, 방법론 6종만(cc-verify·
+  cc-security-review·dataviz refs 4). ③ NvidiaSkill 237스킬 중 ~200 GPU인프라 → SKILL.md 산문 9종만
+  (엔지니어·아키텍트=coding, 분석가=research). NVSKILL_ROOT 상수 1개 신설(nvidia-evals-sft 관례 동형).
+  검증: node --check ✓ · 62소스 전량 파싱·스킵0 ✓ · 표준 추출 재현 스크립트로 20종 전량 비어있지않음+
+  9000clip 이내 실측 ✓ · 스키마누출 휴리스틱 2건 플래그→육안검사로 **오탐 판정**(nv-data-designer=파이썬
+  사용예시, nv-eval-flywheel=입력 JSONL 포맷예시 — 도구스키마 아니라 방법론 예시) · router 24/24 ·
+  rag 11/11 · leakage 게이트0 · dataset:dry 불변(시드66 — 추가분은 distill 경로만 영향, 오프라인 무영향 확인).
+- **상황**: "다 넣어/싹 가져와" 최대주의 요청 vs 콘텐츠 다수가 스키마·운영·인프라라 가중치학습 전이 불가.
+- **사고**: taste-skill 교훈 재적용 — 통째로 안 태우고 "전이되는 행동/방법론"만. "전부"가 물리적으로
+  불가능한 부분(도구 스키마는 증류 불가, 하네스 운영은 로컬에서 무의미, 인프라 YAML은 방법론 아님)을
+  **정직하게 사용자에게 고지**하고 폭을 물어봄(코어+옵션 20종 선택 받음). 발굴은 Explore 병렬로 3면 동시.
+  스키마 판정은 휴리스틱→육안 2단계(플래그를 무조건 배제 않고 실제 내용 보고 오탐 판정).
+- **결과**: 코딩/design/research 페르소나가 증류할 소스 폭이 크게 넓어짐(+20). 컨테이너 배선 완료,
+  합성은 v4 평가 후. 코드 로직 불변(상수 1개 + 배열 20항목, 파싱 로직은 단일#·백틱태그 이미 지원).
+- **→Chacha 교육**: 사용자가 "전부 넣어"라고 해도 전이 불가능한 것(도구 스키마·하네스 운영·인프라)은
+  정직하게 골라내고 이유를 고지하라 — 맹목적 "전부"는 능력이 아니라 노이즈를 학습시킨다. 그리고 자동
+  필터가 플래그를 올리면 무조건 버리지 말고 실제 내용을 눈으로 확인해 오탐인지 판정하라.
