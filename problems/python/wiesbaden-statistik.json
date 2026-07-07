@@ -9,7 +9,7 @@
       "id": "q1",
       "level": "기초",
       "prompt": "인구 수 리스트 werte 에는 정수와 None(결측)이 섞여 있다. None 을 제외한 합계를 반환하는 solve(werte) 를 작성하라.",
-      "starter": "def solve(werte):\n    # None 을 빼고 합산\n    ...",
+      "starter": "def solve(werte):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -19,7 +19,12 @@
           { "call": "solve([])", "expected": "0" }
         ]
       },
-      "hints": ["이 문제는 '결측을 걸러내며 집계'하는 방어적 합산 패턴 — 모으기 전에 빠진 값을 제외한다.", "다른 예시: 시험 점수 목록에 결측이 섞여 있을 때 평균이 아니라 합을 구한다면, 목록을 순회하며 각 원소가 결측인지 먼저 검사해 결측이 아닌 것만 누적한다. 파이썬에서 결측 여부는 등호 비교가 아니라 정체성(identity) 비교 관용구로 확인하는 것이 관례다. 걸러내기와 합산은 제너레이터 표현식으로 한 줄에 결합할 수도 있다.", "함정: 원소 전부가 결측이거나 목록이 비어 있어도 0 이 나와야 한다 — 누적의 시작값이 무엇인지 확인하라."],
+      "hints": ["이 문제는 '결측을 걸러내며 집계'하는 방어적 합산 패턴이다."],
+      "concept": {
+        "name": "None 제외 합산 — 결측을 걸러 모으기",
+        "summary": "실제 데이터에는 값이 없는 자리(None)가 흔히 섞여 있다. 합·평균 같은 집계를 하기 전에 결측을 먼저 걸러내야 오류나 왜곡을 막는다. 파이썬에서 결측 여부는 == 가 아니라 is / is not 로 확인하는 것이 관례이고, 걸러내기와 합산은 제너레이터 표현식으로 한 줄에 묶을 수 있다. 전부 결측이거나 비어 있으면 자연히 0 이 된다.",
+        "example": "sum(x for x in [3, None, 5] if x is not None)  # 8"
+      },
       "explanation": "현실 통계 데이터엔 결측(None)이 흔하다. 합산 전에 None 을 걸러내는 방어적 처리가 데이터 품질의 기본. None 비교는 == 대신 is 를 쓴다.",
       "faq": [
         { "q": "v != None 으로 걸러도 되나?", "a": "동작은 하지만 파이썬 관례상 None 비교는 is / is not 를 쓴다. 더 명확하고 안전하다." }
@@ -29,7 +34,7 @@
       "id": "q2",
       "level": "기초",
       "prompt": "레코드 리스트 records 의 각 원소는 {'bezirk': 지구명, 'anzahl': 정수} 형태다. bezirk별 anzahl 합계를 {지구명: 합계} 딕셔너리로 반환하는 solve(records) 를 작성하라.",
-      "starter": "def solve(records):\n    # bezirk 별 anzahl 누적 합을 dict 로\n    ...",
+      "starter": "def solve(records):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -38,7 +43,12 @@
           { "call": "solve([])", "expected": "{}" }
         ]
       },
-      "hints": ["이 문제는 '키별 누적 집계' 패턴 — SQL 의 GROUP BY + SUM 을 순수 파이썬 딕셔너리로 구현한다.", "다른 예시: 과일 판매 기록을 과일별 합계로 모은다고 하자. 빈 딕셔너리를 만들고 기록을 하나씩 순회하면서, '키가 이미 있으면 기존 값에 더하고 없으면 0 에서 시작'하도록 한다 — 딕셔너리에는 키가 없을 때 기본값을 돌려주는 조회 메서드가 있어 분기 없이 한 줄로 누적할 수 있다.", "함정: 입력이 비어 있으면 빈 딕셔너리를 반환해야 한다 — 특별 처리 없이 자연스럽게 그렇게 되는지 확인하라."],
+      "hints": ["이 문제는 '키별 누적 집계' 패턴 — 범주별로 값을 모아 합친다."],
+      "concept": {
+        "name": "딕셔너리 누적 집계 — 키별로 값 모으기",
+        "summary": "여러 레코드를 어떤 키(범주)별로 합치고 싶을 때 빈 딕셔너리에 하나씩 누적한다. SQL 의 GROUP BY + SUM 을 순수 파이썬으로 옮긴 것이다. dict.get(키, 0) 은 키가 아직 없을 때 기본값을 돌려줘 분기 없이 한 줄로 누적할 수 있고, 입력이 비면 결과도 자연히 빈 딕셔너리가 된다.",
+        "example": "d = {}\nfor obst, n in [('Apfel', 2), ('Birne', 3), ('Apfel', 1)]:\n    d[obst] = d.get(obst, 0) + n\n# {'Apfel': 3, 'Birne': 3}"
+      },
       "explanation": "SQL의 GROUP BY를 순수 파이썬으로 구현한 형태. dict 누적은 데이터 집계의 가장 기본적인 손맛이다. pandas 없이도 이 로직이 머리에 있어야 한다.",
       "faq": []
     },
@@ -46,7 +56,7 @@
       "id": "q3",
       "level": "기초",
       "prompt": "독일식 소수 표기 문자열 리스트 werte(예: '12,5')를 float 로 변환해 리스트로 반환하는 solve(werte) 를 작성하라. 독일은 소수점에 콤마(,)를 쓴다.",
-      "starter": "def solve(werte):\n    # '12,5' -> 12.5\n    ...",
+      "starter": "def solve(werte):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -55,7 +65,12 @@
           { "call": "solve([])", "expected": "[]" }
         ]
       },
-      "hints": ["이 문제는 '로캘 정규화 후 형변환' 패턴 — 지역 표기 규칙을 파이썬 표준형으로 바꾼 뒤에 숫자로 만든다.", "다른 예시: 스위스식 천단위 표기 \"1'500\" 을 정수로 만든다면, 먼저 문자열에서 비표준 기호를 표준 기호로 바꾸는(또는 없애는) 문자열 치환 메서드를 적용하고, 그 결과를 숫자 변환에 넘긴다. 목록 전체에는 리스트 컴프리헨션으로 같은 변환을 일괄 적용한다.", "함정: 치환 없이 바로 변환하면 ValueError 가 난다 — 파이썬이 어떤 문자만 소수점으로 인식하는지 확인하라."],
+      "hints": ["이 문제는 '로캘 표기 정규화 후 형변환' 패턴이다."],
+      "concept": {
+        "name": "문자열 치환 — 지역 표기를 표준형으로",
+        "summary": "숫자의 표기는 지역마다 다르다. 파이썬 숫자 변환 함수는 표준 표기만 인식하므로, 먼저 str.replace 로 비표준 기호를 표준 기호로 바꾸거나 없앤 뒤 변환한다. 목록 전체에는 리스트 컴프리헨션으로 같은 변환을 일괄 적용한다.",
+        "example": "int(\"1'500\".replace(\"'\", ''))  # 스위스식 천단위 -> 1500"
+      },
       "explanation": "독일 데이터는 소수점이 콤마라 그대로 float()하면 ValueError가 난다. 로캘 차이를 정규화하는 건 독일 공공데이터 처리에서 매일 마주치는 작업이다.",
       "faq": [
         { "q": "float('12,5') 는 왜 에러인가?", "a": "파이썬 float() 는 점(.)만 소수점으로 인식한다. 독일식 콤마는 먼저 점으로 치환해야 한다." }
@@ -65,7 +80,7 @@
       "id": "q4",
       "level": "심화",
       "prompt": "DataFrame df(컬럼 bezirk, jahr, anzahl)에서 jahr 가 2024인 행만 골라 bezirk별 anzahl 합계를 {bezirk: 합계} 딕셔너리로 반환하는 solve(df) 를 작성하라.",
-      "starter": "def solve(df):\n    # 2024년 행만 골라 지구별 합계를 딕셔너리로 반환\n    ...",
+      "starter": "def solve(df):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import pandas as pd",
@@ -74,7 +89,12 @@
           { "call": "solve(pd.DataFrame({'bezirk': ['Mitte'], 'jahr': [2023], 'anzahl': [50]}))", "expected": "{}" }
         ]
       },
-      "hints": ["이 문제는 '필터 → 그룹 집계 → 순수 파이썬 변환' 패턴 — SQL 의 WHERE + GROUP BY 를 pandas 로 옮긴 것이다.", "다른 예시: 주문 표(컬럼 stadt, quartal, umsatz)에서 4분기 도시별 매출 합을 구한다면: 불리언 마스크로 원하는 분기 행만 남기고, 도시 컬럼을 기준으로 행들을 그룹으로 묶어 매출 컬럼을 합산한 뒤, 그 결과 Series 를 순수 딕셔너리로 바꾸는 변환 메서드를 호출해 반환한다.", "함정: 필터 결과가 0행이면 그룹 집계도 비고 최종 결과는 빈 딕셔너리가 된다 — 별도 분기 없이 자연스럽게 처리되는지 확인하라."],
+      "hints": ["이 문제는 '조건 필터 → 그룹 집계 → 순수 파이썬 변환' 패턴이다."],
+      "concept": {
+        "name": "필터 + 그룹 집계 (pandas)",
+        "summary": "pandas 에서 조건에 맞는 행만 불리언 마스크로 남기고, 특정 컬럼 기준으로 묶어 집계하는 패턴이다. SQL 의 WHERE + GROUP BY 에 대응한다. groupby(...).sum() 의 결과는 Series 이며, to_dict() 로 순수 딕셔너리로 바꿔 반환하면 인덱스명·dtype 비교에 걸리지 않아 채점이 안정적이다. 필터 결과가 0행이면 결과도 자연히 빈 딕셔너리가 된다.",
+        "example": "df = pd.DataFrame({'stadt': ['A', 'A', 'B'], 'q': [1, 2, 1], 'umsatz': [10, 20, 5]})\ndf[df['q'] == 1].groupby('stadt')['umsatz'].sum().to_dict()\n# {'A': 10, 'B': 5}"
+      },
       "explanation": "필터 → groupby → 집계 → dict 변환. SQL의 WHERE+GROUP BY와 1:1로 대응한다. 결과가 비면 빈 dict가 되도록 to_dict()가 자연히 처리한다.",
       "faq": [
         { "q": "Series 그대로 반환하면?", "a": "채점이 인덱스 이름·dtype까지 비교해 까다로워진다. .to_dict() 로 순수 dict 를 반환하는 습관이 안전하다." }
@@ -84,7 +104,7 @@
       "id": "q5",
       "level": "심화",
       "prompt": "데이터 품질 점검: DataFrame df(컬럼 anzahl)에서 anzahl 이 결측(NaN)이거나 음수인 행의 개수를 정수로 반환하는 solve(df) 를 작성하라.",
-      "starter": "def solve(df):\n    # NaN 또는 음수인 행 수\n    ...",
+      "starter": "def solve(df):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import pandas as pd",
@@ -93,7 +113,12 @@
           { "call": "solve(pd.DataFrame({'anzahl': [1, 2, 3]}))", "expected": "0" }
         ]
       },
-      "hints": ["이 문제는 '불리언 마스크로 불량 행 세기' 패턴 — 조건마다 마스크를 만들고 True 의 개수를 센다.", "다른 예시: 온도 측정치 컬럼에서 '결측이거나 100도 초과'인 이상치 행을 센다면: 결측 여부를 판정하는 전용 메서드로 마스크 하나, 크기 비교 연산으로 마스크 하나를 만들고, 각 마스크에서 True 의 개수(합)를 구해 더한다. 반환 전에 NumPy 정수를 순수 int 로 감싸는 습관이 채점 안정성에 좋다.", "함정: 결측값은 어떤 크기 비교에서도 False 가 되므로 비교 마스크에는 잡히지 않는다 — 결측은 반드시 전용 판정으로 따로 세어야 하고, 덕분에 두 마스크가 중복 집계되지 않는다."],
+      "hints": ["이 문제는 '조건마다 불리언 마스크를 만들어 불량 행을 세는' 패턴이다."],
+      "concept": {
+        "name": "불리언 마스크 — 조건에 맞는 행 세기",
+        "summary": "pandas 에서 각 조건을 True/False 시리즈(마스크)로 만들고, 그 합(sum)으로 조건을 만족하는 행 수를 센다. 결측(NaN)은 어떤 크기 비교에서도 False 라 비교 마스크에 잡히지 않으므로 결측 판정 전용 메서드(isna)로 따로 세어 더한다 — 그래서 두 조건이 중복 집계되지 않는다. 반환 전 int() 로 감싸면 NumPy 정수가 순수 int 가 된다.",
+        "example": "s = pd.Series([20, None, 150])\nint(s.isna().sum() + (s > 100).sum())  # 2"
+      },
       "explanation": "JD의 'Datenqualitätssicherung'을 pandas로 옮긴 형태. isna()와 비교 마스크의 sum()으로 불량 행을 센다. NaN 은 어떤 비교에도 False라 음수 조건과 겹치지 않는 점이 포인트.",
       "faq": [
         { "q": "df['anzahl'] < 0 만으로 NaN 도 잡히나?", "a": "아니다. NaN < 0 은 False다. 결측은 isna() 로 따로 세어 더해야 한다." }
@@ -103,7 +128,7 @@
       "id": "q6",
       "level": "현업",
       "prompt": "인구 bev(컬럼 bezirk_id, jahr, anzahl)와 지구 bezirke(컬럼 bezirk_id, name)를 병합해, 2024년 name별 총 anzahl 을 인구 많은 순 [(name, summe), ...] 리스트로 반환하는 solve(bev, bezirke) 를 작성하라.",
-      "starter": "def solve(bev, bezirke):\n    # 2024년 지구 이름별 인구 합계를 많은 순으로 (이름, 합계) 리스트로 반환\n    ...",
+      "starter": "def solve(bev, bezirke):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import pandas as pd",
@@ -111,7 +136,12 @@
           { "call": "solve(pd.DataFrame({'bezirk_id': [1, 1, 2, 3], 'jahr': [2024, 2024, 2024, 2023], 'anzahl': [100, 50, 200, 90]}), pd.DataFrame({'bezirk_id': [1, 2, 3], 'name': ['Mitte', 'Biebrich', 'Dotzheim']}))", "expected": "[('Biebrich', 200), ('Mitte', 150)]" }
         ]
       },
-      "hints": ["이 문제는 fact 테이블과 dimension 테이블을 조인해 집계·정렬하는 패턴 — SQL의 WHERE + JOIN + GROUP BY + ORDER BY DESC 를 pandas로 그대로 옮기는 것과 같다.", "다른 예시로 보자. 주문 orders(컬럼 store_id, monat, umsatz)와 매장 stores(컬럼 store_id, stadt)가 있을 때, 1월 매출을 도시별로 합산해 매출 많은 순으로 보고 싶다면: 먼저 monat==1 조건으로 orders 를 걸러내고, store_id 키로 두 표를 이은 뒤, stadt 별로 groupby 해 umsatz 를 합산하고, 그 결과를 내림차순 정렬한다. 마지막엔 (도시, 합계) 튜플들의 리스트로 바꿔 반환한다.", "함정: groupby.sum() 의 결과는 Series다. 채점기가 원하는 자료형(list of tuple)으로 명시적으로 바꾸지 않으면 타입이 안 맞을 수 있다."],
+      "hints": ["이 문제는 '두 표를 키로 잇고(조인) 집계·정렬하는' 패턴이다."],
+      "concept": {
+        "name": "테이블 병합 (merge) — 두 표를 키로 잇기",
+        "summary": "값 표(fact)와 이름 표(dimension)를 공통 키로 이어 하나로 만드는 것이 merge 이며 SQL 의 JOIN 에 대응한다. on 에 이을 키 컬럼을 지정한다. 이은 뒤 조건으로 걸러내고 groupby 로 집계한 다음 sort_values(ascending=False) 로 정렬하면 상위 순 보고서가 된다. 마지막에 (이름, 합계) 튜플들의 리스트로 명시적으로 바꿔 반환한다.",
+        "example": "o = pd.DataFrame({'sid': [1, 2], 'umsatz': [10, 20]})\ns = pd.DataFrame({'sid': [1, 2], 'stadt': ['A', 'B']})\no.merge(s, on='sid').groupby('stadt')['umsatz'].sum()"
+      },
       "explanation": "fact(bev)와 dimension(bezirke)을 키로 병합해 집계하는 SQL JOIN+GROUP BY의 pandas판. 필터→merge→groupby→정렬→순수 파이썬 변환은 통계청 데이터 파이프라인의 축소판이다. 2023년 행은 필터에서 빠져 결과에 없다.",
       "faq": [
         { "q": "merge 의 on 은?", "a": "두 표를 어떤 키로 이을지 지정. on='bezirk_id' 는 SQL의 JOIN ... ON bev.bezirk_id = bezirke.bezirk_id 와 같다." }
@@ -121,7 +151,7 @@
       "id": "q7",
       "level": "현업",
       "prompt": "현업 데이터 정제: DataFrame df(컬럼 bezirk, anzahl_str)에서 anzahl_str 은 독일식 천단위 점 표기 문자열(예 '1.234')이거나 빈 문자열/None 이다. 정수로 변환(점 제거)하되 변환 불가한 값은 0 으로 처리해, bezirk별 합계를 {bezirk: 합계} 딕셔너리로 반환하는 solve(df) 를 작성하라.",
-      "starter": "def solve(df):\n    # '1.234' -> 1234, '' 나 None -> 0, bezirk 별 합을 dict 로\n    ...",
+      "starter": "def solve(df):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "import pandas as pd",
@@ -130,7 +160,12 @@
           { "call": "solve(pd.DataFrame({'bezirk': ['Dotzheim'], 'anzahl_str': [None]}))", "expected": "{'Dotzheim': 0}" }
         ]
       },
-      "hints": ["이 문제는 '방어적 파싱(defensive parsing)' 패턴 — 형식이 들쭉날쭉한 원본 문자열을 숫자로 바꾸되, 깨진 값 때문에 파이프라인 전체가 죽지 않게 막는 것이 핵심이다.", "다른 예시로 감이 잡힐 것이다. 가격 문자열 리스트 preise = ['3.500', '', None, '2.000'] 를 정수로 바꾼다고 하자. 정상 값은 구분자를 제거한 뒤 정수 변환 함수를 적용하면 되지만, 빈 문자열이나 None 처럼 그 변환이 아예 실패할 수 있는 값이 섞여 있다 — 이럴 땐 '일단 시도해보고, 실패하면 정해둔 대체값을 쓴다'는 제어 흐름으로 감싸는 게 핵심이다. 이 패턴을 리스트에 순회 적용하면 [3500, 0, 0, 2000] 이 나온다.", "함정: 실패를 잡아내는 범위를 너무 좁게 잡으면(예: 특정 예외 클래스 하나만) None 에서 나는 예외 타입을 놓칠 수 있다. None 과 빈 문자열이 각각 어떤 예외를 던지는지 먼저 직접 확인해보라."],
+      "hints": ["이 문제는 '실패할 수 있는 변환을 방어적으로 감싸는' 파싱 패턴이다."],
+      "concept": {
+        "name": "예외 처리 — 실패를 대체값으로",
+        "summary": "형식이 들쭉날쭉한 원본을 숫자로 바꿀 때 어떤 값은 변환이 실패한다. try/except 로 감싸 '일단 시도하고 실패하면 정해둔 대체값을 쓴다'로 처리하면 깨진 값 하나 때문에 파이프라인 전체가 죽지 않는다. 자동화의 핵심이다. except 절의 예외 타입 범위는 실제로 나는 예외들(예: None 과 빈 문자열이 각각 던지는 것)을 모두 포괄하도록 잡아야 한다.",
+        "example": "def to_int(x):\n    try:\n        return int(x.replace('.', ''))\n    except (AttributeError, ValueError):\n        return 0\n# to_int('1.500') -> 1500, to_int(None) -> 0"
+      },
       "explanation": "독일식 천단위 구분(점)과 결측이 섞인 더러운 문자열을 안전하게 정수로 바꾸는 방어적 파싱. '실패는 0으로'를 try/except로 처리해 파이프라인이 중간에 죽지 않게 하는 게 자동화(Automatisierung)의 핵심이다. (참고: 콤마 천단위면 ','를, 점 천단위면 '.'를 제거 — 로캘을 항상 확인하라.)",
       "faq": [
         { "q": "None.replace 에서 에러가 난다", "a": "맞다. None 과 '' 는 서로 다른 이유로 예외를 던질 수 있다(둘 다 시도해서 어떤 예외 클래스인지 직접 확인해보라). 두 경우를 모두 포괄하도록 except 절의 예외 타입 범위를 잡고, 잡히면 0으로 처리하면 된다." }

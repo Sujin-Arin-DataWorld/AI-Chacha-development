@@ -9,16 +9,19 @@
       "id": "q1",
       "level": "기초",
       "prompt": "2022년 인구가 5,000명 초과인 구(Ortsteil) 이름을 조회하세요.",
-      "starter": "SELECT o.name\nFROM ortsteile o\nJOIN bevoelkerung b ON /* ??? */\nWHERE /* ??? */  -- TODO: 연도와 인구 조건\nORDER BY o.name;",
+      "starter": "-- 여기에 2022년 인구가 5,000명 초과인 구 이름을 조회하는 쿼리를 작성하세요",
       "grader": {
         "type": "result_set",
         "order_matters": false
       },
       "hints": [
-        "이 문제는 두 테이블을 공통 키로 연결한 뒤 조건으로 행을 걸러내는 '필터-조인' 패턴을 연습한다 — 이름은 한 테이블에, 수치는 다른 테이블에 있을 때 쓰는 기본기다.",
-        "예: 도서관 지점 목록 표와 연도별 대출 건수 표가 따로 있다고 하자. '특정 연도에 대출이 일정 건수를 넘은 지점 이름'을 찾으려면, 두 표를 지점 식별자로 연결하고 WHERE 절에 '연도가 그 해와 같다'와 '건수가 기준을 넘는다' 두 조건을 함께 건다.",
-        "함정: 연도 조건을 빼먹으면 같은 지점이 여러 해에 걸쳐 중복 등장한다. 또 '초과'는 경계값 자체를 포함하지 않는다는 점에 주의."
+        "이 문제는 이름이 든 표와 수치가 든 표를 공통 키로 잇고, 조건을 만족하는 행만 걸러내는 '필터-조인' 패턴이다."
       ],
+      "concept": {
+        "name": "JOIN + WHERE — 표를 잇고 조건으로 거르기",
+        "summary": "이름 같은 속성은 한 표에, 수치는 다른 표에 나뉘어 있을 때가 많다. JOIN은 두 표를 공통 키로 연결해 한 줄로 잇고, WHERE는 그중 조건을 만족하는 행만 통과시킨다. 둘을 함께 쓰면 '한 표의 이름'과 '다른 표의 수치 조건'을 한 번에 다룰 수 있다.",
+        "example": "SELECT k.name FROM kunden k JOIN bestellungen b ON k.id = b.kunde_id WHERE b.betrag > 100;"
+      },
       "explanation": "2022년 인구 데이터만 추출한 뒤 구 이름과 매칭하여 조건을 만족하는 구를 찾습니다. 독일어로는 'Bevölkerung'가 인구, 'Ortsteil'가 구를 의미합니다.",
       "faq": [
         {
@@ -42,16 +45,19 @@
       "id": "q2",
       "level": "심화",
       "prompt": "각 구별 2020년 대비 2022년 인구 성장률(%)을 소수점 둘째 자리까지 구하세요. 구 이름과 성장률을 출력하세요.",
-      "starter": "WITH pop AS (\n  SELECT ortsteil_id,\n         /* ??? */ AS pop2020,  -- TODO: 조건부 집계로 연도별 인구를 한 행에\n         /* ??? */ AS pop2022\n  FROM bevoelkerung\n  WHERE year IN (2020, 2022)\n  GROUP BY ortsteil_id\n)\nSELECT o.name,\n       /* ??? */ AS growth_rate  -- TODO: 성장률(%)을 소수 2자리로\nFROM pop\nJOIN ortsteile o ON /* ??? */\nORDER BY growth_rate DESC;",
+      "starter": "-- 여기에 각 구별 2020년 대비 2022년 인구 성장률(%)을 소수 2자리로 구하는 쿼리를 작성하세요",
       "grader": {
         "type": "result_set",
         "order_matters": false
       },
       "hints": [
-        "이 문제는 세로로 쌓인(long) 시계열을 조건부 집계로 가로(wide) 한 행에 피벗한 뒤, 두 시점 값으로 변화율을 계산하는 패턴을 연습한다.",
-        "예: 학생별 1학기·2학기 점수가 행으로 따로 쌓인 성적표에서 학기 간 점수 상승률을 구한다고 하자. 학생 단위로 그룹핑하면서 '해당 학기의 행일 때만 점수를 취하는' 집계를 학기마다 하나씩 만들면 두 학기 점수가 한 행의 두 열이 된다. 변화율은 끝값에서 시작값을 뺀 것을 시작값으로 나누고 100을 곱해 퍼센트로 만든 뒤, 반올림 함수로 자릿수를 맞춘다.",
-        "함정: 정수끼리 나누면 소수부가 잘리는 방언이 있으니 나누기 전에 실수형이 되도록 하라. 반올림 자릿수 인자를 빼먹으면 정수로 반올림된다."
+        "이 문제는 세로로 쌓인 시계열을 조건부 집계로 한 행에 모은 뒤, 두 시점 값으로 변화율을 계산하는 패턴이다."
       ],
+      "concept": {
+        "name": "조건부 집계 — 세로 데이터를 가로로 피벗",
+        "summary": "연도처럼 한 열에 여러 시점이 세로로 쌓인 데이터는, 시점별로 값을 골라내는 CASE를 MAX 같은 집계로 감싸면 한 행의 여러 열로 펼 수 있다. 두 시점 값이 한 행에 모이면 그 사이의 변화율을 바로 계산할 수 있다. 정수끼리 나누면 소수부가 잘리므로 실수로 만든 뒤 ROUND로 자릿수를 맞춘다.",
+        "example": "SELECT MAX(CASE WHEN monat=1 THEN umsatz END) AS jan, MAX(CASE WHEN monat=2 THEN umsatz END) AS feb FROM verkauf GROUP BY laden;"
+      },
       "explanation": "2020년과 2022년 인구를 피벗하여 성장률을 계산합니다. 독일어로는 'Wachstumsrate'가 성장률, 'Bevölkerung'가 인구입니다.",
       "faq": [
         {
@@ -75,16 +81,19 @@
       "id": "q3",
       "level": "현업",
       "prompt": "2020년 대비 2022년에 건물 수(건물)는 증가했지만 인구는 감소한 구를 찾으세요. 구 이름, 건물 수 변화량, 인구 변화량을 출력하세요.",
-      "starter": "-- TODO: 건물과 인구를 각각 2020/2022 한 행으로 모으는 CTE 두 개\nWITH b AS (\n  SELECT ortsteil_id, /* ??? */ AS c2020, /* ??? */ AS c2022\n  FROM gebaeude WHERE year IN (2020, 2022) GROUP BY ortsteil_id\n),\np AS (\n  SELECT ortsteil_id, /* ??? */ AS p2020, /* ??? */ AS p2022\n  FROM bevoelkerung WHERE year IN (2020, 2022) GROUP BY ortsteil_id\n)\nSELECT o.name,\n       /* ??? */ AS building_change,\n       /* ??? */ AS population_change\nFROM b\nJOIN p ON /* ??? */\nJOIN ortsteile o ON /* ??? */\nWHERE /* ??? */  -- TODO: 건물은 증가, 인구는 감소\nORDER BY o.name;",
+      "starter": "-- 여기에 2020년 대비 2022년 건물은 증가·인구는 감소한 구와 각 변화량을 구하는 쿼리를 작성하세요",
       "grader": {
         "type": "result_set",
         "order_matters": false
       },
       "hints": [
-        "이 문제는 서로 다른 두 지표를 각각 두 시점 기준으로 피벗한 파생 집합 두 개를 만들고, 이를 조인해 '서로 반대 방향으로 움직인' 대상을 골라내는 패턴을 연습한다.",
-        "예: 매장별 방문자 수 표와 매출 표가 따로 있을 때 '방문자는 늘었는데 매출은 줄어든 매장'을 찾는다고 하자. 각 표에서 시작 시점 값과 끝 시점 값을 한 행의 두 열로 모은 파생 집합을 하나씩 만들고, 매장 키로 두 집합을 연결한 다음, 한 지표의 (끝−시작) 차이는 양수이고 다른 지표의 차이는 음수라는 두 조건을 동시에 건다.",
-        "함정: 차이 계산 방향(끝에서 시작을 뺀다)을 두 지표 모두 동일하게 유지해야 부호 해석이 뒤집히지 않는다. 조건을 만족하는 행이 하나도 없어 빈 결과가 나오는 것도 유효한 답일 수 있다."
+        "이 문제는 서로 다른 두 지표를 각각 두 시점으로 모아 조인한 뒤, 서로 반대 방향으로 움직인 대상을 골라내는 패턴이다."
       ],
+      "concept": {
+        "name": "파생 집합 조인 — 두 지표를 맞대어 비교",
+        "summary": "서로 다른 지표를 각각 WITH(CTE)로 시점별 피벗해 파생 집합을 만들고, 공통 키로 조인하면 두 지표를 한 행에서 나란히 놓고 비교할 수 있다. 각 지표의 (끝값−시작값) 차이를 계산해 WHERE로 '하나는 증가, 다른 하나는 감소'처럼 방향이 엇갈리는 대상만 남긴다. 차이 방향을 두 지표 모두 같은 순서로 빼야 부호 해석이 뒤집히지 않는다.",
+        "example": "WITH a AS (SELECT laden, MAX(CASE WHEN q=1 THEN wert END) AS w1, MAX(CASE WHEN q=4 THEN wert END) AS w4 FROM besuche GROUP BY laden) SELECT laden FROM a WHERE w4 - w1 > 0;"
+      },
       "explanation": "두 지표를 동시에 비교하여 상충하는 추세를 보이는 구를 식별합니다. 독일어로는 'Gebäude'가 건물, 'Bevölkerungsrückgang'가 인구 감소입니다.",
       "faq": [
         {

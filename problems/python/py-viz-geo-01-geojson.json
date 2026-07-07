@@ -26,7 +26,7 @@
       "id": "q1",
       "level": "기초",
       "prompt": "Feature 에서 property 읽기: GeoJSON Feature dict 하나와 속성 이름 key 를 받아 그 속성 값을 반환하는 solve(feature, key) 를 작성하라. 지도 팝업·색칠에 쓰는 값은 전부 properties 안에 들어 있다.",
-      "starter": "def solve(feature, key):\n    # 목표: feature 의 properties 에서 key 의 값을 꺼내 반환\n    ...",
+      "starter": "def solve(feature, key):\n    ...",
       "solution_code": "def solve(feature, key):\n    return feature[\"properties\"][key]",
       "grader": {
         "type": "io_cases",
@@ -56,9 +56,7 @@
         "example": "f = {\"type\": \"Feature\", \"properties\": {\"stadt\": \"Mainz\"}} 일 때 f[\"properties\"][\"stadt\"] → 'Mainz'"
       },
       "hints": [
-        "개념: Feature 의 두 칸 — geometry(위치)와 properties(속성 dict)",
-        "다른 재료 예시: f = {\"properties\": {\"stadt\": \"Mainz\"}} 이면 f[\"properties\"][\"stadt\"] → 'Mainz' — dict 안의 dict 는 대괄호 두 번",
-        "함정: feature[key] 로 바로 꺼내면 KeyError — 값은 한 층 아래, properties dict 안에 있다"
+        "이 문제는 중첩된 dict 에서 안쪽에 있는 값 하나를 꺼내는 패턴이다."
       ],
       "explanation": "지도 라이브러리는 geometry 로 '어디'를 그리고 properties 로 '무엇'(색·팝업·필터)을 정한다. 그래서 지도 데이터 준비의 절반은 properties 를 올바르게 채우고 꺼내는 일이다. 코드는 dict 인덱싱 두 번이 전부지만, 이 이중 구조가 손에 익어야 뒤의 bbox·binning·Top-N 문제가 전부 자연스러워진다.",
       "faq": [
@@ -77,7 +75,7 @@
       "id": "q2",
       "level": "기초",
       "prompt": "좌표 순서 [경도, 위도]: Point Feature 하나를 받아 좌표를 (위도, 경도) 튜플로 반환하는 solve(feature) 를 작성하라. GeoJSON 은 좌표를 [경도(lng), 위도(lat)] 순서로 저장한다 — 사람이 말하는 '위도, 경도' 순서로 바꿔 돌려줘야 한다.",
-      "starter": "def solve(feature):\n    # 목표: geometry 의 coordinates [lng, lat] 를 (lat, lng) 튜플로 반환\n    ...",
+      "starter": "def solve(feature):\n    ...",
       "solution_code": "def solve(feature):\n    lng, lat = feature[\"geometry\"][\"coordinates\"]\n    return (lat, lng)",
       "grader": {
         "type": "io_cases",
@@ -103,9 +101,7 @@
         "example": "로마 Point 의 coordinates 가 [12.5, 41.9] 라면 앞이 경도(동서), 뒤가 위도(남북) — (위도, 경도)로는 (41.9, 12.5)."
       },
       "hints": [
-        "개념: GeoJSON 좌표 순서 — coordinates = [경도(lng), 위도(lat)]",
-        "다른 재료 예시: 파리 Point 의 coordinates 가 [2.35, 48.86] 이면 경도 2.35·위도 48.86 — (위도, 경도) 튜플로는 (48.86, 2.35)",
-        "함정: 순서를 안 바꾸고 tuple(...) 로 감싸기만 하면 위도 자리에 경도가 들어간다 — 독일 근처는 위도(≈50)가 경도(≈8)보다 크다는 것으로 자가 점검"
+        "이 문제는 저장된 좌표 순서를 사람이 읽는 순서로 뒤집어 돌려주는 패턴이다."
       ],
       "explanation": "GeoJSON 은 수학 관례 (x, y) = (경도, 위도)를 따르고, 사람 말과 여러 API(Leaflet, Google Maps)는 (위도, 경도)를 쓴다. 뒤집힌 좌표는 예외를 던지지 않고 '조용히' 엉뚱한 위치에 그려져 가장 늦게 발견되는 버그가 된다 — 그래서 변환을 담당하는 함수를 하나 두고 그 안에서만 순서를 바꾸는 습관이 사고를 막는다.",
       "faq": [
@@ -128,7 +124,7 @@
       "id": "q3",
       "level": "기초",
       "prompt": "FeatureCollection 조립: 구역 이름 리스트 namen 과 [경도, 위도] 좌표 리스트 koords(같은 길이)를 받아 GeoJSON FeatureCollection dict 를 반환하는 solve(namen, koords) 를 작성하라. 각 Feature 는 {\"type\": \"Feature\", \"properties\": {\"name\": 이름}, \"geometry\": {\"type\": \"Point\", \"coordinates\": 좌표}} 형태이고, 입력이 비면 features 는 빈 리스트다.",
-      "starter": "def solve(namen, koords):\n    # 목표: 이름·좌표 쌍마다 Point Feature 를 만들어 FeatureCollection 으로 감싸 반환\n    ...",
+      "starter": "def solve(namen, koords):\n    ...",
       "solution_code": "def solve(namen, koords):\n    features = []\n    for name, koord in zip(namen, koords):\n        features.append({\n            \"type\": \"Feature\",\n            \"properties\": {\"name\": name},\n            \"geometry\": {\"type\": \"Point\", \"coordinates\": koord},\n        })\n    return {\"type\": \"FeatureCollection\", \"features\": features}",
       "grader": {
         "type": "io_cases",
@@ -154,9 +150,7 @@
         "example": "측정소 하나짜리 컬렉션: {\"type\": \"FeatureCollection\", \"features\": [{\"type\": \"Feature\", \"properties\": {\"id\": 7}, \"geometry\": {\"type\": \"Point\", \"coordinates\": [7.1, 51.5]}}]}"
       },
       "hints": [
-        "개념: FeatureCollection = {\"type\": \"FeatureCollection\", \"features\": [...]} — Feature 리스트를 담는 dict",
-        "다른 재료 예시: zip([\"x\", \"y\"], [7, 9]) 는 (\"x\", 7), (\"y\", 9) 를 차례로 준다 — 쌍마다 dict 를 만들어 리스트에 append 한 뒤 마지막에 봉투 dict 로 감싼다",
-        "함정: \"type\" 값의 철자·대소문자까지 정확해야 한다 — \"featureCollection\" 이나 \"Features\" 로 쓰면 지도 라이브러리가 에러 대신 조용히 아무것도 안 그린다"
+        "이 문제는 두 리스트를 짝지어 규격화된 dict 구조로 조립하는 패턴이다."
       ],
       "explanation": "FeatureCollection 은 지도 라이브러리와의 계약이다 — MapLibre 의 addSource({type: 'geojson', data: ...}) 에 들어가는 것이 정확히 이 dict 다(레슨②). 파이썬 쪽에서 구조를 규격대로 조립해 두면 JS 쪽은 받아서 그리기만 하면 된다. 데이터 준비(파이썬)와 렌더링(JS)의 분업이 이 세트의 큰 그림이다.",
       "faq": [
@@ -175,7 +169,7 @@
       "id": "q4",
       "level": "기초",
       "prompt": "bbox(경계 상자): Point Feature 들로 이루어진 FeatureCollection fc 를 받아 GeoJSON bbox 관례인 [최소 경도, 최소 위도, 최대 경도, 최대 위도] 리스트를 반환하는 solve(fc) 를 작성하라. 지도를 데이터에 맞춰 확대(fitBounds)할 때 쓰는 값이다. fc 에는 Feature 가 최소 1개 있다.",
-      "starter": "def solve(fc):\n    # 목표: 모든 Point 좌표의 min/max 로 [서, 남, 동, 북] bbox 반환\n    ...",
+      "starter": "def solve(fc):\n    ...",
       "solution_code": "def solve(fc):\n    lngs = [f[\"geometry\"][\"coordinates\"][0] for f in fc[\"features\"]]\n    lats = [f[\"geometry\"][\"coordinates\"][1] for f in fc[\"features\"]]\n    return [min(lngs), min(lats), max(lngs), max(lats)]",
       "grader": {
         "type": "io_cases",
@@ -201,9 +195,7 @@
         "example": "점 [1, 4] 와 [3, 2] 의 bbox → x 의 min/max 는 1·3, y 의 min/max 는 2·4 → [1, 2, 3, 4]"
       },
       "hints": [
-        "개념: bbox = [minLng, minLat, maxLng, maxLat] — 서·남·동·북 순서",
-        "다른 재료 예시: 점 [2, 8] 과 [5, 3] 의 bbox 는 [2, 3, 5, 8] — x 끼리의 min/max 와 y 끼리의 min/max 를 따로 구한다",
-        "함정: 순서가 [min경도, max경도, min위도, max위도] 가 아니다 — min 두 개(서·남)가 먼저 오고 max 두 개(동·북)가 나중이다"
+        "이 문제는 여러 점의 좌표에서 최소·최대를 모아 전체 범위를 구하는 패턴이다."
       ],
       "explanation": "지도의 첫 화면이 데이터를 못 담으면 사용자는 빈 배경만 본다. bbox 는 fitBounds 로 카메라를 데이터에 맞추는 근거값이고, 타일 요청·공간 검색에도 같은 관례가 쓰인다. [서, 남, 동, 북] 순서는 GeoJSON 명세(RFC 7946)의 bbox 정의 그대로다 — 경도 리스트와 위도 리스트를 분리해 min/max 를 각각 구하면 끝난다.",
       "faq": [
@@ -221,7 +213,7 @@
       "id": "q5",
       "level": "기초",
       "prompt": "choropleth 준비 — 등간격 구간화(binning): 값 wert 와 전체 범위 [minimum, maximum], 구간 개수 n 을 받아 wert 가 속하는 구간 번호(0 부터 n−1)를 반환하는 solve(wert, minimum, maximum, n) 를 작성하라. 구간 폭은 (maximum − minimum) / n 이고, wert 가 정확히 maximum 이면 마지막 구간 n−1 에 넣는다. 이 번호가 choropleth 지도의 색 단계가 된다.",
-      "starter": "def solve(wert, minimum, maximum, n):\n    # 목표: 등간격 구간 번호(0..n-1) 반환 — maximum 은 마지막 구간에 포함\n    ...",
+      "starter": "def solve(wert, minimum, maximum, n):\n    ...",
       "solution_code": "def solve(wert, minimum, maximum, n):\n    breite = (maximum - minimum) / n\n    stufe = int((wert - minimum) / breite)\n    return min(stufe, n - 1)",
       "grader": {
         "type": "io_cases",
@@ -255,9 +247,7 @@
         "example": "0~20 을 2구간으로 → 폭 10. 값 7 은 int(7/10) = 0번 구간, 값 13 은 int(13/10) = 1번 구간."
       },
       "hints": [
-        "개념: 등간격 binning — 구간폭 = (max − min) / n, 번호 = int((값 − min) / 구간폭)",
-        "다른 재료 예시: 0~100 을 4구간으로 → 폭 25. 값 60 은 int(60 / 25) = 2번 구간",
-        "함정: 값이 정확히 maximum 이면 int(...) 가 n 이 되어 범위를 벗어난다 — min(번호, n − 1) 로 마지막 구간에 밀어 넣어야 한다"
+        "이 문제는 연속값을 같은 폭의 구간으로 나눠 몇 번째 구간인지 번호를 매기는 패턴이다."
       ],
       "explanation": "연속값을 색으로 바꾸는 첫 결정이 '몇 단계로, 어디서 자를지'다. 등간격은 계산과 범례 설명이 가장 쉬운 기본기다 — 다만 치우친 분포에서는 대부분 구역이 한 구간에 몰려 지도가 단색이 된다(대안 비교는 레슨③). 그리고 최대값 처리는 모든 binning 구현이 명시해야 하는 경계 규칙이다: 마지막 구간은 닫힌 구간으로 두어 maximum 을 포함시킨다.",
       "faq": [
@@ -280,7 +270,7 @@
       "id": "q6",
       "level": "기초",
       "prompt": "구간 → 색 매핑: 값 wert, 오름차순 경계 리스트 grenzen, 색 리스트 farben(길이는 len(grenzen) + 1)을 받아 wert 가 속하는 구간의 색을 반환하는 solve(wert, grenzen, farben) 를 작성하라. 규칙: 앞에서부터 wert 가 grenzen[i] 보다 작으면(미만) farben[i] 를 반환하고, 어떤 경계보다도 작지 않으면 마지막 색을 반환한다. MapLibre 의 'step' 표현식과 같은 규칙이다.",
-      "starter": "def solve(wert, grenzen, farben):\n    # 목표: wert 미만인 첫 경계의 색을, 없으면 마지막 색을 반환\n    ...",
+      "starter": "def solve(wert, grenzen, farben):\n    ...",
       "solution_code": "def solve(wert, grenzen, farben):\n    for grenze, farbe in zip(grenzen, farben):\n        if wert < grenze:\n            return farbe\n    return farben[-1]",
       "grader": {
         "type": "io_cases",
@@ -310,9 +300,7 @@
         "example": "경계 [50] 과 색 ['hell', 'dunkel'] → 값 42 는 'hell', 값 50 이나 77 은 'dunkel'."
       },
       "hints": [
-        "개념: step 매핑 — 경계 k 개에 색 k+1 개, 첫 '미만' 경계에서 멈춘다",
-        "다른 재료 예시: 성적 경계 [60, 80] 과 색 [\"rot\", \"gelb\", \"gruen\"] → 59 는 'rot', 60 은 'gelb', 95 는 'gruen'",
-        "함정: 경계값 자신은 다음 구간이다(미만 비교) — 그리고 아무 경계에도 안 걸리면 farben[-1] 을 반환해야지, return 을 빠뜨려 None 이 새어 나가면 지도가 투명해진다"
+        "이 문제는 오름차순 경계와 차례로 비교해 해당 구간의 값을 고르는 계단 매핑 패턴이다."
       ],
       "explanation": "값→색이 결정적인 함수여야 지도가 재현 가능하고 범례와 일치한다. 경계 k 개가 수직선을 k+1 조각으로 자르므로 색이 하나 더 필요하다는 것이 이 규칙의 전부다. 이 함수는 MapLibre 의 ['step', ['get', 'miete'], 색0, 경계0, 색1, 경계1, 색2] 표현식과 1:1 이라(레슨②), 파이썬에서 경계·색을 검증한 뒤 JS 로 그대로 옮길 수 있다.",
       "faq": [
@@ -331,7 +319,7 @@
       "id": "q7",
       "level": "심화",
       "prompt": "폴리곤 중심점(단순 centroid): 닫힌 링 ring — 첫 꼭짓점과 마지막 꼭짓점이 같은 [경도, 위도] 리스트 — 를 받아 꼭짓점 평균으로 중심점을 구해 [round(경도, 4), round(위도, 4)] 로 반환하는 solve(ring) 를 작성하라. 평균에는 중복된 마지막 꼭짓점을 넣지 않는다. 구역 이름 라벨이나 마커를 가운데 찍을 때 쓰는 값이다.",
-      "starter": "def solve(ring):\n    # 목표: 마지막 중복 꼭짓점을 뺀 좌표 평균 [lng, lat] — 각각 소수 4자리\n    ...",
+      "starter": "def solve(ring):\n    ...",
       "solution_code": "def solve(ring):\n    punkte = ring[:-1]\n    lng = sum(p[0] for p in punkte) / len(punkte)\n    lat = sum(p[1] for p in punkte) / len(punkte)\n    return [round(lng, 4), round(lat, 4)]",
       "grader": {
         "type": "io_cases",
@@ -357,9 +345,7 @@
         "example": "삼각형 링 [[0, 0], [6, 0], [0, 6], [0, 0]] → 중복 제외 3점 평균 → [2.0, 2.0]"
       },
       "hints": [
-        "개념: 단순 centroid — 링 꼭짓점(끝 중복 제외)의 lng 평균과 lat 평균",
-        "다른 재료 예시: 정사각형 링 [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]] → 마지막 [0, 0] 을 빼고 4점 평균 = [1.0, 1.0]",
-        "함정: 닫힌 링의 마지막 점을 안 빼면 첫 꼭짓점이 두 번 세어져 중심이 그쪽으로 끌린다 — ring[:-1] 로 자른 뒤 평균, 반환 전 round(…, 4)"
+        "이 문제는 여러 꼭짓점의 좌표를 평균 내어 가운데 한 점을 구하는 패턴이다."
       ],
       "explanation": "라벨·마커 위치가 필요해서 중심점을 계산한다. 꼭짓점 평균은 코드 세 줄짜리 근사로, 닫힌 링의 중복점 제거가 정확성의 관건이다. 한계도 알아두자: 꼭짓점이 촘촘한 변 쪽으로 중심이 끌리고, 오목한 폴리곤에서는 중심이 도형 밖에 떨어질 수도 있다. 정밀한 용도는 면적 가중 centroid(신발끈 공식)를 쓰지만, 구역 라벨 근사로는 꼭짓점 평균이면 충분한 경우가 많다.",
       "faq": [
@@ -382,7 +368,7 @@
       "id": "q8",
       "level": "심화",
       "prompt": "상위 N 지역: FeatureCollection fc 와 속성 이름 key, 개수 n 을 받아 properties[key] 값이 큰 순서로 상위 n 개를 (이름, 값) 튜플의 리스트로 반환하는 solve(fc, key, n) 를 작성하라. 이름은 properties[\"name\"] 이다. 값이 같으면 이름 오름차순으로 정렬해 결과를 결정적으로 만들고, n 이 전체 개수보다 커도 동작해야 한다. 지도 옆 '순위 패널'에 그대로 쓰는 데이터다.",
-      "starter": "def solve(fc, key, n):\n    # 목표: (name, 값) 을 값 내림차순(동률은 이름 오름차순)으로 상위 n개 반환\n    ...",
+      "starter": "def solve(fc, key, n):\n    ...",
       "solution_code": "def solve(fc, key, n):\n    paare = [(f[\"properties\"][\"name\"], f[\"properties\"][key]) for f in fc[\"features\"]]\n    paare.sort(key=lambda p: (-p[1], p[0]))\n    return paare[:n]",
       "grader": {
         "type": "io_cases",
@@ -412,9 +398,7 @@
         "example": "[(\"y\", 1), (\"x\", 8)] 을 key=lambda p: (-p[1], p[0]) 로 정렬 → [(\"x\", 8), (\"y\", 1)] — 상위 1개는 [(\"x\", 8)]"
       },
       "hints": [
-        "개념: sort(key=lambda p: (-값, 이름)) — 값 내림차순 + 동률 tie-break 를 튜플 하나로",
-        "다른 재료 예시: [(\"b\", 2), (\"a\", 2), (\"c\", 7)] 을 key=lambda p: (-p[1], p[0]) 로 정렬하면 [(\"c\", 7), (\"a\", 2), (\"b\", 2)] — 동률 2 끼리는 이름순",
-        "함정: reverse=True 로 전체를 뒤집으면 동률의 이름 순서까지 뒤집혀 결과가 요구와 달라진다 — 값에만 마이너스를 붙여라. n 이 개수보다 커도 슬라이스 [:n] 은 안전하다"
+        "이 문제는 값 기준으로 정렬한 뒤 앞에서 몇 개를 잘라내는 상위 N 패턴이다."
       ],
       "explanation": "지도는 '어디가'를 보여주고 순위표는 '얼마나'를 보여준다 — 대시보드에서 늘 함께 다니는 쌍이라 Top-N 추출은 지도 데이터 준비의 단골 마무리다. 동률 처리 규칙을 명시하지 않으면 실행·환경에 따라 순서가 흔들려 테스트(채점)가 불가능해진다. (-값, 이름) 튜플 key 는 그 결정성을 한 줄로 보장하는 파이썬 관용구다.",
       "faq": [

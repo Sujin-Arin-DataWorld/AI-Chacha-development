@@ -11,16 +11,19 @@
       "id": "q1",
       "level": "기초",
       "prompt": "2024년 데이터 중 유효한(anzahl 이 NULL 이 아니고 0 이상) 행은 모두 몇 건인가? 컬럼 1개로 반환하라.",
-      "starter": "SELECT COUNT(*) AS cnt\nFROM bevoelkerung\nWHERE jahr = 2024\n  AND ...;",
+      "starter": "-- 여기에 2024년의 유효한(결측·음수 제외) 행 개수를 세는 쿼리를 작성하세요",
       "solution_sql": "SELECT COUNT(*) AS cnt FROM bevoelkerung WHERE jahr = 2024 AND anzahl IS NOT NULL AND anzahl >= 0;",
       "grader": {
         "type": "result_set",
         "order_matters": false
       },
+      "concept": {
+        "name": "COUNT — 조건에 맞는 행 세기",
+        "summary": "COUNT(*)는 행의 개수를 센다. WHERE로 원하는 조건의 행만 남긴 뒤 세면 '조건을 만족하는 건수'가 나온다. NULL은 =나 != 로 비교되지 않으므로 결측을 다룰 땐 IS NULL / IS NOT NULL 을 쓴다.",
+        "example": "SELECT COUNT(*) FROM obst WHERE preis IS NOT NULL AND preis >= 0;"
+      },
       "hints": [
-        "연도 필터를 WHERE 에 건다",
-        "유효 = 결측(NULL) 제외 + 음수 제외, 두 조건을 AND 로 결합",
-        "NULL은 = 로 비교되지 않는다 — 결측 판정용 연산자를 쓴다"
+        "이 문제는 조건을 만족하는 행의 개수를 세는 패턴이다 — 결측과 예외값을 걸러낸 뒤 센다"
       ],
       "explanation": "통계청 업무의 출발점은 '유효 데이터만 세기'다. NULL은 = 로 비교되지 않으므로 반드시 IS NULL / IS NOT NULL 을 쓴다. 음수 인구는 명백한 오류라 제외한다.",
       "faq": [
@@ -34,16 +37,19 @@
       "id": "q2",
       "level": "기초",
       "prompt": "데이터에 존재하는 altersgruppe 값의 종류를 중복 없이 알파벳 오름차순으로 나열하라. 컬럼: altersgruppe.",
-      "starter": "SELECT /* ??? */   -- TODO: altersgruppe 값의 종류를 중복 없이\nFROM bevoelkerung\nORDER BY /* ??? */;",
+      "starter": "-- 여기에 연령대 값의 종류를 중복 없이 알파벳 오름차순으로 나열하는 쿼리를 작성하세요",
       "solution_sql": "SELECT DISTINCT altersgruppe FROM bevoelkerung ORDER BY altersgruppe;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "DISTINCT — 중복 없이 고유값만",
+        "summary": "같은 값이 여러 행에 반복될 때 SELECT 뒤에 DISTINCT를 붙이면 값의 종류만 한 번씩 남는다. 데이터에 어떤 범주값이 실제로 들어 있는지 파악하는 품질 점검에 자주 쓴다. 정렬은 ORDER BY가 따로 담당한다.",
+        "example": "SELECT DISTINCT stadt FROM kunden ORDER BY stadt;"
+      },
       "hints": [
-        "이 문제는 '고유값 목록' 패턴 — 결과 집합에서 같은 값이 두 번 나오지 않게 하는 SELECT 절 수식어가 있다",
-        "예: 주문 테이블에서 '어떤 도시들에서 주문이 왔는지'만 알고 싶다면 도시 컬럼 하나만 고르고 중복 제거 수식어를 붙인다 — 행 수가 도시 종류 수만큼으로 줄어든다",
-        "정렬은 별도의 절이 담당한다 — 문자 컬럼은 오름차순이 알파벳순이다"
+        "이 문제는 한 컬럼의 고유값 목록을 만드는 패턴이다 — 같은 값이 두 번 나오지 않게 한다"
       ],
       "explanation": "데이터에 어떤 범주값이 실제로 들어 있는지 파악하는 건 품질 점검의 기본. DISTINCT로 'unbekannt' 같은 비표준 값이 섞여 있음을 발견할 수 있다.",
       "faq": []
@@ -52,16 +58,19 @@
       "id": "q3",
       "level": "기초",
       "prompt": "전체 Bezirk(지구)의 이름을 이름 오름차순으로 나열하라. 컬럼: name.",
-      "starter": "SELECT name\nFROM bezirke\nORDER BY ...;",
+      "starter": "-- 여기에 전체 지구 이름을 이름 오름차순으로 나열하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name FROM bezirke ORDER BY name;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "ORDER BY — 결과 정렬",
+        "summary": "ORDER BY는 결과 행을 특정 컬럼 기준으로 정렬한다. 방향을 생략하면 오름차순(ASC)이 기본값이고, 문자 컬럼은 오름차순이 알파벳순이 된다. 내림차순으로 뒤집으려면 DESC를 붙인다.",
+        "example": "SELECT titel FROM buecher ORDER BY titel;"
+      },
       "hints": [
-        "이 문제는 차원(dimension) 테이블 단순 조회 + 정렬 패턴 — 컬럼 하나를 골라 순서대로 나열한다",
-        "예: 수강 과목 테이블에서 과목 제목 컬럼 하나만 선택하고, 마지막에 그 컬럼 기준 정렬 절을 붙여 가나다순으로 뽑는다",
-        "정렬 방향을 생략하면 오름차순이 기본값이다"
+        "이 문제는 한 테이블을 단순 조회하고 정렬하는 패턴이다"
       ],
       "explanation": "차원(Dimension) 테이블 조회. 인구 데이터(fact)와 지구(dimension)가 분리된 전형적 구조다.",
       "faq": []
@@ -70,16 +79,19 @@
       "id": "q4",
       "level": "심화",
       "prompt": "2024년 Bezirk별 총 인구(유효 행의 anzahl 합)를 인구 많은 순으로 반환하라. 컬럼: name, einwohner.",
-      "starter": "SELECT b.name, SUM(v.anzahl) AS einwohner\nFROM bevoelkerung v\nJOIN bezirke b ON ...\nWHERE v.jahr = 2024 AND ...\nGROUP BY b.id\nORDER BY ...;",
+      "starter": "-- 여기에 2024년 지구별 총 인구를 인구 많은 순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT b.name, SUM(v.anzahl) AS einwohner FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.jahr = 2024 AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id ORDER BY einwohner DESC;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "JOIN + GROUP BY — 조인 후 그룹 집계",
+        "summary": "JOIN은 두 테이블을 키로 이어 붙인다. 사실 테이블을 차원 테이블과 '외래키=기본키'로 조인한 뒤 GROUP BY로 차원 단위로 묶어 SUM 같은 집계로 합산한다. 묶는 기준은 표시용 이름이 아니라 고유키로 잡아 동명 항목이 합쳐지지 않게 한다.",
+        "example": "SELECT p.name, SUM(o.menge) FROM bestellungen o JOIN produkte p ON o.produkt_id = p.id GROUP BY p.id;"
+      },
       "hints": [
-        "이 문제는 fact-dimension 조인 후 그룹 집계 패턴 — 사실 테이블을 차원 테이블과 키로 잇고 차원 단위로 합산한다",
-        "예: 주문 내역 테이블을 상품 테이블과 상품ID(외래키=기본키)로 조인하고, 유효한 주문만 필터한 뒤 상품의 고유키로 묶어 판매수량 합계를 내림차순으로 정렬한다",
-        "묶는 기준을 표시용 이름 컬럼이 아니라 고유키로 잡으면 동명 항목이 합쳐지는 사고를 막는다"
+        "이 문제는 사실 테이블을 차원 테이블과 키로 잇고 차원 단위로 합산하는 패턴이다"
       ],
       "explanation": "fact(bevoelkerung)와 dimension(bezirke)을 조인해 지구 단위로 집계하는 표준 패턴. GROUP BY는 이름이 아니라 키(b.id)로 묶어 안전하게.",
       "faq": [
@@ -93,16 +105,19 @@
       "id": "q5",
       "level": "심화",
       "prompt": "2024년 altersgruppe별 전체 인구 합을 구하라. 단 표준 연령대('0-17','18-64','65+')만 대상으로 한다. 컬럼: altersgruppe, summe. altersgruppe 오름차순.",
-      "starter": "SELECT altersgruppe, /* ??? */ AS summe   -- TODO: 연령대별 인구 합\nFROM bevoelkerung\nWHERE /* ??? */   -- TODO: 2024년 + 표준 연령대만 남기는 조건\nGROUP BY altersgruppe\nORDER BY altersgruppe;",
+      "starter": "-- 여기에 2024년 표준 연령대별 인구 합을 연령대 오름차순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT altersgruppe, SUM(anzahl) AS summe FROM bevoelkerung WHERE jahr = 2024 AND altersgruppe IN ('0-17','18-64','65+') GROUP BY altersgruppe ORDER BY altersgruppe;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "IN — 허용 목록으로 거르기",
+        "summary": "IN은 컬럼 값이 나열한 목록 중 하나인 행만 남긴다. 표준 범주 목록만 화이트리스트로 남기면 비표준 잡음 값이 집계에서 빠진다. 그렇게 거른 뒤 GROUP BY로 범주별 합계를 낸다.",
+        "example": "SELECT antwort, COUNT(*) FROM umfrage WHERE antwort IN ('ja','nein','weiss_nicht') GROUP BY antwort;"
+      },
       "hints": [
-        "이 문제는 화이트리스트 필터 + 범주별 집계 패턴 — 허용된 표준 범주 목록에 든 행만 남기고 범주 단위로 합산한다",
-        "예: 설문 응답 테이블에서 응답 값이 '예'/'아니오'/'모름' 세 표준값인 행만 목록 포함 조건으로 남긴 뒤, 응답 값별로 묶어 인원수를 합산하고 응답 값 순으로 정렬한다",
-        "화이트리스트로 거르지 않으면 비표준 잡음 범주가 집계 결과에 그대로 섞여 나온다"
+        "이 문제는 허용된 표준 범주만 남기고 범주별로 합산하는 패턴이다"
       ],
       "explanation": "범주(연령대) 단위 집계. IN 으로 표준 카테고리만 남겨 'unbekannt' 같은 잡음을 배제하는 게 Open-Data 공개 전 정제의 핵심.",
       "faq": []
@@ -111,15 +126,19 @@
       "id": "q6",
       "level": "심화",
       "prompt": "데이터 품질 점검: anzahl 이 NULL 이거나 음수인 모든 행을 찾아 id, bezirk_id, jahr, altersgruppe, anzahl 을 id 오름차순으로 반환하라.",
-      "starter": "SELECT id, bezirk_id, jahr, altersgruppe, anzahl\nFROM bevoelkerung\nWHERE ... \nORDER BY id;",
+      "starter": "-- 여기에 결측이거나 음수인 행을 id 오름차순으로 찾아내는 쿼리를 작성하세요",
       "solution_sql": "SELECT id, bezirk_id, jahr, altersgruppe, anzahl FROM bevoelkerung WHERE anzahl IS NULL OR anzahl < 0 ORDER BY id;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "IS NULL / OR — 결측·예외 행 찾기",
+        "summary": "데이터 품질 점검은 잘못된 행을 골라내는 일이다. 결측은 IS NULL로, 비현실값은 비교 연산으로 찾고 두 조건을 OR로 합친다. NULL은 < 나 = 로는 잡히지 않으므로 IS NULL 을 OR 안에 반드시 따로 명시한다.",
+        "example": "SELECT id, preis FROM obst WHERE preis IS NULL OR preis < 0;"
+      },
       "hints": [
-        "결측(NULL)이거나 음수인 행을 찾는다 — 두 조건을 OR 로 결합",
-        "NULL은 비교 연산자로 안 잡히니 결측 판정용 연산자를 따로 쓴다"
+        "이 문제는 결측이거나 예외값인 행을 찾아내는 데이터 품질 점검 패턴이다"
       ],
       "explanation": "JD의 'Sicherstellen der Datenqualität durch systematische Prüfroutinen'에 해당. 결측(NULL)과 비현실값(음수)을 한 번에 걸러내는 점검 쿼리다. 실무에선 이런 쿼리를 자동화 루틴으로 정기 실행한다.",
       "faq": [
@@ -133,16 +152,19 @@
       "id": "q7",
       "level": "현업",
       "prompt": "Bezirk별 2023→2024 인구 증감을 구하라. 표준 연령대·유효 행만 합산한다. 컬럼: name, einw_2023, einw_2024, differenz(=2024-2023). name 오름차순.",
-      "starter": "SELECT b.name,\n       /* ??? */ AS einw_2023,   -- TODO: 2023년 행만 골라 합산하는 조건부 집계\n       /* ??? */ AS einw_2024,   -- TODO: 2024년 행만 골라 합산하는 조건부 집계\n       /* ??? */ AS differenz    -- TODO: 두 연도 합계의 차\nFROM bevoelkerung v\nJOIN bezirke b ON v.bezirk_id = b.id\nWHERE /* ??? */   -- TODO: 표준 연령대 + 유효 행 필터\nGROUP BY b.id\nORDER BY b.name;",
+      "starter": "-- 여기에 지구별 2023→2024 인구 증감을 이름 오름차순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT b.name, SUM(CASE WHEN v.jahr = 2023 THEN v.anzahl ELSE 0 END) AS einw_2023, SUM(CASE WHEN v.jahr = 2024 THEN v.anzahl ELSE 0 END) AS einw_2024, SUM(CASE WHEN v.jahr = 2024 THEN v.anzahl ELSE 0 END) - SUM(CASE WHEN v.jahr = 2023 THEN v.anzahl ELSE 0 END) AS differenz FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id ORDER BY b.name;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "SUM(CASE WHEN …) — 조건부 집계(피벗)",
+        "summary": "행으로 쌓인 값을 열로 펼칠 때 쓴다. CASE WHEN으로 특정 조건의 행만 값을 내보내고 나머지는 0으로 처리한 뒤 SUM으로 합치면, 한 번의 GROUP BY로 여러 개의 열을 동시에 만들 수 있다. 시계열 비교나 대시보드 데이터 준비의 표준 기법이다.",
+        "example": "SELECT produkt, SUM(CASE WHEN quartal = 'Q1' THEN menge ELSE 0 END) AS q1, SUM(CASE WHEN quartal = 'Q2' THEN menge ELSE 0 END) AS q2 FROM verkauf GROUP BY produkt;"
+      },
       "hints": [
-        "연도를 열로 펼치려면 조건부 집계(피벗)를 쓴다 — 특정 연도의 행만 골라 합산하고 나머지는 0으로 처리",
-        "differenz 는 두 연도 합계의 차",
-        "한 번의 GROUP BY 로 2023·2024 열을 동시에 만든다"
+        "이 문제는 연도별 값을 열로 펼치는 조건부 집계(피벗) 패턴이다"
       ],
       "explanation": "행으로 쌓인 연도 데이터를 열로 펼치는 '조건부 집계(피벗)'. SUM(CASE WHEN ...) 패턴은 시계열 비교·대시보드 데이터 준비에서 가장 자주 쓰는 기법이다.",
       "faq": [
@@ -155,17 +177,20 @@
     {
       "id": "q8",
       "level": "현업",
-      "prompt": "2024년 Bezirk별 총인구와 인구 순위를 구하라(많은 순 1위, 동점은 같은 순위=RANK). 표준 연령대·유효 행만. 컬럼: name, einwohner, rang. rang, name 순으로 정렬.",
-      "starter": "SELECT b.name,\n       SUM(v.anzahl) AS einwohner,\n       /* ??? */ AS rang   -- TODO: 총인구 많은 순 순위를 매기는 윈도우 함수(동점=같은 순위)\nFROM bevoelkerung v\nJOIN bezirke b ON v.bezirk_id = b.id\nWHERE v.jahr = 2024 AND /* ??? */   -- TODO: 표준 연령대 + 유효 행 필터\nGROUP BY b.id\nORDER BY rang, b.name;",
+      "prompt": "2024년 Bezirk별 총인구와 인구 순위를 구하라(많은 순 1위, 동점은 같은 순위를 준다). 표준 연령대·유효 행만. 컬럼: name, einwohner, rang. rang, name 순으로 정렬.",
+      "starter": "-- 여기에 2024년 지구별 총인구와 인구 순위를 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT b.name, SUM(v.anzahl) AS einwohner, RANK() OVER (ORDER BY SUM(v.anzahl) DESC) AS rang FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.jahr = 2024 AND v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id ORDER BY rang, b.name;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "RANK() OVER — 순위 매기기",
+        "summary": "윈도우 함수 RANK()는 OVER(ORDER BY …) 기준으로 각 행에 순위를 매긴다. 동점에는 같은 순위를 주고 그다음 순위를 건너뛴다(1,1,3). 집계 결과 위에 얹어 상위 N·랭킹 분석에 쓴다. ROW_NUMBER는 무조건 유일번호, DENSE_RANK는 동점 뒤를 건너뛰지 않는다.",
+        "example": "SELECT name, punkte, RANK() OVER (ORDER BY punkte DESC) AS rang FROM spieler;"
+      },
       "hints": [
-        "집계 결과에 바로 순위 윈도우 함수를 얹는다 — 동점에 같은 순위를 주는 함수를 고른다",
-        "윈도우의 ORDER BY 안에서도 집계식(총인구 합)을 정렬 기준으로 쓸 수 있다",
-        "결과 정렬은 순위 그다음 이름 순"
+        "이 문제는 집계 결과에 순위를 매기는 윈도우 함수 패턴이다 — 동점에 같은 순위를 준다"
       ],
       "explanation": "GROUP BY로 만든 집계 위에 순위 윈도우를 적용. RANK는 동점에 같은 순위를 주고 다음을 건너뛴다. 지구 랭킹·상위 N 분석의 표준 도구.",
       "faq": [
@@ -178,17 +203,20 @@
     {
       "id": "q9",
       "level": "현업",
-      "prompt": "CTE를 사용해 2024년 각 Bezirk의 고령화 비율(65+ 인구 / 총인구 × 100, 소수 1자리 반올림)을 구하라. 표준 연령대·유효 행만. 컬럼: name, anteil_65plus. 비율 내림차순.",
-      "starter": "WITH t AS (\n  SELECT b.name,\n         /* ??? */ AS senioren,   -- TODO: 65+ 인구만 골라 합산하는 조건부 집계\n         /* ??? */ AS gesamt      -- TODO: 총인구 합\n  FROM bevoelkerung v\n  JOIN bezirke b ON v.bezirk_id = b.id\n  WHERE v.jahr = 2024 AND /* ??? */   -- TODO: 표준 연령대 + 유효 행 필터\n  GROUP BY b.id\n)\nSELECT name,\n       /* ??? */ AS anteil_65plus   -- TODO: senioren/gesamt 비율(%)을 소수 1자리로 (정수 나눗셈 주의)\nFROM t\nORDER BY anteil_65plus DESC;",
+      "prompt": "2024년 각 Bezirk의 고령화 비율(65+ 인구 / 총인구 × 100, 소수 1자리 반올림)을 구하라. 표준 연령대·유효 행만. 컬럼: name, anteil_65plus. 비율 내림차순.",
+      "starter": "-- 여기에 2024년 지구별 고령화 비율을 비율 내림차순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "WITH t AS (SELECT b.name, SUM(CASE WHEN v.altersgruppe = '65+' THEN v.anzahl ELSE 0 END) AS senioren, SUM(v.anzahl) AS gesamt FROM bevoelkerung v JOIN bezirke b ON v.bezirk_id = b.id WHERE v.jahr = 2024 AND v.altersgruppe IN ('0-17','18-64','65+') AND v.anzahl IS NOT NULL AND v.anzahl >= 0 GROUP BY b.id) SELECT name, ROUND(senioren * 100.0 / gesamt, 1) AS anteil_65plus FROM t ORDER BY anteil_65plus DESC;",
       "grader": {
         "type": "result_set",
         "order_matters": true
       },
+      "concept": {
+        "name": "WITH(CTE) — 중간 결과에 이름 붙이기",
+        "summary": "WITH으로 중간 집계 결과에 이름을 붙여 임시 테이블처럼 참조하면 복잡한 질의를 2단계로 나눠 읽기 쉬워진다. 부분 합과 전체 합을 먼저 만든 뒤 바깥 질의에서 나눠 비율을 낸다. 정수끼리 나누면 몫이 0으로 잘리므로 한쪽에 100.0을 곱해 실수 나눗셈을 유도한다.",
+        "example": "WITH t AS (SELECT schule, SUM(CASE WHEN bestanden THEN 1 ELSE 0 END) AS erfolg, COUNT(*) AS gesamt FROM pruefung GROUP BY schule) SELECT schule, ROUND(erfolg * 100.0 / gesamt, 1) AS quote FROM t;"
+      },
       "hints": [
-        "이 문제는 CTE로 중간 집계에 이름을 붙인 뒤 바깥 질의에서 비율을 계산하는 2단계 패턴 — 부분 합과 전체 합을 먼저 만들고 나중에 나눈다",
-        "예: 학교별 합격률을 구한다면 1단계에서 학교별 합격자 수(조건부 집계)와 전체 응시자 수를 집계해 이름을 붙이고, 2단계에서 합격자 수를 응시자 수로 나눠 백분율로 만든 뒤 소수 1자리로 반올림한다",
-        "정수끼리 나누면 몫이 0으로 잘린다 — 분자나 분모 한쪽을 실수로 만들어 실수 나눗셈을 유도한다"
+        "이 문제는 중간 집계에 이름을 붙여 2단계로 비율을 계산하는 패턴이다"
       ],
       "explanation": "CTE로 중간 집계에 이름을 붙여 2단계로 분리하면 비율 계산이 깔끔해진다. 정수끼리 나누면 0이 되므로 100.0(실수)을 곱해 실수 나눗셈을 유도하는 게 핵심 함정. 고령화율은 도시 통계의 대표 지표다.",
       "faq": [

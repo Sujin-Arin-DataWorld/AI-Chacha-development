@@ -1313,3 +1313,34 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **→Chacha 교육**: 채점/평가 기준은 대상의 과제 유형에 맞춰라 — 설명 요청에 코딩과제용 기준(정답 유출 금지)을
   붙이면 옳은 행동(코칭)이 감점된다. 그리고 검증은 내 변경분만이 아니라 회귀망 전체를 돌려 남이 들여온
   red까지 실측하라.
+
+## 2026-07-07 · 세션 AE (python 29·r 5·sql 5 = 39세트 concept 신설 + 힌트 1개 + 시그니처화)
+
+- **모델**: Claude (claude-sonnet-5), CCR 컨테이너 세션, 브랜치 claude/hide-answers-py-r-sql.
+- **상황**: postgres 26세트(PR #44 머지) 뒤 사용자가 "Python 29·R 5·SQL 5 세트도 마저 제작, 새 브랜치에서"
+  지시. 실측으로 postgres와 다른 조건 확인 — concept 카드 보유율이 낮았다(sql 0%·python 40%·r 41%).
+  AskUserQuestion으로 "concept 카드 신설 + 힌트 1개" 확정. Workflow(fix→적대검증) 2역할로 35세트를
+  일괄 재작성한 뒤, 검증자가 잡은 needsRework 6문제를 직접 손봤다.
+- **해결·검증·코딩**: 35세트 처리. 정답 노출 잔재 6문제 직접 수정 —
+  ① py-stats-06 q6·py-viz-geo-02 q2/q4·python-lineage l5·r-stats-01 q6의 concept.example이 이 문제의
+  grader 리터럴/시그니처 변수를 재사용하던 것을 **다른 데이터**로 교체(n1=8,s1=3… / 인구 4800,면적 4 /
+  주황·파랑 색쌍 / vorher·nachher / lm(c(10,14,18)~c(2,4,6))). ② wiesbaden-viz v5는 Workflow가 누락 —
+  starter를 `def solve(df):\n    ...`로, 힌트 3개(예:·함정: 워크스루)를 방향 한 줄로, concept 카드 신설.
+  **채점 불변 실측**: 35파일 전부 solution_code/solution_sql + grader + seed_sql이 origin/main 파싱값과
+  0 diff(ALL GRADING INTACT). **게이트 실측**: chacha:audit:leakage --strict 게이트 0(계층1·2·3, 65파일) ·
+  problems:audit 위반 0(473문제) · problems:verify 위반 0(pandas·scipy 설치 후 439문제 실행 — starter는
+  채점 통과 못 하고 solution만 통과 = 유출 아님) · 수정 35파일 concept 보유율 100% · 힌트 전부 1개.
+  **회귀망**: router:eval 24/24 · learn:fable:dry(problemset-authoring✓ 활성) · dataset:dry(정상) ·
+  node --check server.js/chacha-learn-fable.js/chacha-ollama.js. 그리고 앞선 커밋에서 Chacha 저작 학습
+  배선 — chacha-learn-fable.js의 problemset-authoring 헤딩을 2→5개(정답 은닉 강화·concept 카드 저작·
+  검증 파이프라인 추가)로 확장하고 generate-problemset.md에 해당 규범 섹션 신설, round5 npm 별칭(진행 중
+  round4와 분리) + 런북 §5.7 문서화.
+  **환경 한계(정직)**: pytest office(PIL 부재)·office:smoke(docx 변환툴 부재)·rag-eval 6/11은 내 diff를
+  stash해도 동일한 선존재 환경 실패 — 내 변경(problems/*.json 35파일)과 무관. r 실행 검증은 Rscript
+  부재로 SKIP(정적 게이트로 대체).
+- **→Chacha 교육**: 힌트를 줄이면 concept 카드가 그 학습 부하를 떠받쳐야 한다 — 힌트 1개 정책은
+  concept 신설과 짝으로만 성립한다. 그리고 concept.example은 힌트 3단 규약과 같은 정신으로 **이 문제의
+  컬럼·변수·리터럴을 절대 재사용하지 말고 다른 도메인 데이터로** 개념을 보여라(grader 리터럴을 옮겨
+  적으면 그게 곧 정답 유출이다 — audit:leakage가 concept.example까지는 스캔하지 않으므로 적대 검증자가
+  이 사각지대를 사람 눈으로 잡아야 한다). 자기가 만든 저작 규범은 반드시 HEADING_SOURCES 헤딩에
+  등록해야 실제로 증류돼 다음 세대가 배운다 — 규범을 문서에 쓰고 배선을 빼먹으면 Chacha에겐 없는 규범이다.

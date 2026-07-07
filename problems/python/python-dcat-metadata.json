@@ -9,7 +9,7 @@
       "id": "d1",
       "level": "기초",
       "prompt": "메타데이터 생성: 제목 title, 발행처 publisher, 라이선스 license, 갱신일 modified 로 DCAT 메타 dict {'title','publisher','license','modified'} 를 반환하는 solve(title, publisher, license, modified) 를 작성하라.",
-      "starter": "def solve(title, publisher, license, modified):\n    # 4개 키의 메타 dict\n    ...",
+      "starter": "def solve(title, publisher, license, modified):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -17,7 +17,8 @@
           { "call": "solve('Bevölkerung nach Ortsbezirken', 'Amt 12', 'CC BY 4.0', '2026-04-20')", "expected": "{'title': 'Bevölkerung nach Ortsbezirken', 'publisher': 'Amt 12', 'license': 'CC BY 4.0', 'modified': '2026-04-20'}" }
         ]
       },
-      "hints": ["이 문제는 '고정 키 dict 구성' 패턴 — 함수 매개변수로 받은 값들을 미리 정해진 키 이름에 매핑한 dict 를 만들어 반환한다", "예: 도서관 책 카드를 만든다면 서명과 저자 두 값을 받아 중괄호 안에 '키 이름': 값 쌍을 쉼표로 나열해 {'name': ..., 'author': ...} 형태의 dict 리터럴을 만든다 — 키는 항상 문자열 리터럴, 값은 받은 인자를 그대로 넣는다", "요구된 키를 하나라도 빠뜨리거나 키 이름 철자가 다르면 다른 dict 로 판정된다 — 문제에 명시된 키 이름을 그대로 써라"],
+      "hints": ["이 문제는 '고정 키 dict 구성' 패턴 — 받은 값들을 미리 정해진 이름표(키)에 매핑한 dict 를 만들어 반환한다"],
+      "concept": {"name": "딕셔너리 리터럴 — 이름표 붙은 값 묶음", "summary": "딕셔너리는 '키(이름표): 값' 쌍을 중괄호로 묶어 여러 값을 하나로 구조화한다. 서로 관련된 값들을 모으고 각 값에 의미 있는 이름을 붙이고 싶을 때 쓴다. 키는 보통 문자열 리터럴, 값은 무엇이든 넣을 수 있다.", "example": "buch = {'titel': 'Faust', 'autor': 'Goethe', 'jahr': 1808}"},
       "explanation": "DCAT-AP.de 는 데이터셋의 '카탈로그 카드' 표준(제목·발행처·라이선스·갱신일·공간·테마). 기계가독 메타(JSON-LD)라야 GovData·data.europa.eu 가 자동 수집(Harvesting)해 유럽 전역에서 검색된다. 데이터 옆에 항상 메타를 붙이는 게 발행의 기본.",
       "faq": [ { "q": "왜 메타가 중요?", "a": "데이터만 있고 출처·라이선스·기준일이 없으면 신뢰·재사용이 안 된다. 메타가 '이 숫자를 어떻게 쓰라'는 계약서다." } ]
     },
@@ -25,7 +26,7 @@
       "id": "d2",
       "level": "기초",
       "prompt": "필수필드 검증: 메타 dict meta 와 필수 키 리스트 required 로, 빠졌거나 비어있는(None/'') 필수 키를 오름차순 리스트로 반환하는 solve(meta, required) 를 작성하라. (테스트용 변수: meta, required)",
-      "starter": "def solve(meta, required):\n    # required 중 없거나 빈 값인 키\n    ...",
+      "starter": "def solve(meta, required):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -34,7 +35,8 @@
           { "call": "solve({'title': 'X', 'license': 'CC BY 4.0', 'publisher': 'A'}, ['title', 'license', 'publisher'])", "expected": "[]" }
         ]
       },
-      "hints": ["이 문제는 '필수 항목 점검' 패턴 — 점검 목록을 돌면서 '키 자체가 없음'과 '키는 있는데 값이 비어 있음' 두 경우를 하나의 불합격 판정으로 합친다", "예: 회원가입 양식을 검사한다면 이름·이메일 항목 각각에 대해 dict 에서 기본값을 돌려주는 조회 방법을 쓰면 '없음'과 '빈 값'을 한 번의 검사로 다룰 수 있다 — 불합격 항목만 골라 새 리스트에 모은다", "함정: 0 이나 False 는 '비어 있음'이 아니다 — 빈 판정을 문제에 명시된 두 값으로만 한정하고, 반환 전에 결과를 오름차순으로 정렬했는지 확인하라"],
+      "hints": ["이 문제는 '필수 항목 점검' 패턴 — 점검 목록을 돌며 '없음'과 '있지만 빈 값'을 하나의 불합격으로 합쳐 골라낸다"],
+      "concept": {"name": "dict.get — 없는 키도 기본값으로 안전 조회", "summary": "dict[key] 는 키가 없으면 오류(KeyError)를 내지만, dict.get(key) 는 None 을, dict.get(key, 기본값) 은 지정한 기본값을 돌려준다. '키가 아예 없는 경우'와 '키는 있으나 값이 비어 있는 경우'를 한 번의 검사로 함께 다룰 때 유용하다.", "example": "farbe = {'rot': 3}\nfarbe.get('blau')       # None\nfarbe.get('blau', 0)    # 0"},
       "explanation": "발행 게이트의 메타 버전 — DCAT-AP 필수필드(제목·라이선스·발행처 등)가 다 있는지 검사. 하나라도 없으면 GovData 수집에서 거부되거나 품질점수가 깎인다. 데이터 검증(validation-gate)과 같은 원리를 메타에 적용.",
       "faq": [ { "q": "필수 vs 권장?", "a": "DCAT-AP 는 mandatory/recommended/optional 로 나뉜다. 필수는 없으면 실패(FEHLER), 권장은 점수(d6)에 반영. 둘을 구분해 관리." } ]
     },
@@ -42,7 +44,7 @@
       "id": "d3",
       "level": "심화",
       "prompt": "라이선스 검증: 라이선스 문자열 license 가 허용된 오픈 라이선스인지 True/False 로 반환하는 solve(license) 를 작성하라. 허용: 'CC BY 4.0','CC0 1.0','ODbL','dl-de/by-2-0'. (테스트용 변수: license)",
-      "starter": "def solve(license):\n    # TODO: 허용된 오픈 라이선스인지 판정해 True/False 반환\n    ...",
+      "starter": "def solve(license):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -52,7 +54,8 @@
           { "call": "solve('proprietär')", "expected": "False" }
         ]
       },
-      "hints": ["이 문제는 '화이트리스트 멤버십 검사' 패턴 — 허용되는 값들을 컬렉션 하나에 담아 두고, 입력이 그 안에 포함되는지의 판정 결과를 그대로 반환한다", "예: 신호등 색 검증이라면 허용 색 모음 {'rot', 'gelb', 'gruen'} 을 만들고 입력 문자열이 그 모음에 드는지를 포함 연산으로 물으면 결과가 이미 True/False 다 — 별도의 if 분기 없이 그 값을 바로 반환하면 된다", "함정: 문자열 비교는 대소문자·공백·구두점까지 정확히 일치해야 한다 — 문제에 적힌 허용 값 표기를 한 글자도 바꾸지 말고 옮겨라"],
+      "hints": ["이 문제는 '화이트리스트 멤버십 검사' 패턴 — 허용값들을 컬렉션에 담아 두고 입력이 그 안에 드는지의 판정 결과를 그대로 반환한다"],
+      "concept": {"name": "in — 값이 컬렉션에 들어 있는지 검사", "summary": "x in kollektion 은 x 가 리스트·튜플·집합 안에 있으면 True, 없으면 False 를 준다. 허용값 목록(화이트리스트)에 든 값만 통과시킬 때 이 결과를 별도 if 없이 그대로 반환하면 된다. 허용값을 집합(set)에 담으면 검사가 빠르다.", "example": "erlaubt = {'rot', 'gelb', 'gruen'}\n'blau' in erlaubt   # False\n'rot' in erlaubt    # True"},
       "explanation": "Open Data 는 '열린 라이선스'라야 한다 — CC BY(출처표시), CC0(권리포기), ODbL(OSM), dl-de/by(독일 공식). 화이트리스트로 검증해 비오픈 라이선스 데이터가 실수로 공개되는 걸 막는다. 라이선스가 없거나 비오픈이면 발행 불가(법적 리스크).",
       "faq": [ { "q": "CC BY 와 ODbL 차이?", "a": "둘 다 출처표시 필요. ODbL(OSM)은 '같은 라이선스로 재공유(share-alike)' 조건이 강하다. 데이터 출처의 라이선스를 그대로 승계해야 한다." } ]
     },
@@ -60,7 +63,7 @@
       "id": "d4",
       "level": "심화",
       "prompt": "배포(distribution) 목록: (형식, URL) 쌍 리스트 pairs 로, 각 쌍을 {'format': 형식, 'accessURL': URL} dict 로 바꾼 DCAT distribution dict 리스트를 입력 순서대로 반환하는 solve(pairs) 를 작성하라. (테스트용 변수: pairs)",
-      "starter": "def solve(pairs):\n    # 각 (형식,URL) -> {'format','accessURL'}\n    ...",
+      "starter": "def solve(pairs):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -69,7 +72,8 @@
           { "call": "solve([])", "expected": "[]" }
         ]
       },
-      "hints": ["이 문제는 '튜플 리스트 → dict 리스트 변환' 패턴 — 각 튜플을 두 변수로 언패킹해 고정 키를 가진 dict 하나씩으로 바꾸고, 순서를 유지한 새 리스트를 만든다", "예: (이름, 나이) 쌍의 목록을 사람 dict 목록으로 바꾼다면, 리스트 컴프리헨션의 for 절에서 쌍을 두 변수로 나눠 받고 본문에서 그 둘을 정해진 키에 넣은 dict 를 만든다 — 원소당 dict 하나가 나온다", "함정: 빈 입력이면 빈 리스트가 그대로 나와야 하고, 입력 순서를 재정렬하거나 뒤집으면 안 된다"],
+      "hints": ["이 문제는 '튜플 리스트 → dict 리스트 변환' 패턴 — 각 튜플을 두 변수로 나눠 받아 고정 키 dict 하나씩으로 바꾸고 순서를 유지한다"],
+      "concept": {"name": "리스트 컴프리헨션 + 튜플 언패킹", "summary": "[식 for a, b in paare] 는 튜플 목록을 돌면서 각 튜플을 두 변수 a, b 로 나눠 받아, 원소마다 새 값 하나씩을 만든 리스트를 입력 순서대로 반환한다. 쌍(튜플) 목록을 dict 목록 등으로 변환할 때 짧고 명확하다.", "example": "paare = [('Anna', 30), ('Ben', 25)]\n[{'name': n, 'alter': a} for n, a in paare]\n# [{'name': 'Anna', 'alter': 30}, {'name': 'Ben', 'alter': 25}]"},
       "explanation": "한 데이터셋은 여러 형식(CSV·JSON·GeoJSON)으로 배포될 수 있고, 각각이 distribution 이다. accessURL 은 데이터 접근점(포털 페이지 포함 가능) — '복제(spiegeln)'가 아니라 '연결(verlinken)'. 이용자가 원하는 형식을 고를 수 있게 한다.",
       "faq": [ { "q": "downloadURL vs accessURL?", "a": "accessURL 은 접근점(포털 페이지 포함), downloadURL 은 직접 다운로드 파일. DCAT-AP 는 둘을 구분한다. 여기선 접근 URL 로 단순화." } ]
     },
@@ -77,7 +81,7 @@
       "id": "d5",
       "level": "현업",
       "prompt": "최신성 검사(Aktualität): 갱신일 modified, 오늘 today(둘 다 'YYYY-MM-DD'), 최대 허용일수 max_age_days 로, 데이터가 낡았는지(경과일 > max_age_days) True/False 로 반환하는 solve(modified, today, max_age_days) 를 작성하라. (테스트용 변수: modified, today, max_age_days)",
-      "starter": "def solve(modified, today, max_age_days):\n    # TODO: 데이터가 허용 기간을 넘겨 낡았는지 판정해 True/False 반환\n    from datetime import date\n    ...",
+      "starter": "def solve(modified, today, max_age_days):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -86,7 +90,8 @@
           { "call": "solve('2026-01-01', '2026-03-01', 365)", "expected": "False" }
         ]
       },
-      "hints": ["이 문제는 '날짜 문자열 파싱 후 경과일 비교' 패턴 — ISO 형식('YYYY-MM-DD') 문자열 둘을 날짜 객체로 바꾸고, 두 객체의 차이에서 일수를 읽어 허용 한도와 비교한다", "예: 도서 반납 지연을 검사한다면 대출일과 반환일 문자열을 표준 라이브러리 날짜 타입의 ISO 파서로 각각 날짜 객체로 만들고, 늦은 날짜에서 이른 날짜를 빼면 나오는 기간 객체의 일수 속성을 대출 허용일수와 비교한다", "함정: 경계값 — 경과일이 허용일수와 정확히 같으면 아직 낡은 게 아니다. '초과'일 때만 True 가 되도록 부등호 방향과 등호 포함 여부를 확인하라"],
+      "hints": ["이 문제는 '날짜 문자열 파싱 후 경과일 비교' 패턴 — 두 날짜 문자열을 날짜 객체로 바꿔 그 차이의 일수를 허용 한도와 견준다"],
+      "concept": {"name": "date — 날짜 문자열 파싱과 차이 계산", "summary": "datetime.date 로 'YYYY-MM-DD' 문자열을 날짜 객체로 만들면(date.fromisoformat) 사람이 아니라 컴퓨터가 날짜를 계산할 수 있다. 두 날짜를 빼면 timedelta 가 나오고 그 .days 속성이 경과 일수다. 마감·기간·노후 판정에 쓴다. 경계값(초과 vs 이상)의 부등호 방향에 주의한다.", "example": "from datetime import date\n(date.fromisoformat('2026-01-10') - date.fromisoformat('2026-01-01')).days   # 9"},
       "explanation": "'dynamisch' 이라 표시된 데이터가 몇 년째 안 바뀌면 신뢰가 깨진다. 갱신 주기를 넘긴 데이터셋을 자동 탐지해(Stale-Data-Monitor) 데이터 제공자에게 알린다. Lagebild 의 'Stand' 배지가 이 검사의 시각화 — 조용한 노후화 방지.",
       "faq": [ { "q": "왜 자동 감시?", "a": "254개 데이터셋을 눈으로 못 챙긴다. 갱신주기 대비 경과일을 자동 검사해 알림을 보내면 '낡은 데이터가 최신인 척'하는 걸 막는다." } ]
     },
@@ -94,7 +99,7 @@
       "id": "d6",
       "level": "현업",
       "prompt": "메타 완전성 점수(MQA식): 메타 dict meta 와 권장 필드 리스트 recommended 로, 채워진(None/'' 아님) 권장 필드의 비율을 %(소수1자리)로 반환하는 solve(meta, recommended) 를 작성하라.",
-      "starter": "def solve(meta, recommended):\n    # TODO: 권장 필드의 채움 비율을 %(소수1자리)로 반환\n    ...",
+      "starter": "def solve(meta, recommended):\n    ...",
       "grader": {
         "type": "io_cases",
         "setup": "",
@@ -103,7 +108,8 @@
           { "call": "solve({}, ['title', 'license'])", "expected": "0.0" }
         ]
       },
-      "hints": ["이 문제는 '조건 충족 비율의 점수화' 패턴 — 점검 목록에서 '존재하고 비어 있지 않음' 조건을 만족하는 항목 수를 세어 전체 항목 수 대비 백분율로 환산한다", "예: 이사 체크리스트 8칸 중 완료 칸을 센다면, 각 칸이 '기록에 존재하고 값이 비어 있지 않은지'를 판정해 충족 개수를 누적하고, 그 개수를 전체 칸 수로 나눠 100 을 곱한 뒤 소수 첫째 자리로 반올림한다", "함정: 점검 목록이 비어 있으면 0 으로 나누기 오류가 난다 — 이 경우를 먼저 분기해 0.0 을 반환하고, 반환 타입이 정수가 아니라 소수 1자리 실수인지 확인하라"],
+      "hints": ["이 문제는 '조건 충족 비율의 점수화' 패턴 — 조건을 만족한 항목 수를 세어 전체 대비 백분율로 환산한다(빈 목록은 0으로 나누기 주의)"],
+      "concept": {"name": "비율의 백분율화와 round", "summary": "조건을 만족한 개수를 전체 개수로 나누면 0~1 사이 비율이 되고, 여기에 100 을 곱하면 백분율이다. round(x, 1) 은 소수 첫째 자리까지 반올림한다. 분모가 0 이면 나누기 오류가 나므로 그 경우를 미리 따로 처리한다.", "example": "treffer = 2\ngesamt = 5\nround(treffer / gesamt * 100, 1)   # 40.0"},
       "explanation": "EU 의 MQA(Metadata Quality Assessment)처럼 메타 완성도를 점수화한다. 권장 필드가 얼마나 채워졌나 = 발견가능성·재사용성의 척도. 점수를 대시보드로 보여주면(제안 D) 어느 데이터셋 메타를 보강할지 우선순위가 나온다. 품질을 '측정 가능'하게.",
       "faq": [ { "q": "필수(d2)와 점수(d6) 차이?", "a": "필수는 통과/실패(게이트), 점수는 정도(개선 우선순위). 필수 없으면 발행 불가, 권장 부족은 점수 낮음 → 점진 개선." } ]
     }

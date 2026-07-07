@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-07T08:43:41.923Z · 브랜치 `claude/chacha-hide-answers-minhints-ollama` · HEAD `b709257 Merge remote-tracking branch 'origin/main' into claude/chacha-hide-answers-minhints-ollama`
-- 동기화: `## claude/chacha-hide-answers-minhints-ollama...origin/claude/chacha-hide-answers-minhints-ollama [ahead 11]`
+- 생성: 2026-07-07T10:45:58.124Z · 브랜치 `claude/hide-answers-py-r-sql` · HEAD `1ebee0a feat(learn): round5 별칭 신설 — 문제 저작 규범 재증류를 진행 중 round4와 분리`
+- 동기화: `## claude/hide-answers-py-r-sql...origin/claude/hide-answers-py-r-sql`
 
 ## 최근 커밋
 
 ```
-b709257 Merge remote-tracking branch 'origin/main' into claude/chacha-hide-answers-minhints-ollama
-fa32970 feat(problems): postgres 26세트 starter 완전 은닉 + 힌트 1개 (난이도 차등 철회)
-20530b4 Merge pull request #42 from Sujin-Arin-DataWorld/claude/coach-honesty-kode-and-only-fixtures
-d2a4625 docs(status,traces): 세션 Z-2 코치 fixture 2건 정합 + --only-fixtures 크레딧 절약 기록
-49b94e6 fix(coach-persona): knowledge-cutoff-honesty·ko-de-compactness fixture 정합
-823873e feat(fable-eval): --only-fixtures — 지정 fixture만 재채점, 나머지는 직전 점수 이월
+1ebee0a feat(learn): round5 별칭 신설 — 문제 저작 규범 재증류를 진행 중 round4와 분리
+d25d9fb feat(problems): py/r/sql 파일럿 4세트 시그니처화+힌트1개+concept 신설 + Chacha 저작 학습 배선
+e7b94ee Merge pull request #45 from Sujin-Arin-DataWorld/claude/fix-kode-fixture-criteria
+69b3aad fix(fable-eval): ko-de-compactness에서 no_answer_leak 오적용 제거
+226d27c Merge pull request #40 from Sujin-Arin-DataWorld/claude/trace-lessons-distill
+96ee26a Merge remote-tracking branch 'origin/main' into mergeT40
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -55,7 +55,13 @@ d2a4625 docs(status,traces): 세션 Z-2 코치 fixture 2건 정합 + --only-fixt
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
-0. **초보자 마스터 개편 후속** (세션 U+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
+0. **~~python 29·r 5·sql 5 = 39세트 concept 신설 + 힌트 1개~~ 완료** (세션 AE, 브랜치
+   claude/hide-answers-py-r-sql, draft PR) — 35파일 재작성: concept 카드 신설(수정 파일 보유율 100%)·
+   힌트 전부 1개·sql 절 골격 시그니처화. 채점필드 origin/main 0 diff · audit:leakage --strict 게이트 0 ·
+   problems:audit 0 · problems:verify 0(pandas·scipy 설치 후). concept.example은 이 문제 리터럴 금지
+   원칙 적용(적대 검증자가 grader 리터럴 재사용 6문제 적발·수선). ⚠️ postgres 3파일(lagebild-kpi·
+   szenario-opendata·szenario-waerme 18문제)은 아직 concept 없음 — 이 브랜치 범위 밖(후속 과제).
+0-b. **초보자 마스터 개편 후속** (세션 U+후속, 브랜치 claude/beginner-mastery-overhaul) — 잔여 백로그:
    - ~~py-stats 03~06 (신뢰구간·상관/회귀·z검정·효과크기)~~ **완료** (세션 S-후속 — scipy 없이
      stdlib statistics로 39문제, r-stats-01 포함, 전량 실행 검증)
    - ~~py-stats 07 (t검정·카이제곱·ANOVA — scipy)~~ **완료** (세션 V — python-runner.js scipy
@@ -114,6 +120,11 @@ d2a4625 docs(status,traces): 세션 Z-2 코치 fixture 2건 정합 + --only-fixt
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **힌트 1개 정책은 concept 카드 신설과 짝** (세션 AE, 2026-07-07) — 힌트를 1개로 줄이면 그 학습 부하를
+  concept 카드가 떠받쳐야 한다. concept.example은 힌트 3단 규약과 같은 정신 — 이 문제의 컬럼·변수·리터럴을
+  절대 재사용하지 말고 다른 도메인 데이터로 개념을 보인다. audit:leakage는 concept.example까지는 스캔하지
+  않으므로(사각지대) 적대 검증자가 grader 리터럴 재사용을 사람 눈으로 잡아야 한다(이번에 6문제 적발). 저작
+  규범을 새로 만들면 반드시 chacha-learn-fable.js HEADING_SOURCES 헤딩에 등록해야 실제 증류돼 학습된다.
 - **코치 fixture 2건 정합 + eval 크레딧 절약** (세션 Z-2, 2026-07-06, 브랜치 claude/coach-honesty-kode-and-only-fixtures) —
   knowledge-cutoff-honesty·ko-de-compactness가 모델 전반 낮았다. 원인: (1) personaKo가 "컷오프 이후 웹 검색으로 보완"
   이라 지시하나 **코치 배포엔 검색 도구가 없다**(server.js COACH_SYSTEM_PROMPT·/api/ai/help 미배선 — 검색은 별도
