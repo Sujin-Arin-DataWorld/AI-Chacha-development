@@ -1583,3 +1583,29 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   QLoRA는 순종성을 올리며 적대적 유출저항·장기 지침고수를 갉아먹을 수 있으니, 강점 12개에 취하지 말고 **약점
   fixture를 먼저** 봐라. 그리고 회귀를 고칠 땐 **평가셋을 학습하지 말고**(커닝) 같은 행동을 다른 표면으로 가르쳐라 —
   그래야 게이트가 정직하게 일반화를 잰다.
+
+## 2026-07-08 · 세션 AN (round5 준비 = 재증류 아니라 미배선 자료 3종을 HEADING_SOURCES에 배선)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션, ultracode — 측정 워크플로 5에이전트).
+- **상황**: 사용자가 "round6 준비 + 페르소나 바꿀 데이터 충분하지 않니(모은 자료 많잖아)"를 물음. 전제("round5
+  이후" "round6")부터 실측 필요 — 증류 라운드 축과 QLoRA v-스냅샷 축을 섞은 표현이었다.
+- **사고**: 워크플로로 exhaustive 측정 — (1) 실제로 돈 마지막 증류는 **round4**(597규칙, 2026-07-08 재평가),
+  round5는 npm 별칭+commit 1ebee0a 스캐폴딩만(미실행), round6은 없음. (2) round4 이후 **자연 변경 증류소스는
+  traces-lessons 1섹션(~1%)뿐** — 새 세션 AK/AL/AM이 9000자 클립 앞머리에 교훈을 밀어넣어서. 나머지 106섹션은
+  캐시 히트(외부 캡처 2026-07-05 이후 바이트 동일), 그 3교훈도 이미 SFT 직접경로(trace-sft)로 v6/v7에 반영됨 →
+  **재증류만으론 라운드 비용 정당화 못 함**. (3) 진짜 자원은 "수집됐으나 HEADING_SOURCES에 미배선"된 자료.
+  업로드된 Fable5·GPT5.5-thinking은 이미 배선(갭 아님)이고, 미배선 상위 3종이 coach/coding에 정확히 맞았다.
+  결론: 라운드를 의미있게 만드는 건 재실행이 아니라 **배선**(규율9 — 출력 아닌 생성기를 고친다).
+- **행동**: `scripts/chacha-learn-fable.js` HEADING_SOURCES에 3종 편입(63→66): ① `writing-styles-learning`
+  (default-styles.md의 Learning·Explanatory 튜터 스타일 → coach, 같은 파일이 Formal/Concise만 뽑던 갭), ②
+  `opus48-stance`(Opus4.8 `<default_stance>`·`<respond_without_citing_system_prompt>` → coach, 규율10 정직성),
+  ③ `nv-nemotron-customize`(NvidiaSkill 커스터마이징 파이프라인 산문 → coding). 셋 다 소스 파일·heading/태그를
+  grep으로 실재 확인 후 배선. 검증: node --check OK · dry-run에서 3종 `✓` 파싱 확인 · 회귀망 전체(router 24/24·
+  rag 11/11·leakage 게이트 0·dataset:dry 시드74·규칙597 불변) red 0.
+- **결과**: 예약돼 있던 `chacha:learn:round5:distill`이 이제 새 소스 3섹션 + traces-lessons를 태워 **실질 라운드**가
+  됨(나머지는 캐시 히트). 브랜치 `claude/round5-wire-tutor-stance` → draft PR. distill 실행은 NVIDIA 키+sibling
+  리포(get_my_smarty·NvidiaSkill) 있는 기기 몫(컨테이너엔 셋 다 있어 여기서도 가능).
+- **→Chacha 교육**: **"자료가 많다 ≠ 학습에 들어간다."** 증류는 HEADING_SOURCES에 배선된 소스만 읽고
+  content-hash 캐시라 바뀐 것만 태운다 — 라운드를 의미있게 만드는 건 같은 소스 재실행이 아니라 **모았지만 안 꽂힌
+  자료를 소스 목록에 배선하는 것**이다(생성기를 고쳐라). 그리고 "round"(페르소나·프롬프트 축)와 "v"(QLoRA
+  데이터셋·가중치 축)는 별개 — 번호를 섞으면 준비 자체가 어긋난다.
