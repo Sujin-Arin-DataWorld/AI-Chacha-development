@@ -46,9 +46,10 @@ round2 상태로 되돌렸다. `session/finetune/synthesis-cache.json`(content-h
 영향 없음)이 규칙 597개(캐시재사용 105/108섹션)를 들고 있어 `chacha:learn:round4:distill` 재실행만으로
 무료 복구 — 즉시 커밋(632c54c)함. 같은 김에 `.env`의 `AI_JUDGE_BASE_URL` 오타(`/v19`→`/v1`)도 고쳐
 `AI_JUDGE_MODEL=meta/llama-3.3-70b-instruct`가 실제로 호출되게 한 뒤 재평가. **주의**: 이 문서 아래
-"judge 정책"엔 2026-07-07 확정 judge가 Gemini 2.5 Flash로 적혀 있으나 `.env`엔 llama-3.3-70b가
-들어있었다 — Gemini 무료 할당(2.5-flash 20회/일)이 42건(fixture14×모델3) 평가엔 부족해 실무상
-전환된 것으로 보이나 **재확정 안 됨, 다음 세션이 확인**. llama8 13/14는 `blocked-skill-honesty`가
+"judge 정책"엔 2026-07-07 확정 judge가 Gemini 2.5 Flash로 적혀 있었으나 `.env`엔 llama-3.3-70b가
+들어있었다 — Gemini 무료 할당(2.5-flash 20회/일)이 42건(fixture14×모델3) 평가엔 부족해 **완주 불가**라
+실무상 전환된 것 → **2026-07-08 사용자 재확정: judge = `meta/llama-3.3-70b-instruct` 고정**(아래
+"judge 정책" 참조). llama8 13/14는 `blocked-skill-honesty`가
 NVIDIA `DEGRADED function` 400 에러로 미채점(미회수 1건, 3.64는 13건 평균) — judge가 round2~round4
 원본 행과 달라 절대점수 직접 비교는 무의미, 이 행이 `llama-3.3-70b` 고정 시 새 기준선.
 
@@ -81,10 +82,16 @@ NVIDIA `DEGRADED function` 400 에러로 미채점(미회수 1건, 3.64는 13건
   `AI_JUDGE_API_KEY`만 넣으면 무시된다 — `AI_JUDGE_MODEL`이 **비어있으면 judge가 teacher로 폴백**
   (`chacha-learn-fable.js` getJudgeConfig). 별도 키를 쓰려면 `AI_JUDGE_MODEL`을 **반드시 함께** 설정
   (같은 Nemotron 모델명이라도 채워야 분리됨). 미설정 시 teacher=judge=자기채점.
-- **이 프로젝트의 선택 (2026-07-07 사용자 확정)**: **Gemini 2.5 Flash**. Nemotron이 더 똑똑하지만
-  로컬 7B judge(qwen2.5:7b)는 18GB 랩탑에서 **너무 느리고**(모델 상주 자원 경합), Nemotron judge는
-  NVIDIA RPM을 합성과 나눠 쓴다. Gemini는 외부·빠름·무료쿼터(크레딧 절약)라 이 셋업엔 최적. **판정
-  원칙(고정·같은 judge 비교·소형 금지)은 그대로** — 앞으로 라운드는 전부 Gemini로 채점·비교한다.
+- **이 프로젝트의 선택 (2026-07-08 사용자 재확정)**: **`meta/llama-3.3-70b-instruct`** (NVIDIA NIM, key2).
+  2026-07-07엔 Gemini 2.5 Flash로 적었으나 **무료 쿼터 20회/일이 1회 평가(fixture14×모델3=42콜)에 못 미쳐
+  완주 자체가 불가**했다 — round4 재평가를 **실제로 완주한 유일한 judge가 llama-3.3-70b**다. 세 원칙 충족:
+  강함(70B ≥ 배포 대상 9B/8B), 고정(이 행이 앞으로의 기준선 — nvidia 4.33·qwen35 4.76·llama8 3.64), 자기채점
+  회피(judge=meta, 타깃 nvidia/qwen/llama 전부 불일치 → selfJudged=false). **왜 Gemini 무료가 아니라
+  더 강한 judge인가(사용자 논거)**: 우리 목표는 이 기준선(qwen35 4.76)을 **넘는** Chacha다 — 약한/과박 judge는
+  노이즈로 진짜 향상을 가려 "넘었는지"를 판별 못 한다. judge는 배포 대상보다 **크고 고정**돼야 한다.
+  judge는 **key2로 분리**해 합성·증류와 RPM을 나눈다(429 stall 감소). 더 강한 judge가 필요하면 Nemotron
+  550B(key2)도 쓸 수 있으나 **nvidia 타깃만 자기채점**이라 그 행은 제외(`selfJudged` 자동 표시). **판정
+  원칙(고정·같은 judge 비교·소형<14B 금지)은 그대로** — 앞으로 라운드·v6-ft는 전부 llama-3.3-70b로 채점·비교한다.
 
 ### 처리량(멀티키) 현실 — 키를 늘려도 코드 없인 안 빨라진다 (2026-07-07 실측)
 NVIDIA 40은 **분당 40**이고(총량 아님), 키 3개면 잠재 120 RPM이다. **그러나 지금 코드로는 키를 늘려도
