@@ -183,7 +183,11 @@ db630be chacha: record round4 re-judge (llama-3.3-70b) + restore backstory
   난이도 L0–L3 판정이 먼저, 기계적 위임은 haiku, ultracode는 L3+사용자 opt-in 전용.
   CLAUDE.md 규율 7로 전 세션 자동 적용, 증류 소스(process-escalate) 등록 — traces.md 세션 O
 - Groq 폴백 제거(사용자 지시) — 원격은 NIM 단일 경로, teacher 교체는 .env 3변수로
-- 교차 심판은 Gemini judge 권장 (AI_JUDGE_* 3변수, .env.example 예시)
+- **교차 심판(judge) 확정 = `meta/llama-3.3-70b-instruct` 고정** (세션 AL, 2026-07-08 재확정 —
+  이전 "Gemini 권장" 대체) — Gemini 무료 20회/일은 42콜 평가(fixture14×모델3) 완주 불가라 배제.
+  70B≥배포대상(9B/8B)·비자기채점, round4 재평가(nvidia 4.33·qwen35 4.76·llama8 3.64)의 judge이자
+  앞으로의 기준선. AI_JUDGE_* 3변수(key2 분리), BASE_URL 끝 `/v1` 필수(`/v19` 오타 전례). 라운드·v6-ft는
+  같은 judge로만 비교. 판단2·3 권고: `.env` 하드 전환 보류(qwen35 4.76은 SYSTEM레이어지 ft 아님) + v6 Colab 진행.
 - 증류 규칙은 한국어 유지 (영어화 제안 기각 — 페르소나가 최종 제품이므로)
 - NVIDIA 40 = 크레딧 아니라 RPM 한도 (오판 정정 기록: traces.md 세션 C)
 - Colab 파인튜닝 기본 베이스는 qwen3-8b (2026-07-05 실측·같은 날 정정) — Qwen/Qwen3.5-9B는 HF에
