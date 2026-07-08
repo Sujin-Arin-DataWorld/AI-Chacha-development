@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-07T22:17:27.693Z · 브랜치 `main` · HEAD `397d96f chacha: add v6 SFT dataset snapshot (train 2139 / val 113)`
+- 생성: 2026-07-08T09:12:06.832Z · 브랜치 `main` · HEAD `f448c89 chacha: traces.md — session AK (round4 persona restore + judge fix)`
 - 동기화: `## main...origin/main`
 
 ## 최근 커밋
 
 ```
+f448c89 chacha: traces.md — session AK (round4 persona restore + judge fix)
+db630be chacha: record round4 re-judge (llama-3.3-70b) + restore backstory
 397d96f chacha: add v6 SFT dataset snapshot (train 2139 / val 113)
 632c54c chacha: restore round4 persona distillation (597 rules, 108/108 sections)
 4db06cc Merge pull request #48 from Sujin-Arin-DataWorld/claude/hide-answers-py-r-sql
 0381162 Merge remote-tracking branch 'origin/main' into claude/hide-answers-py-r-sql
-0a6d517 Merge pull request #49 from Sujin-Arin-DataWorld/claude/postgres-concept-cards
-8a87d31 Merge remote-tracking branch 'origin/main' into claude/postgres-concept-cards
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
