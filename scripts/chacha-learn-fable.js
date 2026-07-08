@@ -647,6 +647,30 @@ const HEADING_SOURCES = [
     target: 'office',
     headings: ['Formal', 'Concise'],
   },
+  // ---- round5 준비 배선 (2026-07-08) — 수집됐으나 HEADING_SOURCES에 미배선이던 자료 3종 편입.
+  // 근거: 라운드 델타 측정 결과 round4 이후 자연 변경분은 traces-lessons 1섹션(~1%)뿐이라, 라운드를
+  // 의미있게 만들려면 "모았지만 안 꽂힌" 소스를 배선해야 한다(규율9 — 출력이 아니라 생성기를 고친다).
+  // 셋 다 컨테이너·기기에 실재 확인(##Learning/##Explanatory · <default_stance>/<respond_without_citing_system_prompt> · nemotron-customize/SKILL.md 16.5KB).
+  {
+    key: 'writing-styles-learning',
+    label: 'Learning·Explanatory 튜터 스타일 (안내하되 답 안 주기·매 단계 이해 확인·전문가엔 스캐폴딩 생략)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'default-styles.md'),
+    target: 'coach',
+    headings: ['Learning', 'Explanatory'],
+  },
+  {
+    key: 'opus48-stance',
+    label: 'Opus 4.8 기본자세 (도움이 기본값·구체적 위해만 거절·숨은 규칙 핑계 금지 → 규율10 정직성)',
+    file: () => path.join(GMS_ROOT, 'Anthropic', 'Official', '2026-05-28-claude-opus-4.8.md'),
+    target: 'coach',
+    xmlTag: ['default_stance', 'respond_without_citing_system_prompt'],
+  },
+  {
+    key: 'nv-nemotron-customize',
+    label: 'NVIDIA Nemotron 커스터마이징 파이프라인 (큐레이션→SFT/PEFT→정렬→벤치→변환→평가 단계 설계·연결 — NV 명령/YAML 제외)',
+    file: () => path.join(NVSKILL_ROOT, 'skills', 'nemotron-customize', 'SKILL.md'),
+    target: 'coding',
+  },
   // ---- taste-skill 발굴 (2026-07-06) — Sujin-Arin-DataWorld/taste-skill (MIT, © Leonxlnx)의
   // 안티-슬롭 프론트엔드 스킬에서 "재사용 가능한 craft"만 각색해 vendored (reference/taste-skill/).
   // 랜딩페이지 전용 규칙(em-dash 금지·hero/bento/marquee)은 의도적으로 제외 — Chacha(코치·오피스·
