@@ -6,6 +6,26 @@
   "source": "JD: '관계형 DB·SQL, idealerweise Erfahrung mit dimensionalen Datenbanken oder Geodatenbanken.' Smart-City 부서 → 공간 데이터 비중 큼. 실무는 PostGIS/SpatiaLite의 ST_* 함수를 쓰지만, 여기선 같은 로직을 순수 SQL(좌표+삼각함수)로 구현해 '공간 함수가 내부에서 무엇을 하는지'를 익힌다. PostGIS 등가 함수는 각 문제 FAQ에 정리.",
   "seed_sql": "CREATE TABLE bezirke (id INTEGER PRIMARY KEY, name TEXT, flaeche_km2 REAL, einwohner INTEGER); CREATE TABLE standorte (id INTEGER PRIMARY KEY, name TEXT, kategorie TEXT, bezirk_id INTEGER, lat REAL, lon REAL); INSERT INTO bezirke VALUES (1,'Mitte',2.1,26450),(2,'Biebrich',12.5,38500),(3,'Dotzheim',18.0,24450); INSERT INTO standorte VALUES (1,'Rathaus','Verwaltung',1,50.0825,8.2418),(2,'Kita Sonnenschein','Kita',1,50.0840,8.2390),(3,'Gymnasium Mitte','Schule',1,50.0805,8.2450),(4,'Schloss Biebrich','Kultur',2,50.0407,8.2275),(5,'Kita Rheinkinder','Kita',2,50.0430,8.2300),(6,'Grundschule Biebrich','Schule',2,50.0395,8.2240),(7,'Kita Waldzwerge','Kita',3,50.0795,8.1965),(8,'Schule Dotzheim','Schule',3,50.0780,8.2000),(9,'Spielplatz Dotzheim','Spielplatz',3,50.0810,8.1950);",
   "schema_note": "bezirke(id, name, flaeche_km2, einwohner)\nstandorte(id, name, kategorie, bezirk_id, lat, lon)  — lat/lon = WGS84 좌표(도)\n기준점 Hauptbahnhof: lat 50.0700, lon 8.2434\n거리(km) = Haversine: 6371 * acos( min(1.0, cos(radians(lat1))*cos(radians(lat2))*cos(radians(lon2)-radians(lon1)) + sin(radians(lat1))*sin(radians(lat2)) ) )",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "공간 검색의 1차 거름망 — Bounding-Box 범위 필터",
+      "body": "공간 질의는 보통 이 사각형 안에 무엇이 있나 하는 대략적 범위 검색에서 시작한다. 위도·경도 각각이 하한과 상한 사이인지 검사하고(BETWEEN a AND b 는 양 끝을 포함) 두 축 조건을 AND 로 묶으면 지도 위 직사각형 영역(Bounding-Box)이 된다. 정밀한 거리 계산은 삼각함수가 들어가 비싸므로, 실무에서는 인덱스가 잘 듣는 이 범위 필터로 후보를 먼저 줄인 뒤 남은 소수에만 정밀 함수를 적용한다 — bbox 는 공간 검색의 1차 거름망이다. 좌표뿐 아니라 가격·기간처럼 연속값을 특정 구간으로 좁힐 때도 같은 범위 필터가 그대로 쓰인다.",
+      "example": "-- 특정 사각 격자 안의 센서만\nSELECT name FROM sensoren\nWHERE breite BETWEEN 48.10 AND 48.20\n  AND laenge BETWEEN 11.50 AND 11.60\nORDER BY name;"
+    },
+    {
+      "id": "l2",
+      "title": "위경도 두 점의 거리 — Haversine 공식과 acos 도메인 가드",
+      "body": "두 좌표 사이의 실제 지표 거리는 위경도 차를 단순히 빼서 구할 수 없다 — 지구가 구면이기 때문이다. Haversine(대권거리) 공식은 각 좌표를 라디안으로 바꾸고(radians) 사인·코사인을 조합한 뒤 역코사인(acos)에 지구 반지름(km 면 6371)을 곱해 두 점의 최단 지표 거리를 얻는다. 실무 함정 하나: 같은 점이나 아주 가까운 점끼리는 부동소수 반올림 오차로 acos 의 인자가 정의역(±1)을 살짝 넘어 오류가 날 수 있으므로 상한(min(1.0, …))으로 눌러 준다. 결과를 가까운 순으로 정렬하거나 ROUND 로 자릿수를 맞추면 가장 가까운 시설 같은 접근성 지표가 된다.",
+      "example": "-- 기준점에서 각 지점까지 거리(km)\nSELECT name,\n       ROUND(6371 * acos( min(1.0,\n         cos(radians(48.14)) * cos(radians(breite)) *\n         cos(radians(laenge) - radians(11.55)) +\n         sin(radians(48.14)) * sin(radians(breite)) ) ), 2) AS km\nFROM filialen\nORDER BY km;"
+    },
+    {
+      "id": "l3",
+      "title": "먼저 만들고 그다음 고른다 — 서브쿼리·CTE 로 단계 나누기",
+      "body": "SQL 은 같은 SELECT 단계에서 방금 만든 별칭을 그 단계의 WHERE 에서 곧바로 쓰지 못한다. 그래서 거리를 계산한 뒤 그 거리가 임계값 이하인 것만 남기려면, 계산을 안쪽 쿼리나 WITH 로 이름 붙인 중간 결과에서 만들어 두고 바깥에서 그 별칭을 참조한다. 이 단계 분리는 그룹 집계와 행 단위 계산이 뒤섞이는 복잡한 질의를 읽기 쉽게 쪼갤 때도 쓴다 — 예컨대 구역별 중심(평균 좌표)을 CTE 로 먼저 만든 뒤 바깥에서 그 중심까지의 거리를 계산하는 식이다. 표를 자기 자신과 조인(self-join)해 모든 쌍의 거리를 만든 뒤 그룹별 최솟값으로 각 점의 최근접 이웃을 뽑는 패턴도 같은 먼저 만들고 그다음 고른다 의 변형이다.",
+      "example": "-- 지역별 평균 고도를 먼저 만들고 바깥에서 활용\nWITH mittel AS (\n  SELECT region, AVG(hoehe) AS h FROM messpunkte GROUP BY region\n)\nSELECT region, ROUND(h, 1) AS avg_hoehe FROM mittel\nORDER BY avg_hoehe DESC;"
+    }
+  ],
   "problems": [
     {
       "id": "g1",
@@ -13,8 +33,13 @@
       "prompt": "Bounding-Box(사각 범위) 검색: lat 가 50.05~50.09 이고 lon 이 8.20~8.25 인 standorte 의 이름을 이름순으로 반환하라.",
       "starter": "-- 여기에 위도·경도 범위 안의 standorte 이름을 이름순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name FROM standorte WHERE lat BETWEEN 50.05 AND 50.09 AND lon BETWEEN 8.20 AND 8.25 ORDER BY name;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 각 좌표축마다 하한과 상한 사이인지 검사해 직사각형 영역 안의 행만 남기는 범위 필터 패턴이다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 각 좌표축마다 하한과 상한 사이인지 검사해 직사각형 영역 안의 행만 남기는 범위 필터 패턴이다"
+      ],
       "concept": {
         "name": "BETWEEN — 범위 안의 행 거르기",
         "summary": "어떤 컬럼 값이 하한과 상한 사이인지 검사할 때 쓴다. BETWEEN a AND b 는 a ≤ 값 ≤ b 로 양 끝을 포함하며, 여러 축의 조건을 AND 로 묶으면 직사각형 같은 다차원 범위를 만들 수 있다.",
@@ -22,8 +47,14 @@
       },
       "explanation": "Bounding-Box 필터는 공간 질의의 1차 거름망이다. PostGIS도 GiST 인덱스로 먼저 bbox 교차를 본 뒤 정밀 함수를 적용한다. lat/lon 범위 BETWEEN 만으로도 '대략 이 영역'을 인덱스 친화적으로 좁힐 수 있다.",
       "faq": [
-        { "q": "PostGIS에선 어떻게 쓰나?", "a": "WHERE geom && ST_MakeEnvelope(8.20, 50.05, 8.25, 50.09, 4326) — && 가 bbox 교차 연산자이고 GiST 인덱스를 탄다. 4326은 WGS84의 SRID." },
-        { "q": "왜 정밀 거리 대신 bbox부터?", "a": "삼각함수 거리 계산은 비싸다. 인덱스가 잘 듣는 bbox로 후보를 줄인 뒤, 남은 소수에만 정밀 거리를 적용하는 게 표준 최적화다." }
+        {
+          "q": "PostGIS에선 어떻게 쓰나?",
+          "a": "WHERE geom && ST_MakeEnvelope(8.20, 50.05, 8.25, 50.09, 4326) — && 가 bbox 교차 연산자이고 GiST 인덱스를 탄다. 4326은 WGS84의 SRID."
+        },
+        {
+          "q": "왜 정밀 거리 대신 bbox부터?",
+          "a": "삼각함수 거리 계산은 비싸다. 인덱스가 잘 듣는 bbox로 후보를 줄인 뒤, 남은 소수에만 정밀 거리를 적용하는 게 표준 최적화다."
+        }
       ]
     },
     {
@@ -32,8 +63,13 @@
       "prompt": "공간 조인(키 기반): 각 standort 의 이름과 그것이 속한 Bezirk 이름을 함께 반환하라. 컬럼: name, bezirk. standort 이름순.",
       "starter": "-- 여기에 각 standort 이름과 소속 Bezirk 이름을 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT s.name, b.name AS bezirk FROM standorte s JOIN bezirke b ON s.bezirk_id = b.id ORDER BY s.name;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 자식 테이블이 든 참조 번호를 부모 테이블의 기본키에 맞춰 두 표를 잇는 조인 패턴이다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 자식 테이블이 든 참조 번호를 부모 테이블의 기본키에 맞춰 두 표를 잇는 조인 패턴이다"
+      ],
       "concept": {
         "name": "JOIN — 외래키로 두 표 잇기",
         "summary": "한 표가 다른 표의 기본키를 참조 번호로 들고 있을 때, 그 번호를 부모의 키에 맞춰 두 표를 연결한다. 두 표에 같은 이름의 컬럼이 있으면 AS 별칭으로 구분해서 반환한다.",
@@ -41,7 +77,10 @@
       },
       "explanation": "실무에선 점이 어느 구역에 속하는지를 '미리 계산해' bezirk_id 로 저장해 두는 경우가 많다. 그러면 공간 연산 없이 일반 JOIN으로 끝난다. 원본 좌표만 있다면 PostGIS의 점-다각형 포함(point-in-polygon) 연산이 필요하다.",
       "faq": [
-        { "q": "좌표만 있고 bezirk_id 가 없다면?", "a": "PostGIS: SELECT s.name, b.name FROM standorte s JOIN bezirke b ON ST_Contains(b.geom, s.geom) — 점이 다각형 안에 있는지로 조인한다(point-in-polygon)." }
+        {
+          "q": "좌표만 있고 bezirk_id 가 없다면?",
+          "a": "PostGIS: SELECT s.name, b.name FROM standorte s JOIN bezirke b ON ST_Contains(b.geom, s.geom) — 점이 다각형 안에 있는지로 조인한다(point-in-polygon)."
+        }
       ]
     },
     {
@@ -50,8 +89,13 @@
       "prompt": "Bezirk별 standorte 개수를 많은 순으로 반환하라(동수면 이름순). 컬럼: name, anzahl.",
       "starter": "-- 여기에 Bezirk별 standorte 개수를 많은 순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT b.name, COUNT(*) AS anzahl FROM standorte s JOIN bezirke b ON s.bezirk_id = b.id GROUP BY b.id ORDER BY anzahl DESC, b.name;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 부모 단위로 묶어 자식 행 수를 세고 정렬하는 그룹 집계 패턴이다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 부모 단위로 묶어 자식 행 수를 세고 정렬하는 그룹 집계 패턴이다"
+      ],
       "concept": {
         "name": "GROUP BY + COUNT — 그룹별 개수 세기",
         "summary": "행을 어떤 기준으로 묶은 뒤 각 묶음의 행 수를 세는 집계 패턴이다. 정렬 절에 키를 쉼표로 여러 개 나열하면 1차 정렬과, 값이 같을 때의 2차 정렬(동점 처리)을 함께 지정할 수 있다.",
@@ -66,8 +110,13 @@
       "prompt": "Hauptbahnhof(lat 50.0700, lon 8.2434)에서 각 standort 까지의 거리(km, 소수 2자리)를 가까운 순으로 반환하라. 컬럼: name, km. (거리는 Haversine 공식 사용, 공식 골격은 schema_note)",
       "starter": "-- 여기에 기준점에서 각 standort 까지의 거리를 가까운 순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name, ROUND(6371 * acos( min(1.0, cos(radians(50.0700)) * cos(radians(lat)) * cos(radians(lon) - radians(8.2434)) + sin(radians(50.0700)) * sin(radians(lat)) ) ), 2) AS km FROM standorte ORDER BY km;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 위경도 두 점 사이 지표면 거리를 삼각함수로 구하는 대권거리(Haversine) 계산 패턴이다 — 공식 골격은 schema_note 에 있다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 위경도 두 점 사이 지표면 거리를 삼각함수로 구하는 대권거리(Haversine) 계산 패턴이다 — 공식 골격은 schema_note 에 있다"
+      ],
       "concept": {
         "name": "Haversine — 위경도 두 점의 거리",
         "summary": "지구 표면 위 두 좌표 사이의 대권거리(great-circle)를 삼각함수로 구하는 공식이다. 각 좌표를 라디안으로 바꿔(radians) 코사인·사인을 조합하고, 역코사인(acos)에 지구 반지름을 곱해 거리를 얻는다. 같은 점끼리는 부동소수 오차로 acos 의 인자가 1을 살짝 넘을 수 있어 상한(min)으로 눌러 준다.",
@@ -75,8 +124,14 @@
       },
       "explanation": "위경도 두 점 사이 대권거리(great-circle)를 구하는 표준 공식이 Haversine이다. PostGIS는 ST_Distance를 geography 타입에 쓰면 이걸 내부적으로 해 준다. min(1.0,...) 가드가 실무 함정 — 동일 좌표에서 반올림 오차로 acos 도메인(±1)을 벗어나는 걸 막는다.",
       "faq": [
-        { "q": "PostGIS 등가는?", "a": "SELECT name, ST_Distance(geom::geography, ST_MakePoint(8.2434,50.0700)::geography)/1000 AS km — geography 캐스팅하면 미터 단위 측지 거리를 돌려준다." },
-        { "q": "왜 6371인가?", "a": "지구 평균 반지름(km). 미터로 원하면 6371000을 쓴다." }
+        {
+          "q": "PostGIS 등가는?",
+          "a": "SELECT name, ST_Distance(geom::geography, ST_MakePoint(8.2434,50.0700)::geography)/1000 AS km — geography 캐스팅하면 미터 단위 측지 거리를 돌려준다."
+        },
+        {
+          "q": "왜 6371인가?",
+          "a": "지구 평균 반지름(km). 미터로 원하면 6371000을 쓴다."
+        }
       ]
     },
     {
@@ -85,8 +140,13 @@
       "prompt": "Hauptbahnhof 반경 2km 이내의 standorte 이름과 거리(km, 소수 2자리)를 거리순으로 반환하라. 컬럼: name, km.",
       "starter": "-- 여기에 기준점 반경 2km 이내 standorte 를 거리순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name, km FROM (SELECT name, ROUND(6371 * acos( min(1.0, cos(radians(50.0700)) * cos(radians(lat)) * cos(radians(lon) - radians(8.2434)) + sin(radians(50.0700)) * sin(radians(lat)) ) ), 2) AS km FROM standorte) WHERE km <= 2 ORDER BY km;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 파생값을 먼저 만들고 그 값으로 임계값을 걸러내는 2단계 필터 패턴이다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 파생값을 먼저 만들고 그 값으로 임계값을 걸러내는 2단계 필터 패턴이다"
+      ],
       "concept": {
         "name": "서브쿼리 — 별칭으로 계산한 값 거르기",
         "summary": "SQL 은 같은 SELECT 단계에서 만든 별칭을 그 단계의 필터 절에서 곧바로 쓰지 못한다. 계산을 안쪽 쿼리에서 별칭으로 만들어 두고, 그 결과를 한 겹 감싼 바깥 쿼리에서 참조하면 별칭 값으로 필터할 수 있다.",
@@ -94,8 +154,14 @@
       },
       "explanation": "반경 검색은 '거리 계산 → 임계값 필터'의 2단계다. 별칭을 WHERE에서 못 쓰는 SQL 제약 때문에 서브쿼리로 감싸는 패턴을 익히는 게 핵심. PostGIS는 ST_DWithin 으로 한 줄에, 그리고 인덱스를 타며 처리한다.",
       "faq": [
-        { "q": "PostGIS의 반경 검색은?", "a": "WHERE ST_DWithin(geom::geography, ref::geography, 2000) — 2000m 이내. ST_DWithin 은 GiST 인덱스를 사용해 ST_Distance(...) < 2000 보다 훨씬 빠르다." },
-        { "q": "HAVING 으로도 되나?", "a": "집계가 없으면 HAVING은 부적절하다. 행 단위 필터는 서브쿼리+WHERE 가 맞다." }
+        {
+          "q": "PostGIS의 반경 검색은?",
+          "a": "WHERE ST_DWithin(geom::geography, ref::geography, 2000) — 2000m 이내. ST_DWithin 은 GiST 인덱스를 사용해 ST_Distance(...) < 2000 보다 훨씬 빠르다."
+        },
+        {
+          "q": "HAVING 으로도 되나?",
+          "a": "집계가 없으면 HAVING은 부적절하다. 행 단위 필터는 서브쿼리+WHERE 가 맞다."
+        }
       ]
     },
     {
@@ -104,8 +170,13 @@
       "prompt": "Bezirk별 인구밀도(einwohner / flaeche_km2, 소수 1자리)를 높은 순으로 반환하라. 컬럼: name, dichte.",
       "starter": "-- 여기에 Bezirk별 인구밀도를 높은 순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT name, ROUND(einwohner * 1.0 / flaeche_km2, 1) AS dichte FROM bezirke ORDER BY dichte DESC;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 절대량을 크기로 나눠 단위당 값으로 만드는 정규화(비율) 지표 패턴이다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 절대량을 크기로 나눠 단위당 값으로 만드는 정규화(비율) 지표 패턴이다"
+      ],
       "concept": {
         "name": "비율 계산 — 정수 나눗셈 주의",
         "summary": "절대량을 크기로 나눠 단위 크기당 값을 만든다. 분자와 분모가 모두 정수형이면 나눗셈 결과가 정수로 절사될 수 있으므로, 한쪽에 1.0 을 곱해 실수로 승격시킨 뒤 나누고, 반올림 함수로 요구된 자릿수를 맞춘다.",
@@ -113,7 +184,10 @@
       },
       "explanation": "면적으로 정규화한 밀도는 코로플레스 지도에서 '절대 개수' 대신 써야 하는 값이다(큰 구역이 무조건 진하게 보이는 착시 방지). 면적은 여기선 컬럼으로 주어지지만, 실제 폴리곤이 있으면 ST_Area(geom::geography)로 계산한다.",
       "faq": [
-        { "q": "왜 개수가 아니라 밀도로 지도를 칠하나?", "a": "코로플레스는 면적이 큰 구역이 과대표현된다. 인구/면적, 비율(%) 같은 정규화 값을 칠해야 공정한 비교가 된다." }
+        {
+          "q": "왜 개수가 아니라 밀도로 지도를 칠하나?",
+          "a": "코로플레스는 면적이 큰 구역이 과대표현된다. 인구/면적, 비율(%) 같은 정규화 값을 칠해야 공정한 비교가 된다."
+        }
       ]
     },
     {
@@ -122,8 +196,13 @@
       "prompt": "최근접 이웃: 각 standort 에 대해 가장 가까운 '다른' standort 까지의 거리(km, 소수 2자리)를 구하라. 컬럼: name, naechste_km. 이름순.",
       "starter": "-- 여기에 각 standort 의 가장 가까운 다른 standort 까지 거리를 이름순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT a.name, ROUND(MIN(6371 * acos( min(1.0, cos(radians(a.lat)) * cos(radians(b.lat)) * cos(radians(b.lon) - radians(a.lon)) + sin(radians(a.lat)) * sin(radians(b.lat)) ) )), 2) AS naechste_km FROM standorte a JOIN standorte b ON a.id <> b.id GROUP BY a.id ORDER BY a.name;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 표를 자기 자신과 짝지어 모든 쌍을 만들고 각 원소의 최단 거리를 뽑는 최근접 이웃 패턴이다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 표를 자기 자신과 짝지어 모든 쌍을 만들고 각 원소의 최단 거리를 뽑는 최근접 이웃 패턴이다"
+      ],
       "concept": {
         "name": "self-join — 같은 표의 원소 쌍 비교",
         "summary": "한 표에 별칭 두 개를 붙여 자기 자신과 조인하면 원소들의 모든 쌍을 만들 수 있다. 같은 행끼리 짝지어져 0이 끼지 않도록 두 별칭의 기본키가 서로 다르다는 부등 조건(<>)을 걸고, 그룹별 최솟값 집계로 각 원소의 최단 값을 뽑는다. 인자 1개짜리 집계 최솟값과 인자 2개짜리 스칼라 최솟값은 서로 다른 함수다.",
@@ -131,8 +210,14 @@
       },
       "explanation": "최근접 이웃(nearest neighbor)은 시설 배치·접근성 분석의 핵심. self-join으로 모든 쌍의 거리를 만든 뒤 GROUP BY + MIN으로 각 점의 최단거리를 뽑는다. 데이터가 크면 이 전수 비교(O(n²))는 비싸서, 실무에선 공간 인덱스 기반 KNN을 쓴다.",
       "faq": [
-        { "q": "PostGIS에서 대규모 KNN은?", "a": "ORDER BY geom <-> ref LIMIT k — <-> 는 GiST 인덱스를 활용하는 거리 연산자라 전수 비교 없이 최근접 k개를 빠르게 찾는다." },
-        { "q": "MIN이 두 번 나오는데 충돌 안 하나?", "a": "안 한다. 인자 1개로 그룹에 쓰면 집계 MIN, 인자 2개면 스칼라 min(x,y). SQLite가 인자 수로 구분한다." }
+        {
+          "q": "PostGIS에서 대규모 KNN은?",
+          "a": "ORDER BY geom <-> ref LIMIT k — <-> 는 GiST 인덱스를 활용하는 거리 연산자라 전수 비교 없이 최근접 k개를 빠르게 찾는다."
+        },
+        {
+          "q": "MIN이 두 번 나오는데 충돌 안 하나?",
+          "a": "안 한다. 인자 1개로 그룹에 쓰면 집계 MIN, 인자 2개면 스칼라 min(x,y). SQLite가 인자 수로 구분한다."
+        }
       ]
     },
     {
@@ -141,8 +226,13 @@
       "prompt": "Bezirk별 그 안 standorte 좌표의 중심점(평균 lat, 평균 lon, 각 소수 4자리)을 구하라. 컬럼: name, mittel_lat, mittel_lon. 이름순.",
       "starter": "-- 여기에 Bezirk별 standorte 좌표의 중심점을 이름순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT b.name, ROUND(AVG(s.lat), 4) AS mittel_lat, ROUND(AVG(s.lon), 4) AS mittel_lon FROM bezirke b JOIN standorte s ON s.bezirk_id = b.id GROUP BY b.id ORDER BY b.name;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 그룹에 속한 점들의 좌표 평균으로 대표 좌표를 구하는 중심점 패턴이다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 그룹에 속한 점들의 좌표 평균으로 대표 좌표를 구하는 중심점 패턴이다"
+      ],
       "concept": {
         "name": "AVG — 그룹 평균으로 대표값 구하기",
         "summary": "그룹에 속한 값들의 산술평균을 구하는 집계다. 좌표처럼 축이 여럿이면 축마다 평균을 따로 적용해 그룹의 대표 위치(중심)를 얻고, 반올림 함수로 축별 자릿수를 맞춘다.",
@@ -150,7 +240,10 @@
       },
       "explanation": "점들의 산술평균 좌표 = 중심(centroid). 지도에 구역 라벨이나 대표 마커를 찍을 때 쓴다. 다각형의 진짜 무게중심은 PostGIS ST_Centroid 로 구하며, 인구 가중 중심을 쓰기도 한다.",
       "faq": [
-        { "q": "산술평균 중심과 ST_Centroid 차이는?", "a": "여기 평균은 '점들의 평균 좌표'다. ST_Centroid(polygon)은 면적 기반 무게중심으로 보통 값이 다르다. 인구 가중 중심(인구로 가중평균)이 필요한 분석도 흔하다." }
+        {
+          "q": "산술평균 중심과 ST_Centroid 차이는?",
+          "a": "여기 평균은 '점들의 평균 좌표'다. ST_Centroid(polygon)은 면적 기반 무게중심으로 보통 값이 다르다. 인구 가중 중심(인구로 가중평균)이 필요한 분석도 흔하다."
+        }
       ]
     },
     {
@@ -159,8 +252,13 @@
       "prompt": "각 Bezirk의 중심점(standorte 평균 좌표)을 구한 뒤, 그 중심에서 Hauptbahnhof(50.0700, 8.2434)까지 거리(km, 소수 2자리)와 그 Bezirk의 standorte 수를 함께 반환하라. 컬럼: name, km_zum_hbf, n. 거리 가까운 순.",
       "starter": "-- 여기에 각 Bezirk 중심에서 기준점까지 거리와 standorte 수를 거리순으로 반환하는 쿼리를 작성하세요",
       "solution_sql": "WITH z AS (SELECT b.name, AVG(s.lat) AS la, AVG(s.lon) AS lo, COUNT(*) AS n FROM bezirke b JOIN standorte s ON s.bezirk_id = b.id GROUP BY b.id) SELECT name, ROUND(6371 * acos( min(1.0, cos(radians(50.0700)) * cos(radians(la)) * cos(radians(lo) - radians(8.2434)) + sin(radians(50.0700)) * sin(radians(la)) ) ), 2) AS km_zum_hbf, n FROM z ORDER BY km_zum_hbf;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 중간 집계 결과에 이름을 붙여 집계 단계와 행 단위 계산 단계를 분리하는 패턴이다"],
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 중간 집계 결과에 이름을 붙여 집계 단계와 행 단위 계산 단계를 분리하는 패턴이다"
+      ],
       "concept": {
         "name": "CTE (WITH) — 중간 결과에 이름 붙이기",
         "summary": "WITH 절로 중간 쿼리에 이름을 붙여 두면 바깥 쿼리에서 그 결과를 표처럼 참조할 수 있다. 그룹 집계 단계와 행 단위 계산 단계를 한 SELECT 에 섞지 않고 나눠, 복잡한 질의를 단계별로 읽고 디버깅하기 쉽게 만든다.",
@@ -168,7 +266,10 @@
       },
       "explanation": "공간 집계(중심 산출)와 거리 계산을 CTE로 2단계 분리한 현업형 질의. '각 구역 중심이 도심에서 얼마나 떨어졌나 + 시설은 몇 개인가' 같은 접근성·형평성 분석의 축소판이다.",
       "faq": [
-        { "q": "왜 CTE로 나누나?", "a": "중심좌표를 먼저 만들지 않으면 거리식 안에서 AVG와 행 계산이 뒤섞여 복잡해진다. CTE로 중간 결과에 이름을 붙이면 단계가 분명해지고 디버깅이 쉽다." }
+        {
+          "q": "왜 CTE로 나누나?",
+          "a": "중심좌표를 먼저 만들지 않으면 거리식 안에서 AVG와 행 계산이 뒤섞여 복잡해진다. CTE로 중간 결과에 이름을 붙이면 단계가 분명해지고 디버깅이 쉽다."
+        }
       ]
     }
   ]

@@ -6,6 +6,26 @@
   "source": "SQL 기초와 집계·조인·윈도우 함수까지 연습할 수 있는 보조 문제세트. 입문자와 초급자에게 적합한 SELECT/WHERE/GROUP BY/CTE/윈도우 문제를 포함한다.",
   "seed_sql": "CREATE TABLE departments (id INTEGER PRIMARY KEY, name TEXT, location TEXT); CREATE TABLE employees (id INTEGER PRIMARY KEY, name TEXT, department_id INTEGER, salary INTEGER, hire_date TEXT); CREATE TABLE orders (id INTEGER PRIMARY KEY, employee_id INTEGER, order_date TEXT, amount INTEGER); INSERT INTO departments VALUES (1,'Sales','Berlin'),(2,'Marketing','Hamburg'),(3,'Ops','Munich'),(4,'Finance','Berlin'); INSERT INTO employees VALUES (1,'Anna',1,5200,'2022-01-10'),(2,'Ben',1,6100,'2021-03-02'),(3,'Chloe',2,7200,'2020-07-15'),(4,'Dina',2,6800,'2023-02-01'),(5,'Eli',3,5900,'2021-11-20'),(6,'Fiona',3,6400,'2022-09-12'),(7,'Gus',4,5500,'2024-01-08'),(8,'Hana',4,7600,'2019-06-25'); INSERT INTO orders VALUES (1,1,'2024-01-15',300),(2,1,'2024-02-15',450),(3,2,'2024-01-20',600),(4,3,'2024-02-10',700),(5,4,'2024-01-25',500),(6,4,'2024-02-20',300),(7,5,'2024-01-05',220),(8,5,'2024-02-05',180),(9,6,'2024-01-18',260),(10,6,'2024-02-18',340),(11,7,'2024-01-22',420),(12,8,'2024-02-22',900);",
   "schema_note": "departments(id, name, location)\\nemployees(id, name, department_id, salary, hire_date)\\norders(id, employee_id, order_date, amount)",
+  "lessons": [
+    {
+      "id": "l1",
+      "title": "표를 잇고, 거르고, 세기 — JOIN · WHERE · COUNT",
+      "body": "가장 흔한 SQL 의 시작은 필요한 정보가 여러 표에 흩어져 있을 때 공통 키로 이어 붙이는(JOIN … ON) 것이다. 이어 붙인 뒤에는 한 표처럼 WHERE 로 조건에 맞는 행만 남기고 ORDER BY 로 정렬한다. 몇 명·몇 건을 알고 싶으면 조건으로 거른 뒤 COUNT(*) 로 행 수를 하나의 숫자로 돌려받는다. 날짜가 'YYYY-MM-DD' 문자열로 저장돼 있으면 문자열 크기 비교가 곧 시간순 비교라, hire_date >= '2022-01-01' 같은 범위 조건을 그대로 쓸 수 있다.",
+      "example": "-- 2015년 이후 출간된 책 수\nSELECT COUNT(*) AS cnt FROM buecher\nWHERE erschienen >= '2015-01-01';"
+    },
+    {
+      "id": "l2",
+      "title": "묶어서 요약하고 그 요약을 거르기 — GROUP BY · HAVING",
+      "body": "개별 행을 그대로 보는 대신 어떤 단위로 묶어(GROUP BY) 그룹마다 평균·합계·개수 같은 요약값을 내는 것이 집계다. 여기서 핵심은 필터가 두 종류라는 점이다 — WHERE 는 묶기 전 개별 행을 거르고, HAVING 은 묶은 뒤의 집계 결과(예: 평균 급여 6000 이상, 합계 500 이상)를 거른다. 그래서 합계가 얼마 이상인 그룹만 처럼 집계값 자체에 거는 조건은 WHERE 가 아니라 HAVING 에 두어야 한다(WHERE 에 넣으면 아직 합계가 없어 오류가 난다). 집계에 붙인 별칭은 ORDER BY 에서 정렬 기준으로 쓸 수 있다.",
+      "example": "-- 반별 평균 점수가 80 이상인 반만\nSELECT klasse, AVG(punkt) AS schnitt\nFROM ergebnis GROUP BY klasse\nHAVING AVG(punkt) >= 80\nORDER BY schnitt DESC;"
+    },
+    {
+      "id": "l3",
+      "title": "행을 접지 않는 계산 — 윈도우 함수와 2단계 CTE",
+      "body": "집계(GROUP BY)가 여러 행을 한 줄로 접는다면, 윈도우 함수는 원본 행 수를 유지한 채 각 행 옆에 계산값을 붙인다. OVER (ORDER BY …) 안에서 RANK() 는 정렬 기준으로 순위를, SUM(…) 은 처음부터 현재 행까지의 누적합을, LAG(…) 는 바로 이전 행의 값을 끌어와 전 기간 대비 차이를 낸다(각 계열의 첫 행은 이전 값이 없어 NULL). 윈도우는 묶기가 끝난 뒤 실행되므로 OVER 의 ORDER BY 에 집계식을 그대로 넣어 집계 결과에 순위 붙이기가 된다. 한편 각 직원을 자기 부서 평균과 비교처럼 그룹 요약을 먼저 만들어 개별 행과 견주는 분석은, WITH(CTE)로 그룹 평균에 이름을 붙여 임시 표처럼 만든 뒤 본 질의에서 조인·비교하는 2단계로 짜면 읽기 쉽다.",
+      "example": "-- 연도별 강수량과 전년 대비 차이\nSELECT jahr, regen,\n       regen - LAG(regen) OVER (ORDER BY jahr) AS diff\nFROM wetter ORDER BY jahr;"
+    }
+  ],
   "problems": [
     {
       "id": "q1",
@@ -13,9 +33,18 @@
       "prompt": "Sales 부서 직원의 이름을 이름 오름차순으로 나열하라. 컬럼: name.",
       "starter": "-- 여기에 Sales 부서 직원 이름을 이름 오름차순으로 나열하는 쿼리를 작성하세요",
       "solution_sql": "SELECT e.name FROM employees e JOIN departments d ON e.department_id = d.id WHERE d.name = 'Sales' ORDER BY e.name;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 두 표를 공통 키로 이은 뒤 조건에 맞는 행만 남겨 정렬하는 패턴이다"],
-      "concept": {"name": "JOIN — 두 표를 키로 잇기", "summary": "한 표에는 없는 정보가 다른 표에 있을 때, 두 표에 공통으로 든 값(키)을 기준으로 행을 이어 붙인다. JOIN ... ON 으로 어떤 키가 같을 때 이을지 지정한다. 이어 붙인 뒤에는 한 표처럼 조건을 걸고 정렬할 수 있다.", "example": "SELECT b.title FROM books b JOIN authors a ON b.author_id = a.id WHERE a.country = 'France' ORDER BY b.title;"},
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 두 표를 공통 키로 이은 뒤 조건에 맞는 행만 남겨 정렬하는 패턴이다"
+      ],
+      "concept": {
+        "name": "JOIN — 두 표를 키로 잇기",
+        "summary": "한 표에는 없는 정보가 다른 표에 있을 때, 두 표에 공통으로 든 값(키)을 기준으로 행을 이어 붙인다. JOIN ... ON 으로 어떤 키가 같을 때 이을지 지정한다. 이어 붙인 뒤에는 한 표처럼 조건을 걸고 정렬할 수 있다.",
+        "example": "SELECT b.title FROM books b JOIN authors a ON b.author_id = a.id WHERE a.country = 'France' ORDER BY b.title;"
+      },
       "explanation": "기본적인 JOIN과 WHERE 필터 조합이다. 가장 흔한 SQL 시작점이다.",
       "faq": []
     },
@@ -25,9 +54,18 @@
       "prompt": "2022년 이후에 입사한 직원 수를 구하라. 컬럼 1개로 반환하라.",
       "starter": "-- 여기에 2022년 이후 입사한 직원 수를 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT COUNT(*) AS cnt FROM employees WHERE hire_date >= '2022-01-01';",
-      "grader": { "type": "result_set", "order_matters": false },
-      "hints": ["이 문제는 조건을 만족하는 행의 개수를 세는 패턴이다"],
-      "concept": {"name": "COUNT — 조건에 맞는 행 수 세기", "summary": "표에서 어떤 조건을 만족하는 행이 몇 개인지 궁금할 때 쓴다. WHERE로 원하는 행만 남긴 다음 COUNT(*)로 그 행 수를 하나의 숫자로 돌려준다. 날짜가 문자열(YYYY-MM-DD)로 저장돼 있으면 크기 비교가 곧 날짜 순서 비교가 된다.", "example": "SELECT COUNT(*) AS cnt FROM books WHERE year >= 2000;"},
+      "grader": {
+        "type": "result_set",
+        "order_matters": false
+      },
+      "hints": [
+        "이 문제는 조건을 만족하는 행의 개수를 세는 패턴이다"
+      ],
+      "concept": {
+        "name": "COUNT — 조건에 맞는 행 수 세기",
+        "summary": "표에서 어떤 조건을 만족하는 행이 몇 개인지 궁금할 때 쓴다. WHERE로 원하는 행만 남긴 다음 COUNT(*)로 그 행 수를 하나의 숫자로 돌려준다. 날짜가 문자열(YYYY-MM-DD)로 저장돼 있으면 크기 비교가 곧 날짜 순서 비교가 된다.",
+        "example": "SELECT COUNT(*) AS cnt FROM books WHERE year >= 2000;"
+      },
       "explanation": "날짜 문자열을 비교하는 초보적 필터 문제다. 범위 조건을 익히는 데 좋다.",
       "faq": []
     },
@@ -37,9 +75,18 @@
       "prompt": "부서별 평균 급여를 구하라. 평균 급여가 6000 이상인 부서만 포함하고, 평균 급여 내림차순으로 정렬하라. 컬럼: department, avg_salary.",
       "starter": "-- 여기에 부서별 평균 급여를 구해 조건에 맞는 부서만 정렬해 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT d.name AS department, AVG(e.salary) AS avg_salary FROM employees e JOIN departments d ON e.department_id = d.id GROUP BY d.id HAVING AVG(e.salary) >= 6000 ORDER BY avg_salary DESC;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 그룹별로 집계한 뒤, 집계 결과를 기준으로 그룹을 거르는 패턴이다"],
-      "concept": {"name": "GROUP BY · HAVING — 그룹으로 묶고 집계 결과로 거르기", "summary": "같은 값을 가진 행들을 한 그룹으로 묶어 그룹마다 평균·합계 같은 집계값을 낸다. 집계가 끝난 뒤 '그룹'을 조건으로 거를 때는 WHERE가 아니라 HAVING을 쓴다 — WHERE는 묶기 전 개별 행을, HAVING은 묶은 뒤의 집계 결과를 거른다.", "example": "SELECT shop, AVG(price) AS avg_price FROM fruits GROUP BY shop HAVING AVG(price) >= 3 ORDER BY avg_price DESC;"},
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 그룹별로 집계한 뒤, 집계 결과를 기준으로 그룹을 거르는 패턴이다"
+      ],
+      "concept": {
+        "name": "GROUP BY · HAVING — 그룹으로 묶고 집계 결과로 거르기",
+        "summary": "같은 값을 가진 행들을 한 그룹으로 묶어 그룹마다 평균·합계 같은 집계값을 낸다. 집계가 끝난 뒤 '그룹'을 조건으로 거를 때는 WHERE가 아니라 HAVING을 쓴다 — WHERE는 묶기 전 개별 행을, HAVING은 묶은 뒤의 집계 결과를 거른다.",
+        "example": "SELECT shop, AVG(price) AS avg_price FROM fruits GROUP BY shop HAVING AVG(price) >= 3 ORDER BY avg_price DESC;"
+      },
       "explanation": "GROUP BY와 HAVING의 전형적인 조합이다. 집계 결과를 필터하는 차이를 이해하는 문제다.",
       "faq": []
     },
@@ -49,9 +96,18 @@
       "prompt": "직원별 총 주문 금액을 구하라. 총 금액이 500 이상인 직원만 포함하고, 금액 내림차순으로 정렬하라. 컬럼: name, total_amount.",
       "starter": "-- 여기에 직원별 총 주문 금액을 구해 조건에 맞는 직원만 정렬해 반환하는 쿼리를 작성하세요",
       "solution_sql": "SELECT e.name, SUM(o.amount) AS total_amount FROM employees e JOIN orders o ON e.id = o.employee_id GROUP BY e.id HAVING SUM(o.amount) >= 500 ORDER BY total_amount DESC;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 두 표를 이어 그룹별로 합산한 뒤, 합계를 기준으로 그룹을 거르는 패턴이다"],
-      "concept": {"name": "집계 + 그룹 필터 — 합산 후 조건 적용", "summary": "두 표를 키로 이어 붙인 다음, 어떤 단위(사람·항목)별로 묶어 합계를 낸다. '합계가 얼마 이상'처럼 집계값 자체에 거는 조건은 묶은 뒤에 적용되는 그룹 필터 절(HAVING)에 둔다. 개별 행을 거르는 절(WHERE)에 합계 조건을 넣으면 아직 합계가 없어 오류가 난다.", "example": "SELECT m.name, SUM(l.days) AS total FROM members m JOIN loans l ON l.member_id = m.id GROUP BY m.id HAVING SUM(l.days) >= 10 ORDER BY total DESC;"},
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 두 표를 이어 그룹별로 합산한 뒤, 합계를 기준으로 그룹을 거르는 패턴이다"
+      ],
+      "concept": {
+        "name": "집계 + 그룹 필터 — 합산 후 조건 적용",
+        "summary": "두 표를 키로 이어 붙인 다음, 어떤 단위(사람·항목)별로 묶어 합계를 낸다. '합계가 얼마 이상'처럼 집계값 자체에 거는 조건은 묶은 뒤에 적용되는 그룹 필터 절(HAVING)에 둔다. 개별 행을 거르는 절(WHERE)에 합계 조건을 넣으면 아직 합계가 없어 오류가 난다.",
+        "example": "SELECT m.name, SUM(l.days) AS total FROM members m JOIN loans l ON l.member_id = m.id GROUP BY m.id HAVING SUM(l.days) >= 10 ORDER BY total DESC;"
+      },
       "explanation": "JOIN + GROUP BY + HAVING 패턴을 연습한다. 집계 결과를 기준으로 필터링하는 방식이 핵심이다.",
       "faq": []
     },
@@ -61,9 +117,18 @@
       "prompt": "부서별 평균 급여를 구하고, 그 평균 급여 순위를 붙여라. 컬럼: department, avg_salary, rank.",
       "starter": "-- 여기에 부서별 평균 급여와 그 평균 급여 순위를 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT d.name AS department, AVG(e.salary) AS avg_salary, RANK() OVER (ORDER BY AVG(e.salary) DESC) AS rank FROM employees e JOIN departments d ON e.department_id = d.id GROUP BY d.id;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 집계로 요약한 결과 위에 순위를 매기는 윈도우 함수 패턴이다"],
-      "concept": {"name": "RANK() OVER — 집계 결과에 순위 매기기", "summary": "그룹별 집계값을 낸 뒤 그 값이 높은(또는 낮은) 순서대로 순위 번호를 붙일 때 윈도우 함수 RANK()를 쓴다. RANK()는 괄호 안에 인자가 없고, 어떤 기준으로 줄 세울지는 OVER (ORDER BY …) 안에 적는다. 윈도우는 묶기가 끝난 뒤 실행되므로 정렬 기준에 집계식을 그대로 쓸 수 있다. 동률이면 같은 번호를 주고 다음 번호는 건너뛴다.", "example": "SELECT class, AVG(score) AS avg_score, RANK() OVER (ORDER BY AVG(score) DESC) AS rank FROM exams GROUP BY class;"},
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 집계로 요약한 결과 위에 순위를 매기는 윈도우 함수 패턴이다"
+      ],
+      "concept": {
+        "name": "RANK() OVER — 집계 결과에 순위 매기기",
+        "summary": "그룹별 집계값을 낸 뒤 그 값이 높은(또는 낮은) 순서대로 순위 번호를 붙일 때 윈도우 함수 RANK()를 쓴다. RANK()는 괄호 안에 인자가 없고, 어떤 기준으로 줄 세울지는 OVER (ORDER BY …) 안에 적는다. 윈도우는 묶기가 끝난 뒤 실행되므로 정렬 기준에 집계식을 그대로 쓸 수 있다. 동률이면 같은 번호를 주고 다음 번호는 건너뛴다.",
+        "example": "SELECT class, AVG(score) AS avg_score, RANK() OVER (ORDER BY AVG(score) DESC) AS rank FROM exams GROUP BY class;"
+      },
       "explanation": "GROUP BY로 만든 집계 결과 위에 순위 윈도우를 붙이는 패턴이다. 집계 후 순위를 매기는 실무 기법이다.",
       "faq": []
     },
@@ -73,9 +138,18 @@
       "prompt": "월별 주문 건수와 그 달까지의 누적 주문 건수를 구하라. 컬럼: month, order_count, running_total.",
       "starter": "-- 여기에 월별 주문 건수와 그 달까지의 누적 주문 건수를 구하는 쿼리를 작성하세요",
       "solution_sql": "SELECT month, order_count, SUM(order_count) OVER (ORDER BY month) AS running_total FROM (SELECT substr(order_date, 1, 7) AS month, COUNT(*) AS order_count FROM orders GROUP BY substr(order_date, 1, 7)) ORDER BY month;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 부분 집계를 먼저 만든 뒤 그 위에 윈도우 함수로 누적 합계를 얹는 패턴이다"],
-      "concept": {"name": "누적합 — 정렬 명세가 있는 SUM() OVER", "summary": "'처음부터 이 행까지의 합계'가 누적합이다. 먼저 서브쿼리로 단위별 부분 집계를 만들고, 바깥에서 SUM(...) OVER (ORDER BY …)를 쓴다. OVER에 정렬 명세가 있으면 합계 윈도우는 첫 행부터 현재 행까지만 더한다. 시간 키는 날짜 문자열의 앞부분을 잘라 만들 수 있고, 출력 순서는 맨 바깥에서 정렬을 다시 명시해야 보장된다.", "example": "SELECT day, cnt, SUM(cnt) OVER (ORDER BY day) AS running FROM (SELECT substr(ts, 1, 10) AS day, COUNT(*) AS cnt FROM visits GROUP BY substr(ts, 1, 10)) ORDER BY day;"},
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 부분 집계를 먼저 만든 뒤 그 위에 윈도우 함수로 누적 합계를 얹는 패턴이다"
+      ],
+      "concept": {
+        "name": "누적합 — 정렬 명세가 있는 SUM() OVER",
+        "summary": "'처음부터 이 행까지의 합계'가 누적합이다. 먼저 서브쿼리로 단위별 부분 집계를 만들고, 바깥에서 SUM(...) OVER (ORDER BY …)를 쓴다. OVER에 정렬 명세가 있으면 합계 윈도우는 첫 행부터 현재 행까지만 더한다. 시간 키는 날짜 문자열의 앞부분을 잘라 만들 수 있고, 출력 순서는 맨 바깥에서 정렬을 다시 명시해야 보장된다.",
+        "example": "SELECT day, cnt, SUM(cnt) OVER (ORDER BY day) AS running FROM (SELECT substr(ts, 1, 10) AS day, COUNT(*) AS cnt FROM visits GROUP BY substr(ts, 1, 10)) ORDER BY day;"
+      },
       "explanation": "누적합은 집계 결과를 한 번 더 감싸서 계산하는 대표적인 패턴이다. 월별 시계열 분석의 기본이다.",
       "faq": []
     },
@@ -85,9 +159,18 @@
       "prompt": "급여가 부서 평균보다 높은 직원 목록을 반환하라. 컬럼: name, department, salary, dept_avg_salary.",
       "starter": "-- 여기에 급여가 부서 평균보다 높은 직원 목록을 반환하는 쿼리를 작성하세요",
       "solution_sql": "WITH dept_avg AS (SELECT department_id, AVG(salary) AS avg_salary FROM employees GROUP BY department_id) SELECT e.name, d.name AS department, e.salary, da.avg_salary FROM employees e JOIN departments d ON e.department_id = d.id JOIN dept_avg da ON da.department_id = e.department_id WHERE e.salary > da.avg_salary ORDER BY e.salary DESC;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 그룹 평균을 미리 이름 붙여 만든 뒤, 각 행을 그 평균과 비교하는 패턴이다"],
-      "concept": {"name": "CTE(WITH) — 중간 결과에 이름 붙이기", "summary": "복잡한 질의를 한 번에 짜기 어려울 때, WITH 이름 AS (...) 로 중간 집계 결과에 이름을 붙여 임시 표처럼 만든다. 그 뒤 본 질의에서 그 이름을 보통 표처럼 이어 붙이고 비교한다. '각 그룹의 평균을 먼저 구해 두고, 개별 행을 그 평균과 견주는' 분석에 자주 쓴다.", "example": "WITH cat_avg AS (SELECT category_id, AVG(price) AS avg_price FROM books GROUP BY category_id) SELECT b.title, b.price FROM books b JOIN cat_avg c ON c.category_id = b.category_id WHERE b.price > c.avg_price ORDER BY b.price DESC;"},
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 그룹 평균을 미리 이름 붙여 만든 뒤, 각 행을 그 평균과 비교하는 패턴이다"
+      ],
+      "concept": {
+        "name": "CTE(WITH) — 중간 결과에 이름 붙이기",
+        "summary": "복잡한 질의를 한 번에 짜기 어려울 때, WITH 이름 AS (...) 로 중간 집계 결과에 이름을 붙여 임시 표처럼 만든다. 그 뒤 본 질의에서 그 이름을 보통 표처럼 이어 붙이고 비교한다. '각 그룹의 평균을 먼저 구해 두고, 개별 행을 그 평균과 견주는' 분석에 자주 쓴다.",
+        "example": "WITH cat_avg AS (SELECT category_id, AVG(price) AS avg_price FROM books GROUP BY category_id) SELECT b.title, b.price FROM books b JOIN cat_avg c ON c.category_id = b.category_id WHERE b.price > c.avg_price ORDER BY b.price DESC;"
+      },
       "explanation": "CTE를 쓰면 중간 결과를 이름 붙여 읽기 쉽게 만들 수 있다. '부서 평균보다 높은 직원' 분석의 기본 패턴이다.",
       "faq": []
     },
@@ -97,9 +180,18 @@
       "prompt": "월별 총 주문 금액과 전월 대비 차이를 구하라. 컬럼: month, total_amount, diff_amount.",
       "starter": "-- 여기에 월별 총 주문 금액과 전월 대비 차이를 구하는 쿼리를 작성하세요",
       "solution_sql": "WITH monthly AS (SELECT substr(order_date, 1, 7) AS month, SUM(amount) AS total_amount FROM orders GROUP BY substr(order_date, 1, 7)) SELECT month, total_amount, total_amount - LAG(total_amount) OVER (ORDER BY month) AS diff_amount FROM monthly ORDER BY month;",
-      "grader": { "type": "result_set", "order_matters": true },
-      "hints": ["이 문제는 시계열에서 바로 이전 행의 값을 끌어와 현재 행과 비교하는 윈도우 패턴이다"],
-      "concept": {"name": "LAG() OVER — 바로 이전 행의 값 끌어오기", "summary": "시간 순으로 늘어놓은 표에서 '한 칸 앞 행의 값'을 현재 행 옆으로 가져올 때 LAG()를 쓴다. 가져올 컬럼을 인자로 주고 OVER (ORDER BY …)로 어떤 순서로 볼지 정한다. 그렇게 나란히 놓은 뒤 현재 값에서 이전 값을 빼면 전 기간 대비 변화량이 된다. 맨 첫 행은 이전 값이 없어 NULL이 되고 차이도 NULL이 된다.", "example": "SELECT year, rain, rain - LAG(rain) OVER (ORDER BY year) AS diff FROM weather ORDER BY year;"},
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 시계열에서 바로 이전 행의 값을 끌어와 현재 행과 비교하는 윈도우 패턴이다"
+      ],
+      "concept": {
+        "name": "LAG() OVER — 바로 이전 행의 값 끌어오기",
+        "summary": "시간 순으로 늘어놓은 표에서 '한 칸 앞 행의 값'을 현재 행 옆으로 가져올 때 LAG()를 쓴다. 가져올 컬럼을 인자로 주고 OVER (ORDER BY …)로 어떤 순서로 볼지 정한다. 그렇게 나란히 놓은 뒤 현재 값에서 이전 값을 빼면 전 기간 대비 변화량이 된다. 맨 첫 행은 이전 값이 없어 NULL이 되고 차이도 NULL이 된다.",
+        "example": "SELECT year, rain, rain - LAG(rain) OVER (ORDER BY year) AS diff FROM weather ORDER BY year;"
+      },
       "explanation": "시계열 분석에서 자주 쓰는 LAG 윈도우 함수다. 전월 대비 변화량을 한 번에 계산한다.",
       "faq": []
     }
