@@ -1638,3 +1638,28 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   단 teacher를 바꿔도 그냥 쓰지 말고 **상위 스펙을 먼저 실측 흡수**해서 그 행동(수렴/발산/직답 분기·한 턴
   한 질문·담백한 칭찬·이해 확인·Progress over Purity)을 예시에 실어라. 그리고 "내가 더 똑똑하다"는 자평이
   아니라 **게이트 숫자**로 증명하라 — 자랑도 겸손도 아닌 실측이 답이다.
+
+## 2026-07-08 · 세션 AP (도메인 강화 4종: corpus 공식출처 런북·신규seed + sql/r 레슨 + 리서치/오피스 시드, 4에이전트 병렬)
+
+- **모델**: Claude Opus 4.8 (오케스트레이터) + general-purpose 서브에이전트 4(sql레슨·r레슨·research시드·office시드 병렬).
+- **상황**: 사용자가 "corpus 공식출처 교체 + sql/r 레슨 보강 + 리서치·office 기능 강화" 4종을 지시. 먼저 실측 —
+  problems 65세트·473문제·concept 100%(첫 측정이 세트레벨만 봐 concept 0으로 오판→문제레벨 재측정 정정),
+  sql/r 레슨 얇음(sql 0/5·r 2/5), corpus 7문서(seed 4종은 replaceWith 공식URL 이미 보유).
+- **사고**: corpus 공식fetch는 컨테이너 egress 차단(CONNECT 403 실측)이라 불가 → 정직 대응(런북+신규seed).
+  나머지 3종은 병렬화 이득이 커 서브에이전트로 분산. **파일 충돌 방지 설계**: 에이전트는 산출물을 scratchpad에
+  쓰고(문제파일 직접편집 금지), 오케스트레이터가 중앙에서 통합 — seed_dataset.jsonl 같은 공유파일 동시편집
+  클로버 회피(규율1). 각 에이전트엔 "상위 스펙 먼저 흡수" 지시(코치 시드와 같은 철학).
+- **행동**: ① corpus — `docs/corpus-official-sources.md` 교체 런북(chacha:corpus add→seed삭제→reindex) + 얇은
+  도메인 2 신규 seed(postgresql-basics·geopandas-spatial, replaceWith 공식URL 명기), 7→9문서·인덱스 청크
+  519→534, rag 11/11 (커밋 5c8d703). ② sql 레슨 5세트 14개 + r 레슨 5세트 13개(2세트는 기존2에 append) —
+  에이전트가 상위 lessons 포맷 흡수 후 저작, example은 전부 다른 데이터(정답 유출 0). ③ research 시드 12
+  (perplexity·comet·research_instructions·deep-research 흡수, **가짜 검색 주장 0**) + office 시드 12(excel·word·
+  ppt·pdf-extract 흡수, **규율10 준수 — 런타임 배선 확인 후 없는 능력은 정직 거절**로). 시드 90→114. ④ 검증:
+  편집 10파일 JSON 유효 · **누출게이트 0** · dataset:dry 시드114·규칙597 · router 24/24 · rag 11/11 · office:smoke ✓.
+  pytest 6fail은 **git stash 대조로 선존재 확인**(PDF/OCR 도구 없는 컨테이너 환경, 내 diff 무관 — 규율4).
+- **결과**: 4종 전부 완료. 브랜치 `claude/domain-strengthen`(coach-tutor-seeds 스택) → draft PR. 레슨은 학습자
+  UI + exemplar 경유 SFT에, 시드는 v7 데이터셋에, corpus는 RAG에 반영. corpus 공식fetch만 네 기기 런북 몫.
+- **→Chacha 교육**: 큰 다면 작업은 **파일 소유를 분리해 병렬화**하라 — 에이전트는 scratchpad에 산출하고
+  오케스트레이터가 중앙 통합하면 공유파일 클로버가 안 난다. 그리고 놀라운 red(pytest 6fail)는 겁먹지 말고
+  **stash 대조로 내 delta부터** 갈라라 — 선존재 환경 이슈를 내 잘못으로 오판하면 멀쩡한 작업을 못 낸다.
+  네트워크 차단처럼 컨테이너가 못 하는 건 숨기지 말고 **정직한 런북으로 기기에 넘겨라**.

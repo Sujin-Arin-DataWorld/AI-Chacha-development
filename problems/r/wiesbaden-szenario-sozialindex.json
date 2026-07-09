@@ -4,6 +4,26 @@
   "title": "시나리오 · Sozialraummonitoring & Sozialindex (R)",
   "source": "모의 시나리오 (Amt 실무, indikatorbasiert). Wiesbaden은 34개 sozialräumliche Gebiete에 대해 Sozialraumanalyse를 수행한다(sozialatlas.wiesbaden.de). 너는 분석가로서 지표 기반 Sozialindex를 만든다: 지표 정제 → z-표준화 → 가중 합성지수 → 순위 → Handlungsbedarf 플래그 → 양극화 측정. 실행은 WebR(base R). ①~⑥는 한 분석 파이프라인이다.",
   "schema_note": "각 문제는 solve(...) <- function(...){...} 형태. base R만(dplyr 없음, FAQ에 등가). z-표준화는 scale()=(x−Mittel)/SD(표본 SD, n−1). data.frame은 행/열 순서·rownames 에 둔감하게 채점.",
+  "lessons": [
+    {
+      "id": "vergleichbar-machen-quote-und-zscore",
+      "title": "지표를 비교 가능하게 — 비율 정규화와 z-표준화",
+      "body": "구역별 지표를 공정하게 견주려면 두 가지 정규화가 먼저다. 첫째, 절대 건수는 대상 크기가 다르면 직접 비교할 수 없다 — 각 건수를 해당 모집단으로 나누고 100을 곱해 '단위당 율(%, Quote)'로 바꾸면 크기와 무관하게 비교된다. R에서 두 벡터를 나누면 같은 위치끼리 자동으로 짝지어 계산되므로 반복문이 필요 없다. 둘째, 서로 단위가 다른 지표(실업률 % vs 1인당 €)를 그냥 합치면 큰 단위가 결과를 지배한다. z-표준화는 각 값에서 평균을 빼고 표준편차로 나눠 모든 지표를 '평균 0·표준편차 1'의 공통 척도로 옮긴다 — 평균인 값은 0, 평균보다 1 표준편차 큰 값은 +1이 된다. base R의 scale()이 이를 수행하되 결과를 1열 행렬로 주므로 as.numeric()으로 벡터화한다(표본 SD, n−1 기준).",
+      "example": "# 비율 정규화: 건수를 모집단으로 나눠 율(%)\nfaelle <- c(24, 9); bev <- c(800, 300)\nround(faelle / bev * 100, 1)          # c(3.0, 3.0) — 크기 달라도 같은 율\n\n# z-표준화: 각 값을 '평균에서 몇 표준편차'로\nnoten <- c(60, 70, 80, 90)\nround(as.numeric(scale(noten)), 2)    # c(-1.16, -0.39, 0.39, 1.16)"
+    },
+    {
+      "id": "gewichteter-index-und-rang",
+      "title": "지표를 하나로 묶고 순위 매기기 — 가중 합성지수와 rank",
+      "body": "표준화한 여러 지표를 하나의 종합 점수로 합칠 때 가중평균을 쓴다. 각 값에 중요도(가중치)를 곱해 모두 더한 뒤 가중치 총합으로 나눈다 — (Σ 값·가중치) / Σ 가중치. 가중치 합이 1이 아니어도 총합으로 나누면 원래 값의 척도(z-스케일)가 그대로 유지돼, 가중치를 바꿔도 비교가 가능하다. 가중치는 어떤 차원(실업·빈곤·교육)을 더 중시할지의 정책적 판단을 담는다. 합성지수가 나오면 rank()로 순위를 매기는데, R의 rank()는 기본이 오름차순(작은 값이 1위)이라 '큰 값이 1위'가 되려면 부호를 뒤집어 rank(-x)로 넣는다. 동점 처리는 ties.method로 정하며, 'min'은 동률에 가장 낮은 순위를 함께 부여한다.",
+      "example": "# 가중 합성: z-지표 두 개를 7:3으로\nz1 <- c(1.5, -0.4); z2 <- c(0.5, 0.6); w1 <- 0.7; w2 <- 0.3\nround((z1 * w1 + z2 * w2) / (w1 + w2), 3)   # c(1.2, -0.1) — 구역별 합성지수\n\n# 내림차순 순위: 큰 값이 1위\nwerte <- c(40, 80, 60, 100)\nrank(-werte, ties.method = 'min')           # c(4, 2, 3, 1)"
+    },
+    {
+      "id": "schwelle-und-spannweite",
+      "title": "숫자를 정책으로 — 임계 필터와 양극화(Spannweite)",
+      "body": "파이프라인의 마지막은 지수를 행동과 진단으로 옮기는 단계다. 하나는 개입이 필요한 구역을 고르는 임계 필터다. 조건식은 각 행이 조건을 만족하는지 TRUE/FALSE로 평가하고, data.frame에서는 df[조건, ] 형태로 조건이 참인 행만 남긴다(논리 인덱싱). 경계를 초과(>)로 볼지 이상(>=)으로 볼지는 문구를 정확히 따른다. 다른 하나는 구역 간 격차를 재는 진단이다. 분포가 얼마나 넓게 퍼졌는지 재는 가장 단순한 척도가 범위(Spannweite) — 최댓값에서 최솟값을 뺀 값이다. max()와 min()으로 두 끝값을 구해 빼면 되고, 모든 값이 같으면 0이다. 다만 양 끝값만 보므로 이상치 하나에 크게 흔들린다 — 전체 퍼짐은 분산(var)이, 분포 불평등은 지니계수가 더 정교하게 잡으니 모니터링에서는 여러 척도를 함께 본다.",
+      "example": "# 임계 초과 행만 남기기(논리 인덱싱)\ndf <- data.frame(gebiet = c('N', 'O', 'S'), wert = c(0.3, 1.1, 0.9),\n                 stringsAsFactors = FALSE)\ndf[df$wert > 1.0, ]            # wert가 1.0 초과인 행만\n\n# 범위(Spannweite): 최댓값 − 최솟값\nwerte <- c(3.0, 0.5, 1.8)\nmax(werte) - min(werte)        # 2.5"
+    }
+  ],
   "problems": [
     {
       "id": "s1",
@@ -14,14 +34,26 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve(data.frame(gebiet = c('A','B'), empfaenger = c(150, 80), bev = c(1000, 2000), stringsAsFactors = FALSE))", "expected": "data.frame(gebiet = c('A','B'), quote = c(15.0, 4.0), stringsAsFactors = FALSE)" }
+          {
+            "call": "solve(data.frame(gebiet = c('A','B'), empfaenger = c(150, 80), bev = c(1000, 2000), stringsAsFactors = FALSE))",
+            "expected": "data.frame(gebiet = c('A','B'), quote = c(15.0, 4.0), stringsAsFactors = FALSE)"
+          }
         ]
       },
-      "hints": ["이 문제는 원시 건수를 모집단 대비 비율(백분율)로 바꾸는 정규화 패턴이다 — 대상 크기가 달라도 비교되도록 '단위당 율'로 환산한다"],
-      "concept": {"name": "비율 정규화 — 건수를 대상 크기로 나누기", "summary": "절대 건수는 대상의 크기가 서로 다르면 직접 비교할 수 없다. 각 건수를 해당 모집단으로 나누고 100을 곱하면 '단위당 율(%)'이 되어 크기가 달라도 공정하게 비교된다. R에서 두 벡터를 나누면 같은 위치끼리 자동으로 짝지어 계산되므로 반복문이 필요 없다.", "example": "df <- data.frame(obst = c('Apfel','Birne'), verkauf = c(30, 10), lager = c(300, 50))\nround(df$verkauf / df$lager * 100, 1)  # c(10.0, 20.0)"},
+      "hints": [
+        "이 문제는 원시 건수를 모집단 대비 비율(백분율)로 바꾸는 정규화 패턴이다 — 대상 크기가 달라도 비교되도록 '단위당 율'로 환산한다"
+      ],
+      "concept": {
+        "name": "비율 정규화 — 건수를 대상 크기로 나누기",
+        "summary": "절대 건수는 대상의 크기가 서로 다르면 직접 비교할 수 없다. 각 건수를 해당 모집단으로 나누고 100을 곱하면 '단위당 율(%)'이 되어 크기가 달라도 공정하게 비교된다. R에서 두 벡터를 나누면 같은 위치끼리 자동으로 짝지어 계산되므로 반복문이 필요 없다.",
+        "example": "df <- data.frame(obst = c('Apfel','Birne'), verkauf = c(30, 10), lager = c(300, 50))\nround(df$verkauf / df$lager * 100, 1)  # c(10.0, 20.0)"
+      },
       "explanation": "원시 건수를 비교 가능한 율(Quote)로 바꾸는 정규화. SGB-II-Quote(기초생활수급률)는 사회적 필요의 핵심 지표다. 절대 수가 아니라 인구 대비 율로 봐야 구역 크기와 무관하게 비교된다.",
       "faq": [
-        { "q": "dplyr로는?", "a": "mutate()로 율 컬럼을 새로 만들고 select()로 필요한 두 컬럼만 남기는 파이프라인으로도 같은 결과를 얻는다(round로 소수 자리 지정). base R 버전과 값은 동일." }
+        {
+          "q": "dplyr로는?",
+          "a": "mutate()로 율 컬럼을 새로 만들고 select()로 필요한 두 컬럼만 남기는 파이프라인으로도 같은 결과를 얻는다(round로 소수 자리 지정). base R 버전과 값은 동일."
+        }
       ]
     },
     {
@@ -33,15 +65,30 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve(c(10, 20, 30))", "expected": "c(-1, 0, 1)" },
-          { "call": "solve(c(0, 50, 100))", "expected": "c(-1, 0, 1)" }
+          {
+            "call": "solve(c(10, 20, 30))",
+            "expected": "c(-1, 0, 1)"
+          },
+          {
+            "call": "solve(c(0, 50, 100))",
+            "expected": "c(-1, 0, 1)"
+          }
         ]
       },
-      "hints": ["이 문제는 z-표준화(표준점수) 패턴 — 값들을 평균 0, 표준편차 1의 공통 척도로 옮겨 단위가 다른 지표를 공정하게 비교·합성할 수 있게 한다"],
-      "concept": {"name": "z-표준화 — 평균0·표준편차1로 맞추기", "summary": "단위나 범위가 서로 다른 값들을 하나의 공통 척도로 옮기는 변환이다. 각 값에서 평균을 빼고 표준편차로 나누면, 평균인 값은 0, 평균보다 1 표준편차 큰 값은 +1이 된다. base R의 scale()이 이를 수행하지만 결과를 1열 행렬로 돌려주므로 as.numeric()으로 벡터로 바꾼다. 표준편차는 표본(n−1) 기준이다.", "example": "groessen <- c(160, 170, 180)\nas.numeric(scale(groessen))  # c(-1, 0, 1)"},
+      "hints": [
+        "이 문제는 z-표준화(표준점수) 패턴 — 값들을 평균 0, 표준편차 1의 공통 척도로 옮겨 단위가 다른 지표를 공정하게 비교·합성할 수 있게 한다"
+      ],
+      "concept": {
+        "name": "z-표준화 — 평균0·표준편차1로 맞추기",
+        "summary": "단위나 범위가 서로 다른 값들을 하나의 공통 척도로 옮기는 변환이다. 각 값에서 평균을 빼고 표준편차로 나누면, 평균인 값은 0, 평균보다 1 표준편차 큰 값은 +1이 된다. base R의 scale()이 이를 수행하지만 결과를 1열 행렬로 돌려주므로 as.numeric()으로 벡터로 바꾼다. 표준편차는 표본(n−1) 기준이다.",
+        "example": "groessen <- c(160, 170, 180)\nas.numeric(scale(groessen))  # c(-1, 0, 1)"
+      },
       "explanation": "지표마다 단위·범위가 달라(실업률 % vs 1인당 € 등) 그대로 합치면 큰 단위가 지배한다. z-표준화로 모든 지표를 평균0·표준편차1 척도로 맞춰야 공정하게 합성할 수 있다(다음 단계).",
       "faq": [
-        { "q": "scale의 SD는?", "a": "표본표준편차(n−1)를 쓴다. 모집단(n) 기준이 필요하면 직접 계산. 지표 비교엔 표본 SD로 충분." }
+        {
+          "q": "scale의 SD는?",
+          "a": "표본표준편차(n−1)를 쓴다. 모집단(n) 기준이 필요하면 직접 계산. 지표 비교엔 표본 SD로 충분."
+        }
       ]
     },
     {
@@ -53,14 +100,26 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve(c(1, 0, -1), c(0.5, -0.5, 1), 0.6, 0.4)", "expected": "c(0.8, -0.2, -0.2)" }
+          {
+            "call": "solve(c(1, 0, -1), c(0.5, -0.5, 1), 0.6, 0.4)",
+            "expected": "c(0.8, -0.2, -0.2)"
+          }
         ]
       },
-      "hints": ["이 문제는 여러 지표를 가중치로 묶는 가중평균(가중 합성지수) 패턴이다 — 각 지표에 중요도를 곱해 더한 뒤 가중치 총합으로 나눈다"],
-      "concept": {"name": "가중평균 — 중요도를 곱해 하나로 합치기", "summary": "여러 값을 중요도(가중치)에 따라 하나로 묶는 방법이다. 각 값에 가중치를 곱해 모두 더한 뒤 가중치 총합으로 나눈다. 가중치 합이 1이 아니어도 총합으로 나누면 원래 값의 척도가 그대로 유지된다. 벡터끼리 곱하면 같은 위치끼리 곱해지므로 여러 대상을 한 번에 계산할 수 있다.", "example": "note <- c(70, 90)\ngewicht <- c(3, 7)\nsum(note * gewicht) / sum(gewicht)  # 84"},
+      "hints": [
+        "이 문제는 여러 지표를 가중치로 묶는 가중평균(가중 합성지수) 패턴이다 — 각 지표에 중요도를 곱해 더한 뒤 가중치 총합으로 나눈다"
+      ],
+      "concept": {
+        "name": "가중평균 — 중요도를 곱해 하나로 합치기",
+        "summary": "여러 값을 중요도(가중치)에 따라 하나로 묶는 방법이다. 각 값에 가중치를 곱해 모두 더한 뒤 가중치 총합으로 나눈다. 가중치 합이 1이 아니어도 총합으로 나누면 원래 값의 척도가 그대로 유지된다. 벡터끼리 곱하면 같은 위치끼리 곱해지므로 여러 대상을 한 번에 계산할 수 있다.",
+        "example": "note <- c(70, 90)\ngewicht <- c(3, 7)\nsum(note * gewicht) / sum(gewicht)  # 84"
+      },
       "explanation": "여러 표준화 지표를 정책 가중치로 묶어 하나의 Sozialindex를 만든다. 가중치는 어떤 차원(실업·빈곤·교육 등)을 더 중시할지의 정치적·전문적 판단을 담는다. 합성지수는 구역 순위·개입 우선순위의 근거가 된다.",
       "faq": [
-        { "q": "왜 가중치 합으로 나누나?", "a": "가중치가 1로 정규화돼 있지 않아도 (Σz·w)/Σw로 나누면 항상 z 스케일이 유지된다. 가중치를 바꿔도 비교 가능." }
+        {
+          "q": "왜 가중치 합으로 나누나?",
+          "a": "가중치가 1로 정규화돼 있지 않아도 (Σz·w)/Σw로 나누면 항상 z 스케일이 유지된다. 가중치를 바꿔도 비교 가능."
+        }
       ]
     },
     {
@@ -72,14 +131,26 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve(data.frame(gebiet = c('A','B','C'), index = c(0.8, -0.2, 1.5), stringsAsFactors = FALSE))", "expected": "data.frame(gebiet = c('A','B','C'), index = c(0.8, -0.2, 1.5), rang = c(2, 3, 1), stringsAsFactors = FALSE)" }
+          {
+            "call": "solve(data.frame(gebiet = c('A','B','C'), index = c(0.8, -0.2, 1.5), stringsAsFactors = FALSE))",
+            "expected": "data.frame(gebiet = c('A','B','C'), index = c(0.8, -0.2, 1.5), rang = c(2, 3, 1), stringsAsFactors = FALSE)"
+          }
         ]
       },
-      "hints": ["이 문제는 값이 큰 쪽이 1위가 되는 내림차순 순위매김 패턴이다 — 순위 함수는 기본이 오름차순이므로 방향을 뒤집어 줘야 한다"],
-      "concept": {"name": "내림차순 순위 — 큰 값이 1위", "summary": "값의 크기 순서를 순위 숫자로 바꾸는 것이다. R의 rank()는 기본이 오름차순(작은 값이 1위)이므로, 값에 음수 부호를 붙여 rank(-x)로 넣으면 큰 값이 1위가 된다. 동점 처리 방식은 ties.method로 정하는데, 'min'은 동률에 가장 낮은 순위를 함께 부여한다.", "example": "punkte <- c(50, 90, 70)\nrank(-punkte, ties.method = 'min')  # c(3, 1, 2)"},
+      "hints": [
+        "이 문제는 값이 큰 쪽이 1위가 되는 내림차순 순위매김 패턴이다 — 순위 함수는 기본이 오름차순이므로 방향을 뒤집어 줘야 한다"
+      ],
+      "concept": {
+        "name": "내림차순 순위 — 큰 값이 1위",
+        "summary": "값의 크기 순서를 순위 숫자로 바꾸는 것이다. R의 rank()는 기본이 오름차순(작은 값이 1위)이므로, 값에 음수 부호를 붙여 rank(-x)로 넣으면 큰 값이 1위가 된다. 동점 처리 방식은 ties.method로 정하는데, 'min'은 동률에 가장 낮은 순위를 함께 부여한다.",
+        "example": "punkte <- c(50, 90, 70)\nrank(-punkte, ties.method = 'min')  # c(3, 1, 2)"
+      },
       "explanation": "합성지수를 순위로 바꿔 '가장 필요가 큰 구역'을 식별한다. rank(-x)로 내림차순 순위를, ties.method로 동률 규칙을 명시한다. Sozialraumanalyse의 핵심 산출 — 어디에 자원을 우선 배분할지.",
       "faq": [
-        { "q": "ties.method 종류?", "a": "'min'(동률에 가장 낮은 순위), 'max', 'average', 'first'. 순위표 관례에 맞춰 보통 min 또는 dense를 쓴다." }
+        {
+          "q": "ties.method 종류?",
+          "a": "'min'(동률에 가장 낮은 순위), 'max', 'average', 'first'. 순위표 관례에 맞춰 보통 min 또는 dense를 쓴다."
+        }
       ]
     },
     {
@@ -91,14 +162,26 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve(data.frame(gebiet = c('A','B','C'), index = c(0.8, -0.2, 1.5), stringsAsFactors = FALSE), 0.5)", "expected": "data.frame(gebiet = c('A','C'), index = c(0.8, 1.5), stringsAsFactors = FALSE)" }
+          {
+            "call": "solve(data.frame(gebiet = c('A','B','C'), index = c(0.8, -0.2, 1.5), stringsAsFactors = FALSE), 0.5)",
+            "expected": "data.frame(gebiet = c('A','C'), index = c(0.8, 1.5), stringsAsFactors = FALSE)"
+          }
         ]
       },
-      "hints": ["이 문제는 조건을 만족하는 행만 남기는 논리 인덱싱(불리언 필터) 패턴이다 — 조건 벡터가 TRUE인 행만 선택된다"],
-      "concept": {"name": "논리 인덱싱 — 조건에 맞는 행만 남기기", "summary": "참/거짓(TRUE/FALSE) 벡터로 원하는 행만 골라내는 방법이다. 조건식을 쓰면 각 원소가 조건을 만족하는지 참/거짓으로 평가되고, TRUE인 위치만 선택된다. data.frame이면 df[조건, ] 형태로 조건이 참인 행만 남긴다. 경계를 초과(>)로 볼지 이상(>=)으로 볼지는 문구를 정확히 따른다.", "example": "df <- data.frame(tag = c('Mo','Di','Mi'), wert = c(20, 60, 45))\ndf[df$wert > 50, ]  # wert가 50 초과인 행만"},
+      "hints": [
+        "이 문제는 조건을 만족하는 행만 남기는 논리 인덱싱(불리언 필터) 패턴이다 — 조건 벡터가 TRUE인 행만 선택된다"
+      ],
+      "concept": {
+        "name": "논리 인덱싱 — 조건에 맞는 행만 남기기",
+        "summary": "참/거짓(TRUE/FALSE) 벡터로 원하는 행만 골라내는 방법이다. 조건식을 쓰면 각 원소가 조건을 만족하는지 참/거짓으로 평가되고, TRUE인 위치만 선택된다. data.frame이면 df[조건, ] 형태로 조건이 참인 행만 남긴다. 경계를 초과(>)로 볼지 이상(>=)으로 볼지는 문구를 정확히 따른다.",
+        "example": "df <- data.frame(tag = c('Mo','Di','Mi'), wert = c(20, 60, 45))\ndf[df$wert > 50, ]  # wert가 50 초과인 행만"
+      },
       "explanation": "임계 초과 구역을 'besonderer Handlungsbedarf(특별 개입 필요)'로 플래그한다. Sozialraumanalyse가 사회사업·예산 배분의 근거가 되는 지점 — 숫자가 정책 행동으로 전환된다.",
       "faq": [
-        { "q": "임계는 어떻게 정하나?", "a": "분위수(상위 N%), 표준편차(평균+1SD), 또는 정책적 절대선을 쓴다. 임계 선택은 투명하게 문서화해야 한다." }
+        {
+          "q": "임계는 어떻게 정하나?",
+          "a": "분위수(상위 N%), 표준편차(평균+1SD), 또는 정책적 절대선을 쓴다. 임계 선택은 투명하게 문서화해야 한다."
+        }
       ]
     },
     {
@@ -110,15 +193,30 @@
         "type": "io_cases",
         "setup": "",
         "cases": [
-          { "call": "solve(c(0.8, -0.2, 1.5))", "expected": "1.7" },
-          { "call": "solve(c(1, 1, 1))", "expected": "0" }
+          {
+            "call": "solve(c(0.8, -0.2, 1.5))",
+            "expected": "1.7"
+          },
+          {
+            "call": "solve(c(1, 1, 1))",
+            "expected": "0"
+          }
         ]
       },
-      "hints": ["이 문제는 분포의 폭(범위, range)을 재는 패턴이다 — 가장 큰 값과 가장 작은 값의 차이를 구한다"],
-      "concept": {"name": "범위(Spannweite) — 최댓값과 최솟값의 차이", "summary": "분포가 얼마나 넓게 퍼졌는지 재는 가장 단순한 척도다. 가장 큰 값에서 가장 작은 값을 뺀다. R에서는 max()와 min()으로 두 끝값을 구해 빼면 된다. 값이 모두 같으면 0이 되고, 양 끝값만 보므로 이상치 하나에 크게 흔들린다.", "example": "temp <- c(19, 25, 28)\nmax(temp) - min(temp)  # 9"},
+      "hints": [
+        "이 문제는 분포의 폭(범위, range)을 재는 패턴이다 — 가장 큰 값과 가장 작은 값의 차이를 구한다"
+      ],
+      "concept": {
+        "name": "범위(Spannweite) — 최댓값과 최솟값의 차이",
+        "summary": "분포가 얼마나 넓게 퍼졌는지 재는 가장 단순한 척도다. 가장 큰 값에서 가장 작은 값을 뺀다. R에서는 max()와 min()으로 두 끝값을 구해 빼면 된다. 값이 모두 같으면 0이 되고, 양 끝값만 보므로 이상치 하나에 크게 흔들린다.",
+        "example": "temp <- c(19, 25, 28)\nmax(temp) - min(temp)  # 9"
+      },
       "explanation": "구역 간 지수의 폭(Spannweite)이나 분산은 사회적 양극화(Segregation)의 척도다. 폭이 커질수록 '잘사는 구역과 어려운 구역의 격차'가 벌어진다 — Wiesbaden Sozialraumanalyse가 추적하는 핵심 동학(„sozial gespaltene Stadt\").",
       "faq": [
-        { "q": "분산/지니계수와 차이?", "a": "Spannweite는 양 끝만 본다(이상치 민감). 분산은 전체 퍼짐, 지니/Theil는 분포 불평등을 정교하게 잡는다. 모니터링엔 여러 지표를 함께 본다." }
+        {
+          "q": "분산/지니계수와 차이?",
+          "a": "Spannweite는 양 끝만 본다(이상치 민감). 분산은 전체 퍼짐, 지니/Theil는 분포 불평등을 정교하게 잡는다. 모니터링엔 여러 지표를 함께 본다."
+        }
       ]
     }
   ]

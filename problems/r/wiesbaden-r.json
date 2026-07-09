@@ -4,6 +4,26 @@
   "title": "Wiesbaden 통계청 — R (base R)",
   "source": "JD: 'Fundierte Programmierkenntnisse in Python oder R.' R로 면접 본다면 base R의 NA 처리·aggregate(GROUP BY)·merge(JOIN)·apply 계열·데이터 정제가 핵심. 실행은 WebR의 base R로 하며, dplyr/tidyverse 동등 표현은 각 문제 FAQ에 정리(면접에서 'dplyr로는?'을 자주 물음).",
   "schema_note": "각 문제는 solve <- function(...) { ... } 형태로 정의한다. 실행 엔진은 WebR(base R). 반환은 숫자/벡터/data.frame 등. data.frame 비교는 행·열 순서와 rownames 에 둔감하게 채점된다.",
+  "lessons": [
+    {
+      "id": "na-und-logische-vektoren",
+      "title": "결측과 논리 벡터 — NA는 전염되고, TRUE/FALSE는 숫자다",
+      "body": "base R 데이터 정제의 두 축이 여기서 만난다. 첫째, 결측(NA)은 '값이 없음'이 아니라 '모름'이라, mean·sum 같은 집계는 NA가 하나만 섞여도 결과 전체를 NA로 낸다 — 전염이다. 알려진 값만으로 계산하려면 na.rm = TRUE로 의도를 밝힌다. 둘째, 벡터에 비교 연산을 걸면 원소마다 TRUE/FALSE인 논리 벡터가 나오고, R은 산술에서 TRUE를 1, FALSE를 0으로 취급한다. 그래서 sum(조건)이 곧 '조건을 만족한 개수'다 — 루프가 필요 없다. 결측을 직접 찾을 때는 NA끼리도 같다고 판정되지 않으므로 == 대신 is.na()를 쓴다. 결측이 섞인 벡터에 비교를 걸면 그 자리 결과도 NA가 되니, 개수를 셀 때 na.rm = TRUE를 함께 준다.",
+      "example": "mean(c(7, NA, 11), na.rm = TRUE)   # 9 — NA 무시\npunkte <- c(4, NA, 9, 2)\nsum(punkte > 5, na.rm = TRUE)      # 1 — 5 초과 값의 개수(NA 안전)\nsum(is.na(punkte))                 # 1 — 결측 개수"
+    },
+    {
+      "id": "locale-string-in-zahl",
+      "title": "문자열을 숫자로 — 독일식 로캘 표기 정제(gsub)",
+      "body": "독일 공공데이터의 수치는 소수점에 콤마(,), 천단위에 점(.)을 쓴다(예 '1.234,5' = 1234.5). 이 문자열에 as.numeric()을 바로 걸면 표기를 못 읽어 NA가 되고 경고가 난다. 그래서 먼저 표기를 표준형으로 정규화한다: gsub(패턴, 대체, x)가 벡터의 각 문자열에서 패턴을 모두 바꾼다. 핵심 함정은 gsub의 패턴이 기본적으로 정규식이라는 점이다 — 점('.')은 정규식에서 '아무 문자 하나'라, 천단위 점을 지우려면 반드시 fixed = TRUE(리터럴로 취급)를 줘야 한다. 안 그러면 문자열이 통째로 지워진다. 정규화가 끝나면 as.numeric()/as.integer()로 변환하고, 변환 실패로 생긴 NA는 이후 단계에서 별도로 처리한다. gsub는 벡터 전체에 한 번에 적용된다.",
+      "example": "# 소수점 콤마: 콤마 → 점 치환 후 숫자화\nas.numeric(gsub(',', '.', c('7,5', '0,25')))            # c(7.5, 0.25)\n# 천단위 점: fixed=TRUE 로 리터럴 제거(안 그러면 전부 지워짐)\nas.integer(gsub('.', '', c('1.800', '95'), fixed = TRUE))  # c(1800, 95)"
+    },
+    {
+      "id": "aggregate-merge-sql-in-r",
+      "title": "base R의 관계 연산 — aggregate(GROUP BY)와 merge(JOIN)",
+      "body": "표를 다루는 SQL의 두 기둥, GROUP BY와 JOIN이 base R에도 그대로 있다. aggregate(값 ~ 그룹, data, FUN)은 GROUP BY다 — 공식(formula)의 좌변이 집계할 값, 우변이 그룹 컬럼이고, 결과는 그룹 기준으로 정렬된 data.frame이다. 특정 행만 대상이라면 SQL의 WHERE→GROUP BY 순서대로, 먼저 data.frame을 조건으로 인덱싱해 거른 뒤 집계한다. merge(x, y, by = '키')는 JOIN이다 — 기본은 inner(양쪽에 다 있는 키만)이고, all.x/all.y/all = TRUE로 각각 left/right/full outer가 된다. 사실 표(건수)에 차원 표(이름)를 붙이는 전형적 작업이 merge다. 두 시점·두 부분집합을 각각 집계한 뒤 merge로 나란히 놓고 빼면 증감(시계열 비교)이 나오는데, 같은 이름의 값 컬럼에는 .x/.y 접미사가 자동으로 붙으니 어느 쪽이 어느 집합인지 중간 결과로 확인한다.",
+      "example": "verkauf <- data.frame(stadt = c('Kiel', 'Kiel', 'Ulm'),\n                      menge = c(30, 20, 45), stringsAsFactors = FALSE)\naggregate(menge ~ stadt, data = verkauf, FUN = sum)   # 도시별 합계(GROUP BY)\n\nnamen <- data.frame(stadt = c('Kiel', 'Ulm'),\n                    land = c('SH', 'BW'), stringsAsFactors = FALSE)\nmerge(verkauf, namen, by = 'stadt')                   # 각 행에 land 붙이기(JOIN)"
+    }
+  ],
   "problems": [
     {
       "id": "r1",
