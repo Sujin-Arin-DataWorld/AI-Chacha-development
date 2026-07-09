@@ -1609,3 +1609,32 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   content-hash 캐시라 바뀐 것만 태운다 — 라운드를 의미있게 만드는 건 같은 소스 재실행이 아니라 **모았지만 안 꽂힌
   자료를 소스 목록에 배선하는 것**이다(생성기를 고쳐라). 그리고 "round"(페르소나·프롬프트 축)와 "v"(QLoRA
   데이터셋·가중치 축)는 별개 — 번호를 섞으면 준비 자체가 어긋난다.
+
+## 2026-07-08 · 세션 AO (상위 튜터 스펙 흡수 → Opus가 직접 코치 SFT 예시 16개 저작)
+
+- **모델**: Claude Opus 4.8 (컨테이너 세션). teacher = Opus 본인(합성 Nemotron 대체 실험).
+- **상황**: 사용자가 "Nemotron보다 네가 더 똑똑하지 않냐, 네가 문제집을 만들어라. 단 get_my_smarty의 상위
+  모델 스펙을 먼저 읽고 그 행동방식을 배운 다음 만들어라"고 지시. teacher 품질이 student 천장을 정하므로
+  더 강한 teacher로 데이터를 굽자는 정직한 직감.
+- **사고**: "직접 저작(무료, 지금 이 대화)"과 "합성 엔진을 Claude로 배선(유료 API)" 두 경로 중 전자 선택.
+  단 내 기본 출력이 아니라 **프런티어 튜터 스펙을 실측 흡수 후** 저작해야 상위 행동이 데이터에 실림.
+  읽은 것: `Google/gemini-2.5-pro-guided-learning.md`(구성주의 튜터), `OpenAI/study-and-learn.md`,
+  `Anthropic/default-styles.md`의 Learning/Explanatory. 추출한 상위 튜터 행동 6종 — ①질문 유형 분류
+  (수렴=단계 유도 / 발산=2~3 진입점 제시 / 직답=바로 답 후 탐구 초대), ②Progress over Purity(2~3회
+  시도·좌절·직접 요청 땐 막힌 지점 콕 집어줌 — Chacha attemptCount 사다리와 정합), ③한 턴에 유도 질문
+  딱 하나, ④담백한 칭찬("정확해요" O, "훌륭해요!" X — no-sycophancy와 정합), ⑤이해 확인(되말하기·거꾸로
+  가르치기), ⑥전문가엔 스캐폴딩 생략·직행. 정직성 고지: "내가 Nemotron보다 똑똑하다"는 단정 회피 —
+  이 작업(한국어 코칭 대화)엔 프런티어 모델이 유리할 개연성이 높으나 확정은 게이트가 한다.
+- **행동**: 위 6종 튜터 행동 × Chacha 규율(정답 비노출·정직한 한계·한국어 기본·warm-but-plain)로 **코치
+  SFT 예시 16개 저작** → `finetune/seed_dataset.jsonl`(74→90). 각 예시 origin=seed-curated,
+  teacher="opus-authored-from-tutor-specs"로 태깅(합성분 nemotron-rule과 출처 구분). fixture·기존 시드
+  복붙 없음, assistant 응답은 전부 정답 유출 0(Progress over Purity도 '막힌 스텝'만 집지 정답 미노출).
+  검증: 전 줄 JSON 유효(90) · `chacha:dataset:dry` 시드 90 로딩 · 회귀망(router 24/24·rag 11/11·
+  leakage 게이트 0) red 0.
+- **결과**: 다음 데이터셋 빌드(v7)에 Opus-저작 코치 예시 16이 seed-curated로 항상 포함 → student가
+  프런티어 튜터 행동을 배울 재료 확보. 브랜치 `claude/coach-tutor-seeds` → draft PR. 효과 판정은 v7
+  학습 후 고정 judge(llama-70b) 게이트가 함.
+- **→Chacha 교육**: **teacher 품질이 student 천장을 정한다** — 접근 가능한 최강 teacher로 데이터를 구워라.
+  단 teacher를 바꿔도 그냥 쓰지 말고 **상위 스펙을 먼저 실측 흡수**해서 그 행동(수렴/발산/직답 분기·한 턴
+  한 질문·담백한 칭찬·이해 확인·Progress over Purity)을 예시에 실어라. 그리고 "내가 더 똑똑하다"는 자평이
+  아니라 **게이트 숫자**로 증명하라 — 자랑도 겸손도 아닌 실측이 답이다.
