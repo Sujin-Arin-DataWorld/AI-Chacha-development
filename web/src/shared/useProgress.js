@@ -26,6 +26,8 @@ export function useProgress() {
       solvedKeys: Progress.solvedKeys,
       stats: Progress.stats,
       reset: Progress.reset,
+      exportData: Progress.exportData,
+      importData: Progress.importData,
       setKnownSets: Progress.setKnownSets,
       activity: Progress.getActivity,
       streak: Progress.streak,
