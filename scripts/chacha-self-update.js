@@ -52,11 +52,17 @@ function snapshotDataset() {
   const datasetsDir = path.join(ROOT, 'finetune', 'datasets');
   fs.mkdirSync(datasetsDir, { recursive: true });
   const existing = fs.readdirSync(datasetsDir).filter((d) => /^v\d+/.test(d));
-  const nextVersion = existing.length + 1;
+  // 다음 버전 = 기존 최대 버전 + 1. 개수(existing.length)+1은 중간 버전이 빠지면(예: v5 부재)
+  // 이미 있는 번호와 충돌한다 — v1~v4,v6 상태에서 6을 다시 만들어 v6 중복이 나던 버그를 수정.
+  const maxVersion = existing.reduce((m, d) => {
+    const n = parseInt((d.match(/^v(\d+)/) || [])[1], 10);
+    return Number.isFinite(n) ? Math.max(m, n) : m;
+  }, 0);
+  const nextVersion = maxVersion + 1;
   const stamp = new Date().toISOString().slice(0, 10);
   const destDir = path.join(datasetsDir, `v${nextVersion}-${stamp}`);
   fs.mkdirSync(destDir, { recursive: true });
-  const manifest = { version: nextVersion, createdAt: new Date().toISOString(), files: {}, originCounts: {} };
+  const manifest = { version: nextVersion, createdAt: new Date().toISOString(), files: {}, originCounts: {}, targetCounts: {} };
   // origin별 집계 + 시드 단언 — 망각 방지 규칙 2(시드 영구 포함)·4(추가 데이터 역추적)의 기계화.
   let seedCount = 0;
   const bodies = new Map();
@@ -66,8 +72,14 @@ function snapshotDataset() {
     for (const line of body.toString('utf-8').split('\n')) {
       if (!line.trim()) continue;
       let origin = 'unparsed';
-      try { origin = (JSON.parse(line).meta || {}).origin || 'no-origin'; } catch (e) { /* unparsed로 집계 */ }
+      let target = null;
+      try {
+        const meta = JSON.parse(line).meta || {};
+        origin = meta.origin || 'no-origin';
+        if (origin === 'nemotron-rule') target = meta.target || '?';
+      } catch (e) { /* unparsed로 집계 */ }
       manifest.originCounts[origin] = (manifest.originCounts[origin] || 0) + 1;
+      if (target) manifest.targetCounts[target] = (manifest.targetCounts[target] || 0) + 1;
       if (String(origin).startsWith('seed-')) seedCount += 1;
     }
   }
@@ -80,6 +92,18 @@ function snapshotDataset() {
     console.error('    시드는 리플레이 데이터라 항상 전량 포함이어야 한다. chacha:dataset을 다시 빌드한 뒤 재시도.');
     return;
   }
+  // 페르소나 커버리지 단언 — v5·v7이 빌더 기본 --max=1200 절단으로 coach·coding만 담긴 채 스냅샷된 사고의 기계화 방지.
+  // 기대 target = knowledge/*_persona_fable.json 파일명 접두(coach·coding·design·office·research).
+  const expectedTargets = fs.readdirSync(path.join(ROOT, 'knowledge'))
+    .filter((f) => f.endsWith('_persona_fable.json'))
+    .map((f) => f.replace('_persona_fable.json', ''));
+  const ruleTotal = manifest.originCounts['nemotron-rule'] || 0;
+  const missingTargets = ruleTotal ? expectedTargets.filter((t) => !manifest.targetCounts[t]) : [];
+  if (missingTargets.length) {
+    console.error(`  ✖ 스냅샷 중단: nemotron-rule ${ruleTotal}건에 페르소나 ${missingTargets.join(', ')} 가 0건 — 빌더 --max 절단 의심.`);
+    console.error('    chacha:dataset 을 --max 상향(예: --max=3000)으로 재빌드한 뒤 재시도. (v7이 이렇게 잘린 채 스냅샷됐던 사고의 재발 방지)');
+    return;
+  }
   for (const f of files) {
     fs.writeFileSync(path.join(destDir, f), bodies.get(f));
     const body = bodies.get(f);
@@ -87,6 +111,7 @@ function snapshotDataset() {
   }
   fs.writeFileSync(path.join(destDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
   console.log(`  origin별: ${Object.entries(manifest.originCounts).map(([o, n]) => `${o} ${n}`).join(' · ')} (시드 ${seedCount}/${seedLines} 포함 확인)`);
+  if (Object.keys(manifest.targetCounts).length) console.log(`  nemotron-rule 페르소나별: ${Object.entries(manifest.targetCounts).map(([t, n]) => `${t} ${n}`).join(' · ')}`);
   console.log(`  스냅샷 저장: finetune/datasets/v${nextVersion}-${stamp}/ (${files.map((f) => `${f} ${manifest.files[f].lines}행`).join(', ')})`);
   console.log('  → 커밋하고, Colab 학습 후 docs/chacha-finetune.md 실행 기록 표에 이 버전을 적는다 (데이터셋↔모델 1:1 추적).');
 }

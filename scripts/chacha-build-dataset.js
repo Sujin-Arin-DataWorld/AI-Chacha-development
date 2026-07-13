@@ -351,8 +351,9 @@ async function main() {
     };
     let done = 0;
     let cacheHits = 0;
+    let truncatedByMax = false;
     for (const rule of rules) {
-      if (records.length >= args.max) break;
+      if (records.length >= args.max) { truncatedByMax = true; break; }
       const ruleKey = `${rule.id}:${sha1(String(rule.ko || '')).slice(0, 10)}:${args.perRule}`;
       const forceRefresh = args.refreshRules.includes(rule.id);
       let examples = null;
@@ -381,6 +382,18 @@ async function main() {
       }
       done += 1;
       if (done % 10 === 0) console.log(`  규칙 ${done}/${rules.length} · 누적 ${records.length}건 (캐시 재사용 ${cacheHits})`);
+    }
+    // --max 절단 경고 — v5·v7이 기본 max=1200에 잘려 office/design/research 페르소나가 0건이 된 사고의 재발 방지.
+    // (합성 실패로 건너뛴 규칙은 위에서 개별 로그됨 — 여기는 max 절단만 경고한다. done<rules.length가
+    //  실패 스킵으로도 생기므로 truncatedByMax 플래그로 원인을 구분.)
+    if (truncatedByMax) {
+      const got = {};
+      for (const r of records) if (r.meta.origin === 'nemotron-rule') got[r.meta.target || '?'] = (got[r.meta.target || '?'] || 0) + 1;
+      const missing = [...new Set(rules.map((r) => r.target || '?'))].filter((t) => !got[t]);
+      console.warn(`  ⚠️ --max=${args.max} 도달 — 규칙 ${rules.length - done}/${rules.length}개 미반영. 페르소나 0건: ${missing.length ? missing.join(', ') : '없음'} · 반영분: ${JSON.stringify(got)}`);
+      console.warn(`  ⚠️ 전 규칙 반영은 --max=${rules.length * args.perRule + 500} 이상으로 재실행 (스냅샷은 페르소나 누락 시 중단된다).`);
+    } else if (done < rules.length) {
+      console.warn(`  ⚠️ 규칙 ${rules.length - done}/${rules.length}개가 합성 실패로 건너뜀 — 재실행하면 실패분만 재시도된다 (나머지는 캐시).`);
     }
     for (const question of questions) {
       if (records.length >= args.max) break;
@@ -466,6 +479,9 @@ async function main() {
   console.log('');
   console.log(`완료: train ${train.length}건 / val ${val.length}건 → ${path.relative(ROOT, args.out)}/`);
   console.log(`출처별: ${JSON.stringify(originCounts)}`);
+  const targetCounts = {};
+  for (const r of records) if (r.meta.origin === 'nemotron-rule') targetCounts[r.meta.target || '?'] = (targetCounts[r.meta.target || '?'] || 0) + 1;
+  if (Object.keys(targetCounts).length) console.log(`nemotron-rule 페르소나별: ${JSON.stringify(targetCounts)} — 5종 전부 있는지 확인 (v7은 coach·coding만 담겨 폐기됐다)`);
   console.log('다음 단계: finetune/chacha_qlora_colab.ipynb 를 Colab에 올리고 train/val 파일을 업로드 (docs/chacha-finetune.md).');
 }
 

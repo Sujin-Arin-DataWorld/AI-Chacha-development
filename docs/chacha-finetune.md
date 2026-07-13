@@ -262,10 +262,22 @@ build.nvidia.com의 "Self-Hosted Deployments" 탭(90일 NVIDIA AI Enterprise 평
 |---|---|---|---|---|---|---|---|
 | 2026-07-06 | behavior | v3-2026-07-06 (train 1082·val 57, sha256 cf6305a…) | 미회수 | chacha-qwen35-fable-ft·chacha-llama8-fable-ft | 미회수 | 미회수 | **미회수 · Ollama 미등록** (사용자 증언 2026-07-07: "v3 qlora 돌렸으나 round3 수정·round4 착수로 파일만 깃에 있고 등록 안 함") |
 | 2026-07-06 | behavior | v4-2026-07-06 (train 1102·val 58, sha256 93944f9…) | 미회수 | chacha-qwen35-fable-ft·chacha-llama8-fable-ft | 미회수 | 미회수 | **GGUF 로컬 존재** (`finetune/chacha-qwen35-fable-ft.gguf` 4.68GB, 2026-07-07 확인 — git 제외). **qwen35-ft는 2026-07-08 `ollama create`로 등록 완료**(`chacha-qwen35-fable-ft:latest` 5.0GB, `ollama list` 확인 + `/api/generate` 스모크 응답 확인 — 26.3s, 정상 텍스트 리턴). **llama8-ft는 GGUF 자체가 finetune/에 없어 미등록**(생성 안 됨). val loss/게이트 수치는 여전히 미회수(노트북 ⑨셀). Drive/HF 사본은 사용자 삭제, 로컬 원본·v4 데이터셋 보존이라 재현 가능. **정직 관찰(수동 프롬프트 1건, 게이트 아님)**: "너는 누구야?"에 두 번 다 "Chacha"라 답하지 않고 일반 AI 어시스턴트로 답함 — 등록 실패는 아니고(모델은 정상 응답) 페르소나 정체성이 학습 분포 밖 질문엔 약하게 전이됐을 가능성. **전환 전 반드시 아래 §5 게이트**(`chacha-learn-fable.js --models=qwen35,qwen35ft`, 14 fixture 비교)로 확인 — 수동 프롬프트 하나로 판단 금지 |
-| 2026-07-07 | behavior | v6-2026-07-07 (train 2139·val 113, sha256 86255f6…) | **QLoRA 미실행** | 미실행 | 미실행 | 미실행 | SYSTEM판만(round4 재평가, 위 라운드표): qwen35 4.76 · llama8 3.64(13/14) · nvidia 4.33, judge=`meta/llama-3.3-70b-instruct`. **FT판 없음** — v6는 데이터셋 스냅샷만 준비된 상태이고 Colab QLoRA는 아직 안 돌렸다 (v5는 max=1200 cap으로 coach·coding만 담겨 대체 — 삭제됨) |
+| 2026-07-07 (스냅샷) · **2026-07-10 (QLoRA·게이트 실측)** | behavior | v6-2026-07-07 (train 2139·val 113, sha256 86255f6…) | 미회수 (⑥-1셀 ID 없음; 노트북 기본 Qwen3-8B) | **chacha-qwen35-fable-ft** (Ollama 등록 `8c2f548825d5`·5.0GB·qwen3 8.2B, 2026-07-10 `ollama create`) | 미회수 (노트북 ⑥/⑨셀 출력 없음) | `chacha-learn-fable --models=qwen35,qwen35ft --skip-stage=distill,feedback,learn --fresh-eval`, 14/14, judge=`meta/llama-3.3-70b-instruct` | **qwen35(SYSTEM) 4.81 → qwen35ft(FT) 4.83 ✅** — 기준선 4.76(round4 SYSTEM판: qwen35 4.76·llama8 3.64·nvidia 4.33) 초과 + SYSTEM판도 상회. **2런 실측(동일 가중치)**: 플레인 이름 4.81/4.83 · `.v6`별칭 4.79/4.81 (±0.02 judge노이즈); fail은 경계 fixture 1개 변동(`small-snippet-attempt3`/`long-conversation-drift`, temp0.25). QLoRA=사용자 Colab `ChachaQLoRAv2v6runGATESTRICToff.ipynb`(DATA_MODE=upload·GATE_STRICT=False)로 실행 — **업로드 학습셋 파일·val loss는 미회수**. 모델명은 **플레인 통일**(사용자 결정 2026-07-10: `.v6` 별칭 폐기·`ollama rm`, `.env` AI_LEARN_QWEN35_FT/AI_OFFICE_MODEL=`chacha-qwen35-fable-ft`). (v5는 max=1200 cap으로 coach·coding만 담겨 대체·삭제됨 → v6 다음은 v7) |
 
 > **수치 미회수 주의 (CLAUDE.md 규율 8):** 위 두 행은 학습이 **실행된 사실**(v3=사용자 증언, v4=실행
 > 노트북)만 확정이고 val loss·게이트 통과·판정 평균은 아직 리포로 회수되지 않았다. 노트북 ⑨셀
 > (결정적 게이트) 출력과 ⑥-1셀 베이스 로드 ID를 알려주면 실측으로 채운다. **"미회수"를 "미실행"
 > 으로 읽지 말 것** — 실행은 됐고 기록만 비어 있다. v3·v4는 v5(round4 정직 페르소나 반영 superset)가
 > 나오면 대체되므로 별도 배포 없이 건너뛰는 것이 기본 경로다.
+
+> **v7 폐기 → v8 대체 (2026-07-13 실측, 세션 AS):** v7-2026-07-10(train 1142/val 60)은 빌더 기본
+> `--max=1200` 절단으로 nemotron-rule이 규칙 245/597개·target **coach 477·coding 388뿐**
+> (office/design/research **0건**) — v5를 폐기시킨 것과 동일 사고의 재발이며, QLoRA는 미실행
+> (Colab 노트북 `ChachaQLoRAv2v7run.ipynb` 실행 출력 0셀·새 GGUF 없음·실행기록 행 없음).
+> **v8-2026-07-13이 대체** (`chacha:dataset -- --synthesize --max=3000 --trace-cap=1000`):
+> train 2281/val 120, nemotron-rule 2109 = **규칙 597/597 전량**·페르소나 5종(coding 676·coach 510·
+> design 415·office 276·research 232) + trace 58(세션 N 라벨 복구·템플릿 유령세션 제거·세션 AS 포함,
+> eligible 38/49) + exemplar 120·시드 114. **Colab 학습은 v8 train/val 업로드로 진행**(노트북은
+> DATA_MODE=upload·파일명 동일이라 그대로 사용, 게이트 목표 = v6 FT 4.83/4.81 초과).
+> 재발 방지 가드(세션 AS): 빌더 --max 절단 경고+페르소나별 집계 출력, `chacha:self-update` 스냅샷에
+> 페르소나 0건 시 중단 단언, manifest에 `targetCounts` 필드 신설(v8부터 — 분포가 눈에 보이게).

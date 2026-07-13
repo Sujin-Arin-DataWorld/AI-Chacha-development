@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-08T09:12:06.832Z · 브랜치 `main` · HEAD `f448c89 chacha: traces.md — session AK (round4 persona restore + judge fix)`
-- 동기화: `## main...origin/main`
+- 생성: 2026-07-13T09:11:04.157Z · 브랜치 `claude/office-nvidia-tools` · HEAD `8ac2735 Merge pull request #56 from Sujin-Arin-DataWorld/claude/server-side-progress-sync`
+- 동기화: `## claude/office-nvidia-tools`
 
 ## 최근 커밋
 
 ```
-f448c89 chacha: traces.md — session AK (round4 persona restore + judge fix)
-db630be chacha: record round4 re-judge (llama-3.3-70b) + restore backstory
-397d96f chacha: add v6 SFT dataset snapshot (train 2139 / val 113)
-632c54c chacha: restore round4 persona distillation (597 rules, 108/108 sections)
-4db06cc Merge pull request #48 from Sujin-Arin-DataWorld/claude/hide-answers-py-r-sql
-0381162 Merge remote-tracking branch 'origin/main' into claude/hide-answers-py-r-sql
+8ac2735 Merge pull request #56 from Sujin-Arin-DataWorld/claude/server-side-progress-sync
+c2ab048 chacha: 학습 진도 서버 저장 — 기기 간 공유(/api/progress)
+b886625 Merge pull request #55 from Sujin-Arin-DataWorld/claude/domain-strengthen
+ba92dbe Merge pull request #54 from Sujin-Arin-DataWorld/claude/coach-tutor-seeds
+1412d4b chacha: 도메인 강화 — sql/r 레슨 27개 + 리서치·오피스 시드 24개 (4에이전트 병렬)
+5c8d703 chacha: corpus 강화 — 공식출처 교체 런북 + PostgreSQL기본·geopandas 신규 seed 2종
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -28,7 +28,7 @@ db630be chacha: record round4 re-judge (llama-3.3-70b) + restore backstory
 | chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF chacha-qwen35-fable-ft-v3.gguf, chacha-qwen35-fable-ft.gguf |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
-- 학습 파이프라인 마지막 런: fable-2026-07-07T21-08-15-102Z — 마지막 이벤트 2026-07-07T22:15:04.157Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
+- 학습 파이프라인 마지막 런: fable-2026-07-10T18-32-31-204Z — 마지막 이벤트 2026-07-10T19:16:07.183Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
 - 증류 캐시: 108개 섹션 저장됨 (재실행 시 재사용)
 
 ## 자산 수치 (실측)
@@ -37,10 +37,10 @@ db630be chacha: record round4 re-judge (llama-3.3-70b) + restore backstory
 |---|---|
 | 행동 픽스처 | 14개 (eval/fable_behavior_fixtures.json) |
 | RAG 평가 케이스 | 11개 · 라우터 평가 24개 |
-| 로컬 힌트 | 14개 · exemplar 402건 |
-| corpus 문서 | 7개 (공식 PDF 추출 3 + 시드 4 — 시드는 공식 URL 교체 대상) |
+| 로컬 힌트 | 14개 · exemplar 473건 |
+| corpus 문서 | 9개 (공식 PDF 추출 3 + 시드 6 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
-| 파이프라인 로그 | 819행 (logs/learning_pipeline.jsonl) |
+| 파이프라인 로그 | 963행 (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)
 
@@ -84,14 +84,17 @@ db630be chacha: record round4 re-judge (llama-3.3-70b) + restore backstory
    - 저작 프로토콜: 인라인 또는 Workflow. **필수** `node scripts/problems-verify.js --file <경로>`
      위반 0 + concept·힌트3단·solution_code·placeholder-only starter. manifest 등록은 오케스트레이터.
    - 신규 세트가 postgres 로드맵 밖이면 stage 주석 없이 등록(python/r은 자체 트랙).
-1. **QLoRA 현황 + 다음 학습(v5)** — v3·v4는 **이미 실행됨**(finetune.md 실행기록 표 2행, 수치
-   미회수·Ollama 미등록). **순차 학습 불필요**(각 v는 베이스에서 독립·직전의 superset — 자세히는
-   finetune.md "두 축" 절). 다음 경로: **round4 재증류**(지금 사용자 기기 진행 — #43 정직성 가드 반영)
-   → `chacha:dataset -- --synthesize`로 **v5 데이터셋** 빌드 → `chacha:self-update -- --snapshot`(v5)
-   → 노트북 behavior 트랙 **v5 QLoRA 1회**(베이스 `qwen3-8b`, 노트북 v2 SFTConfig) → **같은 런·같은
-   judge** 게이트(`--models=qwen35,qwen35ft`) + coach 6/6·problemset 4/4 → 통과 시 .env 교체 +
-   **finetune.md 표 기록(규율 8)**. v3·v4는 v5가 대체하므로 별도 배포 없이 건너뜀(당장 임시 모델이
-   필요할 때만 최신 v4 하나 등록).
+1. **QLoRA 다음 학습 = v8** (2026-07-13 세션 AS 갱신 — 이전 v5 경로 서술은 낡아서 교체) —
+   v6 FT는 게이트 통과·배포 완료(qwen35 4.81 → ft 4.83 ✅, finetune.md 표). **v7은 폐기**:
+   빌더 기본 `--max=1200` 절단으로 nemotron-rule이 규칙 245/597·**coach·coding만** 담김
+   (office/design/research 0건 — v5와 동일 사고, 세션 AS 실측; v7 QLoRA는 미실행이라 피해 없음).
+   **v8-2026-07-13이 대체**: train 2281/val 120, 규칙 597/597·페르소나 5종(manifest targetCounts
+   신설), trace 58(세션 N 복구 포함). 다음 경로: **Colab `ChachaQLoRAv2v7run.ipynb`에 v8 train/val
+   업로드**(DATA_MODE=upload·파일명 동일이라 노트북 그대로) → GGUF → `ollama create
+   chacha-qwen35-fable-ft`(플레인 이름 덮어쓰기) → **같은 judge 게이트**(`--models=qwen35,qwen35ft`,
+   judge=meta/llama-3.3-70b-instruct, 목표 = v6 FT 4.83/4.81 초과) + coach 6/6·problemset 4/4 →
+   통과 시에만 유지 + **finetune.md 표 기록(규율 8)**. 재발 방지 가드: 빌더 절단 경고 +
+   스냅샷 페르소나 0건 중단 단언(세션 AS).
 2. **v3·v4 실행 수치 회수**(규율 8 후속) — 노트북 ⑨셀 게이트 출력·⑥-1 베이스 로드 ID를 받으면
    finetune.md 실행기록 표의 "미회수" 칸을 실측으로 채우고 `chacha:status` 재생성.
 3. **노트북: PDF 추출 셋업 (PR #20)** — pull → `.venv\Scripts\pip install -r requirements-office.txt`
@@ -116,6 +119,15 @@ db630be chacha: record round4 re-judge (llama-3.3-70b) + restore backstory
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **v7 데이터셋 폐기·v8 대체 + 분포 단언 가드** (세션 AS, 2026-07-13, 윈도우 기기) — 데이터셋 검증을
+  총계가 아니라 **분포**로: v7은 origin 합계가 정상처럼 보였지만 meta.target 실측 시 nemotron-rule이
+  coach·coding뿐(office/design/research 0건, 규칙 245/597) — 빌더 기본 `--max=1200` 순서 절단, v5와
+  동일 사고 재발. v8 재빌드(`--max=3000`, train 2281/val 120, 규칙 597/597·5종 전부, 캐시 588+596
+  재사용으로 원격콜 소량). 재발 방지 3종: 빌더 절단 경고(원인 구분: max절단 vs 합성실패 스킵),
+  스냅샷 페르소나 0건 중단 단언, manifest `targetCounts` 신설. 부수 확보: trace-sft 펜스 마스킹
+  (템플릿 유령세션 제거·플레이스홀더 학습 유출 구멍 봉쇄), 세션 N 라벨 보완(eligible 36→38, trace
+  55→58). 탈락 세션 A~K 11개는 블록 내 모델 근거 0건이라 **발명 없이 복구 불가** 판정 — 그대로 둠.
+  회귀망 그린: router 24/24·rag 11/11·leakage 0·pytest 16p/1s·office smoke·learn:dry·node --check.
 - **라운드 점수 하락 원인 = judge 교체(모델 회귀 아님) + judge를 커밋 로그에 기록** (세션 AH, 2026-07-07) —
   "nvidia·qwen35 점수가 라운드 갈수록 왜 낮아지나" 실측: round1~3은 후한 judge(자기채점 signature —
   round3 nvidia 10·qwen35 9개 만점), round4만 **`qwen2.5:7b`(로컬 7B, 과박·만점 0개)**. 같은 페르소나

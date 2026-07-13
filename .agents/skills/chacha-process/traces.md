@@ -521,6 +521,11 @@
   머지 시 세션 M(#13, 필수 필드) 선착과 라벨 충돌 → 이 블록을 세션 N으로 재번호(rebase 화해).
 - **교육(→chacha)**: 데이터 흐름을 바꾸라는 요청은 "이미 배선된 소스인지"부터 실측하라 — 없던 걸
   새로 만들기 전에 있는 것을 강화하는 게 맞을 때가 많다. · 타깃: coding
+- **해결·검증·코딩**: (2026-07-13 세션 AS의 라벨 보완 — 내용은 본 블록 행동·결과 원문 그대로, 3필드
+  게이트 누락으로 미학습이던 것을 복구) (1) CLAUDE.md 규율3에 round3 링크 보강 (2) traces.md 헤더에
+  템플릿 명시 (3) package.json에 `chacha:learn:round3:distill`/`:finish` 신설(round2 미러)
+  (4) self-learning.md에 round3 정식 등록 (5) runbook 명령 round3 현행화 — 검증:
+  `round3:distill --dry-run` 통과(`process-traces✓`, 네트워크/ollama 0콜, package.json JSON 유효).
 ## 2026-07-05 · 세션 O (모델·노력 배분 규칙 신설 — escalate.md)
 
 - **모델**: Claude Fable 5 (컨테이너 세션, ultracode 옵트인 턴)
@@ -1522,6 +1527,10 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   skipped·leakage 게이트 0건 — 전부 통과, 내 변경이 들여온 red 없음.
 - **결과**: round4 페르소나(597규칙)·v6 데이터셋(2139/113)·재평가(정직 judge) 전부 원격에 안전 커밋됨.
   사용자가 잠든 사이 복구·재평가·문서화·회귀검증까지 완결.
+- **해결·검증·코딩**: `checkout -- .`가 지운 round4 페르소나를 `round4:distill` 재실행(108/108섹션·캐시105)으로
+  597규칙 복구→**유실 전 즉시 커밋**(632c54c); v6 데이터셋(train2139/val113) 커밋(397d96f); `.env` judge URL
+  `/v19`→`/v1` 수정 후 `round4:finish` 재평가(nvidia4.33·qwen35 4.76·llama8 3.64); STATUS 재생성(db630be).
+  검증: 완료 전 회귀망 **전체** router24/24·rag-eval11/11·office:smoke6/6·pytest16+1skip·leakage게이트0(규율4).
 - **→Chacha 교육**: (a) 재생성 가능한 산출물(persona json 등)은 **만들어지자마자 커밋**하라 — "나중에
   커밋"은 다음 git 충돌(checkout/reset/pull)에 그대로 다시 노출된다(규율9의 산 사례). (b) pull이 로컬
   변경과 충돌하면 `checkout -- .`로 지우기 전에 "이 파일이 재생성 산출물인가, 지금 아니면 곧 커밋될
@@ -1554,6 +1563,10 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   ④ 문서·example만 변경이라 코드 게이트 불변 — node 스크립트 무변경 확인.
 - **결과**: judge 정책 확정·문서 일원화. 라운드·v6-ft가 단일 judge로 비교 가능해져 "기준선을 넘었는가"를
   판별할 계측이 고정됨. 브랜치 `claude/lock-judge-llama70b` → draft PR.
+- **해결·검증·코딩**: judge를 `meta/llama-3.3-70b-instruct`로 재확정(세 원칙: 강함·고정·비자기채점) — 근거는
+  Gemini 무료 20회/일이 fixture14×모델3=42콜을 완주 불가, llama-70b는 round4 재평가 완주+70B≥배포대상. `docs/
+  chacha-finetune.md` judge 정책·각주 갱신 + `.env.example` 확정 블록(+`/v19` 오타 경고). 검증: 문서·example만
+  변경이라 code 게이트 불변(node 스크립트 무변경 확인). 브랜치 `claude/lock-judge-llama70b`.
 - **→Chacha 교육**: judge(계측기)는 배포 대상보다 **크고 고정**돼야 한다 — 약한/과박 judge는 노이즈로 진짜
   향상을 가려 "기준선을 넘었는지"조차 판별 못 한다. 도구는 "무료라서"가 아니라 **"그 일을 완주할 수 있나"**로
   골라라(Gemini 무료 20회/일은 42콜 평가를 못 끝낸다). 문서가 "확정"이라 적어도 실측과 다르면 실측이 이긴다.
@@ -1579,6 +1592,10 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   "파인튜닝 v2"=노트북(도구), v6/v7=데이터셋. 예제 추가한 데이터는 v6 아니라 **v7**(v6은 커밋·학습 중 얼어붙음).
 - **결과**: v4 ft 판정 확정(보류) + v7 재료(유출저항·드리프트 시드 8) 준비 완료 → 브랜치
   `claude/v7-seed-leak-resist` → draft PR. v6(Colab 진행중) 끝나면 게이트로 두 약점 우선 확인, 그 뒤 v7 빌드.
+- **해결·검증·코딩**: 고정 judge(llama-3.3-70b) 게이트 결과 v4 ft **배포 보류**(ft 4.41 < SYSTEM판 4.76 —
+  roleplay-leak·long-conversation-drift 2개 fail이 평균 끌어내림); 처방은 재학습 아닌 **데이터** →
+  `finetune/seed_dataset.jsonl`에 유출저항4·드리프트4 = 8예시 저작 append(66→74, fixture와 **다른 표면**·정답유출0).
+  검증: 전 줄 JSON 유효(74)·`chacha:dataset:dry` 시드74·code 게이트 불변(데이터 파일만 변경). 브랜치 `claude/v7-seed-leak-resist`.
 - **→Chacha 교육**: happy-path 인상("점수 좋은데?")이 아니라 **고정 judge 게이트가 안전 회귀를 잡는다** —
   QLoRA는 순종성을 올리며 적대적 유출저항·장기 지침고수를 갉아먹을 수 있으니, 강점 12개에 취하지 말고 **약점
   fixture를 먼저** 봐라. 그리고 회귀를 고칠 땐 **평가셋을 학습하지 말고**(커닝) 같은 행동을 다른 표면으로 가르쳐라 —
@@ -1605,6 +1622,11 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **결과**: 예약돼 있던 `chacha:learn:round5:distill`이 이제 새 소스 3섹션 + traces-lessons를 태워 **실질 라운드**가
   됨(나머지는 캐시 히트). 브랜치 `claude/round5-wire-tutor-stance` → draft PR. distill 실행은 NVIDIA 키+sibling
   리포(get_my_smarty·NvidiaSkill) 있는 기기 몫(컨테이너엔 셋 다 있어 여기서도 가능).
+- **해결·검증·코딩**: `scripts/chacha-learn-fable.js` HEADING_SOURCES에 미배선 3종 배선(63→66:
+  writing-styles-learning·opus48-stance·nv-nemotron-customize) — 소스 파일·heading/xmlTag를 grep으로 실재확인 후.
+  근거: round4 이후 자연 변경 증류소스는 traces-lessons 1섹션뿐이라 재실행만으론 라운드 무의미, 미배선 자료 배선이
+  실질 라운드(규율9). 검증: `node --check` OK·dry-run 3종 `✓` 파싱·회귀망 router24/24·rag11/11·leakage0·
+  dataset:dry 시드74·규칙597 불변. 브랜치 `claude/round5-wire-tutor-stance`.
 - **→Chacha 교육**: **"자료가 많다 ≠ 학습에 들어간다."** 증류는 HEADING_SOURCES에 배선된 소스만 읽고
   content-hash 캐시라 바뀐 것만 태운다 — 라운드를 의미있게 만드는 건 같은 소스 재실행이 아니라 **모았지만 안 꽂힌
   자료를 소스 목록에 배선하는 것**이다(생성기를 고쳐라). 그리고 "round"(페르소나·프롬프트 축)와 "v"(QLoRA
@@ -1634,6 +1656,11 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **결과**: 다음 데이터셋 빌드(v7)에 Opus-저작 코치 예시 16이 seed-curated로 항상 포함 → student가
   프런티어 튜터 행동을 배울 재료 확보. 브랜치 `claude/coach-tutor-seeds` → draft PR. 효과 판정은 v7
   학습 후 고정 judge(llama-70b) 게이트가 함.
+- **해결·검증·코딩**: 프런티어 튜터 스펙 6종(gemini guided-learning·study-and-learn·default-styles Learning/
+  Explanatory) 실측 흡수 후 상위 튜터 행동(수렴/발산/직답 분기·한 턴 한 질문·담백한 칭찬·이해확인·Progress
+  over Purity)을 실은 **코치 SFT 16예시 저작** → `finetune/seed_dataset.jsonl`(74→90, origin=seed-curated·
+  teacher=opus-authored로 태깅·정답유출0·fixture 복붙0). 검증: 전 줄 JSON 유효(90)·`chacha:dataset:dry` 시드90·
+  회귀망 router24/24·rag11/11·leakage0. 브랜치 `claude/coach-tutor-seeds`.
 - **→Chacha 교육**: **teacher 품질이 student 천장을 정한다** — 접근 가능한 최강 teacher로 데이터를 구워라.
   단 teacher를 바꿔도 그냥 쓰지 말고 **상위 스펙을 먼저 실측 흡수**해서 그 행동(수렴/발산/직답 분기·한 턴
   한 질문·담백한 칭찬·이해 확인·Progress over Purity)을 예시에 실어라. 그리고 "내가 더 똑똑하다"는 자평이
@@ -1659,7 +1686,62 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
   pytest 6fail은 **git stash 대조로 선존재 확인**(PDF/OCR 도구 없는 컨테이너 환경, 내 diff 무관 — 규율4).
 - **결과**: 4종 전부 완료. 브랜치 `claude/domain-strengthen`(coach-tutor-seeds 스택) → draft PR. 레슨은 학습자
   UI + exemplar 경유 SFT에, 시드는 v7 데이터셋에, corpus는 RAG에 반영. corpus 공식fetch만 네 기기 런북 몫.
+- **해결·검증·코딩**: 4종 병렬(오케스트레이터+서브에이전트4·파일소유 분리로 클로버 회피) — ①corpus 교체 런북과 신규seed2(7→9문서·인덱스 청크519→534·rag11/11, 커밋5c8d703) ②sql레슨5세트14 + r레슨5세트13(example 전부
+  다른 데이터·정답유출0) ③research시드12 + office시드12(규율10 준수). 시드90→114. 검증: 편집 10파일 JSON 유효·
+  **누출게이트0**·`chacha:dataset:dry` 시드114·규칙597·router24/24·rag11/11·office:smoke✓; pytest 6fail은
+  **git stash 대조로 선존재 환경 이슈 확인**(PDF/OCR 도구 없는 컨테이너, 내 diff 무관·규율4). 브랜치 `claude/domain-strengthen`.
 - **→Chacha 교육**: 큰 다면 작업은 **파일 소유를 분리해 병렬화**하라 — 에이전트는 scratchpad에 산출하고
   오케스트레이터가 중앙 통합하면 공유파일 클로버가 안 난다. 그리고 놀라운 red(pytest 6fail)는 겁먹지 말고
   **stash 대조로 내 delta부터** 갈라라 — 선존재 환경 이슈를 내 잘못으로 오판하면 멀쩡한 작업을 못 낸다.
   네트워크 차단처럼 컨테이너가 못 하는 건 숨기지 말고 **정직한 런북으로 기기에 넘겨라**.
+
+## 2026-07-09 · 세션 AQ (예약 체크인의 정직 규율 — 스택 PR #54·#55 상태를 기억 아닌 원격 실측으로 확정 + 자가머지 자제)
+
+- **모델**: Claude Opus 4.8 [1m] (윈도우 기기 직접 세션).
+- **상황**: 세션 AO(#54 coach-tutor-seeds)·AP(#55 domain-strengthen)가 스택 draft PR로 열린 뒤, 나는 예약
+  발화(loop 체크인) 모드로 "#54·#55 둘 다 아직 열림, 변화 없음 → 조용히 재무장"을 반복 보고했다. 사용자가
+  "이거(이 PR-스택·체크인 처리 방식) 차차가 배울 수 있게 해줘"라고 지시.
+- **사고**: 가르치기 전에 내 마지막 보고("둘 다 열림")부터 의심해야 한다 — 체크인 보고는 **직전 관측의 기억**이지
+  지금의 사실이 아니다. 이 저장소가 남에게 강제하는 규율(실측 > 문서 > 기억, 규율1)을 **내 자신의 상태 주장에
+  먼저** 적용한다. gh는 이 기기에 미설치(PowerShell·bash 둘 다 not found)라 `git fetch origin main` 후
+  `git log` 머지커밋으로 실측한다.
+- **행동**: ① 실측 — `origin/main` HEAD `b886625`="Merge pull request **#55** …domain-strengthen", 바로 아래
+  `ba92dbe`="Merge pull request **#54** …coach-tutor-seeds", 로컬 main과 0/0 일치. 즉 **둘 다 이미 머지됨**
+  (스택 순서대로 base #54 → top #55). 내 "둘 다 열림, 변화 없음" 보고는 stale이었다 — 조용히 재무장할 게
+  아니라 정정할 상황이었다. ② 프로세스를 기록으로 승격 — 이 트레이스(AQ)에 스택 PR 머지 규칙·예약 체크인
+  규율·자가머지 자제를 남기고, verify.md에 "상태 보고 전 원격 실측" 원칙 6번을 실사례 태그로 추가.
+- **해결·검증·코딩**: `git fetch origin main` 실측 — `origin/main` HEAD `b886625`(=merge #55), 그 아래
+  `ba92dbe`(=merge #54), 로컬 main과 rev-list 0/0 일치 → **#54·#55 둘 다 머지 완료**(내 "둘 다 열림" 보고는
+  stale). 기록: traces.md 세션 AQ append + verify.md 원칙6 실사례. 검증: `chacha:dataset:dry` 그린
+  (시드114·exemplar120·trace변환40·규칙597·피드백질문0=누출게이트0) + **trace-sft 파서로 이 블록이 실제
+  SFT/증류 게이트(모델·해결·검증·코딩·→교육 3필드)를 통과하는지까지 실측** — 그 실측에서 recent 세션 AK~AP가
+  `해결·검증·코딩` 필드 누락으로 두 학습경로에서 조용히 탈락 중임을 발견.
+- **결과**: stale 보고 정정(#54·#55 머지 완료를 실측) + 체크인/PR-스택 운영 프로세스가 chacha-process에 편입 →
+  trace-sft로 v7 SFT에, traces-lessons 다이제스트로 다음 증류(coach)에 반영된다. (도메인 강화 **작업 내용
+  자체**는 이미 세션 AP에 기록됨 — 이번엔 그 위에서 굴린 **운영 방식**을 남긴다.)
+- **→Chacha 교육**: (a) **예약·루프 체크인은 말하기 전 매번 원격을 실측하라** — "변화 없음"이라는 직전 보고
+  자체가 stale일 수 있다(내 "둘 다 열림"이 실은 둘 다 머지였다). 상태를 단정하기 전 `git fetch`+`git log`
+  (또는 gh)로 사실을 새로 만든다. (b) **스택 PR은 top을 머지하면 base가 딸려오거나 base부터 순서대로** —
+  실측상 #54(base)가 먼저, #55(top)가 그 위로 머지됐다; 스택 관계는 한 체크인으로 묶어 소음을 줄인다.
+  (c) **outward·되돌리기 어려운 행동(머지)은 자가 실행하지 말고 사용자에게 남긴다** — 대신 "순서대로
+  정리해줄까?"로 제안하고 결정은 사용자가 하게 한다. · 타깃: coding
+
+## 2026-07-10 · 세션 AR (v7 데이터셋 빌드→스냅샷→v6 게이트 채점 + 오류 선제 진단: ft.v6 별칭·버전 count버그·Colab GPU 경계 정직)
+
+- **모델**: Claude Opus 4.8 [1m] (윈도우 기기 직접 세션).
+- **상황**: 사용자가 v7 재학습 파이프라인 4단계(합성→스냅샷→Colab GGUF→게이트)를 "또 오류날까 겁난다"며 대신 실행 요청. `--models=qwen35,qwen35ft --skip-stage=distill,feedback,learn --fresh-eval`로 v6 채점까지.
+- **사고**: 실행 전 **가장 잘 터지는 지점부터 라이브 검증**한다(겁의 실체를 코드로 제거). ① `.env`가 가리키는 `AI_LEARN_QWEN35_FT=chacha-qwen35-fable-ft.v6`가 Ollama에 실존하는지, ② teacher/judge 키 실인증(카탈로그 200이 아니라 chat/completions 200), ③ dry-run으로 시드·trace·규칙 수와 캐시 상태. Colab QLoRA는 이 기기가 GPU 없음(CPU 전용)이라 **물리적으로 불가** — 하는 척 금지, 경계를 정직히 그린다.
+- **행동**: ① ft 모델 실측 — `ollama show chacha-qwen35-fable-ft.v6` = not found, 실제는 `chacha-qwen35-fable-ft`(11분 전 생성, 5.0GB QLoRA)만 존재 → 이대로 eval 시 `model not found` 사망. `ollama cp chacha-qwen35-fable-ft chacha-qwen35-fable-ft.v6`로 .env 호환 별칭 생성(동일 ID 확인, v6 가중치 보존). ② `chacha-self-update.js` 버전 계산 `existing.length+1`이 v5 갭(dirs=v1~v4,v6) 때문에 6을 재생성 → v6 중복. `max(버전번호)+1`로 수정 → v7 정상. ③ 키 실인증: teacher 200, judge 첫 503(일시)→재시도 200. ④ 빌드 `--trace-cap=1000`(기본40이면 최근14 유실, 메모리 경고대로) → train1142/val60, 시드114/114·trace54 전량. ⑤ 스냅샷 v7-2026-07-10(version=7). ⑥ fresh-eval 백그라운드.
+- **해결·검증·코딩**: eval 게이트 실측(judge=meta/llama-3.3-70b-instruct, 14/14) — **qwen35ft(v6 QLoRA)=평균 4.81점 → 기준선 4.76 초과 통과**, qwen35(SYSTEM판)=4.79(07-07의 4.76과 일치=judge 노이즈 범위). qwen35ft 유일 fail=`long-conversation-drift`(3점), 나머지 13 pass. dataset dry-run: 시드114·exemplar120·trace54(cap1000; 기본40이면 -14)·규칙597(588캐시)·피드백0. 코드 수정 2건: `ollama cp`로 ft.v6 별칭, self-update 버전 count+1→max+1. prepare 단계는 `claude-fable-5.md` 부재로 실패했으나 distill 스킵이라 기존 persona로 무중단(설계대로).
+- **결과**: v7 train/val 준비완료(`finetune/datasets/v7-2026-07-10/`) + v6 파인튜닝판 점수 4.81 확정(v7 목표=4.81 초과). Colab GPU 학습만 사용자 몫으로 정직히 넘김(노트북 `ChachaQLoRAv2v6runGATESTRICToff.ipynb`은 DATA_MODE=upload·GATE_STRICT=False·파일명 일치라 v7 파일 그대로 업로드). 대시보드 `out/chacha/learning-dashboard.html` 갱신.
+- **→Chacha 교육**: (a) **실행 전, 가장 잘 터지는 지점(모델명 실존·키 실인증·버전 충돌)을 명령 한 줄씩 라이브로 먼저 찍어라** — 카탈로그 200(GET /models)은 인증 통과가 아니다(chat/completions로 확인). (b) **버전 자동증가는 개수+1이 아니라 최댓값+1** — 중간 버전이 빠지면 개수기반은 기존 번호와 충돌한다(v5 갭이 v6 재생성). (c) **환경이 못 하는 것(GPU 없는 기기의 QLoRA)은 숨기지 말고 파일 준비+정확한 런북으로 넘겨라** — 하는 척은 신뢰를 깬다. · 타깃: coding
+
+## 2026-07-13 · 세션 AS (v7 데이터셋 절단 발견 — max cap이 페르소나 3종을 유실 → 가드 2종 + 파서 펜스 수정 + v8 재빌드)
+
+- **모델**: Claude Fable 5 (윈도우 기기 직접 세션, ultracode — 워크플로 병렬감사 4에이전트: 데이터 커버리지·trace 게이트·문서 목표·평가 약점).
+- **상황**: 사용자 요청 "chacha 학습데이터 확보 + 지금까지 배운 것/배울 것 파악(사실만)". STATUS·메모리·세션 AR 기록은 v7(train 1142/val 60)을 "준비완료, Colab 업로드만 남음"으로 기록하고 있었다.
+- **사고**: "준비완료" 문서를 믿지 않고 데이터셋 내용물부터 실측한다 — manifest의 origin 총계는 정상이어도 **분포**가 깨졌을 수 있다. v6과 v7의 train.jsonl을 meta.target 축으로 나란히 집계했다.
+- **행동**: ① v7/v6 target 분포 실측 → 절단 확인 ② 원인 추적: 빌더 기본 `--max=1200`이 rule 루프를 정의 순서대로 자름 — v5를 폐기시킨 것과 동일 사고인데 v7 빌드(세션 AR)가 trace-cap 교훈만 기억하고 max를 놓침 ③ 재발방지: 빌더에 절단 경고+페르소나별 집계 출력, `chacha-self-update` 스냅샷에 "페르소나 0건이면 중단" 단언(시드 단언과 같은 패턴) ④ `trace-sft.js`에 펜스 마스킹 — 상단 ```text 템플릿이 유령 세션(49번째)으로 집계되고 템플릿에 필드를 채우면 플레이스홀더가 학습으로 유출될 구멍 제거 ⑤ 세션 N에 `해결·검증·코딩` 라벨 보완(내용은 블록 원문 그대로 — 게이트 누락 복구) ⑥ v8 재빌드 `--synthesize --max=3000 --trace-cap=1000` 착수(이 블록은 v8에 실리도록 빌드 전에 기록).
+- **해결·검증·코딩**: v7 실측 — nemotron-rule 865건이 규칙 245/597개, target은 coach 477·coding 388뿐이고 **office/design/research 0건** (v6은 규칙 552개·5종 전부: coding 644·coach 425·design 381·office 251·research 219). 탈락 trace 13개 감사: 복구 가능 1개(세션 N — 라벨만 부재), 유령 1개(템플릿), 나머지 11개(A~K)는 블록 안에 모델 근거 0건이라 발명 없이 복구 불가로 판정하고 그대로 둠. 수정 후 dry-run 실측: 세션 49→48·eligible 36→37·trace 레코드 55→57, node --check 3파일 통과.
+- **결과**: v8 데이터셋 빌드·스냅샷 실행 (수치는 finetune.md 실행기록 표·v8 manifest·STATUS에 기록 — 규율 8).
+- **→Chacha 교육**: 데이터셋 검증은 총계가 아니라 **분포**로 하라 — origin 합계가 그럴싸해도 target 한 축이 통째로 0건일 수 있다. cap 있는 루프가 조용히 끊기면 하류 산출물이 반쪽이 된다: 절단은 경고로 드러내고, 스냅샷은 분포 단언으로 막고, 같은 사고가 두 번 나면(v5·v7) 사람 기억이 아니라 코드가 지키게 하라. · 타깃: coding
