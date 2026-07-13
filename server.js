@@ -76,6 +76,17 @@ const AI_NVIDIA_TIMEOUT_MS = Number.isFinite(aiNvidiaTimeoutMs) ? Math.max(5000,
 const aiMaxRetries = Number(process.env.MAX_RETRIES || 2);
 const MAX_RETRIES = Number.isFinite(aiMaxRetries) ? aiMaxRetries : 2;
 const AI_REQUEST_MAX_BYTES = 64 * 1024;
+// Office 도구(코딩·번역·이미지) — 코딩/번역은 기존 챗 경로 재사용(무료 로컬 우선), 이미지는 NIM 이미지 API.
+const aiCodeMaxTokens = Number(process.env.AI_CODE_MAX_TOKENS || 2000);
+const AI_CODE_MAX_TOKENS = Number.isFinite(aiCodeMaxTokens) ? Math.max(256, aiCodeMaxTokens) : 2000;
+const aiTranslateMaxTokens = Number(process.env.AI_TRANSLATE_MAX_TOKENS || 1500);
+const AI_TRANSLATE_MAX_TOKENS = Number.isFinite(aiTranslateMaxTokens) ? Math.max(256, aiTranslateMaxTokens) : 1500;
+// 이미지: 챗과 다른 호스트지만 같은 NVIDIA 키. env로 오버라이드 가능.
+const AI_IMAGE_BASE_URL = (process.env.AI_IMAGE_BASE_URL || 'https://ai.api.nvidia.com/v1/genai').replace(/\/+$/, '');
+const AI_IMAGE_MODEL = process.env.AI_IMAGE_MODEL || 'black-forest-labs/flux.1-schnell';
+// 이미지 호출 타임아웃(기본 45초). 동작하는 flux 호출은 보통 십수 초 — 무료 키에 이미지 접근이
+// 없으면 NVIDIA가 응답을 안 주고 무한 대기하므로, 빠르게 실패시켜 정직한 안내를 돌려준다(규율 10).
+const AI_IMAGE_TIMEOUT_MS = Number(process.env.AI_IMAGE_TIMEOUT_MS) > 0 ? Number(process.env.AI_IMAGE_TIMEOUT_MS) : 45000;
 const SET_LANGS = new Set(['sql', 'python', 'postgres', 'r']);
 const AI_LOCAL_HELP_MODES = csvSet(
   process.env.AI_LOCAL_HELP_MODES ||
@@ -1562,7 +1573,163 @@ async function serveAiOffice(req, res) {
       ...result,
       outputPath: path.relative(ROOT, result.outputPath),
       specPath: path.relative(ROOT, result.specPath),
+      downloadUrl: officeFileUrl(result.outputPath),
+      specDownloadUrl: officeFileUrl(result.specPath),
     });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+// out/office 아래의 생성 파일을 다운로드 URL로 바꾼다 (경로는 forward-slash + URL 인코딩).
+// 이 URL은 serveAiOfficeFile이 out/office 밖을 거부하는 가드로 되받는다.
+const OFFICE_OUT_DIR = path.join(ROOT, 'out', 'office');
+function officeFileUrl(absPath) {
+  if (!absPath) return null;
+  const rel = path.relative(OFFICE_OUT_DIR, absPath);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  return '/api/ai/office/file?path=' + encodeURIComponent(rel.split(path.sep).join('/'));
+}
+
+const OFFICE_DL_TYPES = {
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.pdf': 'application/pdf',
+  '.html': 'text/html; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+};
+
+// 생성된 오피스 문서/스펙을 브라우저로 내려준다. out/office 밖은 거부 (path-traversal 가드).
+function serveAiOfficeFile(req, res) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'GET' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  const relRaw = String(new URL(req.url, 'http://localhost').searchParams.get('path') || '');
+  if (!relRaw) return sendJson(res, 400, { error: 'path 쿼리가 필요합니다.' });
+  const base = path.resolve(OFFICE_OUT_DIR);
+  const file = path.resolve(OFFICE_OUT_DIR, relRaw);
+  if (file !== base && !file.startsWith(base + path.sep)) {
+    return sendJson(res, 403, { error: 'forbidden' });
+  }
+  fs.readFile(file, (err, data) => {
+    if (err) return sendJson(res, 404, { error: 'not found' });
+    const ext = path.extname(file).toLowerCase();
+    const name = path.basename(file);
+    res.writeHead(200, {
+      'Content-Type': OFFICE_DL_TYPES[ext] || 'application/octet-stream',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'Content-Length': data.length,
+    });
+    res.end(data);
+  });
+}
+
+// 편집된(또는 예시) 스펙을 모델 호출 없이 빌드한다 — 오피스 탭의 '▶ Bauen'·'Beispiel bauen'.
+async function serveAiOfficeBuild(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const spec = body && body.spec;
+  const type = String(body.type || (spec && spec.type) || '').trim();
+  if (!spec || typeof spec !== 'object') {
+    return sendJson(res, 400, { error: 'spec(객체)가 필요합니다.' });
+  }
+  try {
+    const { buildFromSpec } = require('./scripts/lib/office-pipeline');
+    const result = buildFromSpec({ root: ROOT, type, spec });
+    if (!result.ok) {
+      return sendJson(res, 422, { error: 'spec build failed', ...result });
+    }
+    return sendJson(res, 200, {
+      ...result,
+      outputPath: path.relative(ROOT, result.outputPath),
+      specPath: path.relative(ROOT, result.specPath),
+      downloadUrl: officeFileUrl(result.outputPath),
+      specDownloadUrl: officeFileUrl(result.specPath),
+    });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+// 번들된 예시 스펙(모델 없이 '어떻게 생겼나' 확인용)을 반환한다 — 'Beispiel bauen'의 재료.
+function serveAiOfficeExample(req, res) {
+  const type = String(new URL(req.url, 'http://localhost').searchParams.get('type') || '').trim();
+  const allowed = ['docx', 'xlsx', 'pptx', 'pdf', 'design'];
+  if (!allowed.includes(type)) {
+    return sendJson(res, 400, { error: `type은 ${allowed.join('|')} 중 하나여야 합니다.` });
+  }
+  const file = path.join(ROOT, 'scripts', 'office', 'examples', `${type}.spec.json`);
+  fs.readFile(file, 'utf-8', (err, raw) => {
+    if (err) return sendJson(res, 404, { error: 'example not found' });
+    let spec;
+    try { spec = JSON.parse(raw); } catch (e) { return sendJson(res, 500, { error: 'example invalid json' }); }
+    const { renderPreviewHtml } = require('./scripts/lib/office-pipeline');
+    return sendJson(res, 200, { type, spec, previewHtml: renderPreviewHtml(type, spec) });
+  });
+}
+
+// 업로드된 PDF를 서버에서 추출·자가검증한다 (office-pdf-extract 스킬을 HTTP로 노출).
+// 오피스 탭 '파일 올리기' → base64 PDF → extract_pdf_data.py --auto → QA JSON.
+const OFFICE_UPLOAD_MAX_BYTES = 24 * 1024 * 1024; // base64 팽창 감안 (원본 ~17MB까지)
+async function serveAiOfficeExtract(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, OFFICE_UPLOAD_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const dataBase64 = String(body.dataBase64 || '').replace(/^data:[^,]*,/, '');
+  if (!dataBase64) {
+    return sendJson(res, 400, { error: 'dataBase64(PDF의 base64) 필드가 필요합니다.' });
+  }
+  let buf;
+  try {
+    buf = Buffer.from(dataBase64, 'base64');
+  } catch (e) {
+    return sendJson(res, 400, { error: 'base64 디코딩 실패' });
+  }
+  if (!buf.length) return sendJson(res, 400, { error: '빈 파일' });
+  if (buf.slice(0, 5).toString('latin1') !== '%PDF-') {
+    return sendJson(res, 415, { error: 'PDF 파일만 지원합니다 (%PDF 헤더 없음).' });
+  }
+  const extractDir = path.join(OFFICE_OUT_DIR, 'extract');
+  fs.mkdirSync(extractDir, { recursive: true });
+  const base = String(body.filename || 'upload').replace(/[^\w가-힣.-]+/g, '-').replace(/\.pdf$/i, '').slice(0, 60) || 'upload';
+  const pdfPath = path.join(extractDir, `${base}.pdf`);
+  try {
+    fs.writeFileSync(pdfPath, buf);
+    const { spawnSync } = require('node:child_process');
+    const { venvPython } = require('./scripts/lib/python-bin');
+    const py = venvPython(ROOT);
+    const proc = spawnSync(
+      py,
+      [path.join(ROOT, 'scripts', 'office', 'extract_pdf_data.py'), pdfPath, '--auto', '--format', 'json'],
+      { encoding: 'utf-8', timeout: 120000, maxBuffer: 32 * 1024 * 1024 }
+    );
+    if (proc.error) {
+      return sendJson(res, 502, { error: `추출기 실행 실패: ${proc.error.message}` });
+    }
+    let qa;
+    try {
+      qa = JSON.parse(proc.stdout);
+    } catch (e) {
+      return sendJson(res, 502, { error: `추출기 출력 파싱 실패 (exit ${proc.status}): ${String(proc.stderr || '').slice(0, 300)}` });
+    }
+    return sendJson(res, qa && qa.ok !== false ? 200 : 422, { ...qa, filename: `${base}.pdf` });
   } catch (e) {
     return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
   }
@@ -1907,6 +2074,185 @@ async function serveProgress(req, res) {
   };
   if (!writeProgressStore(merged)) return sendJson(res, 500, { error: 'progress 저장 실패' });
   return sendJson(res, 200, { progress: merged.progress, activity: merged.activity });
+}
+
+// ── Office 도구: 코딩·번역·이미지 ───────────────────────────────────────────
+// 코딩/번역은 텍스트 도구 — 무료 로컬(Ollama) 우선, 실패 시 원격 NIM 챗으로 폴백.
+// coach 경로(/api/ai/help)와 달리 검색 컨텍스트 주입 없이(번역 오염 방지) 깔끔한 도구 출력을 낸다.
+async function callOfficeText(messages, maxTokens, temperature, context = {}) {
+  const body = context.body || {};
+  const purpose = context.purpose || 'help';
+  const safe = sanitizeMessages(messages, process.env);
+  const ollama = await getOllamaStatus();
+  const steps = [];
+  if (ollama.available) {
+    const model = context.localModel || pickOllamaModel(ollama, body, purpose, null) || AI_OLLAMA_MODEL;
+    steps.push(async () => ({
+      answer: await callOllamaAi(safe, maxTokens, temperature, model),
+      model,
+      provider: 'ollama',
+      providerLabel: 'Ollama local',
+    }));
+  }
+  if (getAiApiKey()) {
+    steps.push(async () => ({
+      answer: await callAi(safe, maxTokens, temperature),
+      model: AI_MODEL,
+      provider: AI_PROVIDER,
+      providerLabel: AI_PROVIDER_LABEL,
+    }));
+  }
+  if (!steps.length) {
+    const err = new Error('사용 가능한 AI가 없습니다. Ollama를 실행하거나 .env에 원격 API 키를 설정하세요.');
+    err.statusCode = 503;
+    throw err;
+  }
+  const errors = [];
+  for (const step of steps) {
+    try {
+      return await step();
+    } catch (e) {
+      errors.push(e.message || String(e));
+    }
+  }
+  const err = new Error(`모든 AI 경로 실패: ${errors.join(' | ')}`);
+  err.statusCode = 502;
+  throw err;
+}
+
+const CODE_SYSTEM_PROMPT = [
+  '당신은 데이터/소프트웨어 코딩 도우미입니다. 요청에 맞는 동작하는 코드를 작성합니다.',
+  '- 요청한 언어로 작성하고, 코드는 마크다운 코드펜스(```lang)로 감쌉니다.',
+  '- 코드 앞뒤 설명은 아주 짧게(1~3줄)만. 장황한 설명 금지.',
+  '- 실행 가능하고 관용적인 코드. 불필요한 의존성은 피합니다.',
+  '- 설명은 한국어로, 코드·식별자는 그대로 둡니다.',
+].join('\n');
+
+async function serveAiCode(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const request = String(body.request || '').trim();
+  if (!request) return sendJson(res, 400, { error: '코딩 요청 내용이 필요합니다.' });
+  const lang = String(body.lang || '').trim().slice(0, 40);
+  const user = lang ? `언어: ${lang}\n\n요청:\n${request}` : `요청:\n${request}`;
+  const messages = [
+    { role: 'system', content: CODE_SYSTEM_PROMPT },
+    { role: 'user', content: user },
+  ];
+  try {
+    const out = await callOfficeText(messages, AI_CODE_MAX_TOKENS, 0.2, {
+      body: { request, mode: 'code', lang },
+      purpose: 'code',
+    });
+    return sendJson(res, 200, { ok: true, answer: out.answer, model: out.model, provider: out.providerLabel });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+const TRANSLATE_LANG_LABELS = {
+  ko: '한국어',
+  de: '독일어(Deutsch)',
+  en: '영어(English)',
+  ja: '일본어(日本語)',
+  zh: '중국어(中文)',
+  fr: '프랑스어(Français)',
+  es: '스페인어(Español)',
+};
+
+async function serveAiTranslate(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const text = String(body.text || '').trim();
+  if (!text) return sendJson(res, 400, { error: '번역할 텍스트가 필요합니다.' });
+  const toKey = String(body.to || 'ko').trim();
+  const to = TRANSLATE_LANG_LABELS[toKey] || toKey;
+  const fromKey = String(body.from || '').trim();
+  const fromLabel = TRANSLATE_LANG_LABELS[fromKey] || fromKey;
+  const system = [
+    `당신은 정확한 번역기입니다. 사용자가 준 텍스트를 ${to}로 번역합니다.`,
+    '- 번역문만 출력합니다. 설명·주석·감싸는 따옴표 없이.',
+    '- 원문의 서식/줄바꿈/마크다운을 최대한 보존합니다.',
+    '- 고유명사·코드·식별자는 번역하지 않고 그대로 둡니다.',
+  ].join('\n');
+  const user = fromLabel ? `${fromLabel} → ${to} 번역:\n\n${text}` : `${to}로 번역:\n\n${text}`;
+  const messages = [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
+  try {
+    const out = await callOfficeText(messages, AI_TRANSLATE_MAX_TOKENS, 0.1, {
+      body: { request: text, mode: 'translation' },
+      purpose: 'translate',
+    });
+    return sendJson(res, 200, { ok: true, translation: out.answer, model: out.model, provider: out.providerLabel });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+async function serveAiImage(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const prompt = String(body.prompt || body.request || '').trim();
+  if (!prompt) return sendJson(res, 400, { error: '생성할 이미지 설명(prompt)이 필요합니다.' });
+  const apiKey = getAiApiKey();
+  if (!apiKey) {
+    return sendJson(res, 503, {
+      error: '이미지 생성엔 NVIDIA API 키가 필요합니다. .env에 AI_API_KEY(또는 NVIDIA_API_KEY) + AI_ALLOW_REMOTE=1 설정 후 서버를 다시 시작하세요.',
+    });
+  }
+  try {
+    const { generateImage } = require('./scripts/lib/nim-image');
+    const out = await generateImage({
+      apiKey,
+      baseUrl: AI_IMAGE_BASE_URL,
+      model: AI_IMAGE_MODEL,
+      prompt,
+      width: body.width,
+      height: body.height,
+      steps: body.steps,
+      seed: body.seed,
+      cfgScale: body.cfg_scale,
+      timeoutMs: AI_IMAGE_TIMEOUT_MS,
+    });
+    return sendJson(res, 200, {
+      ok: true,
+      image: out.dataUri,
+      model: out.model,
+      seed: out.seed,
+      provider: 'NVIDIA NIM',
+    });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
 }
 
 async function serveAiRouterFeedback(req, res) {
@@ -2307,12 +2653,40 @@ const server = http.createServer((req, res) => {
     serveAiOffice(req, res);
     return;
   }
+  if (p === '/api/ai/office/file') {
+    serveAiOfficeFile(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/build') {
+    serveAiOfficeBuild(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/example') {
+    serveAiOfficeExample(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/extract') {
+    serveAiOfficeExtract(req, res);
+    return;
+  }
   if (p === '/api/ai/generate-set-events') {
     serveGenerateSetEvents(req, res);
     return;
   }
   if (p === '/api/ai/generate-set') {
     serveGenerateSet(req, res);
+    return;
+  }
+  if (p === '/api/ai/code') {
+    serveAiCode(req, res);
+    return;
+  }
+  if (p === '/api/ai/translate') {
+    serveAiTranslate(req, res);
+    return;
+  }
+  if (p === '/api/ai/image') {
+    serveAiImage(req, res);
     return;
   }
   if (p === '/api/progress') {

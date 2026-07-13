@@ -118,6 +118,129 @@ function slugify(value) {
   return text || 'office-request';
 }
 
+// ── 미리보기(VORSCHAU)·검증·스펙-빌드 ──────────────────────────────────────────
+// public/chacha/index.html(officePreview·buildDesignHtml·officeValidate)에서 이식.
+// 웹 오피스 탭은 실제 문서를 서버가 만들되(파일은 결정적 빌더가), 스펙 JSON을 가벼운
+// HTML로 렌더해 브라우저 iframe에 미리 보여준다. 문서-레이아웃 로직을 서버 한곳에 둔다.
+function esc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function buildDesignHtml(spec) {
+  const acc = (spec.theme && /^#[0-9a-fA-F]{3,8}$/.test(spec.theme.accent || '') && spec.theme.accent) || '#f5a942';
+  const blocks = (spec.blocks || []).map((b) => {
+    if (b.kind === 'hero') return '<header style="padding:56px 0 30px"><div style="font-size:12px;letter-spacing:.22em;color:' + acc + ';font-weight:700">REPORT</div><h1 style="font-size:44px;line-height:1.12;margin:10px 0 8px">' + esc(b.title) + '</h1><p style="font-size:16px;color:#5c6672;margin:0">' + esc(b.subtitle) + '</p></header>';
+    if (b.kind === 'stats') { const its = b.items || []; return '<section style="display:grid;grid-template-columns:repeat(' + Math.min(4, Math.max(1, its.length)) + ',1fr);gap:14px;margin:22px 0">' + its.map((it) => '<div style="border:1px solid #e3e7ee;border-radius:10px;padding:16px 18px;background:#fff"><div style="font-size:28px;font-weight:800">' + esc(it.value) + '</div><div style="font-size:12px;color:#5c6672;margin-top:2px">' + esc(it.label) + '</div></div>').join('') + '</section>'; }
+    if (b.kind === 'bars') { const its = b.items || []; const mx = Math.max(1, ...its.map((i) => +i.value || 0)); return '<section style="margin:28px 0"><h2 style="font-size:18px;margin:0 0 12px">' + esc(b.title) + '</h2>' + its.map((it) => '<div style="display:grid;grid-template-columns:150px 1fr 54px;gap:10px;align-items:center;margin:7px 0;font-size:13px"><span>' + esc(it.label) + '</span><div style="height:10px;background:#e9edf3;border-radius:5px"><div style="width:' + Math.round((+it.value || 0) / mx * 100) + '%;height:100%;background:' + acc + ';border-radius:5px"></div></div><span style="text-align:right;color:#5c6672">' + esc(it.value) + '</span></div>').join('') + '</section>'; }
+    if (b.kind === 'table') return '<section style="margin:28px 0"><h2 style="font-size:18px;margin:0 0 12px">' + esc(b.title) + '</h2><table style="width:100%;border-collapse:collapse;font-size:13px;background:#fff">' + (b.headers ? '<tr>' + b.headers.map((h) => '<th style="text-align:left;padding:9px 11px;border-bottom:2px solid ' + acc + '">' + esc(h) + '</th>').join('') + '</tr>' : '') + (b.rows || []).map((r) => '<tr>' + r.map((c) => '<td style="padding:9px 11px;border-bottom:1px solid #e3e7ee">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table></section>';
+    return '<section style="margin:28px 0"><h2 style="font-size:18px;margin:0 0 8px">' + esc(b.title) + '</h2><p style="font-size:14.5px;line-height:1.7;color:#333a44;margin:0">' + esc(b.body) + '</p></section>';
+  }).join('\n');
+  return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(spec.title) + '</title></head><body style="margin:0;background:#f6f7f9;color:#1c222b;font-family:ui-sans-serif,system-ui,\'Segoe UI\',sans-serif"><main style="max-width:920px;margin:0 auto;padding:0 28px 64px">' + blocks + '<footer style="margin-top:40px;padding-top:14px;border-top:1px solid #e3e7ee;font-size:11px;color:#8a93a0">Erzeugt von Chacha Office — Inhalt: Modell · Form: deterministischer Builder</footer></main></body></html>';
+}
+
+function renderPreviewHtml(type, spec) {
+  if (!spec || typeof spec !== 'object') return '';
+  const head = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:16px;font-family:ui-sans-serif,system-ui,sans-serif;color:#1c222b;background:#fff;font-size:13px;line-height:1.5">';
+  const tail = '</body></html>';
+  if (type === 'design') return buildDesignHtml(spec);
+  if (type === 'docx') {
+    let h = '<div style="max-width:640px;margin:0 auto;border:1px solid #e3e7ee;padding:32px 36px;box-shadow:0 2px 10px rgba(0,0,0,.06)">';
+    h += '<h1 style="font-size:22px;margin:0 0 14px">' + esc(spec.title) + '</h1>';
+    (spec.sections || []).forEach((s) => {
+      const hl = Math.min(3, (parseInt(s.level, 10) || 1) + 1);
+      if (s.heading) h += '<h' + hl + ' style="margin:14px 0 6px">' + esc(s.heading) + '</h' + hl + '>';
+      (s.paragraphs || []).forEach((p) => { h += '<p style="margin:6px 0">' + esc(p) + '</p>'; });
+      if ((s.bullets || []).length) h += '<ul style="margin:6px 0 6px 18px;padding:0">' + s.bullets.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul>';
+      const t = s.table;
+      if (t && t.headers) h += '<table style="border-collapse:collapse;margin:8px 0;font-size:12px"><tr>' + t.headers.map((x) => '<th style="border:1px solid #cdd4de;padding:4px 8px;background:#f0f2f6;text-align:left">' + esc(x) + '</th>').join('') + '</tr>' + (t.rows || []).map((r) => '<tr>' + r.map((c) => '<td style="border:1px solid #cdd4de;padding:4px 8px">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
+    });
+    return head + h + '</div>' + tail;
+  }
+  if (type === 'xlsx') {
+    let h = '<h2 style="font-size:15px;margin:0 0 10px">' + esc(spec.title) + '</h2>';
+    (spec.sheets || []).forEach((sh) => {
+      h += '<div style="font-weight:700;font-size:12px;margin:10px 0 5px">▦ ' + esc(sh.name) + '</div>';
+      const cols = (sh.columns || []).map((c) => (c && typeof c === 'object') ? c.name : c);
+      h += '<table style="border-collapse:collapse;font-size:12px">';
+      if (cols.length) h += '<tr>' + cols.map((c) => '<th style="border:1px solid #cdd4de;padding:4px 9px;background:#eef1f6;text-align:left">' + esc(c) + '</th>').join('') + '</tr>';
+      (sh.rows || []).forEach((r) => { h += '<tr>' + (Array.isArray(r) ? r : [r]).map((c) => '<td style="border:1px solid #cdd4de;padding:4px 9px">' + esc(c) + '</td>').join('') + '</tr>'; });
+      h += '</table>';
+      if ((sh.formulas || []).length) h += '<div style="margin:7px 0 0;font-size:11px">' + sh.formulas.map((f) => '<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;background:#fff4e2;border:1px solid #f0c987;border-radius:4px;font-family:ui-monospace,monospace">' + esc(f.cell) + ' ' + esc(f.formula) + (f.label ? ' · ' + esc(f.label) : '') + '</span>').join('') + '</div>';
+    });
+    return head + h + tail;
+  }
+  if (type === 'pptx') {
+    let h = '<h2 style="font-size:15px;margin:0 0 10px">' + esc(spec.title) + '</h2><div style="display:flex;flex-wrap:wrap;gap:10px">';
+    (spec.slides || []).forEach((sl, i) => {
+      let inner = '<div style="font-weight:700;font-size:10.5px;margin-bottom:4px">' + esc(sl.title) + '</div>';
+      if (sl.layout === 'title') inner += '<div style="font-size:9px;color:#5c6672">' + esc(sl.subtitle) + '</div>';
+      else if (sl.layout === 'two-col') inner += '<div style="display:flex;gap:6px;font-size:8.5px"><div style="flex:1">' + (sl.left || []).map(esc).join('<br>') + '</div><div style="flex:1">' + (sl.right || []).map(esc).join('<br>') + '</div></div>';
+      else if (sl.layout === 'table' && sl.table) inner += '<table style="border-collapse:collapse;font-size:8px"><tr>' + ((sl.table.headers || []).map((x) => '<th style="border:1px solid #cdd4de;padding:1px 4px;background:#eef1f6">' + esc(x) + '</th>').join('')) + '</tr>' + (sl.table.rows || []).slice(0, 3).map((r) => '<tr>' + r.map((c) => '<td style="border:1px solid #cdd4de;padding:1px 4px">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
+      else inner += '<ul style="margin:0 0 0 12px;padding:0;font-size:8.5px">' + (sl.bullets || []).map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul>';
+      h += '<div style="width:210px;height:120px;border:1px solid #cdd4de;border-radius:6px;padding:8px 10px;overflow:hidden;position:relative;background:#fff"><div style="position:absolute;right:6px;bottom:3px;font-size:8px;color:#8a93a0">' + (i + 1) + ' · ' + esc(sl.layout) + '</div>' + inner + '</div>';
+    });
+    return head + h + '</div>' + tail;
+  }
+  return head + '<pre style="font-size:11px">' + esc(JSON.stringify(spec, null, 2)) + '</pre>' + tail;
+}
+
+// public/chacha officeValidate 이식 — 빌더의 pydantic 검증 전에 브라우저에서 빠르게 거른다.
+function validateSpec(type, spec) {
+  const e = [];
+  if (!spec || typeof spec !== 'object') return ['Spec ist kein Objekt'];
+  if (!spec.title) e.push('title: fehlt');
+  if (type === 'docx') {
+    const ss = spec.sections;
+    if (!Array.isArray(ss) || !ss.length) e.push('sections: leer');
+    else ss.forEach((s, i) => { if (!s.heading && !(s.paragraphs || []).length && !(s.bullets || []).length && !s.table) e.push('sections[' + i + ']: leer'); });
+  } else if (type === 'xlsx') {
+    const sh = spec.sheets;
+    if (!Array.isArray(sh) || !sh.length) e.push('sheets: leer');
+    else sh.forEach((s, i) => {
+      if (!(s.columns || []).length && !(s.rows || []).length) e.push('sheets[' + i + ']: keine Daten');
+      (s.formulas || []).forEach((f, j) => { if (!String(f.formula || '').startsWith('=')) e.push('sheets[' + i + '].formulas[' + j + ']: muss mit = beginnen'); });
+    });
+  } else if (type === 'pptx') {
+    const sl = spec.slides;
+    if (!Array.isArray(sl) || !sl.length) e.push('slides: leer');
+    else sl.forEach((s, i) => { if (['title', 'bullets', 'two-col', 'table'].indexOf(s.layout) < 0) e.push('slides[' + i + '].layout: ungültig'); });
+  } else if (type === 'design') {
+    const bl = spec.blocks;
+    if (!Array.isArray(bl) || !bl.length) e.push('blocks: leer');
+    else bl.forEach((b, i) => { if (['hero', 'stats', 'bars', 'table', 'text'].indexOf(b.kind) < 0) e.push('blocks[' + i + '].kind: ungültig'); });
+  } else e.push('type: unbekannt (' + type + ')');
+  return e.slice(0, 5);
+}
+
+// 편집된(또는 예시) 스펙을 모델 호출 없이 파일로 빌드한다. 웹 오피스 탭의 '▶ Bauen'·
+// 'Beispiel bauen'이 여기로 온다. 반환 shape는 runOfficePipeline과 맞춘다.
+function buildFromSpec({ root, type, spec, outDir = null }) {
+  if (!BUILDERS[type]) {
+    return { ok: false, errors: [`type: unbekannt (${type}) — docx|xlsx|pptx|pdf|design`] };
+  }
+  const preErrors = validateSpec(type, spec);
+  if (preErrors.length) return { ok: false, docType: type, errors: preErrors };
+  const targetDir = outDir || path.join(root, 'out', 'office');
+  fs.mkdirSync(targetDir, { recursive: true });
+  const specPath = path.join(targetDir, `${slugify(spec.title || type)}.spec.json`);
+  fs.writeFileSync(specPath, JSON.stringify(spec, null, 2), 'utf-8');
+  const result = runBuilder(root, type, specPath, null);
+  if (!result.ok) {
+    return { ok: false, docType: type, specPath, errors: result.errors || ['unknown builder failure'] };
+  }
+  return {
+    ok: true,
+    docType: type,
+    outputPath: result.path,
+    specPath,
+    previewHtml: renderPreviewHtml(type, spec),
+    warnings: result.warnings || [],
+  };
+}
+
 async function runOfficePipeline({
   root,
   request,
@@ -144,6 +267,7 @@ async function runOfficePipeline({
   const specPath = path.join(targetDir, `${slug}.spec.json`);
 
   const messages = buildOfficeMessages(root, docType, request, lang, { noExample: isTunedModel(model) });
+  const promptUsed = (messages[0] && messages[0].content) || '';
   const attempts = [];
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -170,6 +294,9 @@ async function runOfficePipeline({
           model,
           outputPath: result.path,
           specPath,
+          spec,
+          previewHtml: renderPreviewHtml(docType, spec),
+          promptUsed,
           warnings: result.warnings || [],
           attempts: attempt,
         };
@@ -195,4 +322,17 @@ async function runOfficePipeline({
   return { ok: false, docType, model, errors: ['unreachable'], attempts: 2 };
 }
 
-module.exports = { detectDocType, detectLang, buildOfficeMessages, isTunedModel, runBuilder, runOfficePipeline, DEFAULT_MODEL, SKILL_DIRS };
+module.exports = {
+  detectDocType,
+  detectLang,
+  buildOfficeMessages,
+  isTunedModel,
+  runBuilder,
+  runOfficePipeline,
+  renderPreviewHtml,
+  validateSpec,
+  buildFromSpec,
+  DEFAULT_MODEL,
+  SKILL_DIRS,
+  BUILDERS,
+};
