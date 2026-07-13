@@ -1,0 +1,28 @@
+{
+  "version": 8,
+  "createdAt": "2026-07-13T09:11:02.277Z",
+  "files": {
+    "chacha_sft.train.jsonl": {
+      "lines": 2281,
+      "sha256": "c701194012bffc888ce5bf48198598b7ffe5aff447be42d522029d8b135ff9ff"
+    },
+    "chacha_sft.val.jsonl": {
+      "lines": 120,
+      "sha256": "f8b01e86238a31d5298d9b5e9e4fe272ecfc7666a32713ef0af57c8777793c81"
+    }
+  },
+  "originCounts": {
+    "nemotron-rule": 2109,
+    "exemplar-derived": 120,
+    "seed-curated": 99,
+    "trace-process": 58,
+    "seed-process": 15
+  },
+  "targetCounts": {
+    "research": 232,
+    "coach": 510,
+    "coding": 676,
+    "office": 276,
+    "design": 415
+  }
+}

@@ -78,12 +78,20 @@ function lastFieldValueBySource(text, labelSource) {
 
 // traces.md 전문 → 세션 블록 배열. 세션 블록: `## <YYYY-MM-DD> · 세션 <식별자> <제목...>`
 // 헤딩으로 시작, 다음 `## `(또는 EOF) 전까지. 그 안의 `### <제목>` 단위 블록도 함께 파싱.
+// ``` 펜스 안을 공백으로 치환(줄바꿈 보존·길이 불변) — 인덱스를 유지한 채, 펜스 속 ##/###가
+// 세션·단위 헤딩으로 오인되는 것만 막는다. traces.md 상단 템플릿 예시(```text 펜스)가 유령 세션으로
+// 집계되고, 템플릿에 필드를 채우면 플레이스홀더가 학습 데이터로 유출될 수 있던 구멍의 근본 수정.
+function maskFences(src) {
+  return src.replace(/^```[^\n]*\n[\s\S]*?^```[ \t]*$/gm, (block) => block.replace(/[^\n]/g, ' '));
+}
+
 function parseTraceBlocks(text) {
   const src = String(text || '');
+  const masked = maskFences(src);
   const headingRe = /^##[ \t]+(.+)$/gm;
   const headings = [];
   let m;
-  while ((m = headingRe.exec(src)) !== null) {
+  while ((m = headingRe.exec(masked)) !== null) {
     headings.push({ title: m[1].trim(), start: m.index, bodyStart: m.index + m[0].length });
   }
 
@@ -108,11 +116,12 @@ function parseTraceBlocks(text) {
     const solveVerifyCode = lastFieldValue(fullBlock, SESSION_FIELD_LABELS.solveVerifyCode);
     const teachChacha = lastFieldValueBySource(fullBlock, TEACH_LABEL_SOURCE);
 
-    // 단위 블록(### ...) 파싱
+    // 단위 블록(### ...) 파싱 — 헤딩 탐지는 마스킹본, 내용 추출은 원문 (좌표 동일)
+    const maskedBody = masked.slice(cur.bodyStart, end);
     const unitHeadingRe = /^###[ \t]+(.+)$/gm;
     const unitHeadings = [];
     let um;
-    while ((um = unitHeadingRe.exec(body)) !== null) {
+    while ((um = unitHeadingRe.exec(maskedBody)) !== null) {
       unitHeadings.push({ title: um[1].trim(), start: um.index, bodyStart: um.index + um[0].length });
     }
     const units = [];
