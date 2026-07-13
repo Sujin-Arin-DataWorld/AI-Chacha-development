@@ -26,6 +26,13 @@ let db = load()
 let activity = loadActivity()
 let knownSets = null
 
+// ── 서버 동기화(기기 간 진도 공유) 상태 ──
+// 여러 랩탑이 같은 호스트(server.js, /api/progress)에 접속해 같은 진도를 공유하게 한다.
+const SYNC_URL = '/api/progress'
+let applyingRemote = false // 서버에서 받은 데이터를 반영 중 — 이때의 save는 push를 재트리거하지 않음
+let pushTimer = null
+let syncDisabled = false // fetch 없음(SSR·정적) — 조용히 localStorage-only로 폴백
+
 const listeners = new Set()
 let version = 0
 function notify() {
@@ -47,6 +54,7 @@ function save() {
     /* localStorage unavailable (private mode etc) — memory-only */
   }
   notify()
+  if (!applyingRemote) schedulePush()
 }
 function saveActivity() {
   try {
@@ -55,6 +63,7 @@ function saveActivity() {
     /* localStorage unavailable — memory-only */
   }
   notify()
+  if (!applyingRemote) schedulePush()
 }
 
 // Cross-tab/cross-app sync: another document (legacy hub.html, or the chacha app) writing
@@ -69,6 +78,102 @@ if (typeof window !== 'undefined') {
       notify()
     }
   })
+}
+
+// ── 서버 동기화 ─────────────────────────────────────────────────────────────
+// 앱 로드 시 서버(호스트)에서 진도를 pull해 로컬과 병합하고, 이후 저장마다 debounce로 push한다.
+// 서버가 없거나 fetch가 없으면(정적 열람·오프라인) 조용히 localStorage-only로 동작한다(기존 동작).
+// 병합 규칙은 server.js와 동일(monotonic): attempts 많은 항목 채택, 활동일수는 날짜별 max.
+function mergeEntries(local, remote) {
+  const out = { ...local }
+  for (const key of Object.keys(remote || {})) {
+    const re = remote[key]
+    const le = out[key]
+    if (!le) {
+      out[key] = re
+      continue
+    }
+    const lAtt = Number(le.attempts || 0)
+    const rAtt = Number(re.attempts || 0)
+    let winner
+    if (rAtt > lAtt) winner = re
+    else if (lAtt > rAtt) winner = le
+    else winner = String(re.lastAttempt || '') > String(le.lastAttempt || '') ? re : le
+    out[key] = le.revealed || re.revealed ? { ...winner, revealed: true } : winner
+  }
+  return out
+}
+function mergeActivityMaps(local, remote) {
+  const out = { ...(local || {}) }
+  for (const day of Object.keys(remote || {})) {
+    out[day] = Math.max(Number(out[day] || 0), Number(remote[day] || 0))
+  }
+  return out
+}
+
+// 서버가 준 상태를 로컬에 반영. applyingRemote로 감싸 push 재트리거를 막고, 실제로 바뀐 경우에만 저장.
+function applyRemote(remote) {
+  if (!remote) return
+  applyingRemote = true
+  try {
+    const beforeDb = JSON.stringify(db)
+    const beforeAct = JSON.stringify(activity)
+    db = mergeEntries(db, remote.progress || {})
+    activity = mergeActivityMaps(activity, remote.activity || {})
+    if (JSON.stringify(db) !== beforeDb) save()
+    if (JSON.stringify(activity) !== beforeAct) saveActivity()
+  } finally {
+    applyingRemote = false
+  }
+}
+
+function pushToServer() {
+  if (syncDisabled || typeof fetch === 'undefined') return
+  try {
+    fetch(SYNC_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ progress: db, activity }),
+    })
+      .then((res) => (res && res.ok ? res.json() : null))
+      .then((data) => applyRemote(data))
+      .catch(() => {
+        /* 서버 없음/오프라인 — 로컬이 진실. 다음 저장 때 다시 시도 */
+      })
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+function schedulePush() {
+  if (syncDisabled || typeof fetch === 'undefined') return
+  if (pushTimer) return
+  pushTimer = setTimeout(() => {
+    pushTimer = null
+    pushToServer()
+  }, 800)
+}
+
+function pullFromServer() {
+  if (typeof fetch === 'undefined') {
+    syncDisabled = true
+    return
+  }
+  try {
+    fetch(SYNC_URL)
+      .then((res) => (res && res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return
+        applyRemote(data)
+        // pull 후 로컬에만 있던 항목을 서버로 올려 양쪽을 수렴시킨다.
+        schedulePush()
+      })
+      .catch(() => {
+        /* 서버 없이 정적으로 열렸을 수 있음 — localStorage-only로 계속 */
+      })
+  } catch (e) {
+    /* ignore */
+  }
 }
 
 export function setKnownSets(ids) {
@@ -200,4 +305,9 @@ export function longestStreak() {
     if (run > longest) longest = run
   }
   return longest
+}
+
+// 앱 로드 시 서버(호스트)에서 진도를 가져와 로컬과 병합한다. 브라우저 + fetch 있을 때만.
+if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+  pullFromServer()
 }
