@@ -6,18 +6,14 @@ const OPEN_KEY = 'chacha-widget-open'
 const QUICK_PROMPTS = ['오늘 뭐부터 풀면 좋을까?', '지금 진도가 어느 정도야?', 'SQL 윈도우 함수 쉽게 설명해줘']
 
 async function askChacha(history) {
+  // 하드코딩 system 프롬프트를 보내지 않는다 — Ollama에서 그 메시지는 Modelfile SYSTEM을
+  // '덮어써' 증류된 Chacha 페르소나(chacha-qwen35-fable 등, .env AI_OLLAMA_MODEL)를 지워버린다.
+  // system을 비우면 서버 프록시가 고른 페르소나 모델의 SYSTEM이 그대로 발화한다 → 실제 Chacha가 답한다.
   const r = await fetch('/ollama/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You are Chacha, a friendly Korean/German bilingual coding tutor embedded in a SQL/Python/R/PostgreSQL trainer. Answer concisely in Korean unless asked otherwise.',
-        },
-        ...history,
-      ],
+      messages: history,
       stream: false,
     }),
   })

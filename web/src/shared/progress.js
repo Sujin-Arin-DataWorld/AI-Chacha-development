@@ -267,6 +267,31 @@ export function reset() {
   save()
 }
 
+// ── 진행 백업(파일 내보내기/가져오기) ──────────────────────────────────────────
+// public/chacha 의 export/importProgress 를 새 스키마(pst-progress-v1 + activity)로 이식.
+// 브라우저 캐시를 지우거나 다른 노트북으로 옮겨도 파일만 있으면 되돌아온다 (로그인 불필요).
+export function exportData() {
+  return { app: 'chacha-hub', exportedAt: new Date().toISOString(), progress: db, activity }
+}
+
+// 백업을 단조(monotonic) 병합으로 복원한다 — 서버 동기화와 같은 규칙(attempts max / 활동일 max)
+// 이라 기존·서버 진도를 절대 뒤로 돌리지 않고, 백업에 더 앞선 항목만 채워 넣는다. 병합 후 push.
+export function importData(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, error: '객체가 아닙니다.' }
+  }
+  const inProgress = payload.progress && typeof payload.progress === 'object' ? payload.progress : null
+  const inActivity = payload.activity && typeof payload.activity === 'object' ? payload.activity : null
+  if (!inProgress && !inActivity) {
+    return { ok: false, error: 'progress/activity 필드가 없습니다 (이 앱의 백업 파일이 아님).' }
+  }
+  if (inProgress) db = mergeEntries(db, inProgress)
+  if (inActivity) activity = mergeActivityMaps(activity, inActivity)
+  save()
+  saveActivity()
+  return { ok: true, keys: Object.keys(db).length }
+}
+
 export function getActivity() {
   return activity
 }

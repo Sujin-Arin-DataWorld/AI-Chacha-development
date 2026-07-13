@@ -512,6 +512,40 @@ button.btn:disabled { opacity: 0.5; cursor: progress; }
 .result-banner.err { background: var(--warn-bg); color: var(--amber); border: 1px solid var(--warn-bd); }
 code { font-family: var(--mono); font-size: 12px; }
 
+/* ===== Office document tool — preview / download / spec editor / history / upload ===== */
+/* 다운로드/링크가 <a class="btn primary">라서 button.btn.primary 그라디언트를 못 받는다 → 요소 무관 규칙 보강 */
+a.btn.primary,
+.office-actions .btn.primary { background: linear-gradient(135deg, #5b8def, #8a6fd6); border-color: transparent; color: #fff; font-weight: 600; }
+.office-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.office-result { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.office-warn { font-size: 12px; color: var(--amber); line-height: 1.6; }
+.office-prompt {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 12px; font-size: 11px; line-height: 1.6; color: var(--muted);
+  white-space: pre-wrap; max-height: 200px; overflow: auto;
+}
+.office-preview-wrap { display: flex; flex-direction: column; }
+.office-preview {
+  width: 100%; height: 360px; border: 1px solid var(--border);
+  border-radius: 8px; background: #fff;
+}
+.office-editor-box { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.office-editor-box > summary { cursor: pointer; font-size: 11px; letter-spacing: .04em; color: var(--muted); }
+.office-spec {
+  width: 100%; box-sizing: border-box; min-height: 200px; margin: 10px 0;
+  background: var(--bg); border: 1px solid var(--border); color: var(--text);
+  border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 11.5px;
+  line-height: 1.6; resize: vertical;
+}
+.office-history { margin-top: 16px; }
+.office-hist-row { display: flex; gap: 9px; align-items: baseline; font-size: 12px; padding: 5px 0; border-top: 1px dashed var(--border); }
+.office-hist-tag { font-size: 10px; font-weight: 700; color: var(--accent); flex: none; min-width: 42px; }
+.office-hist-req { color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.office-hist-btn { background: none; border: none; cursor: pointer; color: var(--accent); font-size: 12px; flex: none; padding: 0 4px; }
+.office-hist-btn:disabled { opacity: .5; cursor: progress; }
+.office-upload { margin-top: 18px; border-top: 1px dashed var(--border); padding-top: 14px; }
+.office-upload input[type='file'] { font-size: 12px; color: var(--text); }
+
 /* ===== Top tab bar (Home / Roadmap / Hackathon / Wissen / Office) ===== */
 .hub-tabbar {
   display: flex;
