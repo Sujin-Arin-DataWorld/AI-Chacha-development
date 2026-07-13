@@ -30,6 +30,11 @@ const PROBLEMS = path.join(ROOT, 'problems');
 const DIST_WEB = path.join(ROOT, 'dist-web');
 const EVAL_DIR = path.join(ROOT, 'eval');
 const LOGS_DIR = path.join(ROOT, 'logs');
+// 학습 진도(브라우저 localStorage의 서버측 사본). 여러 기기(Tailscale 등)가 같은 호스트에
+// 접속해 진도를 공유하도록 호스트가 보관한다. gitignore 대상(개인 데이터·잦은 변경). 병합은
+// monotonic — 진도는 되돌리지 않으므로 attempts 많은 항목/활동일수 max를 채택해 어느 기기도 못 덮어씀.
+const PROGRESS_STORE = process.env.PROGRESS_STORE || path.join(ROOT, 'progress-store.json');
+const PROGRESS_MAX_BYTES = 2 * 1024 * 1024;
 const AI_COACH_NAME = process.env.AI_COACH_NAME || 'Chacha';
 const AI_PROVIDER = process.env.AI_PROVIDER || 'nvidia';
 const AI_PROVIDER_LABEL = process.env.AI_PROVIDER_LABEL || (AI_PROVIDER === 'nvidia' ? 'NVIDIA NIM' : 'OpenAI-compatible');
@@ -1819,6 +1824,91 @@ async function serveAiRoutePreview(req, res) {
   });
 }
 
+// ── 학습 진도 저장(기기 간 공유) ────────────────────────────────────────────
+// progress.js(브라우저)의 pst-progress-v1 / pst-activity-v1 사본을 호스트가 보관한다.
+function readProgressStore() {
+  try {
+    if (!fs.existsSync(PROGRESS_STORE)) return { progress: {}, activity: {} };
+    const data = readJson(PROGRESS_STORE);
+    return {
+      progress: data && typeof data.progress === 'object' && data.progress ? data.progress : {},
+      activity: data && typeof data.activity === 'object' && data.activity ? data.activity : {},
+    };
+  } catch (e) {
+    return { progress: {}, activity: {} };
+  }
+}
+
+function writeProgressStore(store) {
+  try {
+    const payload = {
+      progress: store.progress || {},
+      activity: store.activity || {},
+      updatedAt: new Date().toISOString(),
+    };
+    fs.writeFileSync(PROGRESS_STORE, JSON.stringify(payload) + '\n', 'utf-8');
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// 진도 항목 병합: attempts가 많은 쪽을 통째로 채택(streak/due/status 정합 유지), tie면 lastAttempt
+// 늦은 쪽. revealed는 어느 쪽이든 true면 true(단조 증가). 삭제는 전파하지 않음 — 로컬 reset은 로컬만.
+function mergeProgressEntries(base, incoming) {
+  const out = { ...(base || {}) };
+  for (const key of Object.keys(incoming || {})) {
+    const be = incoming[key];
+    const ae = out[key];
+    if (!ae) {
+      out[key] = be;
+      continue;
+    }
+    const aAtt = Number(ae.attempts || 0);
+    const bAtt = Number(be.attempts || 0);
+    let winner;
+    if (bAtt > aAtt) winner = be;
+    else if (aAtt > bAtt) winner = ae;
+    else winner = String(be.lastAttempt || '') > String(ae.lastAttempt || '') ? be : ae;
+    out[key] = ae.revealed || be.revealed ? { ...winner, revealed: true } : winner;
+  }
+  return out;
+}
+
+// 활동일수(날짜→횟수) 병합: 날짜별 max. 재동기화로 중복 합산되지 않도록 sum이 아니라 max.
+function mergeActivityMaps(base, incoming) {
+  const out = { ...(base || {}) };
+  for (const day of Object.keys(incoming || {})) {
+    out[day] = Math.max(Number(out[day] || 0), Number(incoming[day] || 0));
+  }
+  return out;
+}
+
+async function serveProgress(req, res) {
+  if (req.method === 'GET') {
+    const store = readProgressStore();
+    return sendJson(res, 200, { progress: store.progress, activity: store.activity });
+  }
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'GET, POST' });
+    res.end(JSON.stringify({ error: 'method not allowed' }));
+    return;
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, PROGRESS_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const current = readProgressStore();
+  const merged = {
+    progress: mergeProgressEntries(current.progress, body && body.progress),
+    activity: mergeActivityMaps(current.activity, body && body.activity),
+  };
+  if (!writeProgressStore(merged)) return sendJson(res, 500, { error: 'progress 저장 실패' });
+  return sendJson(res, 200, { progress: merged.progress, activity: merged.activity });
+}
+
 async function serveAiRouterFeedback(req, res) {
   if (req.method !== 'POST') {
     res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
@@ -2223,6 +2313,10 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/generate-set') {
     serveGenerateSet(req, res);
+    return;
+  }
+  if (p === '/api/progress') {
+    serveProgress(req, res);
     return;
   }
   if (p.startsWith('/api/')) {

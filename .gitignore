@@ -15,3 +15,4 @@ logs/server.out
 finetune/*.gguf
 knowledge/corpus_index.json
 corpus/assets/
+progress-store.json
