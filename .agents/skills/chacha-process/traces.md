@@ -1745,3 +1745,12 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **해결·검증·코딩**: v7 실측 — nemotron-rule 865건이 규칙 245/597개, target은 coach 477·coding 388뿐이고 **office/design/research 0건** (v6은 규칙 552개·5종 전부: coding 644·coach 425·design 381·office 251·research 219). 탈락 trace 13개 감사: 복구 가능 1개(세션 N — 라벨만 부재), 유령 1개(템플릿), 나머지 11개(A~K)는 블록 안에 모델 근거 0건이라 발명 없이 복구 불가로 판정하고 그대로 둠. 수정 후 dry-run 실측: 세션 49→48·eligible 36→37·trace 레코드 55→57, node --check 3파일 통과.
 - **결과**: v8 데이터셋 빌드·스냅샷 실행 (수치는 finetune.md 실행기록 표·v8 manifest·STATUS에 기록 — 규율 8).
 - **→Chacha 교육**: 데이터셋 검증은 총계가 아니라 **분포**로 하라 — origin 합계가 그럴싸해도 target 한 축이 통째로 0건일 수 있다. cap 있는 루프가 조용히 끊기면 하류 산출물이 반쪽이 된다: 절단은 경고로 드러내고, 스냅샷은 분포 단언으로 막고, 같은 사고가 두 번 나면(v5·v7) 사람 기억이 아니라 코드가 지키게 하라. · 타깃: coding
+
+## 2026-07-13 · 세션 AU (등록된 v6 FT 실사용 붕괴 발견 — 게이트 4.83 통과인데 직접 Q&A 5/5 실패 → office 모델 교체·게이트 프로브 추가·v8 무결성 복원)
+- **모델**: Claude Fable 5 (윈도우 기기 세션 — Ollama 로컬 `ollama create`/`/api/chat` 실측, CPU 전용·15GB).
+- **상황**: 사용자가 리포 루트 `chacha-qwen35-fable-ft.gguf`("v7 만든 거")를 "써보자"고 요청 → 재등록해 실사용 테스트, 이후 권장 4단계(main base 유지·office 검토·게이트 프로브·v8 경로) 전부 실행 지시.
+- **사고**: 게이트 점수(v6 FT 4.83)를 믿지 않고 실제 질문으로 돌려본다 — 벤치가 재는 것과 사용자가 쓰는 것이 같은지 의심.
+- **행동**: ① `ollama create` 재등록 → 등록 ID `8c2f548825d5`와 **바이트 동일**(재빌드 아님) 확인 ② 직접 Q&A 5문항 실측 ③ office FT vs base vs qwen2.5:7b 비교 ④ `.env` AI_OFFICE_MODEL 교체 ⑤ 게이트에 `answers_the_question` 기준+프로브 3건 추가 ⑥ v8 무결성 검증+LF 복원 ⑦ 노트북 데이터경로 v7→v8 교정.
+- **해결·검증·코딩**: 직접 Q&A **5/5 실패**(답 대신 트레이스-메타 토함 — 정직성·"검색 없음"·읽기전용가드·학습계획 = 과적합). office: FT=무효 JSON(스펙 생성 실패), base 9B=CPU에서 >300s 실용불가, **qwen2.5:7b=유효·56초** → `AI_OFFICE_MODEL` 전환. 게이트 `eval/fable_behavior_fixtures.json` 14→17(프로브 3, dry-run "fixture 17개" exit0, 미정의 기준참조 0). v8 sha: CRLF 드리프트로 manifest 불일치였으나 **LF 정규화 시 정확 일치**(내용 온전) → LF 복원; 페르소나 분포 manifest 일치, distinct ruleId 실측 **577**(문서 "597/597" 주장과 차이 — 재확인 필요). 노트북 v7경로 1건→v8(JSON 유효).
+- **결과**: 등록 FT **배포 금지** 판정·기록(finetune.md 실행기록 노트·메모리 chacha-windows-setup·MEMORY 인덱스), office 모델 교체(.env, 서버 재시작 시 적용), 게이트 프로브·finetune 노트·이 traces 커밋(브랜치). app main은 base(SYSTEM판) 유지.
+- **→Chacha 교육**: 게이트 통과 ≠ 쓸모 있음 — 벤치가 "행동 스타일"만 재고 "질문에 답하나"를 안 보면, 그 스타일에 과적합한 모델이 만점을 받고도 실사용에서 붕괴한다. 능력 주장(점수 4.83)은 실사용 프로브로 반증될 때까지 잠정이다. 사각지대를 발견하면 점수를 의심하기 전에 **게이트에 빠진 축을 추가**하라(여기선 answers_the_question). · 타깃: coach

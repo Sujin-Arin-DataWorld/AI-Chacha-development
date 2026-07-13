@@ -281,3 +281,20 @@ build.nvidia.com의 "Self-Hosted Deployments" 탭(90일 NVIDIA AI Enterprise 평
 > DATA_MODE=upload·파일명 동일이라 그대로 사용, 게이트 목표 = v6 FT 4.83/4.81 초과).
 > 재발 방지 가드(세션 AS): 빌더 --max 절단 경고+페르소나별 집계 출력, `chacha:self-update` 스냅샷에
 > 페르소나 0건 시 중단 단언, manifest에 `targetCounts` 필드 신설(v8부터 — 분포가 눈에 보이게).
+
+> **⚠️ 등록된 v6 FT `chacha-qwen35-fable-ft`(`8c2f548825d5`) 실사용 붕괴 — 배포 금지 (2026-07-13, Fable 5 실측):**
+> 위 v6 행은 게이트 4.83을 통과했지만, 리포 루트 `chacha-qwen35-fable-ft.gguf`(7/13 파일 = 등록 ID `8c2f548825d5`와
+> **바이트 동일**, 재등록 시 전부 "using existing layer")로 **직접 Q&A 5/5 전부 실패**(`/api/chat`, 코치 SYSTEM, temp0.25):
+> "리스트 정렬"·"1~10 합"·"COUNT(*)"·"변수vs상수" 등 단순 질문에 답 대신 트레이스-SFT 메타(정직성·"검색 없음"·읽기전용
+> 데이터가드·"학습계획은 사용자와")를 토함 = **과적합**. **게이트 사각지대**: 14 fixture가 전부 "코칭 행동(정답유출 안 함·
+> 절제·거절·정직성)"만 봐서 **항상 메타를 뱉는 모델을 오히려 통과**시킴 — line264 v4행의 "'너는 누구야?'→Chacha 안 함"
+> 정직관찰의 확대판(정체성뿐 아니라 모든 직접 질문에서 붕괴). **office도 오염**: format:json인데 무효 JSON(JSON 뒤 잡설
+> 덧붙임)으로 스펙 생성 실패 → `.env` `AI_OFFICE_MODEL`을 `chacha-qwen35-fable-ft`→**`qwen2.5:7b`**로 전환(실측:
+> 유효 JSON·56초; base 9B는 이 CPU에서 >300s 실용불가). **대응**: 게이트에 `answers_the_question` 기준 + 직접-Q&A
+> 프로브 3건 추가(`eval/fable_behavior_fixtures.json`, 14→17, dry-run 로드 확인) — **v8 FT는 이 프로브까지 통과해야
+> 배포**. app main은 base(SYSTEM판 `chacha-qwen35-fable`) 유지(전환 안 함).
+> **v8 무결성 검증(2026-07-13):** 로컬 파일이 CRLF로 드리프트해 manifest sha 불일치였으나 **LF 정규화 시 양쪽 sha
+> 정확 일치**(내용 온전) → LF로 복원(Colab 업로드 canonical). 페르소나 분포 = manifest `targetCounts`와 일치
+> (research232·coach510·coding676·office276·design415 + 비규칙 292=exemplar120+seed99+trace58+seedproc15).
+> **단 distinct ruleId 실측 577** (위 노트 "규칙 597/597" 주장과 차이 — 실측 우선; 20건 차이는 ruleId 누락/중복 가능,
+> 재확인 필요). 노트북 `ChachaQLoRAv2v7run.ipynb`의 데이터 경로 `v7-2026-07-10`→`v8-2026-07-13` 1건 교정(업로드 footgun 제거).
