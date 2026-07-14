@@ -1712,6 +1712,44 @@ async function main() {
   if (run.evalRows.length) {
     ensureDir(runDir);
     fs.writeFileSync(path.join(runDir, 'eval-results.json'), `${JSON.stringify(run.evalRows, null, 2)}\n`, 'utf-8');
+    // R7 durable 보존(2026-07-14, 감사 F7): 위 runDir(out/)과 EVAL_PARTIAL(session/)은 둘 다
+    // gitignore라 fixture별 세부 점수가 리포에 안 남았다 — 요약 한 줄로는 회귀·비교 재구성이
+    // 불가(과거 라운드 점수 재구성 실패의 원인). 여기서 커밋 경로 eval/results/에 압축본을 쓴다.
+    // answer 원문은 제외(용량·유출 방지) — 점수·verdict·근거 발췌만.
+    try {
+      const durableDir = path.join(ROOT, 'eval', 'results');
+      ensureDir(durableDir);
+      const durable = {
+        runId,
+        savedAt: new Date().toISOString(),
+        fixtures: fixtures.length,
+        rows: run.evalRows.map((row) => ({
+          model: row.model,
+          kind: row.kind,
+          fixtureId: row.fixtureId,
+          ok: row.ok,
+          latencyMs: row.latencyMs,
+          selfJudged: row.selfJudged || false,
+          carriedForward: row.carriedForward || false,
+          judge: row.judge
+            ? {
+              avg: row.judge.avg,
+              verdict: row.judge.verdict,
+              scores: row.judge.scores || null,
+              judgeModel: row.judge.judgeModel || judgeConfig.model,
+              rationaleKo: clip(String(row.judge.rationaleKo || ''), 300),
+            }
+            : null,
+          error: row.error ? clip(String(row.error), 200) : undefined,
+          judgeError: row.judgeError ? clip(String(row.judgeError), 200) : undefined,
+        })),
+      };
+      const durableFile = path.join(durableDir, `${runId}.json`);
+      fs.writeFileSync(durableFile, `${JSON.stringify(durable, null, 2)}\n`, 'utf-8');
+      log('evaluate', null, 'ok', `fixture별 세부 점수 저장(커밋 경로): ${path.relative(ROOT, durableFile)} — ${durable.rows.length}행`);
+    } catch (e) {
+      log('evaluate', null, 'fail', `durable 평가 결과 저장 실패: ${String(e.message || e)}`);
+    }
   }
 
   // Stage 6: feedback

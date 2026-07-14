@@ -131,6 +131,32 @@ function main() {
       ? `학습 실행 ${execRuns}건 기록됨 (finetune.md 실행기록) — GGUF는 로컬/레지스트리(git 제외). 배포 상태는 표의 '판정' 열 참조`
       : '학습 실행 기록 없음 (finetune.md 실행기록 표 비어있음)');
 
+  // R7(2026-07-14): 커밋 경로 eval/results/<runId>.json의 최신 평가를 모델 현황에 반영 —
+  // 요약 로그 한 줄이 아니라 fixture별 세부 점수가 리포에 남는 첫 경로.
+  const latestEval = (() => {
+    try {
+      const dir = path.join(ROOT, 'eval', 'results');
+      const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
+      if (!files.length) return null;
+      const rows = files.map((f) => ({ f, data: JSON.parse(fs.readFileSync(path.join(dir, f), 'utf-8')) }));
+      rows.sort((a, b) => String(a.data.savedAt || '').localeCompare(String(b.data.savedAt || '')));
+      const last = rows[rows.length - 1];
+      const byModel = {};
+      for (const row of last.data.rows || []) {
+        if (!row.judge || row.judge.avg == null || row.carriedForward) continue;
+        (byModel[row.model] = byModel[row.model] || []).push(row.judge.avg);
+      }
+      const summary = Object.entries(byModel)
+        .map(([m, avgs]) => `${m} ${(avgs.reduce((s, v) => s + v, 0) / avgs.length).toFixed(2)}(n=${avgs.length})`)
+        .join(' · ');
+      const judgeModel = (() => {
+        const r = (last.data.rows || []).find((row) => row.judge && row.judge.judgeModel);
+        return r ? r.judge.judgeModel : '?';
+      })();
+      return summary ? `${last.data.runId}: ${summary} · judge=${judgeModel} (eval/results/)` : null;
+    } catch (e) { return null; }
+  })();
+
   const auto = `# Chacha 프로젝트 현재 상태
 
 > **이 파일이 진입점이다.** 새 세션(클로드 앱·VS Code·컨테이너·노트북 어디서든)은 이 파일을
@@ -156,7 +182,7 @@ ${recent}
 | chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | ${ftStatus} |
 
 - 페르소나 파일 (라운드2 산출물): ${personaLine}
-- 학습 파이프라인 마지막 런: ${lastRun}
+- 학습 파이프라인 마지막 런: ${lastRun}${latestEval ? `\n- 최근 평가(fixture별 세부는 eval/results/): ${latestEval}` : ''}
 - 증류 캐시: ${distillStore && distillStore.sections ? `${Object.keys(distillStore.sections).length}개 섹션 저장됨 (재실행 시 재사용)` : '없음 (이 머신에서 증류 실행 이력 없음)'}
 
 ## 자산 수치 (실측)
