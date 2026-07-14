@@ -114,12 +114,19 @@ function ollamaChatRequestBody(opts = {}) {
   return body;
 }
 
+// options.onFirstToken(tsMs): 첫 비어있지 않은 content 조각 도착 시 1회 호출 (TTFT 계측 원천).
+// options.onDelta(cleanText): 있으면 makeThinkFilter로 정제된 조각을 도착 즉시 방출 —
+// 반환값(전체 정제 문자열)은 그대로이므로 스트리밍은 순수 부수효과다.
 async function callOllamaChat(baseUrl, messages, options = {}) {
   const model = options.model;
   if (!model) throw new Error('callOllamaChat: model 옵션이 필요합니다.');
   const maxTokens = Number.isFinite(Number(options.maxTokens)) ? Number(options.maxTokens) : 700;
   const temperature = options.temperature == null ? 0.25 : Number(options.temperature);
   const timeoutMs = Math.max(5000, Number(options.timeoutMs) || 60000);
+  const onDelta = typeof options.onDelta === 'function' ? options.onDelta : null;
+  const onFirstToken = typeof options.onFirstToken === 'function' ? options.onFirstToken : null;
+  const deltaFilter = onDelta ? makeThinkFilter() : null;
+  let firstTokenAt = 0;
 
   // stream: true 로 호출한다. 비스트리밍은 전체 응답이 끝나야 헤더가 오는데,
   // Node fetch(undici)의 헤더 타임아웃(~300초)이 먼저 끊어버린다. 스트리밍은 헤더가
@@ -171,9 +178,25 @@ async function callOllamaChat(baseUrl, messages, options = {}) {
         }
         if (data.error) throw new Error(String(data.error));
         // 신버전 Ollama는 생각을 message.thinking으로 분리해 보낸다 — content에 합치지 않는다.
-        if (data.message && typeof data.message.content === 'string') content += data.message.content;
-        else if (typeof data.response === 'string') content += data.response;
+        let piece = '';
+        if (data.message && typeof data.message.content === 'string') piece = data.message.content;
+        else if (typeof data.response === 'string') piece = data.response;
+        if (piece) {
+          content += piece;
+          if (!firstTokenAt) {
+            firstTokenAt = Date.now();
+            if (onFirstToken) try { onFirstToken(firstTokenAt); } catch (e) { /* 계측은 응답을 못 깨뜨린다 */ }
+          }
+          if (deltaFilter) {
+            const clean = deltaFilter.feed(piece);
+            if (clean) try { onDelta(clean); } catch (e) { /* 소비자 오류가 수집을 못 깨뜨린다 */ }
+          }
+        }
       }
+    }
+    if (deltaFilter) {
+      const rest = deltaFilter.flush();
+      if (rest) try { onDelta(rest); } catch (e) { /* 위와 동일 */ }
     }
     // 구버전/일부 모델은 생각을 content 안에 <think>로 내보낸다 — 항상 정리해서 반환.
     return stripThinking(content);

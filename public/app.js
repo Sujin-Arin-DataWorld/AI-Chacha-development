@@ -1750,6 +1750,7 @@ if (lang === 'python') {
           mode,
           question,
           attemptCount,
+          stream: true,
           problem: {
             setTitle: s.title,
             lang: s.lang,
@@ -1769,26 +1770,84 @@ if (lang === 'python') {
           },
         }),
       });
+      const isStale = () => state.set && state.pIndex >= 0 && keyOf(state.set.problems[state.pIndex]) !== activeKey;
+      const applyMeta = (info) => {
+        state.lastAi = {
+          question,
+          mode,
+          provider: (info && info.provider) || 'local',
+          model: (info && info.model) || '',
+          routerIntent: (info && info.routerIntent) || null,
+        };
+        showAiFeedback();
+        if (state.aiStatus && info && info.model) {
+          state.aiStatus.model = info.model;
+          setAiStatus(state.aiStatus);
+        }
+      };
+      const contentType = (r.headers.get('content-type') || '').toLowerCase();
+      if (r.ok && contentType.includes('ndjson') && r.body) {
+        // 스트리밍 경로 — 첫 토큰 도착 즉시 점진 렌더 (서버가 body.stream:true를 수락한 경우만).
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        let acc = '';
+        let meta = null;
+        let doneEvent = null;
+        let streamError = null;
+        for (;;) {
+          const { value, done: readerDone } = await reader.read();
+          if (readerDone) break;
+          if (isStale()) {
+            // 문제를 전환했다 — 이전 문제의 답이 새 문제에 렌더되지 않게 소켓을 정리하고 끝낸다.
+            try { reader.cancel(); } catch (cancelErr) { /* 이미 닫혔으면 무시 */ }
+            return;
+          }
+          buf += decoder.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line) continue;
+            let ev = null;
+            try { ev = JSON.parse(line); } catch (parseErr) { continue; }
+            if (ev.event === 'meta') {
+              meta = ev;
+              if (stageTimer) { clearInterval(stageTimer); stageTimer = null; }
+            } else if (ev.event === 'delta') {
+              acc += ev.text || '';
+              if (stageTimer) { clearInterval(stageTimer); stageTimer = null; }
+              setAiAnswer('ok', acc);
+            } else if (ev.event === 'done') {
+              doneEvent = ev;
+            } else if (ev.event === 'error') {
+              streamError = ev;
+            }
+          }
+        }
+        if (isStale()) return;
+        if (streamError) {
+          if (acc) {
+            setAiAnswer('warn', acc + '\n\n(스트리밍 중 오류로 응답이 잘렸습니다: ' + (streamError.error || '알 수 없는 오류') + ')');
+            return;
+          }
+          throw new Error(streamError.error || 'AI 요청 실패');
+        }
+        // delta 연결값과 정본은 trim 차이가 있을 수 있다 — done.answer가 정본.
+        setAiAnswer('ok', (doneEvent && doneEvent.answer) || acc || '응답이 비어 있습니다.');
+        applyMeta(meta);
+        return;
+      }
+      // 레거시 JSON 경로 — 구버전 서버, 스트림 시작 전 실패한 폴백(로컬 힌트), 오류 응답.
       const data = await r.json();
-      if (state.set && state.pIndex >= 0 && keyOf(state.set.problems[state.pIndex]) !== activeKey) return;
+      if (isStale()) return;
       if (!r.ok) throw new Error(data.error || 'AI 요청 실패');
       if (data.upstreamError) {
         setAiAnswer('ok', data.answer + '\n\n(원격 API 오류, 로컬 힌트로 대체됨)');
       } else {
         setAiAnswer('ok', data.answer || '응답이 비어 있습니다.');
       }
-      state.lastAi = {
-        question,
-        mode,
-        provider: data.provider || 'local',
-        model: data.model || '',
-        routerIntent: data.routerIntent || null,
-      };
-      showAiFeedback();
-      if (state.aiStatus && data.model) {
-        state.aiStatus.model = data.model;
-        setAiStatus(state.aiStatus);
-      }
+      applyMeta(data);
     } catch (e) {
       setAiAnswer('warn', (e.message || String(e)) + ' <button onclick="retryAi()">재시도</button>');
     } finally {
