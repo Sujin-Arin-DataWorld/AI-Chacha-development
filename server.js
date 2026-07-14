@@ -52,6 +52,19 @@ const AI_OLLAMA_STRONG_MODEL = process.env.AI_OLLAMA_STRONG_MODEL || 'qwen2.5-co
 const AI_LLAMA_MODEL = process.env.AI_LLAMA_MODEL || 'llama3.2:3b';
 const aiOllamaTimeoutMs = Number(process.env.AI_OLLAMA_TIMEOUT_MS || 60000);
 const AI_OLLAMA_TIMEOUT_MS = Number.isFinite(aiOllamaTimeoutMs) ? Math.max(5000, aiOllamaTimeoutMs) : 60000;
+// P3 2단 타임아웃(2026-07-14, 감사 F14·F21): 스트리밍 중엔 절대 60s 대신 "청크 간 idle"로
+// 판정한다 — 정상 진행 중인 느린 생성을 끊지 않는다. 총상한은 폭주 방지용.
+const aiOllamaIdleTimeoutMs = Number(process.env.AI_OLLAMA_IDLE_TIMEOUT_MS || 20000);
+const AI_OLLAMA_IDLE_TIMEOUT_MS = Number.isFinite(aiOllamaIdleTimeoutMs) ? Math.max(1000, aiOllamaIdleTimeoutMs) : 20000;
+const aiOllamaTotalTimeoutMs = Number(process.env.AI_OLLAMA_TOTAL_TIMEOUT_MS || 300000);
+const AI_OLLAMA_TOTAL_TIMEOUT_MS = Number.isFinite(aiOllamaTotalTimeoutMs) ? Math.max(AI_OLLAMA_TIMEOUT_MS, aiOllamaTotalTimeoutMs) : 300000;
+// D4 헤지(감사 F14): 로컬 첫 토큰이 이 시간 안에 없으면 원격을 병렬로 선제 시작 — 먼저 낸
+// 쪽을 커밋하고 진 쪽은 중단(접합 금지). 0이면 끔. 실측 66~73s 직렬 최악 케이스의 해소.
+const aiHedgeAfterMs = Number(process.env.AI_HEDGE_AFTER_MS || 15000);
+const AI_HEDGE_AFTER_MS = Number.isFinite(aiHedgeAfterMs) ? Math.max(0, aiHedgeAfterMs) : 15000;
+// P4 프롬프트 다이어트: 코드 주입 모드(debug/data/explain)의 currentCode 상한 5000→2000 (env).
+const aiCurrentCodeMax = Number(process.env.AI_CURRENT_CODE_MAX || 2000);
+const AI_CURRENT_CODE_MAX = Number.isFinite(aiCurrentCodeMax) ? Math.max(500, aiCurrentCodeMax) : 2000;
 const aiMaxTokens = Number(process.env.AI_MAX_TOKENS || process.env.NVIDIA_MAX_TOKENS || 700);
 const AI_MAX_TOKENS = Number.isFinite(aiMaxTokens) ? Math.max(128, aiMaxTokens) : 700;
 const aiGenerateMaxTokens = Number(process.env.AI_GENERATE_MAX_TOKENS || process.env.NVIDIA_GENERATE_MAX_TOKENS || 6500);
@@ -319,10 +332,13 @@ function csvSet(value) {
 function aiCacheKey(body) {
   const problem = body.problem || {};
   const mode = body.mode || 'hint';
-  // 학습자가 작성 중인 코드는 debug/data(코드 리뷰형)에서만 답변에 영향을 준다. 그 외
+  // 학습자가 작성 중인 코드는 debug/data/explain(코드 리뷰형)에서만 답변에 영향을 준다. 그 외
   // 모드(hint·concept·syntax 등 개념 질문)에선 키에서 빼야 타이핑마다 캐시 미스가 나던
   // 문제가 사라지고, 같은 문제의 같은 질문은 캐시로 즉시 응답한다.
-  const codeDependent = mode === 'debug' || mode === 'data';
+  // P4(2026-07-14): 이 목록은 프롬프트 주입표의 CODE_MODES와 반드시 일치 — 어긋나면
+  // "프롬프트엔 코드가 실리는데 키엔 없는" 잘못된 캐시 히트가 난다 (prompt-profile.js).
+  const { CODE_MODES } = require('./scripts/lib/prompt-profile');
+  const codeDependent = CODE_MODES.includes(mode);
   const payload = [
     mode,
     compactText(body.question, 500),
@@ -636,6 +652,10 @@ function buildAiPrompt(body, dataEvidence = null) {
   const mode = Object.prototype.hasOwnProperty.call(AI_MODE_INSTRUCTIONS, body.mode)
     ? body.mode
     : 'hint';
+  // P4 프롬프트 다이어트(2026-07-14, 감사 F13): 모드별 주입표 — 모드가 실제로 쓰는 컨텍스트만.
+  // 표·근거는 scripts/lib/prompt-profile.js. hint/concept/teach엔 정답·채점 기준 미주입(은닉 부합).
+  const { promptProfileFor } = require('./scripts/lib/prompt-profile');
+  const profile = promptProfileFor(mode);
   const attemptCount = Math.max(1, Number(body.attemptCount || 1));
   const retrievedContext = AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 3 }) : [];
   const nvidiaSkillContext = AI_NVIDIA_SKILLS ? buildNvidiaSkillPromptContext(ROOT, body) : '';
@@ -664,19 +684,19 @@ function buildAiPrompt(body, dataEvidence = null) {
     `난이도: ${clip(problem.level, 40)}`,
     `문제 ID: ${clip(problem.problemId, 80)}`,
     `문제: ${clip(problem.prompt, 1800)}`,
-    problem.deTerms ? `독일어 보조 용어:\n${clip(problem.deTerms, 500)}` : '',
-    problem.dePhrase ? `독일어 핵심 표현:\n${clip(problem.dePhrase, 220)}` : '',
-    problem.schemaNote ? `스키마/메모:\n${clip(problem.schemaNote, 2200)}` : '',
-    problem.starter ? `스타터 코드:\n${clip(problem.starter, 2200)}` : '',
-    problem.hints ? `문제에 내장된 힌트:\n${clip(problem.hints, 1800)}` : '',
-    problem.explanation ? `문제 해설 참고(학생에게 그대로 복사 금지):\n${clip(problem.explanation, 1800)}` : '',
-    problem.referenceSolution ? `내부 참조 정답(학생에게 그대로 노출 금지):\n${clip(problem.referenceSolution, 2600)}` : '',
-    problem.graderSummary ? `채점 기준 요약(학생에게 그대로 노출 금지):\n${clip(problem.graderSummary, 2200)}` : '',
+    profile.deTerms && problem.deTerms ? `독일어 보조 용어:\n${clip(problem.deTerms, 500)}` : '',
+    profile.dePhrase && problem.dePhrase ? `독일어 핵심 표현:\n${clip(problem.dePhrase, 220)}` : '',
+    profile.schemaNote && problem.schemaNote ? `스키마/메모:\n${clip(problem.schemaNote, 2200)}` : '',
+    profile.starter && problem.starter ? `스타터 코드:\n${clip(problem.starter, 2200)}` : '',
+    profile.hints && problem.hints ? `문제에 내장된 힌트:\n${clip(problem.hints, 1800)}` : '',
+    profile.explanation && problem.explanation ? `문제 해설 참고(학생에게 그대로 복사 금지):\n${clip(problem.explanation, 1800)}` : '',
+    profile.referenceSolution && problem.referenceSolution ? `내부 참조 정답(학생에게 그대로 노출 금지):\n${clip(problem.referenceSolution, 2600)}` : '',
+    profile.graderSummary && problem.graderSummary ? `채점 기준 요약(학생에게 그대로 노출 금지):\n${clip(problem.graderSummary, 2200)}` : '',
     '',
-    '[학습자 현재 코드]',
-    clip(problem.currentCode, 5000) || '(아직 작성한 코드 없음)',
+    profile.currentCode ? '[학습자 현재 코드]' : '',
+    profile.currentCode ? (clip(problem.currentCode, AI_CURRENT_CODE_MAX) || '(아직 작성한 코드 없음)') : '',
     '',
-    problem.recentOutput ? `[최근 실행/채점 출력]\n${clip(problem.recentOutput, 2600)}` : '',
+    profile.recentOutput && problem.recentOutput ? `[최근 실행/채점 출력]\n${clip(problem.recentOutput, 2600)}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -1295,6 +1315,11 @@ async function callOllamaAi(messages, maxTokens, temperature, model, extra = {})
     think: false,
     onDelta: extra.onDelta,
     onFirstToken: extra.onFirstToken,
+    // P3: 클라이언트로 스트리밍 중일 때만 2단 타임아웃(첫 토큰 전 60s → 이후 idle+총상한).
+    // 논스트림 JSON 경로는 기존 절대 타임아웃 계약을 유지한다(호출부가 명시하면 그 값 우선).
+    idleTimeoutMs: extra.idleTimeoutMs != null ? extra.idleTimeoutMs : (extra.onDelta ? AI_OLLAMA_IDLE_TIMEOUT_MS : 0),
+    totalTimeoutMs: extra.totalTimeoutMs != null ? extra.totalTimeoutMs : (extra.onDelta ? AI_OLLAMA_TOTAL_TIMEOUT_MS : 0),
+    signal: extra.signal, // D2: 클라이언트 이탈 시 업스트림 생성 중단
   });
 }
 
@@ -1355,6 +1380,124 @@ async function aiRouteCandidates(body, purpose) {
   return ordered.filter(Boolean);
 }
 
+// D4 헤지 실행기 — 로컬을 먼저 돌리되, 첫 토큰이 hedgeMs 안에 없으면 원격을 병렬 시작.
+// 커밋 규칙: 스트리밍(onToken) 중엔 로컬 첫 토큰 방출 순간 로컬이 커밋(이후 원격 도착분 무시,
+// 로컬이 그 뒤 죽으면 접합 금지라 error로 종료). 논스트림에선 "먼저 완성한 쪽"이 이긴다.
+async function callRoutedAiHedged({ messages, maxTokens, temperature, context, candidates, remoteIdx, hedgeMs, body, onToken }) {
+  const localRoute = candidates[0];
+  const remoteRoute = candidates[remoteIdx];
+  const attempted = candidates.map((item) => `${item.kind}:${item.model}`);
+  const localAbort = new AbortController();
+  const onExternalAbort = () => localAbort.abort();
+  if (context.signal) {
+    if (context.signal.aborted) onExternalAbort();
+    else context.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const startedLocal = Date.now();
+  let ttftMs = null;
+  let emitted = false; // 클라이언트로 나간 로컬 delta가 있는가 (있으면 원격 접합 금지)
+  let remoteCommitted = false; // 원격 커밋 후 늦게 도착하는 로컬 delta 차단 (역방향 접합 금지)
+  let remoteStartedAt = 0;
+  let remotePromise = null;
+  const startRemote = () => {
+    if (!remotePromise) {
+      remoteStartedAt = Date.now();
+      remotePromise = callAi(withRemoteRetrievalContext(messages, body), maxTokens, temperature);
+      remotePromise.catch(() => { /* 결과는 race 루프가 소비 — 미소비 시 unhandled 방지 */ });
+    }
+    return remotePromise;
+  };
+  const localPromise = callOllamaAi(sanitizeMessages(messages, process.env), maxTokens, temperature, localRoute.model, {
+    onFirstToken: (ts) => { ttftMs = ts - startedLocal; },
+    onDelta: onToken
+      ? (text) => {
+          if (remoteCommitted) return; // 원격이 이미 이겼다 — 로컬 잔여 토큰은 버린다
+          emitted = true;
+          onToken(text, localRoute);
+        }
+      : undefined,
+    signal: localAbort.signal,
+  });
+  localPromise.catch(() => { /* race 루프가 소비 */ });
+  let hedgeTimer = null;
+  const hedgeFired = new Promise((resolve) => {
+    hedgeTimer = setTimeout(resolve, hedgeMs);
+  });
+
+  const tag = (promise, name) => promise.then((value) => ({ name, ok: true, value }), (e) => ({ name, ok: false, error: e }));
+  const pending = new Map([
+    ['local', tag(localPromise, 'local')],
+    ['hedge', tag(hedgeFired, 'hedge')],
+  ]);
+  const finishLog = (route, ok, extraFields) => {
+    appendRouterLog(body, route.intent, {
+      event: ok ? 'route_success' : 'route_failed',
+      provider: route.provider,
+      model: route.model,
+      attemptedRoutes: attempted,
+      ...extraFields,
+    });
+  };
+  const routedPayload = (route, answer, latencyMs, streamed) => ({
+    ...route,
+    route: route.kind,
+    routerIntent: route.intent,
+    answer,
+    latencyMs,
+    ttftMs: route.kind === 'ollama' ? ttftMs : null,
+    streamed,
+    attempted,
+  });
+  const errors = [];
+  try {
+    while (pending.size) {
+      const outcome = await Promise.race(pending.values());
+      pending.delete(outcome.name);
+      if (outcome.name === 'hedge') {
+        // 로컬이 아직 첫 토큰도 못 냈으면 원격 병렬 시작 (이미 커밋/방출됐으면 불필요).
+        if (!ttftMs && !emitted && !remotePromise && getAiApiKey()) {
+          pending.set('remote', tag(startRemote(), 'remote'));
+        }
+        continue;
+      }
+      if (outcome.name === 'local') {
+        if (outcome.ok) {
+          const latencyMs = Date.now() - startedLocal;
+          finishLog(localRoute, true, { latencyMs, ttftMs, streamed: emitted, fallback: false });
+          return routedPayload(localRoute, outcome.value, latencyMs, emitted);
+        }
+        finishLog(localRoute, false, { latencyMs: Date.now() - startedLocal, ttftMs, streamed: emitted, fallback: false, error: outcome.error.message || String(outcome.error) });
+        errors.push(`${localRoute.kind}:${localRoute.model}: ${outcome.error.message || outcome.error}`);
+        if (emitted) {
+          // 부분 출력이 이미 클라이언트로 나갔다 — 원격과 접합 금지, 정직하게 실패로 끝낸다.
+          outcome.error.streamedPartial = true;
+          throw outcome.error;
+        }
+        // 로컬 실패 + 원격 미시작이면 지금이라도 시작 (기존 직렬 폴백과 동등, 단 즉시).
+        if (!remotePromise && getAiApiKey()) pending.set('remote', tag(startRemote(), 'remote'));
+        continue;
+      }
+      // outcome.name === 'remote'
+      if (outcome.ok) {
+        if (emitted) continue; // 로컬 delta가 이미 나감 — 원격 도착분 무시(접합 금지), 로컬을 계속 기다린다
+        remoteCommitted = true; // 이 줄과 위 검사 사이에 await 없음 — 늦은 로컬 delta는 onDelta 가드가 차단
+        const latencyMs = Date.now() - remoteStartedAt;
+        finishLog(remoteRoute, true, { latencyMs, ttftMs: null, streamed: false, fallback: true });
+        localAbort.abort(); // 진 쪽(로컬) 생성 중단 — GPU 반환
+        return routedPayload(remoteRoute, outcome.value, latencyMs, false);
+      }
+      finishLog(remoteRoute, false, { latencyMs: Date.now() - remoteStartedAt, ttftMs: null, streamed: false, fallback: true, error: outcome.error.message || String(outcome.error) });
+      errors.push(`${remoteRoute.kind}:${remoteRoute.model}: ${outcome.error.message || outcome.error}`);
+    }
+  } finally {
+    clearTimeout(hedgeTimer);
+    if (context.signal) context.signal.removeEventListener('abort', onExternalAbort);
+  }
+  const err = new Error(`모든 AI 경로 실패 — ${errors.join(' | ')}`);
+  err.statusCode = 502;
+  throw err;
+}
+
 async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
   const body = context.body || {};
   const purpose = context.purpose || 'help';
@@ -1369,6 +1512,15 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
     const err = new Error('사용 가능한 AI route가 없습니다. Ollama를 실행하거나 .env에 원격 API 키를 설정하세요.');
     err.statusCode = 503;
     throw err;
+  }
+
+  // D4 헤지(2026-07-14, 감사 F14): 1순위가 로컬이고 원격 후보가 있으면, 로컬 첫 토큰이
+  // hedgeAfterMs 안에 없을 때 원격을 병렬 선제 시작한다 — 실측 66~73s(로컬 60s 소진 후에야
+  // 원격) 최악 케이스 제거. 먼저 낸 쪽을 커밋, 진 쪽 도착분은 무시(접합 금지).
+  const hedgeMs = context.hedgeAfterMs != null ? Number(context.hedgeAfterMs) : AI_HEDGE_AFTER_MS;
+  const remoteIdx = candidates.findIndex((c) => c.kind === 'remote');
+  if (hedgeMs > 0 && candidates[0].kind === 'ollama' && remoteIdx > 0) {
+    return callRoutedAiHedged({ messages, maxTokens, temperature, context, candidates, remoteIdx, hedgeMs, body, onToken });
   }
 
   for (let index = 0; index < candidates.length; index += 1) {
@@ -1402,6 +1554,7 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
               onDelta: onToken
                 ? (text) => { emittedToClient = true; onToken(text, route); }
                 : undefined,
+              signal: context.signal, // D2: 클라이언트 이탈 시 생성 중단
             })
           : await callAi(routedMessages, maxTokens, temperature);
       appendRouterLog(body, route.intent, {
@@ -2228,11 +2381,21 @@ async function serveAiHelp(req, res) {
     ? { sql: dataEvidence.sql || null, rowCount: dataEvidence.rowCount ?? null, generated: !!dataEvidence.generated, error: dataEvidence.error || null }
     : null;
 
+  // D2(2026-07-14, 감사 F20): 브라우저가 떠나면(탭 닫기·새 질문으로 교체) 업스트림 생성을
+  // 중단한다 — 아무도 안 읽는 답변에 GPU를 태우지 않는다. 정상 완료 후의 close는 무해(no-op).
+  // 주의: req.on('close')는 요청 본문 소비 후엔 조기 종료를 못 잡는 Node 버전이 있다(실측) —
+  // 연결 종료를 항상 알리는 res.on('close') + writableEnded 판별이 정본.
+  const clientAbort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) clientAbort.abort();
+  });
+
   try {
     let streamMetaSent = false;
     const routed = await callRoutedAi(messages, AI_MAX_TOKENS, 0.25, {
       body,
       purpose: 'help',
+      signal: clientAbort.signal,
       // 로컬 Ollama 승자의 정제 토큰이 도착하는 즉시 meta→delta로 흘린다. 원격 승자는
       // onToken이 불리지 않으므로 아래 flushOneShot 경로로 떨어진다(논스트림 one-shot).
       onToken: wantStream
@@ -2479,13 +2642,16 @@ async function callOfficeText(messages, maxTokens, temperature, context = {}) {
     steps.push(async () => {
       const startedAt = Date.now();
       let ttftMs = null;
-      const answer = await callOllamaAi(safe, maxTokens, temperature, model, context.onToken ? {
-        onDelta: (text) => {
-          streamStarted = true;
-          context.onToken(text, { provider: 'ollama', providerLabel: 'Ollama local', model, kind: 'local' });
-        },
-        onFirstToken: () => { ttftMs = Date.now() - startedAt; },
-      } : {});
+      const answer = await callOllamaAi(safe, maxTokens, temperature, model, {
+        signal: context.signal, // D2: 클라이언트 이탈 시 생성 중단
+        ...(context.onToken ? {
+          onDelta: (text) => {
+            streamStarted = true;
+            context.onToken(text, { provider: 'ollama', providerLabel: 'Ollama local', model, kind: 'local' });
+          },
+          onFirstToken: () => { ttftMs = Date.now() - startedAt; },
+        } : {}),
+      });
       return {
         answer,
         model,
@@ -2538,8 +2704,13 @@ async function callOfficeText(messages, maxTokens, temperature, context = {}) {
 // code/translate 공용 옵트인 NDJSON 스트리밍 래퍼 (help의 P1 계약과 동일:
 // meta→delta→done/error, 첫 토큰 전 무바이트라 논스트림·오류 경로는 기존 JSON 그대로).
 // buildDone(result)로 도구별 done 필드(answer/translation)를 맞춘다.
-async function serveOfficeTextStreaming(res, body, messages, maxTokens, temperature, context, buildPayload) {
+async function serveOfficeTextStreaming(req, res, body, messages, maxTokens, temperature, context, buildPayload) {
   const wantStream = body.stream === true;
+  // D2: 클라이언트 이탈 시 업스트림 생성 중단 (help와 동일 — res.on('close')가 정본, 위 주석 참조).
+  const clientAbort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) clientAbort.abort();
+  });
   let headersSent = false;
   let metaSent = false;
   const writeEvent = (obj) => {
@@ -2556,6 +2727,7 @@ async function serveOfficeTextStreaming(res, body, messages, maxTokens, temperat
   try {
     const result = await callOfficeText(messages, maxTokens, temperature, {
       ...context,
+      signal: clientAbort.signal,
       onToken: wantStream
         ? (text, route) => {
             if (!metaSent) {
@@ -2626,6 +2798,7 @@ async function serveAiCode(req, res) {
   ];
   // 옵트인 스트리밍 (body.stream===true) — help P1 계약과 동일한 meta→delta→done/error.
   return serveOfficeTextStreaming(
+    req,
     res,
     body,
     messages,
@@ -2677,6 +2850,7 @@ async function serveAiTranslate(req, res) {
   ];
   // 옵트인 스트리밍 (body.stream===true) — done.answer가 번역 정본 (JSON 계약은 translation 유지).
   return serveOfficeTextStreaming(
+    req,
     res,
     body,
     messages,
