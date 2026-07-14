@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-14T09:10:32.250Z · 브랜치 `claude/chacha-review-performance-36by45` · HEAD `1781075 Merge pull request #59 from Sujin-Arin-DataWorld/claude/traces-session-at`
-- 동기화: `## claude/chacha-review-performance-36by45`
+- 생성: 2026-07-14T09:22:52.699Z · 브랜치 `claude/chacha-review-performance-36by45` · HEAD `a712bec chacha: 전 기능 수준 점검 보고서 + help 스트리밍·TTFT 계측 (세션 AV)`
+- 동기화: `## claude/chacha-review-performance-36by45...origin/claude/chacha-review-performance-36by45`
 
 ## 최근 커밋
 
 ```
+a712bec chacha: 전 기능 수준 점검 보고서 + help 스트리밍·TTFT 계측 (세션 AV)
 1781075 Merge pull request #59 from Sujin-Arin-DataWorld/claude/traces-session-at
 28dac34 chacha: traces.md — 세션 AT (허브 office 파일업로드·미리보기 복원 + 미트리거 기능 배선)
 21b95d6 Merge pull request #58 from Sujin-Arin-DataWorld/claude/office-nvidia-tools
 bca9bf8 Merge pull request #57 from Sujin-Arin-DataWorld/claude/v8-dataset-persona-recovery
 8a262b2 chacha: 허브 미트리거 기능 배선 — 위젯 Chacha 페르소나 + 진행 백업 파일업로드
-1bec754 chacha: Office 도구 확장 — NVIDIA 코딩·번역·이미지 + 문서 도구 강화
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -57,10 +57,13 @@ bca9bf8 Merge pull request #57 from Sujin-Arin-DataWorld/claude/v8-dataset-perso
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
 -1. **노트북: help 스트리밍 체감 실측 + 새 계측 수확** (세션 AV, 브랜치
-   claude/chacha-review-performance-36by45, draft PR) — pull 후 클래식 프런트에서 AI 코치 사용
+   claude/chacha-review-performance-36by45, draft PR #61) — pull 후 클래식 프런트에서 AI 코치 사용
    → 첫 토큰까지 체감 확인, `npm run chacha:router:report`로 p50/p95·TTFT 확인(route_success에
-   ttftMs·streamed 필드 신설). 전 기능 점검 보고서는 docs/chacha-capability-review-2026-07-14.md —
-   개선 로드맵 R1(loss 회수)·R2(도메인 지식 게이트)·R4-P2(코치 모델 정책: 9B 재고) 판단은 사용자 몫.
+   ttftMs·streamed 필드 신설). 전 기능 점검 보고서는 docs/chacha-capability-review-2026-07-14.md.
+   **감사 1:1 업데이트 계획 = docs/chacha-update-plan-2026-07-14.md** (Wave 0~3, W1-a~i 브랜치
+   단위 분해) — 우선순위 1위는 **W1-g(v9 데이터셋: 직접답변 축 보강)**: v8은 규칙행 87.8% 실측
+   (2,109/2,401)이라 그대로 Colab 학습하면 세션 AU가 관측한 "메타만 토하는" 붕괴 재발 위험.
+   사용자 결정 4건은 계획 Wave 3(모델 정책·머지 순서·CLAUDE.md 규율·v8 vs v9).
 0. **~~python 29·r 5·sql 5 = 39세트 concept 신설 + 힌트 1개~~ 완료** (세션 AE, 브랜치
    claude/hide-answers-py-r-sql, draft PR) — 35파일 재작성: concept 카드 신설(수정 파일 보유율 100%)·
    힌트 전부 1개·sql 절 골격 시그니처화. 채점필드 origin/main 0 diff · audit:leakage --strict 게이트 0 ·
