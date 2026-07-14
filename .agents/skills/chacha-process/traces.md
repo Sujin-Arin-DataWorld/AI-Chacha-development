@@ -1755,6 +1755,15 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **결과**: 8파일 수정(미커밋: server.js·office-pipeline.js·OfficeSection.jsx·hub.css·ChachaWidget.jsx·progress.js·useProgress.js·WissenSection.jsx) + dist-web 재빌드(gitignore). **커밋·브랜치전환·:3000 서버재시작·STATUS재생성은 사용자 몫으로 남김** — 병렬 세션의 미커밋 작업이 트리에 있어 클로버 회피. 잔여 orphan 엔드포인트(research·critic·data·route-preview·ollama-version) 미배선 — 후속 제안으로 보고.
 - **→Chacha 교육**: 공유 작업트리에서 파일이 읽은 뒤 바뀌면(Write "modified since read") 즉시 git status/branch/diff로 병렬 세션을 실측하고 **덮지 말고 통합**하라 — 가산적 함수·라우트는 공존하고, UI는 표적 Edit로 남의 서브탭에 얹는다. 커밋·브랜치전환·서버재시작 같은 상태변경은 남의 미커밋 작업이 트리에 있으면 사용자에게 넘긴다. 그리고 서버가 out/에 만든 산출물은 그걸 내려줄 다운로드 라우트가 없으면 "생성됨"이 곧 "받을 수 있음"이 아니다 — 능력 주장 전 런타임 배선을 확인하라(규율 10). · 타깃: coding
 
+## 2026-07-13 · 세션 AU (등록된 v6 FT 실사용 붕괴 발견 — 게이트 4.83 통과인데 직접 Q&A 5/5 실패 → office 모델 교체·게이트 프로브 추가·v8 무결성 복원)
+- **모델**: Claude Fable 5 (윈도우 기기 세션 — Ollama 로컬 `ollama create`/`/api/chat` 실측, CPU 전용·15GB).
+- **상황**: 사용자가 리포 루트 `chacha-qwen35-fable-ft.gguf`("v7 만든 거")를 "써보자"고 요청 → 재등록해 실사용 테스트, 이후 권장 4단계(main base 유지·office 검토·게이트 프로브·v8 경로) 전부 실행 지시.
+- **사고**: 게이트 점수(v6 FT 4.83)를 믿지 않고 실제 질문으로 돌려본다 — 벤치가 재는 것과 사용자가 쓰는 것이 같은지 의심.
+- **행동**: ① `ollama create` 재등록 → 등록 ID `8c2f548825d5`와 **바이트 동일**(재빌드 아님) 확인 ② 직접 Q&A 5문항 실측 ③ office FT vs base vs qwen2.5:7b 비교 ④ `.env` AI_OFFICE_MODEL 교체 ⑤ 게이트에 `answers_the_question` 기준+프로브 3건 추가 ⑥ v8 무결성 검증+LF 복원 ⑦ 노트북 데이터경로 v7→v8 교정.
+- **해결·검증·코딩**: 직접 Q&A **5/5 실패**(답 대신 트레이스-메타 토함 — 정직성·"검색 없음"·읽기전용가드·학습계획 = 과적합). office: FT=무효 JSON(스펙 생성 실패), base 9B=CPU에서 >300s 실용불가, **qwen2.5:7b=유효·56초** → `AI_OFFICE_MODEL` 전환. 게이트 `eval/fable_behavior_fixtures.json` 14→17(프로브 3, dry-run "fixture 17개" exit0, 미정의 기준참조 0). v8 sha: CRLF 드리프트로 manifest 불일치였으나 **LF 정규화 시 정확 일치**(내용 온전) → LF 복원; 페르소나 분포 manifest 일치, distinct ruleId 실측 **577**(문서 "597/597" 주장과 차이 — 재확인 필요). 노트북 v7경로 1건→v8(JSON 유효).
+- **결과**: 등록 FT **배포 금지** 판정·기록(finetune.md 실행기록 노트·메모리 chacha-windows-setup·MEMORY 인덱스), office 모델 교체(.env, 서버 재시작 시 적용), 게이트 프로브·finetune 노트·이 traces 커밋(브랜치). app main은 base(SYSTEM판) 유지.
+- **→Chacha 교육**: 게이트 통과 ≠ 쓸모 있음 — 벤치가 "행동 스타일"만 재고 "질문에 답하나"를 안 보면, 그 스타일에 과적합한 모델이 만점을 받고도 실사용에서 붕괴한다. 능력 주장(점수 4.83)은 실사용 프로브로 반증될 때까지 잠정이다. 사각지대를 발견하면 점수를 의심하기 전에 **게이트에 빠진 축을 추가**하라(여기선 answers_the_question). · 타깃: coach
+
 ## 2026-07-14 · 세션 AV (전 기능 수준 점검 보고서 + help 스트리밍·TTFT 계측 — "느리다"를 백분위로 말할 수 있게)
 - **모델**: Claude Fable 5 (CCR 컨테이너 세션 — Ollama/GPU 없음, 스텁으로 스트리밍 경로 실측).
 - **상황**: 사용자가 "Chacha가 얼마나 똑똑한지·과적합 여부·office/코딩/번역/반응속도(특히 느림) 전 기능 점검 + 상세 개선안"을 요청.
