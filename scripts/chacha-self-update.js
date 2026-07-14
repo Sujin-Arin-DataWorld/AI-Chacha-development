@@ -42,6 +42,55 @@ function feedbackStats() {
   return stats;
 }
 
+// D5 힌트 후보 초안(2026-07-14, 감사 F16 후속): 모델이 답한 빈발 질문을 로컬 힌트 후보
+// 스켈레톤으로 뽑는다 — 제로콜 응답률(모델을 안 부르고 답하는 비율)을 올리는 재료.
+// 자동 반영 금지: 초안은 out/에만 쓰고, 사람이 ko/example을 채워 score>=9로 만들어
+// eval/local_hint_candidates.json에 옮긴 뒤 chacha:promote로 승격한다.
+function draftHintCandidates() {
+  const logFile = path.join(ROOT, 'eval', 'ai_answer_logs.jsonl');
+  if (!fs.existsSync(logFile)) {
+    console.log('  ai_answer_logs 없음 — 힌트 후보 초안 생략 (이 기기에서 모델 응답 이력 없음)');
+    return;
+  }
+  const counts = new Map();
+  for (const line of fs.readFileSync(logFile, 'utf-8').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const row = JSON.parse(line);
+      if (!row.question || row.provider === 'local') continue; // 이미 로컬이 답한 건 후보가 아니다
+      const key = String(row.question).toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120);
+      if (key.length < 6) continue;
+      const entry = counts.get(key) || { count: 0, sample: row.question, mode: row.mode };
+      entry.count += 1;
+      counts.set(key, entry);
+    } catch (e) { /* skip */ }
+  }
+  const frequent = [...counts.values()].filter((e) => e.count >= 3).sort((a, b) => b.count - a.count).slice(0, 20);
+  if (!frequent.length) {
+    console.log('  빈발 질문(3회+) 없음 — 힌트 후보 초안 생략');
+    return;
+  }
+  const draft = frequent.map((e) => ({
+    _draft: `모델이 ${e.count}회 답한 빈발 질문 — ko/example을 채우고 score를 매겨 eval/local_hint_candidates.json으로 옮긴 뒤 chacha:promote`,
+    keyword: '',
+    aliases: [],
+    concept: '',
+    question_sample: e.sample,
+    mode: e.mode || 'hint',
+    count: e.count,
+    ko: '',
+    example: '',
+    next_question: '',
+    de: '',
+    score: 0,
+  }));
+  const outDir = path.join(ROOT, 'out', 'chacha');
+  fs.mkdirSync(outDir, { recursive: true });
+  const outFile = path.join(outDir, 'local-hint-candidates-draft.json');
+  fs.writeFileSync(outFile, `${JSON.stringify(draft, null, 2)}\n`, 'utf-8');
+  console.log(`  힌트 후보 초안 ${draft.length}건 → ${path.relative(ROOT, outFile)} (사람 검토 후 승격 — 자동 반영 금지)`);
+}
+
 function snapshotDataset() {
   const outDir = path.join(ROOT, 'out', 'finetune');
   const files = ['chacha_sft.train.jsonl', 'chacha_sft.val.jsonl'].filter((f) => fs.existsSync(path.join(outDir, f)));
@@ -132,6 +181,10 @@ function main() {
   const stats = feedbackStats();
   console.log(`\n▶ 피드백 현황: 실사용 ${stats.user}건 (rating≥4: ${stats.userPositive}건) · 파이프라인산 ${stats.pipeline}건`);
   run('라우터 학습 프리뷰 (dry-run — 반영은 --write로 별도)', 'node', ['scripts/chacha-router-learn.js']);
+
+  // 2.5) 제로콜 확장 재료 — 모델이 답한 빈발 질문을 로컬 힌트 후보 초안으로 (D5, 사람 검토 후 승격)
+  console.log('\n▶ 로컬 힌트 후보 초안 (제로콜 응답률 확장 재료)');
+  draftHintCandidates();
 
   // 3) 스냅샷 (옵션)
   if (snapshot) {

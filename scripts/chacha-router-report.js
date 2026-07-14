@@ -78,6 +78,14 @@ console.log(`- p50/p95 latency ms (route_success n=${successes.length}): ${perce
 const ttfts = successes.map((r) => r.ttftMs).filter((v) => Number.isFinite(Number(v)));
 console.log(`- p50/p95 ttft ms (route_success n=${ttfts.length}): ${percentile(ttfts, 50) ?? '-'} / ${percentile(ttfts, 95) ?? '-'}`);
 
+// D5 제로콜 응답률(2026-07-14, 감사 F16 후속): 가장 빠른 응답은 모델을 아예 안 부르는 응답 —
+// 캐시 히트·로컬 힌트가 처리한 비율. 이 수치를 올리는 것(로컬 힌트 커버리지 확장 —
+// chacha:promote 루프)이 하드웨어 업그레이드 없이 체감을 올리는 유일한 공짜 경로다.
+const answered = records.filter((record) => ['cache_hit', 'local_answer', 'route_success'].includes(record.event));
+const zeroCall = answered.filter((record) => record.event !== 'route_success');
+const zeroRate = answered.length ? Math.round((zeroCall.length / answered.length) * 1000) / 10 : null;
+console.log(`- zero-call answer rate: ${zeroRate == null ? '-' : `${zeroRate}%`} (cache_hit+local_answer ${zeroCall.length} / 답변 ${answered.length}) — 올리는 법: 로컬 힌트 승격(chacha:promote)`);
+
 const keywords = new Map();
 for (const record of records) {
   for (const keyword of record.matchedKeywords || []) {
