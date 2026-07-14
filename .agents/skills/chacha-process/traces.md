@@ -1763,3 +1763,21 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **해결·검증·코딩**: 직접 Q&A **5/5 실패**(답 대신 트레이스-메타 토함 — 정직성·"검색 없음"·읽기전용가드·학습계획 = 과적합). office: FT=무효 JSON(스펙 생성 실패), base 9B=CPU에서 >300s 실용불가, **qwen2.5:7b=유효·56초** → `AI_OFFICE_MODEL` 전환. 게이트 `eval/fable_behavior_fixtures.json` 14→17(프로브 3, dry-run "fixture 17개" exit0, 미정의 기준참조 0). v8 sha: CRLF 드리프트로 manifest 불일치였으나 **LF 정규화 시 정확 일치**(내용 온전) → LF 복원; 페르소나 분포 manifest 일치, distinct ruleId 실측 **577**(문서 "597/597" 주장과 차이 — 재확인 필요). 노트북 v7경로 1건→v8(JSON 유효).
 - **결과**: 등록 FT **배포 금지** 판정·기록(finetune.md 실행기록 노트·메모리 chacha-windows-setup·MEMORY 인덱스), office 모델 교체(.env, 서버 재시작 시 적용), 게이트 프로브·finetune 노트·이 traces 커밋(브랜치). app main은 base(SYSTEM판) 유지.
 - **→Chacha 교육**: 게이트 통과 ≠ 쓸모 있음 — 벤치가 "행동 스타일"만 재고 "질문에 답하나"를 안 보면, 그 스타일에 과적합한 모델이 만점을 받고도 실사용에서 붕괴한다. 능력 주장(점수 4.83)은 실사용 프로브로 반증될 때까지 잠정이다. 사각지대를 발견하면 점수를 의심하기 전에 **게이트에 빠진 축을 추가**하라(여기선 answers_the_question). · 타깃: coach
+
+## 2026-07-14 · 세션 AV (전 기능 수준 점검 보고서 + help 스트리밍·TTFT 계측 — "느리다"를 백분위로 말할 수 있게)
+- **모델**: Claude Fable 5 (CCR 컨테이너 세션 — Ollama/GPU 없음, 스텁으로 스트리밍 경로 실측).
+- **상황**: 사용자가 "Chacha가 얼마나 똑똑한지·과적합 여부·office/코딩/번역/반응속도(특히 느림) 전 기능 점검 + 상세 개선안"을 요청.
+- **사고**: ① 점검은 측정부터 — 회귀망 전체를 이 컨테이너에서 실측하고, 모델 속도는 커밋된 router.jsonl의 과거 실측을 회수한다(추정 금지). ② 병렬 브랜치 확인(규율 1)에서 claude/ft-overfit-gate-probe의 세션 AU가 v6 FT 실사용 붕괴(직접 Q&A 5/5 실패)를 이미 실측했음을 발견 — 내 과적합 절의 결론을 "판정 불가"가 아니라 "FT 실사용 과적합 관측됨 + 손실곡선 증거는 여전히 부재"로 교정. ③ 반응속도의 코드 병목 2건(help 논스트리밍·계측 공백)은 컨테이너에서 고칠 수 있다 — 첫 토큰 전 무바이트(lazy writeHead)면 기존 JSON 계약·폴백이 그대로 산다.
+- **행동**: 탐색 에이전트 3개(기능지도/평가·과적합/속도경로) + 설계 에이전트 1개 병렬 투입 → 보고서 docs/chacha-capability-review-2026-07-14.md 작성 → /api/ai/help 옵트인 NDJSON 스트리밍(meta→delta→done/error, 스트림 후 폴백 금지·미캐시) + latencyMs/ttftMs/streamed 계측(router.jsonl·ai_answer_logs.jsonl) + router:report/dashboard p50/p95(route_success 서브셋) + app.js 점진 렌더(Content-Type 분기로 구서버 호환) + scripts/tests/stub-ollama.js(모드 5종 재검증 자산).
+- **해결·검증·코딩**: 회귀망 전체 그린 실측 — router 24/24 · rag 11/11 · office:smoke 6/6 · pytest 16p/1s · learn/dataset dry · leakage 0(65파일). 신규 체크아웃 함정 2건 발견: corpus_index.json 부재 시 rag-eval 6/11 착시(chacha:corpus:index로 해소), .venv 부재 시 office:smoke spawn 크래시(office-smoke.js:41 proc.stdout undefined — 후속 수선 과제). 스트리밍 스텁 시나리오 7종 전부 통과: 무회귀 JSON 계약(신규 필드 3종은 additive)·meta→delta→done·TTFT 808ms(스텁 지연 800ms와 일치)·think 태그 청크경계 무누출·토큰 전 실패→원격 one-shot 폴백·스트림 중 실패→error 이벤트+원격접합 없음+미캐시·캐시 히트 one-shot(cached:true). p50/p95는 합성 로그 손계산(300/1000·50/150)과 일치. 속도 실측 회수: 3B 성공 p50 28.4s(n=10)·9B는 로그상 60s 내 성공 0건(타임아웃 2건)·원격 5.9~78.8s.
+- **결과**: 보고서+스트리밍·계측 커밋(브랜치 claude/chacha-review-performance-36by45, draft PR). 체감 개선치는 노트북 실측 대기. 세션 ID는 AU가 병렬 브랜치(ft-overfit-gate-probe)에 있어 AV로 부여.
+- **→Chacha 교육**: "느리다"는 불만은 계측이 없으면 논쟁이 되고 계측이 있으면 우선순위가 된다 — 병목을 고치기 전에 TTFT·백분위부터 심어, 개선을 주장이 아니라 숫자로 증명하라. · 타깃: coding
+
+## 2026-07-14 · 세션 AV-2 (감사 1:1 업데이트 계획 수립 — v8 규칙 편중 87.8% 실측이 학습 순서를 뒤집다)
+- **모델**: Claude Fable 5 (CCR 컨테이너 세션 — AV의 연속, 같은 브랜치/PR #61).
+- **상황**: 사용자가 "감사결과와 실행계획을 1:1로 맞추고, 더 깊은 개선까지 담은 업데이트 구현계획"을 요청.
+- **사고**: 계획도 실측 위에 — 미해결이던 R8(ruleId 597 vs 577)을 계획에 넣기 전에 재실측했고, 같은 스캔에서 v8 구성비(규칙행 87.8%)가 세션 AU의 FT 붕괴("직접 질문에 메타만 토함")의 데이터 측 원인임을 확인 → "v8 그대로 Colab 학습"이던 기존 다음-할-일의 위험을 계획이 먼저 지적해야 한다고 판단.
+- **행동**: docs/chacha-update-plan-2026-07-14.md 작성 — §A 감사 발견 F1~F21 ↔ 실행항목 1:1 매핑표(빠짐 검증 포함), §B Wave 0(완료)~3(사용자 결정) + W1-a~i 브랜치 단위 분해(파일·방법·검증·규모), §C 심화 개선 D1~D10(감사 밖 신규: code/translate 스트리밍 확장·클라 이탈 abort 전파·선제 폴백·제로콜 응답률 지표·concept-QA origin 등 — 전부 실측 근거 명시).
+- **해결·검증·코딩**: 실측 2건 — v8 스냅샷 2,401행 중 nemotron-rule 2,109행(87.8%)·distinct ruleId 577(세션 AU 577 재확인, 문서 597과 20개 차이 실재). 계획 문서 1건 + STATUS MANUAL 갱신(우선순위 1위 = W1-g v9 데이터셋). 코드 변경 없음(계획 세션) — 회귀망은 AV에서 그린 확인, 이 커밋은 문서만.
+- **결과**: PR #61에 계획 문서 추가 커밋. 권고 순서: ft-overfit-gate-probe 머지 → PR #61 → W1-g(v9) → W1-b(스트림 견고화) → 게이트 3축 → Colab은 v9로.
+- **→Chacha 교육**: 계획은 발견의 목록이 아니라 발견의 "순서"다 — 새 실측(규칙 편중 87.8%)이 기존 계획(v8 학습)보다 먼저 서면, 비싼 실행(GPU 학습)을 실패 위험에서 구한다. 실행 직전이 가장 싼 정정 시점이다. · 타깃: coach

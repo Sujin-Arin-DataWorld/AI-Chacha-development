@@ -701,6 +701,11 @@ function appendAiAnswerLog(body, payload) {
       },
       retrievedContext: AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 5 }) : [],
       answer: compactText(redactSecrets(payload.answer, process.env), 3000),
+      // 반응속도 계측 (2026-07-14): route 호출 소요·첫 토큰 지연·스트리밍 여부.
+      // 값이 없으면 null — 추정치를 적지 않는다.
+      latencyMs: Number.isFinite(payload.latencyMs) ? payload.latencyMs : null,
+      ttftMs: Number.isFinite(payload.ttftMs) ? payload.ttftMs : null,
+      streamed: !!payload.streamed,
     };
     fs.appendFileSync(path.join(EVAL_DIR, 'ai_answer_logs.jsonl'), `${JSON.stringify(record)}\n`, 'utf-8');
   } catch (e) {
@@ -732,6 +737,8 @@ function appendRouterLog(body, route, extra = {}) {
       allowRemote: route && route.allowRemote,
       retrievalNeeded: route && route.retrievalNeeded,
       latencyMs: extra.latencyMs == null ? null : extra.latencyMs,
+      ttftMs: extra.ttftMs == null ? null : extra.ttftMs,
+      streamed: !!extra.streamed,
       tokens: extra.tokens == null ? null : extra.tokens,
       fallback: !!(extra.fallback || (route && route.fallback)),
       attemptedRoutes: extra.attemptedRoutes || [],
@@ -1274,9 +1281,10 @@ async function callAi(messages, maxTokens, temperature) {
   throw lastError;
 }
 
-async function callOllamaAi(messages, maxTokens, temperature, model) {
+async function callOllamaAi(messages, maxTokens, temperature, model, extra = {}) {
   // 공용 헬퍼로 일원화 — keep_alive·think:false·스트리밍·<think> 정리를 chacha-ollama.js가
   // 한 곳에서 처리한다. 반환은 정제된 문자열(stripThinking 적용)로 기존 계약과 동일.
+  // extra.onDelta/onFirstToken은 스트리밍·TTFT 계측용 순수 부수효과(반환 계약 불변).
   const { callOllamaChat } = require('./scripts/lib/chacha-ollama');
   return callOllamaChat(AI_OLLAMA_BASE_URL, messages, {
     model,
@@ -1285,6 +1293,8 @@ async function callOllamaAi(messages, maxTokens, temperature, model) {
     timeoutMs: AI_OLLAMA_TIMEOUT_MS,
     keepAlive: AI_OLLAMA_KEEP_ALIVE,
     think: false,
+    onDelta: extra.onDelta,
+    onFirstToken: extra.onFirstToken,
   });
 }
 
@@ -1349,6 +1359,9 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
   const body = context.body || {};
   const purpose = context.purpose || 'help';
   const onProgress = typeof context.onProgress === 'function' ? context.onProgress : null;
+  // onToken(cleanText, route): 로컬 Ollama route의 정제 토큰을 도착 즉시 전달(스트리밍 응답용).
+  // 원격 route에는 전달하지 않는다 — 원격은 논스트림 유지(재시도 루프와의 충돌 회피).
+  const onToken = typeof context.onToken === 'function' ? context.onToken : null;
   const candidates = await aiRouteCandidates(body, purpose);
   const errors = [];
 
@@ -1374,6 +1387,8 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
         message: `${route.providerLabel} 호출 중...`,
       });
     }
+    let ttftMs = null;
+    let emittedToClient = false;
     try {
       const routedMessages =
         route.kind === 'remote'
@@ -1381,13 +1396,21 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
           : sanitizeMessages(messages, process.env);
       const answer =
         route.kind === 'ollama'
-          ? await callOllamaAi(routedMessages, maxTokens, temperature, route.model)
+          ? await callOllamaAi(routedMessages, maxTokens, temperature, route.model, {
+              // TTFT는 스트리밍 여부와 무관하게 항상 계측한다(원격은 논스트림이라 null 유지).
+              onFirstToken: (ts) => { ttftMs = ts - started; },
+              onDelta: onToken
+                ? (text) => { emittedToClient = true; onToken(text, route); }
+                : undefined,
+            })
           : await callAi(routedMessages, maxTokens, temperature);
       appendRouterLog(body, route.intent, {
         event: 'route_success',
         provider: route.provider,
         model: route.model,
         latencyMs: Date.now() - started,
+        ttftMs,
+        streamed: emittedToClient,
         fallback: route !== candidates[0],
         attemptedRoutes: candidates.map((item) => `${item.kind}:${item.model}`),
       });
@@ -1407,6 +1430,9 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
         route: route.kind,
         routerIntent: route.intent,
         answer,
+        latencyMs: Date.now() - started,
+        ttftMs,
+        streamed: emittedToClient,
         attempted: candidates.map((item) => `${item.kind}:${item.model}`),
       };
     } catch (e) {
@@ -1415,6 +1441,8 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
         provider: route.provider,
         model: route.model,
         latencyMs: Date.now() - started,
+        ttftMs,
+        streamed: emittedToClient,
         fallback: route !== candidates[0],
         attemptedRoutes: candidates.map((item) => `${item.kind}:${item.model}`),
         error: e.message || String(e),
@@ -1431,6 +1459,12 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
         });
       }
       errors.push(`${route.kind}:${route.model}: ${e.message || String(e)}`);
+      if (emittedToClient) {
+        // 부분 출력이 이미 클라이언트로 나갔다 — 다른 모델로 폴백하면 두 모델의 출력이
+        // 접합되므로 여기서 중단하고 상위(serveAiHelp)가 error 이벤트로 정직하게 끝낸다.
+        e.streamedPartial = true;
+        throw e;
+      }
     }
   }
 
@@ -1843,6 +1877,50 @@ async function serveAiHelp(req, res) {
     return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
   }
 
+  // 옵트인 NDJSON 스트리밍 (2026-07-14): body.stream===true일 때만. 첫 토큰 전에는 어떤
+  // 바이트도 내보내지 않으므로(lazy writeHead) 라우터 폴백·로컬 힌트 폴백·오류 경로는
+  // 기존 JSON 계약 그대로다 — 클라이언트는 응답 Content-Type으로 분기한다.
+  // 이벤트: meta(승자 확정 시) → delta(0+) → done(정본 answer+계측) | error(스트림 후 실패).
+  const wantStream = body.stream === true;
+  let streamHeadersSent = false;
+  const writeEvent = (obj) => {
+    if (!streamHeadersSent) {
+      streamHeadersSent = true;
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'X-Accel-Buffering': 'no',
+      });
+    }
+    res.write(`${JSON.stringify(obj)}\n`);
+  };
+  // 캐시 히트·로컬 템플릿·원격(논스트림) 승자처럼 답이 이미 통째로 있을 때의 스트림 응답.
+  const flushOneShot = (payload, cachedFlag) => {
+    writeEvent({
+      event: 'meta',
+      provider: payload.provider,
+      providerLabel: payload.providerLabel || null,
+      model: payload.model,
+      route: payload.route || null,
+      routerIntent: payload.routerIntent || null,
+      attemptedRoutes: payload.attemptedRoutes || [],
+      dataEvidence: payload.dataEvidence || null,
+      local: !!payload.local,
+      cached: !!cachedFlag,
+    });
+    if (payload.answer) writeEvent({ event: 'delta', text: payload.answer });
+    writeEvent({
+      event: 'done',
+      answer: payload.answer || '',
+      latencyMs: Number.isFinite(payload.latencyMs) ? payload.latencyMs : null,
+      ttftMs: Number.isFinite(payload.ttftMs) ? payload.ttftMs : null,
+      streamed: false,
+      cached: !!cachedFlag,
+      upstreamError: payload.upstreamError || null,
+    });
+    res.end();
+  };
+
   const key = aiCacheKey(body);
   const cached = cacheGet(key);
   if (cached) {
@@ -1853,6 +1931,7 @@ async function serveAiHelp(req, res) {
       latencyMs: 0,
       attemptedRoutes: cached.attemptedRoutes || [],
     });
+    if (wantStream) return flushOneShot(cached, true);
     return sendJson(res, 200, { ...cached, cached: true });
   }
 
@@ -1875,6 +1954,7 @@ async function serveAiHelp(req, res) {
       attemptedRoutes: [],
     });
     cacheSet(key, payload);
+    if (wantStream) return flushOneShot(payload, false);
     return sendJson(res, 200, payload);
   }
 
@@ -1894,10 +1974,37 @@ async function serveAiHelp(req, res) {
     { role: 'user', content: buildAiPrompt(body, dataEvidence) },
   ];
 
+  const evidenceSummary = dataEvidence
+    ? { sql: dataEvidence.sql || null, rowCount: dataEvidence.rowCount ?? null, generated: !!dataEvidence.generated, error: dataEvidence.error || null }
+    : null;
+
   try {
+    let streamMetaSent = false;
     const routed = await callRoutedAi(messages, AI_MAX_TOKENS, 0.25, {
       body,
       purpose: 'help',
+      // 로컬 Ollama 승자의 정제 토큰이 도착하는 즉시 meta→delta로 흘린다. 원격 승자는
+      // onToken이 불리지 않으므로 아래 flushOneShot 경로로 떨어진다(논스트림 one-shot).
+      onToken: wantStream
+        ? (text, route) => {
+            if (!streamMetaSent) {
+              streamMetaSent = true;
+              writeEvent({
+                event: 'meta',
+                provider: route.provider,
+                providerLabel: route.providerLabel || null,
+                model: route.model,
+                route: route.kind,
+                routerIntent: route.intent || null,
+                attemptedRoutes: [],
+                dataEvidence: evidenceSummary,
+                local: false,
+                cached: false,
+              });
+            }
+            writeEvent({ event: 'delta', text });
+          }
+        : undefined,
     });
     const payload = {
       provider: routed.provider,
@@ -1907,14 +2014,42 @@ async function serveAiHelp(req, res) {
       routerIntent: routed.routerIntent,
       attemptedRoutes: routed.attempted,
       answer: routed.answer || '응답 본문이 비어 있습니다.',
-      dataEvidence: dataEvidence
-        ? { sql: dataEvidence.sql || null, rowCount: dataEvidence.rowCount ?? null, generated: !!dataEvidence.generated, error: dataEvidence.error || null }
-        : null,
+      dataEvidence: evidenceSummary,
+      latencyMs: Number.isFinite(routed.latencyMs) ? routed.latencyMs : null,
+      ttftMs: Number.isFinite(routed.ttftMs) ? routed.ttftMs : null,
+      streamed: !!routed.streamed,
     };
     appendAiAnswerLog(body, payload);
     cacheSet(key, payload);
+    if (wantStream) {
+      if (streamMetaSent) {
+        // delta 조각의 연결값은 trim 차이가 있을 수 있다 — 클라이언트는 done.answer로 최종 교체.
+        writeEvent({
+          event: 'done',
+          answer: payload.answer,
+          latencyMs: payload.latencyMs,
+          ttftMs: payload.ttftMs,
+          streamed: true,
+          cached: false,
+          attemptedRoutes: payload.attemptedRoutes,
+          upstreamError: null,
+        });
+        res.end();
+        return;
+      }
+      return flushOneShot(payload, false);
+    }
     sendJson(res, 200, payload);
   } catch (e) {
+    if (streamHeadersSent) {
+      // 스트림이 이미 시작됨 — 다른 모델 출력과의 접합(폴백) 금지. 부분 답변은 캐시하지 않고
+      // error 이벤트로 정직하게 종료한다 (HTTP 상태는 이미 200 고정).
+      try {
+        writeEvent({ event: 'error', error: e.message || String(e), partial: true });
+        res.end();
+      } catch (writeErr) { /* 소켓이 이미 죽었으면 조용히 종료 */ }
+      return;
+    }
     const fallback = localAiHelp({ ...body, mode: 'debug' }) || localAiHelp({ ...body, mode: 'concept' });
     const isAuthFallback = e.fallback === true;
     if (fallback) {

@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-13T09:11:04.157Z · 브랜치 `claude/office-nvidia-tools` · HEAD `8ac2735 Merge pull request #56 from Sujin-Arin-DataWorld/claude/server-side-progress-sync`
-- 동기화: `## claude/office-nvidia-tools`
+- 생성: 2026-07-14T09:22:52.699Z · 브랜치 `claude/chacha-review-performance-36by45` · HEAD `a712bec chacha: 전 기능 수준 점검 보고서 + help 스트리밍·TTFT 계측 (세션 AV)`
+- 동기화: `## claude/chacha-review-performance-36by45...origin/claude/chacha-review-performance-36by45`
 
 ## 최근 커밋
 
 ```
-8ac2735 Merge pull request #56 from Sujin-Arin-DataWorld/claude/server-side-progress-sync
-c2ab048 chacha: 학습 진도 서버 저장 — 기기 간 공유(/api/progress)
-b886625 Merge pull request #55 from Sujin-Arin-DataWorld/claude/domain-strengthen
-ba92dbe Merge pull request #54 from Sujin-Arin-DataWorld/claude/coach-tutor-seeds
-1412d4b chacha: 도메인 강화 — sql/r 레슨 27개 + 리서치·오피스 시드 24개 (4에이전트 병렬)
-5c8d703 chacha: corpus 강화 — 공식출처 교체 런북 + PostgreSQL기본·geopandas 신규 seed 2종
+a712bec chacha: 전 기능 수준 점검 보고서 + help 스트리밍·TTFT 계측 (세션 AV)
+1781075 Merge pull request #59 from Sujin-Arin-DataWorld/claude/traces-session-at
+28dac34 chacha: traces.md — 세션 AT (허브 office 파일업로드·미리보기 복원 + 미트리거 기능 배선)
+21b95d6 Merge pull request #58 from Sujin-Arin-DataWorld/claude/office-nvidia-tools
+bca9bf8 Merge pull request #57 from Sujin-Arin-DataWorld/claude/v8-dataset-persona-recovery
+8a262b2 chacha: 허브 미트리거 기능 배선 — 위젯 Chacha 페르소나 + 진행 백업 파일업로드
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -25,11 +25,11 @@ ba92dbe Merge pull request #54 from Sujin-Arin-DataWorld/claude/coach-tutor-seed
 | Nemotron 550B (원격 NIM, 40RPM) | teacher·복잡 작업 | 요청 시 페르소나 주입 (server.js) — 키는 .env (저장소 밖) |
 | chacha-qwen-fable / llama-fable (3B) | 라운드1 완료판 | coach 페르소나 내장 (라운드1: 4.13 / 3.08점) |
 | chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 페르소나 5/5 (아래 줄 실측) |
-| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF chacha-qwen35-fable-ft-v3.gguf, chacha-qwen35-fable-ft.gguf |
+| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | 학습 실행 3건 기록됨 (finetune.md 실행기록) — GGUF는 로컬/레지스트리(git 제외). 배포 상태는 표의 '판정' 열 참조 |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-10T18-32-31-204Z — 마지막 이벤트 2026-07-10T19:16:07.183Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 108개 섹션 저장됨 (재실행 시 재사용)
+- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
 
@@ -56,6 +56,14 @@ ba92dbe Merge pull request #54 from Sujin-Arin-DataWorld/claude/coach-tutor-seed
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
+-1. **노트북: help 스트리밍 체감 실측 + 새 계측 수확** (세션 AV, 브랜치
+   claude/chacha-review-performance-36by45, draft PR #61) — pull 후 클래식 프런트에서 AI 코치 사용
+   → 첫 토큰까지 체감 확인, `npm run chacha:router:report`로 p50/p95·TTFT 확인(route_success에
+   ttftMs·streamed 필드 신설). 전 기능 점검 보고서는 docs/chacha-capability-review-2026-07-14.md.
+   **감사 1:1 업데이트 계획 = docs/chacha-update-plan-2026-07-14.md** (Wave 0~3, W1-a~i 브랜치
+   단위 분해) — 우선순위 1위는 **W1-g(v9 데이터셋: 직접답변 축 보강)**: v8은 규칙행 87.8% 실측
+   (2,109/2,401)이라 그대로 Colab 학습하면 세션 AU가 관측한 "메타만 토하는" 붕괴 재발 위험.
+   사용자 결정 4건은 계획 Wave 3(모델 정책·머지 순서·CLAUDE.md 규율·v8 vs v9).
 0. **~~python 29·r 5·sql 5 = 39세트 concept 신설 + 힌트 1개~~ 완료** (세션 AE, 브랜치
    claude/hide-answers-py-r-sql, draft PR) — 35파일 재작성: concept 카드 신설(수정 파일 보유율 100%)·
    힌트 전부 1개·sql 절 골격 시그니처화. 채점필드 origin/main 0 diff · audit:leakage --strict 게이트 0 ·
@@ -119,6 +127,16 @@ ba92dbe Merge pull request #54 from Sujin-Arin-DataWorld/claude/coach-tutor-seed
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **전 기능 점검 보고서 + help 스트리밍·TTFT 계측** (세션 AV, 2026-07-14, 컨테이너) — 보고서
+  docs/chacha-capability-review-2026-07-14.md: 지능="70B judge 기준 코칭 행동 4.8/5까지가 증거의
+  전부"(도메인 지식 게이트 없음), 과적합="FT 실사용 붕괴 관측(세션 AU)·SYSTEM판 무관·loss 증거
+  전무", 속도 실측=3B 성공 p50 28.4s·9B 60s 내 성공 0건(router.jsonl). 구현: /api/ai/help 옵트인
+  NDJSON 스트리밍(body.stream, lazy writeHead로 기존 JSON 계약·폴백 무회귀, 스트림 후 실패는
+  error 이벤트+미캐시) + latencyMs/ttftMs/streamed 3필드(router.jsonl·ai_answer_logs.jsonl) +
+  report/dashboard p50/p95(route_success 서브셋 — cache_hit 0ms 왜곡 방지) + stub-ollama.js(모드
+  5종). 검증: 스텁 시나리오 7종 + 회귀망 전체 그린. **신규 체크아웃 함정 2건**: corpus_index 부재
+  시 rag-eval 6/11 착시(corpus:index로 해소), .venv 부재 시 office:smoke 크래시(office-smoke.js:41
+  — 후속 수선). 세션 ID AU는 병렬 브랜치(ft-overfit-gate-probe)가 선점 — 이 세션은 AV.
 - **v7 데이터셋 폐기·v8 대체 + 분포 단언 가드** (세션 AS, 2026-07-13, 윈도우 기기) — 데이터셋 검증을
   총계가 아니라 **분포**로: v7은 origin 합계가 정상처럼 보였지만 meta.target 실측 시 nemotron-rule이
   coach·coding뿐(office/design/research 0건, 규칙 245/597) — 빌더 기본 `--max=1200` 순서 절단, v5와

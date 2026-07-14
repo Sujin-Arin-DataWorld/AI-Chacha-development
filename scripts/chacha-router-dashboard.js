@@ -45,6 +45,14 @@ function pct(part, total) {
   return `${((part / total) * 100).toFixed(1)}%`;
 }
 
+// nearest-rank 백분위 — route_success 서브셋 전용 (cache_hit 등의 latencyMs:0 왜곡 방지).
+function percentile(values, p) {
+  const nums = values.map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!nums.length) return null;
+  const rank = Math.max(1, Math.ceil((p / 100) * nums.length));
+  return nums[rank - 1];
+}
+
 function groupBy(records, fn) {
   const map = new Map();
   for (const record of records) {
@@ -67,15 +75,21 @@ function keywordCounts(records) {
 
 function providerRows(records) {
   const total = records.length;
-  return groupBy(records, (r) => r.provider).map(([provider, rows]) => ({
-    provider,
-    count: rows.length,
-    share: pct(rows.length, total),
-    avgLatency: avg(rows.map((r) => r.latencyMs)),
-    avgConfidence: avg(rows.map((r) => r.confidence)),
-    fallback: rows.filter((r) => r.fallback).length,
-    avgValue: avg(rows.map((r) => r.valueScore)),
-  }));
+  return groupBy(records, (r) => r.provider).map(([provider, rows]) => {
+    const successes = rows.filter((r) => r.event === 'route_success');
+    return {
+      provider,
+      count: rows.length,
+      share: pct(rows.length, total),
+      avgLatency: avg(rows.map((r) => r.latencyMs)),
+      p50Latency: percentile(successes.map((r) => r.latencyMs), 50),
+      p95Latency: percentile(successes.map((r) => r.latencyMs), 95),
+      p50Ttft: percentile(successes.map((r) => r.ttftMs), 50),
+      avgConfidence: avg(rows.map((r) => r.confidence)),
+      fallback: rows.filter((r) => r.fallback).length,
+      avgValue: avg(rows.map((r) => r.valueScore)),
+    };
+  });
 }
 
 function feedbackRows(feedback) {
@@ -95,6 +109,8 @@ const feedbackSummary = feedbackRows(feedback);
 const nvidiaCount = records.filter((r) => r.provider === 'nvidia').length;
 const fallbackCount = records.filter((r) => r.fallback).length;
 const avgLatency = avg(records.map((r) => r.latencyMs));
+const routeSuccesses = records.filter((r) => r.event === 'route_success');
+const p95Latency = percentile(routeSuccesses.map((r) => r.latencyMs), 95);
 const avgConfidence = avg(records.map((r) => r.confidence));
 const topKeywords = keywordCounts(records).slice(0, 12);
 const recent = records.slice(-20).reverse();
@@ -137,21 +153,24 @@ const html = `<!doctype html>
       <div class="metric">NVIDIA Share<b>${pct(nvidiaCount, records.length)}</b></div>
       <div class="metric">Fallbacks<b>${fallbackCount}</b></div>
       <div class="metric">Avg Latency<b>${avgLatency == null ? '-' : `${avgLatency.toFixed(0)}ms`}</b></div>
+      <div class="metric">P95 Latency (success)<b>${p95Latency == null ? '-' : `${p95Latency.toFixed(0)}ms`}</b></div>
     </div>
     <section>
       <h2>Provider Mix</h2>
       <table>
-        <thead><tr><th>Provider</th><th>Share</th><th>Count</th><th>Avg Latency</th><th>Avg Confidence</th><th>Avg Value</th><th>Fallbacks</th></tr></thead>
+        <thead><tr><th>Provider</th><th>Share</th><th>Count</th><th>Avg Latency</th><th>P50/P95 (success)</th><th>P50 TTFT</th><th>Avg Confidence</th><th>Avg Value</th><th>Fallbacks</th></tr></thead>
         <tbody>
           ${providers.map((row) => `<tr>
             <td>${esc(row.provider)}</td>
             <td><div class="bar"><span style="width:${esc(row.share)}"></span></div> ${esc(row.share)}</td>
             <td>${row.count}</td>
             <td>${row.avgLatency == null ? '-' : `${row.avgLatency.toFixed(0)}ms`}</td>
+            <td>${row.p50Latency == null ? '-' : `${row.p50Latency.toFixed(0)} / ${row.p95Latency.toFixed(0)}ms`}</td>
+            <td>${row.p50Ttft == null ? '-' : `${row.p50Ttft.toFixed(0)}ms`}</td>
             <td>${row.avgConfidence == null ? '-' : row.avgConfidence.toFixed(2)}</td>
             <td>${row.avgValue == null ? '-' : row.avgValue.toFixed(1)}</td>
             <td>${row.fallback}</td>
-          </tr>`).join('') || '<tr><td colspan="7" class="muted">No router logs yet.</td></tr>'}
+          </tr>`).join('') || '<tr><td colspan="9" class="muted">No router logs yet.</td></tr>'}
         </tbody>
       </table>
     </section>
