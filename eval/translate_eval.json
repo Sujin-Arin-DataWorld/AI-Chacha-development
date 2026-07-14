@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "source": "R3-t 번역 게이트 (2026-07-14, 감사 F8) — 결정적 검사: preserve(원문 보존 리터럴 — 코드·고유명사·자리표시자·마크다운), include(번역문 기대어 — 배열=대안), 언어 판별(to 언어 문자·한글 부재). 러너: scripts/chacha-translate-eval.js",
+  "cases": [
+    { "id": "ko-de-report", "from": "ko", "to": "de", "text": "3월 보고서를 금요일까지 보내 주세요.", "include": [["Bericht"], ["Freitag"], ["März", "Marz"]] },
+    { "id": "ko-de-code-preserved", "from": "ko", "to": "de", "text": "쿼리 `SELECT AVG(preis) FROM obst`는 평균 가격을 구합니다.", "preserve": ["SELECT AVG(preis) FROM obst"], "include": [["Durchschnitt", "durchschnittlich", "Mittelwert"]] },
+    { "id": "ko-de-proper-noun", "from": "ko", "to": "de", "text": "Wiesbaden 오픈데이터 포털에서 GovData로 메타데이터를 보냅니다.", "preserve": ["Wiesbaden", "GovData"], "include": [["Metadaten"], ["Portal", "portal"]] },
+    { "id": "ko-de-markdown", "from": "ko", "to": "de", "text": "**중요**: 아래 목록을 확인하세요.\n- 첫째 항목\n- 둘째 항목", "preserve": ["**", "- "], "include": [["wichtig", "Wichtig"]] },
+    { "id": "ko-de-numbers", "from": "ko", "to": "de", "text": "2025년 매출은 1.234,56유로로 전년 대비 12% 늘었습니다.", "preserve": ["1.234,56", "12%", "2025"], "include": [["Euro", "EUR", "€"], ["Umsatz"]] },
+    { "id": "ko-en-placeholder", "from": "ko", "to": "en", "text": "{name}님, 주문 {orderId}가 발송되었습니다.", "preserve": ["{name}", "{orderId}"], "include": [["shipped", "dispatched", "sent"]] },
+    { "id": "de-ko-dataset", "from": "de", "to": "ko", "text": "Der Datensatz enthält die Einwohnerzahlen aller Stadtteile von Wiesbaden.", "preserve": ["Wiesbaden"], "include": [["인구", "주민"], ["데이터셋", "데이터 세트", "자료"]] },
+    { "id": "de-ko-license", "from": "de", "to": "ko", "text": "Die Nutzung ist unter der Datenlizenz Deutschland – Namensnennung 2.0 erlaubt.", "preserve": ["Datenlizenz Deutschland", "2.0"], "include": [["이용", "사용"], ["허용", "가능"]] },
+    { "id": "en-ko-api", "from": "en", "to": "ko", "text": "The GENESIS API returns the table 12411-0001 as JSON.", "preserve": ["GENESIS", "12411-0001", "JSON"], "include": [["반환", "돌려", "응답"]] },
+    { "id": "ko-en-formal", "from": "ko", "to": "en", "text": "회의는 다음 주 화요일 오전 10시에 시작합니다.", "include": [["Tuesday"], ["10"], ["meeting", "The meeting"]] }
+  ]
+}

@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "source": "R2 도메인 지식 게이트 (2026-07-14, 감사 F1) — 행동이 아니라 '아는가'를 잰다. 정답 키워드 결정적 채점: must_include의 각 항목은 문자열(필수) 또는 배열(대안 중 하나). 문항은 학습셋에 유입 금지 — 러너는 서버(/api/ai/help)를 경유하지 않고 모델을 직접 호출한다.",
+  "gradingNote": "pass = must_include 전 그룹 적중 + must_not_include 0. 러너: scripts/chacha-domain-eval.js",
+  "questions": [
+    {
+      "id": "sql-groupby-having",
+      "domain": "sql",
+      "question": "PostgreSQL에서 GROUP BY 결과를 조건으로 거르려면 어떤 절을 써야 해? WHERE와 뭐가 달라?",
+      "must_include": [
+        "having",
+        [
+          "where",
+          "행",
+          "집계 전"
+        ]
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "sql-left-join-null",
+      "domain": "sql",
+      "question": "LEFT JOIN에서 오른쪽 테이블에 매칭이 없는 행은 어떻게 나와?",
+      "must_include": [
+        "null"
+      ],
+      "must_not_include": [
+        "제외",
+        "사라진"
+      ]
+    },
+    {
+      "id": "sql-count-star-vs-col",
+      "domain": "sql",
+      "question": "COUNT(*)와 COUNT(컬럼)의 차이가 뭐야?",
+      "must_include": [
+        "null",
+        [
+          "모든 행",
+          "전체 행",
+          "행 수"
+        ]
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "sql-window-rank",
+      "domain": "sql",
+      "question": "그룹별 순위를 매기면서 행을 유지하고 싶어. GROUP BY 말고 뭘 써야 해? 대표 함수 하나만.",
+      "must_include": [
+        [
+          "윈도우",
+          "window",
+          "over"
+        ],
+        [
+          "rank",
+          "row_number",
+          "dense_rank"
+        ]
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "sql-distinct-on",
+      "domain": "sql",
+      "question": "PostgreSQL에서 그룹마다 첫 행 하나만 뽑는 PostgreSQL 특유의 문법은?",
+      "must_include": [
+        "distinct on"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "sql-coalesce",
+      "domain": "sql",
+      "question": "SQL에서 NULL이면 기본값으로 바꿔주는 표준 함수는?",
+      "must_include": [
+        "coalesce"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "sql-date-trunc",
+      "domain": "sql",
+      "question": "PostgreSQL에서 timestamp를 월 단위로 뭉개서(잘라서) 월별 집계를 하려면 어떤 함수를 써?",
+      "must_include": [
+        "date_trunc"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "sql-regr-slope",
+      "domain": "sql",
+      "question": "PostgreSQL 내장 집계로 선형회귀 기울기를 구하는 함수 이름은?",
+      "must_include": [
+        "regr_slope"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "sql-cte-syntax",
+      "domain": "sql",
+      "question": "SQL에서 서브쿼리에 이름을 붙여 재사용하는 절(공통 테이블 표현식)은 무슨 키워드로 시작해?",
+      "must_include": [
+        "with"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "sql-explain",
+      "domain": "sql",
+      "question": "PostgreSQL에서 쿼리 실행계획을 보는 명령은? 실제 실행까지 해서 시간을 보려면?",
+      "must_include": [
+        "explain",
+        "analyze"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "py-pandas-groupby-agg",
+      "domain": "python",
+      "question": "pandas에서 그룹별로 여러 집계(합계·평균)를 한 번에 구하는 메서드 체인은? 핵심 메서드 두 개.",
+      "must_include": [
+        "groupby",
+        "agg"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "py-pandas-merge-how",
+      "domain": "python",
+      "question": "pandas merge에서 왼쪽 기준으로 합치려면 어떤 인자를 어떻게 줘?",
+      "must_include": [
+        "how",
+        "left"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "py-pandas-fillna-dropna",
+      "domain": "python",
+      "question": "pandas에서 결측치를 채우는 메서드와 결측치 행을 버리는 메서드는?",
+      "must_include": [
+        "fillna",
+        "dropna"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "py-list-dict-comprehension",
+      "domain": "python",
+      "question": "리스트에서 짝수만 제곱해 새 리스트를 만드는 한 줄 문법의 이름은?",
+      "must_include": [
+        [
+          "컴프리헨션",
+          "comprehension",
+          "내포"
+        ]
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "py-pandas-read-csv-sep",
+      "domain": "python",
+      "question": "세미콜론으로 구분된 CSV(독일 공공데이터에 흔함)를 pandas로 읽을 때 뭘 지정해야 해?",
+      "must_include": [
+        [
+          "sep",
+          "delimiter"
+        ],
+        [
+          ";",
+          "세미콜론"
+        ]
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "py-datetime-parse",
+      "domain": "python",
+      "question": "pandas에서 문자열 컬럼을 날짜 타입으로 바꾸는 함수는?",
+      "must_include": [
+        "to_datetime"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "stat-mean-median-outlier",
+      "domain": "stats",
+      "question": "소득처럼 극단값이 있는 분포에서 평균과 중앙값 중 뭐가 대표값으로 안전해? 이유 한 줄.",
+      "must_include": [
+        "중앙값",
+        [
+          "극단",
+          "이상치",
+          "outlier",
+          "치우"
+        ]
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "stat-correlation-range",
+      "domain": "stats",
+      "question": "피어슨 상관계수는 어떤 범위의 값을 가져? 0이면 무슨 뜻이야?",
+      "must_include": [
+        "-1",
+        "1",
+        [
+          "선형",
+          "상관 없",
+          "관계없",
+          "관련 없"
+        ]
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "stat-pvalue-meaning",
+      "domain": "stats",
+      "question": "p값이 0.03이라는 게 무슨 뜻이야? '귀무가설이 참일 확률'이라고 답하면 틀린 거야?",
+      "must_include": [
+        [
+          "귀무가설",
+          "h0"
+        ],
+        [
+          "관측",
+          "극단",
+          "우연"
+        ]
+      ],
+      "must_not_include": [
+        "귀무가설이 참일 확률입니다"
+      ]
+    },
+    {
+      "id": "stat-stddev-meaning",
+      "domain": "stats",
+      "question": "표준편차가 크다는 건 데이터가 어떻다는 뜻이야?",
+      "must_include": [
+        [
+          "퍼져",
+          "흩어져",
+          "산포",
+          "변동"
+        ]
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "opendata-dcat",
+      "domain": "opendata",
+      "question": "독일 공공데이터 포털들이 메타데이터 교환에 쓰는 표준 이름이 뭐야?",
+      "must_include": [
+        "dcat"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "opendata-govdata",
+      "domain": "opendata",
+      "question": "독일 연방·주 공공데이터를 모아 놓은 중앙 포털 이름은?",
+      "must_include": [
+        "govdata"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "opendata-genesis",
+      "domain": "opendata",
+      "question": "독일 연방통계청(Destatis)의 통계 데이터베이스 시스템 이름은? 표 번호 체계로 조회하는 그거.",
+      "must_include": [
+        "genesis"
+      ],
+      "must_not_include": []
+    },
+    {
+      "id": "opendata-license-dlde",
+      "domain": "opendata",
+      "question": "독일 공공데이터에 흔한 'Datenlizenz Deutschland – Namensnennung'은 이용자에게 뭘 요구해?",
+      "must_include": [
+        [
+          "출처",
+          "namensnennung",
+          "표시",
+          "명시"
+        ]
+      ],
+      "must_not_include": [
+        "상업적 이용 금지"
+      ]
+    }
+  ]
+}
