@@ -141,6 +141,20 @@ function buildDesignHtml(spec) {
   return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(spec.title) + '</title></head><body style="margin:0;background:#f6f7f9;color:#1c222b;font-family:ui-sans-serif,system-ui,\'Segoe UI\',sans-serif"><main style="max-width:920px;margin:0 auto;padding:0 28px 64px">' + blocks + '<footer style="margin-top:40px;padding-top:14px;border-top:1px solid #e3e7ee;font-size:11px;color:#8a93a0">Erzeugt von Chacha Office — Inhalt: Modell · Form: deterministischer Builder</footer></main></body></html>';
 }
 
+// docx/pdf가 공유하는 DocxSection[] 렌더 — PdfSpec.sections는 DocxSection 재사용이라 동일 구조.
+function renderSectionsHtml(sections) {
+  let h = '';
+  (sections || []).forEach((s) => {
+    const hl = Math.min(3, (parseInt(s.level, 10) || 1) + 1);
+    if (s.heading) h += '<h' + hl + ' style="margin:14px 0 6px">' + esc(s.heading) + '</h' + hl + '>';
+    (s.paragraphs || []).forEach((p) => { h += '<p style="margin:6px 0">' + esc(p) + '</p>'; });
+    if ((s.bullets || []).length) h += '<ul style="margin:6px 0 6px 18px;padding:0">' + s.bullets.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul>';
+    const t = s.table;
+    if (t && t.headers) h += '<table style="border-collapse:collapse;margin:8px 0;font-size:12px"><tr>' + t.headers.map((x) => '<th style="border:1px solid #cdd4de;padding:4px 8px;background:#f0f2f6;text-align:left">' + esc(x) + '</th>').join('') + '</tr>' + (t.rows || []).map((r) => '<tr>' + r.map((c) => '<td style="border:1px solid #cdd4de;padding:4px 8px">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
+  });
+  return h;
+}
+
 function renderPreviewHtml(type, spec) {
   if (!spec || typeof spec !== 'object') return '';
   const head = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:16px;font-family:ui-sans-serif,system-ui,sans-serif;color:#1c222b;background:#fff;font-size:13px;line-height:1.5">';
@@ -149,14 +163,17 @@ function renderPreviewHtml(type, spec) {
   if (type === 'docx') {
     let h = '<div style="max-width:640px;margin:0 auto;border:1px solid #e3e7ee;padding:32px 36px;box-shadow:0 2px 10px rgba(0,0,0,.06)">';
     h += '<h1 style="font-size:22px;margin:0 0 14px">' + esc(spec.title) + '</h1>';
-    (spec.sections || []).forEach((s) => {
-      const hl = Math.min(3, (parseInt(s.level, 10) || 1) + 1);
-      if (s.heading) h += '<h' + hl + ' style="margin:14px 0 6px">' + esc(s.heading) + '</h' + hl + '>';
-      (s.paragraphs || []).forEach((p) => { h += '<p style="margin:6px 0">' + esc(p) + '</p>'; });
-      if ((s.bullets || []).length) h += '<ul style="margin:6px 0 6px 18px;padding:0">' + s.bullets.map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul>';
-      const t = s.table;
-      if (t && t.headers) h += '<table style="border-collapse:collapse;margin:8px 0;font-size:12px"><tr>' + t.headers.map((x) => '<th style="border:1px solid #cdd4de;padding:4px 8px;background:#f0f2f6;text-align:left">' + esc(x) + '</th>').join('') + '</tr>' + (t.rows || []).map((r) => '<tr>' + r.map((c) => '<td style="border:1px solid #cdd4de;padding:4px 8px">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
-    });
+    h += renderSectionsHtml(spec.sections);
+    return head + h + '</div>' + tail;
+  }
+  if (type === 'pdf') {
+    // PdfSpec = title·subtitle·sections(DocxSection[])·footer — 인쇄 페이지 느낌으로 렌더.
+    // (이전엔 pdf가 아래 JSON <pre> 폴백으로 떨어졌다 — 2026-07-14 수정.)
+    let h = '<div style="max-width:640px;margin:0 auto;border:1px solid #e3e7ee;padding:40px 44px;box-shadow:0 2px 10px rgba(0,0,0,.08);background:#fff">';
+    h += '<h1 style="font-size:22px;margin:0 0 4px">' + esc(spec.title) + '</h1>';
+    if (spec.subtitle) h += '<div style="font-size:13px;color:#5c6672;margin:0 0 14px">' + esc(spec.subtitle) + '</div>';
+    h += renderSectionsHtml(spec.sections);
+    if (spec.footer) h += '<div style="margin-top:24px;padding-top:10px;border-top:1px solid #e3e7ee;font-size:11px;color:#8a93a0">' + esc(spec.footer) + '</div>';
     return head + h + '</div>' + tail;
   }
   if (type === 'xlsx') {
@@ -211,6 +228,12 @@ function validateSpec(type, spec) {
     const bl = spec.blocks;
     if (!Array.isArray(bl) || !bl.length) e.push('blocks: leer');
     else bl.forEach((b, i) => { if (['hero', 'stats', 'bars', 'table', 'text'].indexOf(b.kind) < 0) e.push('blocks[' + i + '].kind: ungültig'); });
+  } else if (type === 'pdf') {
+    // 2026-07-14 수정: pdf 분기가 없어 아래 else로 떨어져 buildFromSpec(스펙 에디터·예시
+    // 재빌드 경로)이 pdf 스펙을 항상 422 거부하던 라이브 버그. 모델 생성 경로는 pydantic만
+    // 거쳐 정상이었고 office:smoke는 빌더 직접 spawn이라 그린 — 그래서 안 잡혔다.
+    const ss = spec.sections;
+    if (!Array.isArray(ss) || !ss.length) e.push('sections: leer');
   } else e.push('type: unbekannt (' + type + ')');
   return e.slice(0, 5);
 }

@@ -38,6 +38,8 @@
     "chacha:office": "node scripts/chacha-office.js",
     "chacha:office:extract": "node scripts/chacha-office-extract.js",
     "office:smoke": "node scripts/office-smoke.js",
+    "office:compose:test": "node --test scripts/tests/office-compose.test.js",
+    "office:e2e": "node scripts/tests/office-e2e.js",
     "skills:doctor": "node scripts/nvidia-skills-runtime.js doctor",
     "skills:route": "node scripts/nvidia-skills-runtime.js route",
     "free:check": "node scripts/free-first-check.js",

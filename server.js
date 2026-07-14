@@ -1634,13 +1634,19 @@ const OFFICE_DL_TYPES = {
   '.json': 'application/json; charset=utf-8',
 };
 
+// 브라우저가 안전하게 인라인 렌더할 수 있는 타입만 inline 허용 — 그 외는 항상 attachment.
+const OFFICE_INLINE_EXTS = new Set(['.pdf', '.html', '.json']);
+
 // 생성된 오피스 문서/스펙을 브라우저로 내려준다. out/office 밖은 거부 (path-traversal 가드).
+// ?inline=1 — pdf/html/json만 Content-Disposition: inline (미리보기 iframe용, 2026-07-14).
+// ?name=<이름> — 다운로드 파일명 오버라이드 (스펙 title 기반 — 확장자가 실제 파일과 같을 때만).
 function serveAiOfficeFile(req, res) {
   if (req.method !== 'GET') {
     res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'GET' });
     return res.end(JSON.stringify({ error: 'method not allowed' }));
   }
-  const relRaw = String(new URL(req.url, 'http://localhost').searchParams.get('path') || '');
+  const query = new URL(req.url, 'http://localhost').searchParams;
+  const relRaw = String(query.get('path') || '');
   if (!relRaw) return sendJson(res, 400, { error: 'path 쿼리가 필요합니다.' });
   const base = path.resolve(OFFICE_OUT_DIR);
   const file = path.resolve(OFFICE_OUT_DIR, relRaw);
@@ -1650,14 +1656,97 @@ function serveAiOfficeFile(req, res) {
   fs.readFile(file, (err, data) => {
     if (err) return sendJson(res, 404, { error: 'not found' });
     const ext = path.extname(file).toLowerCase();
-    const name = path.basename(file);
+    let name = path.basename(file);
+    const nameRaw = String(query.get('name') || '').trim();
+    if (nameRaw) {
+      const safe = nameRaw.replace(/[^\w가-힣 .()\-]+/g, '-').slice(0, 80);
+      // 확장자 위장 금지 — 요청 이름의 확장자가 실제 파일과 다르면 무시한다.
+      if (safe && path.extname(safe).toLowerCase() === ext) name = safe;
+    }
+    const inline = query.get('inline') === '1' && OFFICE_INLINE_EXTS.has(ext);
     res.writeHead(200, {
       'Content-Type': OFFICE_DL_TYPES[ext] || 'application/octet-stream',
-      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(name)}`,
       'Content-Length': data.length,
     });
     res.end(data);
   });
+}
+
+// 생성 파일 라이브러리 (📁보관함) — out/office 아래 목록. 경로 입력이 없어 traversal 면이 없다.
+function serveAiOfficeFiles(req, res) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'GET' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  const limit = Math.min(500, Math.max(1, Number(new URL(req.url, 'http://localhost').searchParams.get('limit')) || 100));
+  const KIND_BY_EXT = { '.docx': 'docx', '.xlsx': 'xlsx', '.pptx': 'pptx', '.pdf': 'pdf', '.html': 'html' };
+  const files = [];
+  const walk = (dir, depth) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (entry.name.startsWith('.')) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (depth < 2) walk(full, depth + 1);
+        continue;
+      }
+      let stat;
+      try { stat = fs.statSync(full); } catch { continue; }
+      const ext = path.extname(entry.name).toLowerCase();
+      const isSpec = entry.name.endsWith('.spec.json');
+      const isQa = entry.name.endsWith('.qa.json');
+      files.push({
+        name: entry.name,
+        relPath: path.relative(OFFICE_OUT_DIR, full).split(path.sep).join('/'),
+        ext,
+        kind: isSpec ? 'spec' : (isQa ? 'qa' : (KIND_BY_EXT[ext] || 'other')),
+        size: stat.size,
+        mtimeMs: Math.round(stat.mtimeMs),
+        downloadUrl: officeFileUrl(full),
+        inlineUrl: OFFICE_INLINE_EXTS.has(ext) ? `${officeFileUrl(full)}&inline=1` : null,
+      });
+    }
+  };
+  walk(OFFICE_OUT_DIR, 0);
+  files.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const sliced = files.slice(0, limit);
+  // 이웃 스펙(<base>.spec.json)의 title을 실어 UI가 "스펙 열기"·의미 있는 다운로드명을 만들게 한다.
+  const byRel = new Map(files.map((f) => [f.relPath, f]));
+  for (const f of sliced) {
+    if (f.kind === 'spec' || f.kind === 'qa') continue;
+    const specRel = f.relPath.replace(/\.[^.]+$/, '.spec.json');
+    if (!byRel.has(specRel)) continue;
+    f.specRelPath = specRel;
+    try {
+      const raw = fs.readFileSync(path.join(OFFICE_OUT_DIR, specRel), 'utf-8');
+      const title = JSON.parse(raw).title;
+      if (title) f.title = String(title).slice(0, 120);
+    } catch { /* title 없이도 목록은 유효 */ }
+  }
+  return sendJson(res, 200, { ok: true, total: files.length, files: sliced });
+}
+
+// 스펙 → 미리보기 HTML (파일 안 씀 — 에디터 라이브 미리보기·컴포저 중간 미리보기용).
+async function serveAiOfficePreview(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const spec = body && body.spec;
+  const type = String(body.type || (spec && spec.type) || '').trim();
+  if (!spec || typeof spec !== 'object') return sendJson(res, 400, { error: 'spec(객체)가 필요합니다.' });
+  const { validateSpec, renderPreviewHtml } = require('./scripts/lib/office-pipeline');
+  const errors = validateSpec(type, spec);
+  if (errors.length) return sendJson(res, 422, { error: 'spec invalid', errors });
+  return sendJson(res, 200, { ok: true, docType: type, previewHtml: renderPreviewHtml(type, spec) });
 }
 
 // 편집된(또는 예시) 스펙을 모델 호출 없이 빌드한다 — 오피스 탭의 '▶ Bauen'·'Beispiel bauen'.
@@ -1763,7 +1852,168 @@ async function serveAiOfficeExtract(req, res) {
     } catch (e) {
       return sendJson(res, 502, { error: `추출기 출력 파싱 실패 (exit ${proc.status}): ${String(proc.stderr || '').slice(0, 300)}` });
     }
-    return sendJson(res, qa && qa.ok !== false ? 200 : 422, { ...qa, filename: `${base}.pdf` });
+    // 2026-07-14(Chacha Office 상용화): QA JSON을 파일로도 남겨 컨버터(compose/convert)가
+    // qaPath로 재사용하게 하고(300KB 마크다운 재업로드 방지), 응답에 미리보기 블록을 싣는다.
+    let qaPath = null;
+    let qaDownloadUrl = null;
+    let preview = null;
+    if (qa && qa.ok !== false) {
+      try {
+        const qaFile = path.join(extractDir, `${base}.qa.json`);
+        fs.writeFileSync(qaFile, `${JSON.stringify(qa, null, 2)}\n`, 'utf-8');
+        qaPath = path.relative(OFFICE_OUT_DIR, qaFile).split(path.sep).join('/');
+        qaDownloadUrl = officeFileUrl(qaFile);
+      } catch { /* 저장 실패해도 추출 응답은 유효 */ }
+      try {
+        const { parseGfmTables, extractToXlsxSpec } = require('./scripts/lib/office-compose');
+        const { renderPreviewHtml } = require('./scripts/lib/office-pipeline');
+        const md = String(qa.markdown || '');
+        const { tables } = parseGfmTables(md);
+        const excerpt = md.replace(/\r/g, '').split('\n').filter((l) => l.trim()).slice(0, 24).join('\n');
+        let tablesPreviewHtml = null;
+        if (tables.length) {
+          const conv = extractToXlsxSpec(qa, { tables: tables.slice(0, 20).map((t, i) => i), title: `${base} 추출 표` });
+          if (conv.ok) tablesPreviewHtml = renderPreviewHtml('xlsx', conv.spec);
+        }
+        preview = { textExcerpt: excerpt.slice(0, 1600), tableCount: tables.length, tablesPreviewHtml };
+      } catch { /* 미리보기는 부가 기능 — 실패해도 추출 자체는 성공 */ }
+    }
+    return sendJson(res, qa && qa.ok !== false ? 200 : 422, { ...qa, filename: `${base}.pdf`, qaPath, qaDownloadUrl, preview });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+// 결정적 변환기 (모델콜 0) — 추출/리서치/데이터 산출물을 오피스 스펙으로 (Chacha Office 컴포저).
+// qa.markdown(≤300KB) 왕복을 위해 자체 한도 2MB — AI_REQUEST_MAX_BYTES(64KB)로는 부족하다.
+const OFFICE_CONVERT_MAX_BYTES = 2 * 1024 * 1024;
+async function serveAiOfficeConvert(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, OFFICE_CONVERT_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const from = String(body.from || '').trim();
+  const to = String(body.to || '').trim();
+  const options = (body.options && typeof body.options === 'object') ? body.options : {};
+  const compose = require('./scripts/lib/office-compose');
+  const { renderPreviewHtml, validateSpec } = require('./scripts/lib/office-pipeline');
+  try {
+    let converted;
+    if (from === 'extract') {
+      let qa = body.qa;
+      if (!qa && body.qaPath) {
+        // extract가 저장한 QA JSON을 경로로 읽는다 — file 핸들러와 같은 out/office 가드.
+        const baseDir = path.resolve(OFFICE_OUT_DIR);
+        const file = path.resolve(OFFICE_OUT_DIR, String(body.qaPath));
+        if (file !== baseDir && !file.startsWith(baseDir + path.sep)) return sendJson(res, 403, { error: 'forbidden' });
+        try {
+          qa = JSON.parse(fs.readFileSync(file, 'utf-8'));
+        } catch (e) {
+          return sendJson(res, 404, { error: `qaPath를 읽지 못했습니다: ${String(e.message || e).slice(0, 120)}` });
+        }
+      }
+      if (!qa) return sendJson(res, 400, { error: 'qa(추출 결과 JSON) 또는 qaPath가 필요합니다.' });
+      if (to && to !== 'xlsx') return sendJson(res, 400, { error: 'extract 소스는 to:"xlsx"만 지원합니다.' });
+      converted = compose.extractToXlsxSpec(qa, options);
+    } else if (from === 'research') {
+      const report = body.report;
+      if (!report || (!report.reportKo && typeof report !== 'string')) {
+        return sendJson(res, 400, { error: 'report({reportKo, sources?, question?}) 필드가 필요합니다.' });
+      }
+      const meta = { question: report.question, sources: report.sources };
+      if (to === 'preview') {
+        const html = compose.researchPreviewHtml(report, meta);
+        if (!html) return sendJson(res, 422, { error: 'convert failed', errors: ['리포트 본문이 비어 있습니다.'] });
+        return sendJson(res, 200, { ok: true, from, to, previewHtml: html });
+      }
+      if (to === 'pptx') converted = compose.researchToPptxSpec(report, meta, options);
+      else if (to === 'docx' || !to) converted = compose.researchToDocxSpec(report, meta);
+      else return sendJson(res, 400, { error: 'research 소스는 to:"docx"|"pptx"|"preview"만 지원합니다.' });
+    } else if (from === 'data') {
+      if (to && to !== 'xlsx') return sendJson(res, 400, { error: 'data 소스는 to:"xlsx"만 지원합니다.' });
+      converted = compose.rowsToXlsxSpec(body.result || {}, options);
+    } else {
+      return sendJson(res, 400, { error: 'from은 extract|research|data 중 하나여야 합니다.' });
+    }
+    if (!converted.ok) return sendJson(res, 422, { error: 'convert failed', errors: converted.errors || ['변환 실패'] });
+    const docType = converted.spec.type;
+    const specErrors = validateSpec(docType, converted.spec);
+    if (specErrors.length) return sendJson(res, 422, { error: 'converted spec invalid', errors: specErrors });
+    return sendJson(res, 200, {
+      ok: true,
+      from,
+      docType,
+      spec: converted.spec,
+      previewHtml: renderPreviewHtml(docType, converted.spec),
+      warnings: converted.warnings || [],
+    });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+// 문서(스펙) 통째 번역 — 사람이 읽는 문자열만 수집해 배치 번역 후 재조립. 파일은 안 만든다
+// (클라가 미리보기 확인 후 기존 /api/ai/office/build로 체인). 모델 경로는 번역 탭과 동일
+// (callOfficeText: 로컬 우선→NIM) — 실패는 정직하게 502/503으로 전파.
+async function serveAiOfficeTranslateSpec(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const spec = body && body.spec;
+  const docType = String(body.type || (spec && spec.type) || '').trim();
+  const to = TRANSLATE_LANG_LABELS[String(body.to || '').trim()] ? String(body.to).trim() : null;
+  if (!spec || typeof spec !== 'object') return sendJson(res, 400, { error: 'spec(객체)가 필요합니다.' });
+  if (!to) return sendJson(res, 400, { error: `to는 ${Object.keys(TRANSLATE_LANG_LABELS).join('|')} 중 하나여야 합니다.` });
+  const { validateSpec, renderPreviewHtml } = require('./scripts/lib/office-pipeline');
+  const preErrors = validateSpec(docType, spec);
+  if (preErrors.length) return sendJson(res, 422, { error: 'spec invalid', errors: preErrors });
+  const { translateSpec } = require('./scripts/lib/office-compose');
+  const toLabel = TRANSLATE_LANG_LABELS[to];
+  // 배치 프로토콜: 번호 배열 in → 같은 길이 JSON 배열 out. 검증 가능한 계약이라 파싱 실패를
+  // office-compose가 감지해 재시도/개별 폴백한다 (조용한 손상 금지).
+  const translateBatch = async (texts) => {
+    const messages = [
+      {
+        role: 'system',
+        content: `You are a translation engine. Translate each string in the JSON array to ${toLabel}. `
+          + 'Return ONLY a JSON array of the same length, same order. Preserve numbers, code, URLs, placeholders and formatting inside strings. No commentary.',
+      },
+      { role: 'user', content: JSON.stringify(texts) },
+    ];
+    const result = await callOfficeText(messages, AI_TRANSLATE_MAX_TOKENS, 0.1, 'office-translate-spec');
+    const raw = String(result.answer || '').trim();
+    const start = raw.indexOf('[');
+    const end = raw.lastIndexOf(']');
+    if (start < 0 || end <= start) throw new Error('번역 응답에서 JSON 배열을 찾지 못했습니다');
+    return JSON.parse(raw.slice(start, end + 1));
+  };
+  try {
+    const result = await translateSpec({ type: docType, spec, to, translateBatch });
+    // 전수 실패 = 모델 경로 장애(로컬 Ollama 부재·키 없음 등) — 입력 문제(422)가 아니라 503.
+    if (!result.ok && result.allFailed) return sendJson(res, 503, { error: 'translate-spec failed', errors: result.errors });
+    if (!result.ok) return sendJson(res, 422, { error: 'translate-spec failed', errors: result.errors });
+    return sendJson(res, 200, {
+      ok: true,
+      docType,
+      to,
+      spec: result.spec,
+      previewHtml: renderPreviewHtml(docType, result.spec),
+      stats: result.stats,
+      warnings: result.warnings,
+    });
   } catch (e) {
     return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
   }
@@ -2802,6 +3052,22 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/office/extract') {
     serveAiOfficeExtract(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/files') {
+    serveAiOfficeFiles(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/preview') {
+    serveAiOfficePreview(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/compose/convert') {
+    serveAiOfficeConvert(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/translate-spec') {
+    serveAiOfficeTranslateSpec(req, res);
     return;
   }
   if (p === '/api/ai/generate-set-events') {
