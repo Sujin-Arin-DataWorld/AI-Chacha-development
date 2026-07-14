@@ -38,8 +38,17 @@ for (const [type, builder] of CASES) {
   } else {
     failed += 1;
     console.error(`✗ ${type} 실패 (exit ${proc.status})`);
-    console.error(`  stdout: ${proc.stdout.trim()}`);
-    console.error(`  stderr: ${proc.stderr.trim().slice(0, 400)}`);
+    // spawn 자체가 실패하면(ENOENT 등) stdout/stderr가 null — String() 가드 없이는 여기서 크래시해
+    // 진짜 원인(python .venv 부재)이 가려진다.
+    console.error(`  stdout: ${String(proc.stdout || '').trim().slice(0, 400)}`);
+    console.error(`  stderr: ${String(proc.stderr || '').trim().slice(0, 400)}`);
+    if (proc.error) {
+      console.error(`  spawn error: ${proc.error.message}`);
+      if (!fs.existsSync(PY)) {
+        console.error(`  → python .venv 없음(${path.relative(ROOT, PY)}) — 다음을 먼저 실행하세요:`);
+        console.error('    python3 -m venv --system-site-packages .venv && .venv/bin/pip install -r requirements-office.txt');
+      }
+    }
   }
 }
 

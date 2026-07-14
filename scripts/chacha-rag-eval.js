@@ -21,6 +21,25 @@ if (!Array.isArray(cases)) {
   process.exit(1);
 }
 
+// corpus_index.json은 .gitignore 대상 — 신규 체크아웃엔 없다. 없으면 retrieval 케이스가
+// 조용히 빈 결과로 떨어져 6/11 착시가 난다(2026-07-14 실측). 오프라인·결정적 빌드이므로
+// 여기서 1회 자동 생성하고, 그래도 실패하면 원인을 명시하고 exit 1 한다.
+if (cases.some((rule) => rule.type === 'retrieval')) {
+  const { buildIndex, loadIndex, INDEX_REL } = require('./lib/chacha-corpus-index');
+  if (!loadIndex(ROOT)) {
+    console.log(`corpus 인덱스 없음(${INDEX_REL}) — 자동 생성 시도 (오프라인·결정적)`);
+    try {
+      buildIndex(ROOT);
+    } catch (e) {
+      console.error(`corpus 인덱스 자동 생성 실패: ${e.message}`);
+    }
+    if (!loadIndex(ROOT)) {
+      console.error(`FAIL — retrieval 케이스는 인덱스 없이는 전부 무의미(SKIP 불가). 수동 생성: npm run chacha:corpus:index`);
+      process.exit(1);
+    }
+  }
+}
+
 // 두 종류의 케이스를 지원한다:
 // (기존) 로컬 힌트 품질 — renderLocalHint 답변을 evaluateAnswer로 채점
 // (신규) type:"retrieval" — retrieveContext 검색 결과가 기대 소스/종류를 포함하는지 검증
