@@ -2470,22 +2470,47 @@ async function callOfficeText(messages, maxTokens, temperature, context = {}) {
   const safe = sanitizeMessages(messages, process.env);
   const ollama = await getOllamaStatus();
   const steps = [];
+  // 스트리밍(2026-07-14, help P1 패턴 확장 — 감사 D1): context.onToken이 있으면 로컬 Ollama
+  // 승자의 정제 토큰을 그대로 흘린다. 원격은 논스트림(one-shot) — 호출부가 처리.
+  // 접합 금지: 로컬이 토큰을 이미 내보낸 뒤 실패하면 원격 폴백으로 넘어가지 않고 던진다.
+  let streamStarted = false;
   if (ollama.available) {
     const model = context.localModel || pickOllamaModel(ollama, body, purpose, null) || AI_OLLAMA_MODEL;
-    steps.push(async () => ({
-      answer: await callOllamaAi(safe, maxTokens, temperature, model),
-      model,
-      provider: 'ollama',
-      providerLabel: 'Ollama local',
-    }));
+    steps.push(async () => {
+      const startedAt = Date.now();
+      let ttftMs = null;
+      const answer = await callOllamaAi(safe, maxTokens, temperature, model, context.onToken ? {
+        onDelta: (text) => {
+          streamStarted = true;
+          context.onToken(text, { provider: 'ollama', providerLabel: 'Ollama local', model, kind: 'local' });
+        },
+        onFirstToken: () => { ttftMs = Date.now() - startedAt; },
+      } : {});
+      return {
+        answer,
+        model,
+        provider: 'ollama',
+        providerLabel: 'Ollama local',
+        streamed: streamStarted,
+        ttftMs,
+        latencyMs: Date.now() - startedAt,
+      };
+    });
   }
   if (getAiApiKey()) {
-    steps.push(async () => ({
-      answer: await callAi(safe, maxTokens, temperature),
-      model: AI_MODEL,
-      provider: AI_PROVIDER,
-      providerLabel: AI_PROVIDER_LABEL,
-    }));
+    steps.push(async () => {
+      const startedAt = Date.now();
+      const answer = await callAi(safe, maxTokens, temperature);
+      return {
+        answer,
+        model: AI_MODEL,
+        provider: AI_PROVIDER,
+        providerLabel: AI_PROVIDER_LABEL,
+        streamed: false,
+        ttftMs: null,
+        latencyMs: Date.now() - startedAt,
+      };
+    });
   }
   if (!steps.length) {
     const err = new Error('사용 가능한 AI가 없습니다. Ollama를 실행하거나 .env에 원격 API 키를 설정하세요.');
@@ -2497,12 +2522,78 @@ async function callOfficeText(messages, maxTokens, temperature, context = {}) {
     try {
       return await step();
     } catch (e) {
+      if (streamStarted) {
+        // 스트림 시작 후 실패 — 다른 모델 출력과 접합하면 안 된다. 호출부가 error 이벤트로 종료.
+        e.streamedPartial = true;
+        throw e;
+      }
       errors.push(e.message || String(e));
     }
   }
   const err = new Error(`모든 AI 경로 실패: ${errors.join(' | ')}`);
   err.statusCode = 502;
   throw err;
+}
+
+// code/translate 공용 옵트인 NDJSON 스트리밍 래퍼 (help의 P1 계약과 동일:
+// meta→delta→done/error, 첫 토큰 전 무바이트라 논스트림·오류 경로는 기존 JSON 그대로).
+// buildDone(result)로 도구별 done 필드(answer/translation)를 맞춘다.
+async function serveOfficeTextStreaming(res, body, messages, maxTokens, temperature, context, buildPayload) {
+  const wantStream = body.stream === true;
+  let headersSent = false;
+  let metaSent = false;
+  const writeEvent = (obj) => {
+    if (!headersSent) {
+      headersSent = true;
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'X-Accel-Buffering': 'no',
+      });
+    }
+    res.write(`${JSON.stringify(obj)}\n`);
+  };
+  try {
+    const result = await callOfficeText(messages, maxTokens, temperature, {
+      ...context,
+      onToken: wantStream
+        ? (text, route) => {
+            if (!metaSent) {
+              metaSent = true;
+              writeEvent({ event: 'meta', provider: route.provider, providerLabel: route.providerLabel || null, model: route.model, cached: false });
+            }
+            writeEvent({ event: 'delta', text });
+          }
+        : undefined,
+    });
+    const payload = buildPayload(result);
+    if (wantStream) {
+      if (!metaSent) {
+        // 원격(논스트림) 승자 — one-shot flush.
+        writeEvent({ event: 'meta', provider: result.provider, providerLabel: result.providerLabel || null, model: result.model, cached: false });
+        if (payload.answer) writeEvent({ event: 'delta', text: payload.answer });
+      }
+      writeEvent({
+        event: 'done',
+        answer: payload.answer || '',
+        latencyMs: Number.isFinite(result.latencyMs) ? result.latencyMs : null,
+        ttftMs: Number.isFinite(result.ttftMs) ? result.ttftMs : null,
+        streamed: !!result.streamed,
+      });
+      res.end();
+      return;
+    }
+    sendJson(res, 200, payload);
+  } catch (e) {
+    if (headersSent) {
+      try {
+        writeEvent({ event: 'error', error: e.message || String(e), partial: true });
+        res.end();
+      } catch (writeErr) { /* 소켓이 죽었으면 조용히 종료 */ }
+      return;
+    }
+    sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
 }
 
 const CODE_SYSTEM_PROMPT = [
@@ -2533,15 +2624,16 @@ async function serveAiCode(req, res) {
     { role: 'system', content: CODE_SYSTEM_PROMPT },
     { role: 'user', content: user },
   ];
-  try {
-    const out = await callOfficeText(messages, AI_CODE_MAX_TOKENS, 0.2, {
-      body: { request, mode: 'code', lang },
-      purpose: 'code',
-    });
-    return sendJson(res, 200, { ok: true, answer: out.answer, model: out.model, provider: out.providerLabel });
-  } catch (e) {
-    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
-  }
+  // 옵트인 스트리밍 (body.stream===true) — help P1 계약과 동일한 meta→delta→done/error.
+  return serveOfficeTextStreaming(
+    res,
+    body,
+    messages,
+    AI_CODE_MAX_TOKENS,
+    0.2,
+    { body: { request, mode: 'code', lang }, purpose: 'code' },
+    (out) => ({ ok: true, answer: out.answer, model: out.model, provider: out.providerLabel })
+  );
 }
 
 const TRANSLATE_LANG_LABELS = {
@@ -2583,15 +2675,16 @@ async function serveAiTranslate(req, res) {
     { role: 'system', content: system },
     { role: 'user', content: user },
   ];
-  try {
-    const out = await callOfficeText(messages, AI_TRANSLATE_MAX_TOKENS, 0.1, {
-      body: { request: text, mode: 'translation' },
-      purpose: 'translate',
-    });
-    return sendJson(res, 200, { ok: true, translation: out.answer, model: out.model, provider: out.providerLabel });
-  } catch (e) {
-    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
-  }
+  // 옵트인 스트리밍 (body.stream===true) — done.answer가 번역 정본 (JSON 계약은 translation 유지).
+  return serveOfficeTextStreaming(
+    res,
+    body,
+    messages,
+    AI_TRANSLATE_MAX_TOKENS,
+    0.1,
+    { body: { request: text, mode: 'translation' }, purpose: 'translate' },
+    (out) => ({ ok: true, translation: out.answer, answer: out.answer, model: out.model, provider: out.providerLabel })
+  );
 }
 
 async function serveAiImage(req, res) {

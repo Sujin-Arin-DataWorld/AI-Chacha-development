@@ -572,3 +572,37 @@ a.btn.primary,
   color: #fff;
   font-weight: 600;
 }
+
+/* ── Chacha Office 상용화 (2026-07-14) — 컴포저·번역 나란히·보관함·크리틱 ── */
+.office-preview-tall { min-height: 460px; }
+.office-excerpt {
+  font-size: 11px; line-height: 1.55; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+}
+.office-code-pre {
+  white-space: pre-wrap; word-break: break-word; background: #1e1e1e; color: #e6e6e6;
+  padding: 12px; border-radius: 8px; overflow-x: auto; max-height: 480px; font-size: 12.5px;
+}
+.office-translate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 720px) { .office-translate-grid { grid-template-columns: 1fr; } }
+.office-translate-pane {
+  white-space: pre-wrap; word-break: break-word; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 13px; min-height: 60px;
+}
+.office-compose-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 720px) { .office-compose-grid { grid-template-columns: 1fr; } }
+.office-chain { display: flex; flex-direction: column; gap: 8px; }
+.office-step { border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; background: var(--surface); }
+.office-step-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.office-step-dot { font-size: 13px; width: 18px; text-align: center; flex: none; }
+.office-step-run { border-color: var(--accent); }
+.office-step-run .office-step-dot { animation: office-spin 1.1s linear infinite; display: inline-block; }
+.office-step-ok { border-color: var(--ok-bd, var(--border)); }
+.office-step-ok .office-step-dot { color: var(--green); }
+.office-step-fail { border-color: var(--warn-bd, var(--border)); }
+.office-step-fail .office-step-dot { color: var(--amber); }
+@keyframes office-spin { to { transform: rotate(360deg); } }
+.office-data-table { border-collapse: collapse; font-size: 12px; width: 100%; }
+.office-data-table th, .office-data-table td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+.office-data-table th { background: var(--surface); }
+.office-critic-round { border-left: 2px solid var(--border); padding: 6px 0 6px 10px; margin-top: 6px; }
