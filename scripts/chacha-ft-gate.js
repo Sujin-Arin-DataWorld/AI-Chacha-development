@@ -45,24 +45,32 @@ function report(axes, floors, model) {
 
 function main() {
   const model = argValue('--ft-model', 'chacha-qwen35-fable-ft');
-  const floors = { behavior: num('--behavior-floor', 4.0), directQa: num('--directqa-floor', 4.0), domain: num('--domain-floor', 0.8) };
+  const floors = { behavior: num('--behavior-floor', 4.0), directQa: num('--directqa-floor', 4.0), domain: num('--domain-floor', 0.8), german: num('--german-floor', 0.7) };
 
   if (dryRun) {
-    console.log('[드라이런] 3축 결정 로직 검증 (모델콜 0):');
-    report({ behavior: 4.6, directQa: 4.4, domainPassRate: 0.9 }, floors, `${model} (합성 GO 예시)`);
-    const d = report({ behavior: 4.8, directQa: 3.2, domainPassRate: 0.9 }, floors, `${model} (합성 NO-GO — 직접QA 바닥 미달)`);
-    console.log(`\n[드라이런] 통과 — 실채점은 eval/results/에 learn-fable·domain-eval 결과가 있을 때.`);
+    console.log('[드라이런] 배포 결정 로직 검증 (모델콜 0):');
+    report({ behavior: 4.6, directQa: 4.4, domainPassRate: 0.9 }, floors, `${model} (합성 GO 예시 — 3축)`);
+    report({ behavior: 4.6, directQa: 4.4, domainPassRate: 0.9, germanPassRate: 0.85 }, floors, `${model} (합성 GO — german 4축 편입)`);
+    const d = report({ behavior: 4.8, directQa: 4.4, domainPassRate: 0.9, germanPassRate: 0.4 }, floors, `${model} (합성 NO-GO — german 바닥 미달)`);
+    console.log(`\n[드라이런] 통과 — 실채점은 eval/results/에 learn-fable·domain-eval(·german-eval) 결과가 있을 때.`);
     process.exit(d ? 0 : 0);
   }
 
   const dir = path.join(ROOT, 'eval', 'results');
-  const behaviorResult = latest(dir, (f) => f.endsWith('.json') && !f.startsWith('domain-') && f !== 'README.md');
-  const domainResult = latest(dir, (f) => f.startsWith('domain-') && f.includes(model.replace(/[^\w.-]+/g, '_')) && f.endsWith('.json'))
-    || latest(dir, (f) => f.startsWith('domain-') && f.endsWith('.json'));
-  if (!behaviorResult) console.warn('⚠️ eval/results/에 learn-fable 결과 없음 — 먼저 npm run chacha:learn:fable');
+  const slug = model.replace(/[^\w.-]+/g, '_');
+  // behavior는 learn-fable의 fable-<runId>.json — positive match. (버그 수정 AY-3: 이전엔 `!domain-`
+  // 배제뿐이라 german-/translate-/code- eval 출력을 행동 결과로 오인했다. eval 러너 4종이 같은
+  // 디렉터리에 쓰므로 fable- 접두로 정확히 짚는다.)
+  const behaviorResult = latest(dir, (f) => f.startsWith('fable-') && f.endsWith('.json'));
+  const byPrefix = (prefix) => latest(dir, (f) => f.startsWith(prefix) && f.includes(slug) && f.endsWith('.json'))
+    || latest(dir, (f) => f.startsWith(prefix) && f.endsWith('.json'));
+  const domainResult = byPrefix('domain-');
+  const germanResult = byPrefix('german-');
+  if (!behaviorResult) console.warn('⚠️ eval/results/에 learn-fable(fable-*.json) 결과 없음 — 먼저 npm run chacha:learn:fable');
   if (!domainResult) console.warn('⚠️ eval/results/에 domain-eval 결과 없음 — 먼저 npm run chacha:domain:eval');
+  if (!germanResult) console.log('ℹ️ german-eval 결과 없음 — 독일어 축은 건너뜀(언어 특화 배포면 npm run chacha:german:eval).');
 
-  const axes = extractAxes({ behaviorResult, domainResult, model });
+  const axes = extractAxes({ behaviorResult, domainResult, germanResult, model });
   const decision = report(axes, floors, model);
 
   // 결과를 finetune/runs/에 기록 (트립와이어·감사 추적).

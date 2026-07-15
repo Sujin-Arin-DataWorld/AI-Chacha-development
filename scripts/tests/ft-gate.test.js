@@ -43,6 +43,35 @@ test('extractAxes: learn-fable + domain 결과에서 축 추출', () => {
 
 test('extractAxes: 결과 없으면 null (→ NO-GO)', () => {
   const axes = extractAxes({ behaviorResult: null, domainResult: null, model: 'x' });
-  assert.deepEqual(axes, { behavior: null, directQa: null, domainPassRate: null });
+  assert.deepEqual(axes, { behavior: null, directQa: null, domainPassRate: null, germanPassRate: null });
   assert.equal(decideDeploy(axes).go, false);
+});
+
+// AY-3 시너지: german 축 opt-in 편입 + picker 버그 회귀 방지
+test('german 결과 없으면 3축만 (german 축 미강제) → GO', () => {
+  const d = decideDeploy({ behavior: 4.6, directQa: 4.4, domainPassRate: 0.9 }); // germanPassRate 없음
+  assert.equal(d.go, true);
+  assert.equal(d.checks.some((c) => c.axis === 'german'), false); // 4번째 축 미출현
+});
+
+test('german 결과 있고 바닥 미달 → NO-GO (독일어 특화 배포)', () => {
+  const d = decideDeploy({ behavior: 4.6, directQa: 4.4, domainPassRate: 0.9, germanPassRate: 0.4 });
+  assert.equal(d.go, false);
+  assert.equal(d.checks.find((c) => c.axis === 'german').ok, false);
+});
+
+test('german 결과 있고 바닥 이상 → GO (4축 전부 통과)', () => {
+  const d = decideDeploy({ behavior: 4.6, directQa: 4.4, domainPassRate: 0.9, germanPassRate: 0.83 });
+  assert.equal(d.go, true);
+  assert.equal(d.checks.find((c) => c.axis === 'german').ok, true);
+});
+
+test('extractAxes: germanResult에서 통과율 추출', () => {
+  const axes = extractAxes({
+    behaviorResult: { axes: { m: { behavior: 4.5, directQa: 4.5 } } },
+    domainResult: { passed: 20, total: 24 },
+    germanResult: { passed: 10, total: 12 },
+    model: 'm',
+  });
+  assert.equal(axes.germanPassRate, 0.833);
 });
