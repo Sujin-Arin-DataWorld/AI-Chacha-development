@@ -608,3 +608,18 @@ a.btn.primary,
 .office-data-table th, .office-data-table td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
 .office-data-table th { background: var(--surface); }
 .office-critic-round { border-left: 2px solid var(--border); padding: 6px 0 6px 10px; margin-top: 6px; }
+
+/* ── 독일어 C1 탭 (2026-07-15) — 튜터 채팅·첨삭 ── */
+.german-suggestions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.german-chat {
+  display: flex; flex-direction: column; gap: 10px;
+  max-height: 420px; overflow-y: auto; padding: 4px 2px; margin-bottom: 10px;
+}
+.german-msg { max-width: 85%; padding: 9px 12px; border-radius: 12px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+.german-msg.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+.german-msg.chacha { align-self: flex-start; background: var(--surface2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.german-provider { font-size: 10px; letter-spacing: .08em; color: var(--soft); margin-bottom: 4px; }
+.german-provider.warn { color: var(--deutsch); }
+.german-input-row { display: flex; gap: 8px; align-items: flex-end; }
+.german-input-row textarea { flex: 1; resize: vertical; }
+.german-correction { white-space: pre-wrap; }
