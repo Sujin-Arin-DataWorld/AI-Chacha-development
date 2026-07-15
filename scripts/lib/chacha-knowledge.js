@@ -25,13 +25,31 @@ function compact(value, max = 700) {
   return text.length > max ? `${text.slice(0, max)}...` : text;
 }
 
+// P6 mtime 캐시(2026-07-14, 감사 F15): 이 함수는 help 요청당 2~3회 불리며(buildAiPrompt·
+// appendAiAnswerLog·원격 컨텍스트) 매번 파일 3개를 동기 재읽기했다. mtime이 그대로면 파싱된
+// 객체를 재사용한다 — 파일이 바뀌면(자가 개선 루프·수동 편집) mtime이 바뀌어 자동 무효화.
+const KNOWLEDGE_CACHE = new Map(); // root -> { stamp, value }
+
+function knowledgeStamp(base) {
+  return ['local_hints.json', 'de_terms.json', 'wrong_patterns.json']
+    .map((name) => {
+      try { return String(fs.statSync(path.join(base, name)).mtimeMs); } catch { return '0'; }
+    })
+    .join('|');
+}
+
 function loadKnowledge(root) {
   const base = path.join(root, 'knowledge');
-  return {
+  const stamp = knowledgeStamp(base);
+  const cached = KNOWLEDGE_CACHE.get(base);
+  if (cached && cached.stamp === stamp) return cached.value;
+  const value = {
     localHints: safeReadJson(path.join(base, 'local_hints.json'), {}),
     deTerms: safeReadJson(path.join(base, 'de_terms.json'), {}),
     wrongPatterns: safeReadJson(path.join(base, 'wrong_patterns.json'), {}),
   };
+  KNOWLEDGE_CACHE.set(base, { stamp, value });
+  return value;
 }
 
 function buildSearchText(input) {

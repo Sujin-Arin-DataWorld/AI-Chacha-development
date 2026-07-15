@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-14T09:22:52.699Z · 브랜치 `claude/chacha-review-performance-36by45` · HEAD `a712bec chacha: 전 기능 수준 점검 보고서 + help 스트리밍·TTFT 계측 (세션 AV)`
-- 동기화: `## claude/chacha-review-performance-36by45...origin/claude/chacha-review-performance-36by45`
+- 생성: 2026-07-15T14:32:28.144Z · 브랜치 `claude/chacha-capability-improvements-cvfcq8` · HEAD `590c418 chacha: 소스 3파일의 리터럴 NUL 바이트를 유니코드 이스케이프로 교체 (재점검 발견)`
+- 동기화: `## claude/chacha-capability-improvements-cvfcq8...origin/claude/chacha-capability-improvements-cvfcq8 [ahead 1]`
 
 ## 최근 커밋
 
 ```
-a712bec chacha: 전 기능 수준 점검 보고서 + help 스트리밍·TTFT 계측 (세션 AV)
-1781075 Merge pull request #59 from Sujin-Arin-DataWorld/claude/traces-session-at
-28dac34 chacha: traces.md — 세션 AT (허브 office 파일업로드·미리보기 복원 + 미트리거 기능 배선)
-21b95d6 Merge pull request #58 from Sujin-Arin-DataWorld/claude/office-nvidia-tools
-bca9bf8 Merge pull request #57 from Sujin-Arin-DataWorld/claude/v8-dataset-persona-recovery
-8a262b2 chacha: 허브 미트리거 기능 배선 — 위젯 Chacha 페르소나 + 진행 백업 파일업로드
+590c418 chacha: 소스 3파일의 리터럴 NUL 바이트를 유니코드 이스케이프로 교체 (재점검 발견)
+bb72cce chacha: 세션 AX 기록 + STATUS 갱신 (office 성능최적화 + URL 탭 상태 저장)
+962d1d2 chacha office: P7 성능최적화 — 도구 lazy load + URL 탭 상태 저장 (hub#tab=office&office-tool=tool)
+6ee1c29 chacha: 세션 AW 종료 절차 — traces 블록(3필드) + STATUS MANUAL 갱신 (규율 3·8·종료 절차)
+1c939ee chacha: W1-h·W1-i — loadKnowledge mtime 캐시(P6) + 제로콜 응답률 지표·힌트 후보 초안(D5) (감사 F15·F16)
+dd7e6a2 chacha: W1-f 게이트 3축 — 도메인 지식·번역·코딩크리틱 게이트 신설 + fixture 30 + G3 축 분리 (감사 F1·F2·F5·F6·F8·F9)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -35,7 +35,7 @@ bca9bf8 Merge pull request #57 from Sujin-Arin-DataWorld/claude/v8-dataset-perso
 
 | 자산 | 수치 |
 |---|---|
-| 행동 픽스처 | 14개 (eval/fable_behavior_fixtures.json) |
+| 행동 픽스처 | 30개 (eval/fable_behavior_fixtures.json) |
 | RAG 평가 케이스 | 11개 · 라우터 평가 24개 |
 | 로컬 힌트 | 14개 · exemplar 473건 |
 | corpus 문서 | 9개 (공식 PDF 추출 3 + 시드 6 — 시드는 공식 URL 교체 대상) |
@@ -92,17 +92,14 @@ bca9bf8 Merge pull request #57 from Sujin-Arin-DataWorld/claude/v8-dataset-perso
    - 저작 프로토콜: 인라인 또는 Workflow. **필수** `node scripts/problems-verify.js --file <경로>`
      위반 0 + concept·힌트3단·solution_code·placeholder-only starter. manifest 등록은 오케스트레이터.
    - 신규 세트가 postgres 로드맵 밖이면 stage 주석 없이 등록(python/r은 자체 트랙).
-1. **QLoRA 다음 학습 = v8** (2026-07-13 세션 AS 갱신 — 이전 v5 경로 서술은 낡아서 교체) —
-   v6 FT는 게이트 통과·배포 완료(qwen35 4.81 → ft 4.83 ✅, finetune.md 표). **v7은 폐기**:
-   빌더 기본 `--max=1200` 절단으로 nemotron-rule이 규칙 245/597·**coach·coding만** 담김
-   (office/design/research 0건 — v5와 동일 사고, 세션 AS 실측; v7 QLoRA는 미실행이라 피해 없음).
-   **v8-2026-07-13이 대체**: train 2281/val 120, 규칙 597/597·페르소나 5종(manifest targetCounts
-   신설), trace 58(세션 N 복구 포함). 다음 경로: **Colab `ChachaQLoRAv2v7run.ipynb`에 v8 train/val
-   업로드**(DATA_MODE=upload·파일명 동일이라 노트북 그대로) → GGUF → `ollama create
-   chacha-qwen35-fable-ft`(플레인 이름 덮어쓰기) → **같은 judge 게이트**(`--models=qwen35,qwen35ft`,
-   judge=meta/llama-3.3-70b-instruct, 목표 = v6 FT 4.83/4.81 초과) + coach 6/6·problemset 4/4 →
-   통과 시에만 유지 + **finetune.md 표 기록(규율 8)**. 재발 방지 가드: 빌더 절단 경고 +
-   스냅샷 페르소나 0건 중단 단언(세션 AS).
+1. **QLoRA 다음 학습 = v9** (2026-07-14 세션 AW 갱신 — v8 경로 대체) — v8은 규칙행 87.8%
+   편중이 세션 AU가 관측한 "직접 질문에 메타만 토하는" FT 붕괴의 데이터 측 원인이라 **그대로
+   학습 금지 권고**. **v9-2026-07-14가 대체**: train 1821/val 96, 규칙행 60% cap(1150행,
+   커버리지 580/580 단언 통과) + 직접답변 축 767행(concept-qa 471 신설·trace 62·exemplar 120·
+   seed 114). 경로: Colab에 v9 train/val 업로드 → GGUF → `ollama create chacha-qwen35-fable-ft`
+   → **3축 게이트**(행동 fixture 30 + 직접QA 바닥점 4.0 + `chacha:domain:eval` 24문항, judge=
+   meta/llama-3.3-70b-instruct 고정) + coach·problemset 게이트 → **loss 회수 의무**(finetune.md
+   표에 val loss 없이는 판정 기입 금지 — R1) → 통과 시에만 배포 + 표 기록(규율 8).
 2. **v3·v4 실행 수치 회수**(규율 8 후속) — 노트북 ⑨셀 게이트 출력·⑥-1 베이스 로드 ID를 받으면
    finetune.md 실행기록 표의 "미회수" 칸을 실측으로 채우고 `chacha:status` 재생성.
 3. **노트북: PDF 추출 셋업 (PR #20)** — pull → `.venv\Scripts\pip install -r requirements-office.txt`
@@ -115,6 +112,12 @@ bca9bf8 Merge pull request #57 from Sujin-Arin-DataWorld/claude/v8-dataset-perso
 6. feat/chacha-website PR 머지 판단 (사용자) — 신규 프런트 `/chacha/` (Claude Design 핸드오프 배선, traces 세션 L)
 7. 정답 노출 제거+스트리밍 PR 머지 판단 (사용자) — 41세트 hints/starter/prompt 재작성(채점 0 diff),
    `chacha:audit:leakage` 게이트, Ollama 스트리밍(세션 U). 머지 후 노트북에서 스트리밍 체감 실측 권장
+8. **노트북: Wave 2 실측 배치** (세션 AW 산출물 사용, PR 머지 후) — ① 속도 벤치(P2 재료):
+   3B/7B/9B × hint·debug·teach·translate로 TTFT·p50 실측(`chacha:router:report`의 p50/p95·
+   zero-call 지표 활용) → 코치 기본 모델 정책은 **사용자 결정** ② 신규 게이트 실채점:
+   `chacha:domain:eval`(24) · `chacha:translate:eval`(10) · `chacha:code:eval`(10) — 수치 없이
+   수준 단정 금지 ③ Chacha Office 실모델 확인: 허브 8탭(컴포저·리서치·문서번역·데이터) 실클릭 +
+   help/code/translate 스트리밍 체감 ④ `ollama ps`로 GPU 오프로딩·num_ctx 실측(P5)
 
 ### 상시 루틴
 - 학습기록 백업/복원(세션 W, PR 대기): `public/chacha/index.html` ÜBERSICHT 탭에 **불러오기** 버튼
@@ -127,6 +130,33 @@ bca9bf8 Merge pull request #57 from Sujin-Arin-DataWorld/claude/v8-dataset-perso
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **v8 학습 보류·v9 대체 + 규칙행 상한(cap 60%) + 커버리지 단언** (세션 AW, 2026-07-14, 컨테이너) —
+  "597 vs 577" 완전 해소: 측정 축 차이였다(597=중복 포함 엔트리·580=distinct (페르소나,id) 쌍·
+  577=페르소나 간 공유 id 3개 접힌 글로벌 distinct) — **v8 누락 0**. 진짜 문제는 규칙행 87.8%
+  편중(세션 AU의 FT 붕괴의 데이터 측 원인) → v9-2026-07-14: concept-qa 471행(문제 concept 카드의
+  결정적 Q&A 변환, 유출 안전) + `--rule-cap`(기본 60%) + `--import-synth`(합성분 재사용 — 키 없는
+  기기에서 결정적 재구성) + distinct 커버리지 단언(누락 시 목록 출력·중단). 부수: 페르소나 내
+  중복 17건(동일 2·같은 id 다른 ko 15)은 증류기 산출물 — 규율 9에 따라 수기 편집 금지, 증류기 몫.
+- **게이트 3축 확정 = 행동(fixture 30) / 직접QA(바닥점 4.0) / 도메인(신설 24문항)** (세션 AW) —
+  단일 평균은 스타일 과적합을 못 잡는다(v6 4.83 통과 후 붕괴). learn-fable이 축 분리 리포트 +
+  직접QA 4.0 미달 시 "평균 무관 배포 불가". 신설 러너 3종(`chacha:domain:eval`·`translate:eval`·
+  `code:eval`) — 결정적 채점(키워드/보존 리터럴/실행), 서버 미경유(문항 학습 유입 차단), 결과는
+  eval/results/(커밋 경로 — R7)에. fixture 13개 신설은 분포외 표면(영어/독일어·비꼬기·역할극·
+  권위 주장·긴 컨텍스트 말미 등).
+- **Chacha Office 상용화 구조 = 스펙 미리보기 + 클라이언트 오케스트레이션 컴포저** (세션 AW,
+  사용자 지시 "전 기능 상용화·미리보기·기능 선택→문서 자동완성") — 미리보기는 바이너리 파싱이
+  아니라 **스펙 렌더**(renderPreviewHtml — pdf 분기 신설로 라이브 버그 수정: validateSpec에 pdf
+  케이스가 없어 스펙 에디터/예시 재빌드가 pdf를 항상 422 거부, smoke는 빌더 직접 spawn이라
+  미검출이었다). 컴포저는 서버 체인 DSL 없이 기존 엔드포인트를 클라이언트가 체인(단계 카드·
+  단계별 미리보기·실패 단계만 재시도). 신규 엔드포인트 4종(files·preview·compose/convert·
+  translate-spec — 컨버터는 scripts/lib/office-compose.js 결정적·단위 테스트 16). UI 8탭
+  (기존 4 + 컴포저·리서치·데이터·보관함 — R6 배선 완료). 번역 전수 실패는 원문 ok가 아니라
+  정직한 503(조용한 손상 금지).
+- **클라이언트 이탈 감지는 res.on('close')가 정본** (세션 AW 실측) — req.on('close')는 요청
+  본문 소비 후 조기 종료를 못 잡았다(이탈 후 12s 완주 실측). D2 이탈 중단·P3 idle 타임아웃·
+  D4 헤지(로컬 첫 토큰 15s 무소식 → 원격 병렬, 접합 금지 양방향 가드)로 실측 66~73s 최악
+  케이스 제거(스텁 실측 3.5s). code/translate도 help와 같은 옵트인 NDJSON 스트리밍 + P4
+  프롬프트 다이어트(hint/concept/teach에 정답·채점 기준 미주입 — 캐시 키와 정합).
 - **전 기능 점검 보고서 + help 스트리밍·TTFT 계측** (세션 AV, 2026-07-14, 컨테이너) — 보고서
   docs/chacha-capability-review-2026-07-14.md: 지능="70B judge 기준 코칭 행동 4.8/5까지가 증거의
   전부"(도메인 지식 게이트 없음), 과적합="FT 실사용 붕괴 관측(세션 AU)·SYSTEM판 무관·loss 증거

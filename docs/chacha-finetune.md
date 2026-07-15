@@ -296,5 +296,10 @@ build.nvidia.com의 "Self-Hosted Deployments" 탭(90일 NVIDIA AI Enterprise 평
 > **v8 무결성 검증(2026-07-13):** 로컬 파일이 CRLF로 드리프트해 manifest sha 불일치였으나 **LF 정규화 시 양쪽 sha
 > 정확 일치**(내용 온전) → LF로 복원(Colab 업로드 canonical). 페르소나 분포 = manifest `targetCounts`와 일치
 > (research232·coach510·coding676·office276·design415 + 비규칙 292=exemplar120+seed99+trace58+seedproc15).
-> **단 distinct ruleId 실측 577** (위 노트 "규칙 597/597" 주장과 차이 — 실측 우선; 20건 차이는 ruleId 누락/중복 가능,
-> 재확인 필요). 노트북 `ChachaQLoRAv2v7run.ipynb`의 데이터 경로 `v7-2026-07-10`→`v8-2026-07-13` 1건 교정(업로드 footgun 제거).
+> **distinct ruleId 577 vs "597/597" 차이 — 해소됨(2026-07-14 실측, 세션 AW)**: 규칙 누락이 아니라 **측정 축 차이**였다.
+> 597 = 페르소나 rules[] 엔트리 수(중복 포함) · 580 = distinct (페르소나,id) 쌍 · 577 = 글로벌 distinct id
+> (`minimal-formatting`·`warm-constructive-tone`·`clarify-first` 3개가 페르소나 간 공유). **v8은 580/580 전량 커버 — 누락 0.**
+> 부수 발견: 페르소나 파일 내 중복 엔트리 17건(완전 동일 2 + 같은 id에 ko 다른 충돌 15 — 증류기 산출물, 규율 9에 따라
+> 수기 편집 금지·증류기에서 정리). 재발 방지: 빌더(`chacha-build-dataset.js`)가 중복 제거·충돌 경고 + **커버리지 단언**
+> (데이터셋 distinct (페르소나,규칙) ≠ 로드 규칙이면 누락 목록 출력 후 중단 — 반쪽 스냅샷 금지).
+> 노트북 `ChachaQLoRAv2v7run.ipynb`의 데이터 경로 `v7-2026-07-10`→`v8-2026-07-13` 1건 교정(업로드 footgun 제거).

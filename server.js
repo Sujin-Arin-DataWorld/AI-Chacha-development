@@ -52,6 +52,19 @@ const AI_OLLAMA_STRONG_MODEL = process.env.AI_OLLAMA_STRONG_MODEL || 'qwen2.5-co
 const AI_LLAMA_MODEL = process.env.AI_LLAMA_MODEL || 'llama3.2:3b';
 const aiOllamaTimeoutMs = Number(process.env.AI_OLLAMA_TIMEOUT_MS || 60000);
 const AI_OLLAMA_TIMEOUT_MS = Number.isFinite(aiOllamaTimeoutMs) ? Math.max(5000, aiOllamaTimeoutMs) : 60000;
+// P3 2단 타임아웃(2026-07-14, 감사 F14·F21): 스트리밍 중엔 절대 60s 대신 "청크 간 idle"로
+// 판정한다 — 정상 진행 중인 느린 생성을 끊지 않는다. 총상한은 폭주 방지용.
+const aiOllamaIdleTimeoutMs = Number(process.env.AI_OLLAMA_IDLE_TIMEOUT_MS || 20000);
+const AI_OLLAMA_IDLE_TIMEOUT_MS = Number.isFinite(aiOllamaIdleTimeoutMs) ? Math.max(1000, aiOllamaIdleTimeoutMs) : 20000;
+const aiOllamaTotalTimeoutMs = Number(process.env.AI_OLLAMA_TOTAL_TIMEOUT_MS || 300000);
+const AI_OLLAMA_TOTAL_TIMEOUT_MS = Number.isFinite(aiOllamaTotalTimeoutMs) ? Math.max(AI_OLLAMA_TIMEOUT_MS, aiOllamaTotalTimeoutMs) : 300000;
+// D4 헤지(감사 F14): 로컬 첫 토큰이 이 시간 안에 없으면 원격을 병렬로 선제 시작 — 먼저 낸
+// 쪽을 커밋하고 진 쪽은 중단(접합 금지). 0이면 끔. 실측 66~73s 직렬 최악 케이스의 해소.
+const aiHedgeAfterMs = Number(process.env.AI_HEDGE_AFTER_MS || 15000);
+const AI_HEDGE_AFTER_MS = Number.isFinite(aiHedgeAfterMs) ? Math.max(0, aiHedgeAfterMs) : 15000;
+// P4 프롬프트 다이어트: 코드 주입 모드(debug/data/explain)의 currentCode 상한 5000→2000 (env).
+const aiCurrentCodeMax = Number(process.env.AI_CURRENT_CODE_MAX || 2000);
+const AI_CURRENT_CODE_MAX = Number.isFinite(aiCurrentCodeMax) ? Math.max(500, aiCurrentCodeMax) : 2000;
 const aiMaxTokens = Number(process.env.AI_MAX_TOKENS || process.env.NVIDIA_MAX_TOKENS || 700);
 const AI_MAX_TOKENS = Number.isFinite(aiMaxTokens) ? Math.max(128, aiMaxTokens) : 700;
 const aiGenerateMaxTokens = Number(process.env.AI_GENERATE_MAX_TOKENS || process.env.NVIDIA_GENERATE_MAX_TOKENS || 6500);
@@ -319,10 +332,13 @@ function csvSet(value) {
 function aiCacheKey(body) {
   const problem = body.problem || {};
   const mode = body.mode || 'hint';
-  // 학습자가 작성 중인 코드는 debug/data(코드 리뷰형)에서만 답변에 영향을 준다. 그 외
+  // 학습자가 작성 중인 코드는 debug/data/explain(코드 리뷰형)에서만 답변에 영향을 준다. 그 외
   // 모드(hint·concept·syntax 등 개념 질문)에선 키에서 빼야 타이핑마다 캐시 미스가 나던
   // 문제가 사라지고, 같은 문제의 같은 질문은 캐시로 즉시 응답한다.
-  const codeDependent = mode === 'debug' || mode === 'data';
+  // P4(2026-07-14): 이 목록은 프롬프트 주입표의 CODE_MODES와 반드시 일치 — 어긋나면
+  // "프롬프트엔 코드가 실리는데 키엔 없는" 잘못된 캐시 히트가 난다 (prompt-profile.js).
+  const { CODE_MODES } = require('./scripts/lib/prompt-profile');
+  const codeDependent = CODE_MODES.includes(mode);
   const payload = [
     mode,
     compactText(body.question, 500),
@@ -636,6 +652,10 @@ function buildAiPrompt(body, dataEvidence = null) {
   const mode = Object.prototype.hasOwnProperty.call(AI_MODE_INSTRUCTIONS, body.mode)
     ? body.mode
     : 'hint';
+  // P4 프롬프트 다이어트(2026-07-14, 감사 F13): 모드별 주입표 — 모드가 실제로 쓰는 컨텍스트만.
+  // 표·근거는 scripts/lib/prompt-profile.js. hint/concept/teach엔 정답·채점 기준 미주입(은닉 부합).
+  const { promptProfileFor } = require('./scripts/lib/prompt-profile');
+  const profile = promptProfileFor(mode);
   const attemptCount = Math.max(1, Number(body.attemptCount || 1));
   const retrievedContext = AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 3 }) : [];
   const nvidiaSkillContext = AI_NVIDIA_SKILLS ? buildNvidiaSkillPromptContext(ROOT, body) : '';
@@ -664,19 +684,19 @@ function buildAiPrompt(body, dataEvidence = null) {
     `난이도: ${clip(problem.level, 40)}`,
     `문제 ID: ${clip(problem.problemId, 80)}`,
     `문제: ${clip(problem.prompt, 1800)}`,
-    problem.deTerms ? `독일어 보조 용어:\n${clip(problem.deTerms, 500)}` : '',
-    problem.dePhrase ? `독일어 핵심 표현:\n${clip(problem.dePhrase, 220)}` : '',
-    problem.schemaNote ? `스키마/메모:\n${clip(problem.schemaNote, 2200)}` : '',
-    problem.starter ? `스타터 코드:\n${clip(problem.starter, 2200)}` : '',
-    problem.hints ? `문제에 내장된 힌트:\n${clip(problem.hints, 1800)}` : '',
-    problem.explanation ? `문제 해설 참고(학생에게 그대로 복사 금지):\n${clip(problem.explanation, 1800)}` : '',
-    problem.referenceSolution ? `내부 참조 정답(학생에게 그대로 노출 금지):\n${clip(problem.referenceSolution, 2600)}` : '',
-    problem.graderSummary ? `채점 기준 요약(학생에게 그대로 노출 금지):\n${clip(problem.graderSummary, 2200)}` : '',
+    profile.deTerms && problem.deTerms ? `독일어 보조 용어:\n${clip(problem.deTerms, 500)}` : '',
+    profile.dePhrase && problem.dePhrase ? `독일어 핵심 표현:\n${clip(problem.dePhrase, 220)}` : '',
+    profile.schemaNote && problem.schemaNote ? `스키마/메모:\n${clip(problem.schemaNote, 2200)}` : '',
+    profile.starter && problem.starter ? `스타터 코드:\n${clip(problem.starter, 2200)}` : '',
+    profile.hints && problem.hints ? `문제에 내장된 힌트:\n${clip(problem.hints, 1800)}` : '',
+    profile.explanation && problem.explanation ? `문제 해설 참고(학생에게 그대로 복사 금지):\n${clip(problem.explanation, 1800)}` : '',
+    profile.referenceSolution && problem.referenceSolution ? `내부 참조 정답(학생에게 그대로 노출 금지):\n${clip(problem.referenceSolution, 2600)}` : '',
+    profile.graderSummary && problem.graderSummary ? `채점 기준 요약(학생에게 그대로 노출 금지):\n${clip(problem.graderSummary, 2200)}` : '',
     '',
-    '[학습자 현재 코드]',
-    clip(problem.currentCode, 5000) || '(아직 작성한 코드 없음)',
+    profile.currentCode ? '[학습자 현재 코드]' : '',
+    profile.currentCode ? (clip(problem.currentCode, AI_CURRENT_CODE_MAX) || '(아직 작성한 코드 없음)') : '',
     '',
-    problem.recentOutput ? `[최근 실행/채점 출력]\n${clip(problem.recentOutput, 2600)}` : '',
+    profile.recentOutput && problem.recentOutput ? `[최근 실행/채점 출력]\n${clip(problem.recentOutput, 2600)}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -1295,6 +1315,11 @@ async function callOllamaAi(messages, maxTokens, temperature, model, extra = {})
     think: false,
     onDelta: extra.onDelta,
     onFirstToken: extra.onFirstToken,
+    // P3: 클라이언트로 스트리밍 중일 때만 2단 타임아웃(첫 토큰 전 60s → 이후 idle+총상한).
+    // 논스트림 JSON 경로는 기존 절대 타임아웃 계약을 유지한다(호출부가 명시하면 그 값 우선).
+    idleTimeoutMs: extra.idleTimeoutMs != null ? extra.idleTimeoutMs : (extra.onDelta ? AI_OLLAMA_IDLE_TIMEOUT_MS : 0),
+    totalTimeoutMs: extra.totalTimeoutMs != null ? extra.totalTimeoutMs : (extra.onDelta ? AI_OLLAMA_TOTAL_TIMEOUT_MS : 0),
+    signal: extra.signal, // D2: 클라이언트 이탈 시 업스트림 생성 중단
   });
 }
 
@@ -1355,6 +1380,124 @@ async function aiRouteCandidates(body, purpose) {
   return ordered.filter(Boolean);
 }
 
+// D4 헤지 실행기 — 로컬을 먼저 돌리되, 첫 토큰이 hedgeMs 안에 없으면 원격을 병렬 시작.
+// 커밋 규칙: 스트리밍(onToken) 중엔 로컬 첫 토큰 방출 순간 로컬이 커밋(이후 원격 도착분 무시,
+// 로컬이 그 뒤 죽으면 접합 금지라 error로 종료). 논스트림에선 "먼저 완성한 쪽"이 이긴다.
+async function callRoutedAiHedged({ messages, maxTokens, temperature, context, candidates, remoteIdx, hedgeMs, body, onToken }) {
+  const localRoute = candidates[0];
+  const remoteRoute = candidates[remoteIdx];
+  const attempted = candidates.map((item) => `${item.kind}:${item.model}`);
+  const localAbort = new AbortController();
+  const onExternalAbort = () => localAbort.abort();
+  if (context.signal) {
+    if (context.signal.aborted) onExternalAbort();
+    else context.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const startedLocal = Date.now();
+  let ttftMs = null;
+  let emitted = false; // 클라이언트로 나간 로컬 delta가 있는가 (있으면 원격 접합 금지)
+  let remoteCommitted = false; // 원격 커밋 후 늦게 도착하는 로컬 delta 차단 (역방향 접합 금지)
+  let remoteStartedAt = 0;
+  let remotePromise = null;
+  const startRemote = () => {
+    if (!remotePromise) {
+      remoteStartedAt = Date.now();
+      remotePromise = callAi(withRemoteRetrievalContext(messages, body), maxTokens, temperature);
+      remotePromise.catch(() => { /* 결과는 race 루프가 소비 — 미소비 시 unhandled 방지 */ });
+    }
+    return remotePromise;
+  };
+  const localPromise = callOllamaAi(sanitizeMessages(messages, process.env), maxTokens, temperature, localRoute.model, {
+    onFirstToken: (ts) => { ttftMs = ts - startedLocal; },
+    onDelta: onToken
+      ? (text) => {
+          if (remoteCommitted) return; // 원격이 이미 이겼다 — 로컬 잔여 토큰은 버린다
+          emitted = true;
+          onToken(text, localRoute);
+        }
+      : undefined,
+    signal: localAbort.signal,
+  });
+  localPromise.catch(() => { /* race 루프가 소비 */ });
+  let hedgeTimer = null;
+  const hedgeFired = new Promise((resolve) => {
+    hedgeTimer = setTimeout(resolve, hedgeMs);
+  });
+
+  const tag = (promise, name) => promise.then((value) => ({ name, ok: true, value }), (e) => ({ name, ok: false, error: e }));
+  const pending = new Map([
+    ['local', tag(localPromise, 'local')],
+    ['hedge', tag(hedgeFired, 'hedge')],
+  ]);
+  const finishLog = (route, ok, extraFields) => {
+    appendRouterLog(body, route.intent, {
+      event: ok ? 'route_success' : 'route_failed',
+      provider: route.provider,
+      model: route.model,
+      attemptedRoutes: attempted,
+      ...extraFields,
+    });
+  };
+  const routedPayload = (route, answer, latencyMs, streamed) => ({
+    ...route,
+    route: route.kind,
+    routerIntent: route.intent,
+    answer,
+    latencyMs,
+    ttftMs: route.kind === 'ollama' ? ttftMs : null,
+    streamed,
+    attempted,
+  });
+  const errors = [];
+  try {
+    while (pending.size) {
+      const outcome = await Promise.race(pending.values());
+      pending.delete(outcome.name);
+      if (outcome.name === 'hedge') {
+        // 로컬이 아직 첫 토큰도 못 냈으면 원격 병렬 시작 (이미 커밋/방출됐으면 불필요).
+        if (!ttftMs && !emitted && !remotePromise && getAiApiKey()) {
+          pending.set('remote', tag(startRemote(), 'remote'));
+        }
+        continue;
+      }
+      if (outcome.name === 'local') {
+        if (outcome.ok) {
+          const latencyMs = Date.now() - startedLocal;
+          finishLog(localRoute, true, { latencyMs, ttftMs, streamed: emitted, fallback: false });
+          return routedPayload(localRoute, outcome.value, latencyMs, emitted);
+        }
+        finishLog(localRoute, false, { latencyMs: Date.now() - startedLocal, ttftMs, streamed: emitted, fallback: false, error: outcome.error.message || String(outcome.error) });
+        errors.push(`${localRoute.kind}:${localRoute.model}: ${outcome.error.message || outcome.error}`);
+        if (emitted) {
+          // 부분 출력이 이미 클라이언트로 나갔다 — 원격과 접합 금지, 정직하게 실패로 끝낸다.
+          outcome.error.streamedPartial = true;
+          throw outcome.error;
+        }
+        // 로컬 실패 + 원격 미시작이면 지금이라도 시작 (기존 직렬 폴백과 동등, 단 즉시).
+        if (!remotePromise && getAiApiKey()) pending.set('remote', tag(startRemote(), 'remote'));
+        continue;
+      }
+      // outcome.name === 'remote'
+      if (outcome.ok) {
+        if (emitted) continue; // 로컬 delta가 이미 나감 — 원격 도착분 무시(접합 금지), 로컬을 계속 기다린다
+        remoteCommitted = true; // 이 줄과 위 검사 사이에 await 없음 — 늦은 로컬 delta는 onDelta 가드가 차단
+        const latencyMs = Date.now() - remoteStartedAt;
+        finishLog(remoteRoute, true, { latencyMs, ttftMs: null, streamed: false, fallback: true });
+        localAbort.abort(); // 진 쪽(로컬) 생성 중단 — GPU 반환
+        return routedPayload(remoteRoute, outcome.value, latencyMs, false);
+      }
+      finishLog(remoteRoute, false, { latencyMs: Date.now() - remoteStartedAt, ttftMs: null, streamed: false, fallback: true, error: outcome.error.message || String(outcome.error) });
+      errors.push(`${remoteRoute.kind}:${remoteRoute.model}: ${outcome.error.message || outcome.error}`);
+    }
+  } finally {
+    clearTimeout(hedgeTimer);
+    if (context.signal) context.signal.removeEventListener('abort', onExternalAbort);
+  }
+  const err = new Error(`모든 AI 경로 실패 — ${errors.join(' | ')}`);
+  err.statusCode = 502;
+  throw err;
+}
+
 async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
   const body = context.body || {};
   const purpose = context.purpose || 'help';
@@ -1369,6 +1512,15 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
     const err = new Error('사용 가능한 AI route가 없습니다. Ollama를 실행하거나 .env에 원격 API 키를 설정하세요.');
     err.statusCode = 503;
     throw err;
+  }
+
+  // D4 헤지(2026-07-14, 감사 F14): 1순위가 로컬이고 원격 후보가 있으면, 로컬 첫 토큰이
+  // hedgeAfterMs 안에 없을 때 원격을 병렬 선제 시작한다 — 실측 66~73s(로컬 60s 소진 후에야
+  // 원격) 최악 케이스 제거. 먼저 낸 쪽을 커밋, 진 쪽 도착분은 무시(접합 금지).
+  const hedgeMs = context.hedgeAfterMs != null ? Number(context.hedgeAfterMs) : AI_HEDGE_AFTER_MS;
+  const remoteIdx = candidates.findIndex((c) => c.kind === 'remote');
+  if (hedgeMs > 0 && candidates[0].kind === 'ollama' && remoteIdx > 0) {
+    return callRoutedAiHedged({ messages, maxTokens, temperature, context, candidates, remoteIdx, hedgeMs, body, onToken });
   }
 
   for (let index = 0; index < candidates.length; index += 1) {
@@ -1402,6 +1554,7 @@ async function callRoutedAi(messages, maxTokens, temperature, context = {}) {
               onDelta: onToken
                 ? (text) => { emittedToClient = true; onToken(text, route); }
                 : undefined,
+              signal: context.signal, // D2: 클라이언트 이탈 시 생성 중단
             })
           : await callAi(routedMessages, maxTokens, temperature);
       appendRouterLog(body, route.intent, {
@@ -1634,13 +1787,19 @@ const OFFICE_DL_TYPES = {
   '.json': 'application/json; charset=utf-8',
 };
 
+// 브라우저가 안전하게 인라인 렌더할 수 있는 타입만 inline 허용 — 그 외는 항상 attachment.
+const OFFICE_INLINE_EXTS = new Set(['.pdf', '.html', '.json']);
+
 // 생성된 오피스 문서/스펙을 브라우저로 내려준다. out/office 밖은 거부 (path-traversal 가드).
+// ?inline=1 — pdf/html/json만 Content-Disposition: inline (미리보기 iframe용, 2026-07-14).
+// ?name=<이름> — 다운로드 파일명 오버라이드 (스펙 title 기반 — 확장자가 실제 파일과 같을 때만).
 function serveAiOfficeFile(req, res) {
   if (req.method !== 'GET') {
     res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'GET' });
     return res.end(JSON.stringify({ error: 'method not allowed' }));
   }
-  const relRaw = String(new URL(req.url, 'http://localhost').searchParams.get('path') || '');
+  const query = new URL(req.url, 'http://localhost').searchParams;
+  const relRaw = String(query.get('path') || '');
   if (!relRaw) return sendJson(res, 400, { error: 'path 쿼리가 필요합니다.' });
   const base = path.resolve(OFFICE_OUT_DIR);
   const file = path.resolve(OFFICE_OUT_DIR, relRaw);
@@ -1650,14 +1809,97 @@ function serveAiOfficeFile(req, res) {
   fs.readFile(file, (err, data) => {
     if (err) return sendJson(res, 404, { error: 'not found' });
     const ext = path.extname(file).toLowerCase();
-    const name = path.basename(file);
+    let name = path.basename(file);
+    const nameRaw = String(query.get('name') || '').trim();
+    if (nameRaw) {
+      const safe = nameRaw.replace(/[^\w가-힣 .()\-]+/g, '-').slice(0, 80);
+      // 확장자 위장 금지 — 요청 이름의 확장자가 실제 파일과 다르면 무시한다.
+      if (safe && path.extname(safe).toLowerCase() === ext) name = safe;
+    }
+    const inline = query.get('inline') === '1' && OFFICE_INLINE_EXTS.has(ext);
     res.writeHead(200, {
       'Content-Type': OFFICE_DL_TYPES[ext] || 'application/octet-stream',
-      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(name)}`,
       'Content-Length': data.length,
     });
     res.end(data);
   });
+}
+
+// 생성 파일 라이브러리 (📁보관함) — out/office 아래 목록. 경로 입력이 없어 traversal 면이 없다.
+function serveAiOfficeFiles(req, res) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'GET' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  const limit = Math.min(500, Math.max(1, Number(new URL(req.url, 'http://localhost').searchParams.get('limit')) || 100));
+  const KIND_BY_EXT = { '.docx': 'docx', '.xlsx': 'xlsx', '.pptx': 'pptx', '.pdf': 'pdf', '.html': 'html' };
+  const files = [];
+  const walk = (dir, depth) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (entry.name.startsWith('.')) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (depth < 2) walk(full, depth + 1);
+        continue;
+      }
+      let stat;
+      try { stat = fs.statSync(full); } catch { continue; }
+      const ext = path.extname(entry.name).toLowerCase();
+      const isSpec = entry.name.endsWith('.spec.json');
+      const isQa = entry.name.endsWith('.qa.json');
+      files.push({
+        name: entry.name,
+        relPath: path.relative(OFFICE_OUT_DIR, full).split(path.sep).join('/'),
+        ext,
+        kind: isSpec ? 'spec' : (isQa ? 'qa' : (KIND_BY_EXT[ext] || 'other')),
+        size: stat.size,
+        mtimeMs: Math.round(stat.mtimeMs),
+        downloadUrl: officeFileUrl(full),
+        inlineUrl: OFFICE_INLINE_EXTS.has(ext) ? `${officeFileUrl(full)}&inline=1` : null,
+      });
+    }
+  };
+  walk(OFFICE_OUT_DIR, 0);
+  files.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const sliced = files.slice(0, limit);
+  // 이웃 스펙(<base>.spec.json)의 title을 실어 UI가 "스펙 열기"·의미 있는 다운로드명을 만들게 한다.
+  const byRel = new Map(files.map((f) => [f.relPath, f]));
+  for (const f of sliced) {
+    if (f.kind === 'spec' || f.kind === 'qa') continue;
+    const specRel = f.relPath.replace(/\.[^.]+$/, '.spec.json');
+    if (!byRel.has(specRel)) continue;
+    f.specRelPath = specRel;
+    try {
+      const raw = fs.readFileSync(path.join(OFFICE_OUT_DIR, specRel), 'utf-8');
+      const title = JSON.parse(raw).title;
+      if (title) f.title = String(title).slice(0, 120);
+    } catch { /* title 없이도 목록은 유효 */ }
+  }
+  return sendJson(res, 200, { ok: true, total: files.length, files: sliced });
+}
+
+// 스펙 → 미리보기 HTML (파일 안 씀 — 에디터 라이브 미리보기·컴포저 중간 미리보기용).
+async function serveAiOfficePreview(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const spec = body && body.spec;
+  const type = String(body.type || (spec && spec.type) || '').trim();
+  if (!spec || typeof spec !== 'object') return sendJson(res, 400, { error: 'spec(객체)가 필요합니다.' });
+  const { validateSpec, renderPreviewHtml } = require('./scripts/lib/office-pipeline');
+  const errors = validateSpec(type, spec);
+  if (errors.length) return sendJson(res, 422, { error: 'spec invalid', errors });
+  return sendJson(res, 200, { ok: true, docType: type, previewHtml: renderPreviewHtml(type, spec) });
 }
 
 // 편집된(또는 예시) 스펙을 모델 호출 없이 빌드한다 — 오피스 탭의 '▶ Bauen'·'Beispiel bauen'.
@@ -1763,7 +2005,168 @@ async function serveAiOfficeExtract(req, res) {
     } catch (e) {
       return sendJson(res, 502, { error: `추출기 출력 파싱 실패 (exit ${proc.status}): ${String(proc.stderr || '').slice(0, 300)}` });
     }
-    return sendJson(res, qa && qa.ok !== false ? 200 : 422, { ...qa, filename: `${base}.pdf` });
+    // 2026-07-14(Chacha Office 상용화): QA JSON을 파일로도 남겨 컨버터(compose/convert)가
+    // qaPath로 재사용하게 하고(300KB 마크다운 재업로드 방지), 응답에 미리보기 블록을 싣는다.
+    let qaPath = null;
+    let qaDownloadUrl = null;
+    let preview = null;
+    if (qa && qa.ok !== false) {
+      try {
+        const qaFile = path.join(extractDir, `${base}.qa.json`);
+        fs.writeFileSync(qaFile, `${JSON.stringify(qa, null, 2)}\n`, 'utf-8');
+        qaPath = path.relative(OFFICE_OUT_DIR, qaFile).split(path.sep).join('/');
+        qaDownloadUrl = officeFileUrl(qaFile);
+      } catch { /* 저장 실패해도 추출 응답은 유효 */ }
+      try {
+        const { parseGfmTables, extractToXlsxSpec } = require('./scripts/lib/office-compose');
+        const { renderPreviewHtml } = require('./scripts/lib/office-pipeline');
+        const md = String(qa.markdown || '');
+        const { tables } = parseGfmTables(md);
+        const excerpt = md.replace(/\r/g, '').split('\n').filter((l) => l.trim()).slice(0, 24).join('\n');
+        let tablesPreviewHtml = null;
+        if (tables.length) {
+          const conv = extractToXlsxSpec(qa, { tables: tables.slice(0, 20).map((t, i) => i), title: `${base} 추출 표` });
+          if (conv.ok) tablesPreviewHtml = renderPreviewHtml('xlsx', conv.spec);
+        }
+        preview = { textExcerpt: excerpt.slice(0, 1600), tableCount: tables.length, tablesPreviewHtml };
+      } catch { /* 미리보기는 부가 기능 — 실패해도 추출 자체는 성공 */ }
+    }
+    return sendJson(res, qa && qa.ok !== false ? 200 : 422, { ...qa, filename: `${base}.pdf`, qaPath, qaDownloadUrl, preview });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+// 결정적 변환기 (모델콜 0) — 추출/리서치/데이터 산출물을 오피스 스펙으로 (Chacha Office 컴포저).
+// qa.markdown(≤300KB) 왕복을 위해 자체 한도 2MB — AI_REQUEST_MAX_BYTES(64KB)로는 부족하다.
+const OFFICE_CONVERT_MAX_BYTES = 2 * 1024 * 1024;
+async function serveAiOfficeConvert(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, OFFICE_CONVERT_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const from = String(body.from || '').trim();
+  const to = String(body.to || '').trim();
+  const options = (body.options && typeof body.options === 'object') ? body.options : {};
+  const compose = require('./scripts/lib/office-compose');
+  const { renderPreviewHtml, validateSpec } = require('./scripts/lib/office-pipeline');
+  try {
+    let converted;
+    if (from === 'extract') {
+      let qa = body.qa;
+      if (!qa && body.qaPath) {
+        // extract가 저장한 QA JSON을 경로로 읽는다 — file 핸들러와 같은 out/office 가드.
+        const baseDir = path.resolve(OFFICE_OUT_DIR);
+        const file = path.resolve(OFFICE_OUT_DIR, String(body.qaPath));
+        if (file !== baseDir && !file.startsWith(baseDir + path.sep)) return sendJson(res, 403, { error: 'forbidden' });
+        try {
+          qa = JSON.parse(fs.readFileSync(file, 'utf-8'));
+        } catch (e) {
+          return sendJson(res, 404, { error: `qaPath를 읽지 못했습니다: ${String(e.message || e).slice(0, 120)}` });
+        }
+      }
+      if (!qa) return sendJson(res, 400, { error: 'qa(추출 결과 JSON) 또는 qaPath가 필요합니다.' });
+      if (to && to !== 'xlsx') return sendJson(res, 400, { error: 'extract 소스는 to:"xlsx"만 지원합니다.' });
+      converted = compose.extractToXlsxSpec(qa, options);
+    } else if (from === 'research') {
+      const report = body.report;
+      if (!report || (!report.reportKo && typeof report !== 'string')) {
+        return sendJson(res, 400, { error: 'report({reportKo, sources?, question?}) 필드가 필요합니다.' });
+      }
+      const meta = { question: report.question, sources: report.sources };
+      if (to === 'preview') {
+        const html = compose.researchPreviewHtml(report, meta);
+        if (!html) return sendJson(res, 422, { error: 'convert failed', errors: ['리포트 본문이 비어 있습니다.'] });
+        return sendJson(res, 200, { ok: true, from, to, previewHtml: html });
+      }
+      if (to === 'pptx') converted = compose.researchToPptxSpec(report, meta, options);
+      else if (to === 'docx' || !to) converted = compose.researchToDocxSpec(report, meta);
+      else return sendJson(res, 400, { error: 'research 소스는 to:"docx"|"pptx"|"preview"만 지원합니다.' });
+    } else if (from === 'data') {
+      if (to && to !== 'xlsx') return sendJson(res, 400, { error: 'data 소스는 to:"xlsx"만 지원합니다.' });
+      converted = compose.rowsToXlsxSpec(body.result || {}, options);
+    } else {
+      return sendJson(res, 400, { error: 'from은 extract|research|data 중 하나여야 합니다.' });
+    }
+    if (!converted.ok) return sendJson(res, 422, { error: 'convert failed', errors: converted.errors || ['변환 실패'] });
+    const docType = converted.spec.type;
+    const specErrors = validateSpec(docType, converted.spec);
+    if (specErrors.length) return sendJson(res, 422, { error: 'converted spec invalid', errors: specErrors });
+    return sendJson(res, 200, {
+      ok: true,
+      from,
+      docType,
+      spec: converted.spec,
+      previewHtml: renderPreviewHtml(docType, converted.spec),
+      warnings: converted.warnings || [],
+    });
+  } catch (e) {
+    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
+}
+
+// 문서(스펙) 통째 번역 — 사람이 읽는 문자열만 수집해 배치 번역 후 재조립. 파일은 안 만든다
+// (클라가 미리보기 확인 후 기존 /api/ai/office/build로 체인). 모델 경로는 번역 탭과 동일
+// (callOfficeText: 로컬 우선→NIM) — 실패는 정직하게 502/503으로 전파.
+async function serveAiOfficeTranslateSpec(req, res) {
+  if (req.method !== 'POST') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'POST' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  let body;
+  try {
+    body = await readRequestJson(req, AI_REQUEST_MAX_BYTES);
+  } catch (e) {
+    return sendJson(res, e.statusCode || 400, { error: e.message || 'request parse failed' });
+  }
+  const spec = body && body.spec;
+  const docType = String(body.type || (spec && spec.type) || '').trim();
+  const to = TRANSLATE_LANG_LABELS[String(body.to || '').trim()] ? String(body.to).trim() : null;
+  if (!spec || typeof spec !== 'object') return sendJson(res, 400, { error: 'spec(객체)가 필요합니다.' });
+  if (!to) return sendJson(res, 400, { error: `to는 ${Object.keys(TRANSLATE_LANG_LABELS).join('|')} 중 하나여야 합니다.` });
+  const { validateSpec, renderPreviewHtml } = require('./scripts/lib/office-pipeline');
+  const preErrors = validateSpec(docType, spec);
+  if (preErrors.length) return sendJson(res, 422, { error: 'spec invalid', errors: preErrors });
+  const { translateSpec } = require('./scripts/lib/office-compose');
+  const toLabel = TRANSLATE_LANG_LABELS[to];
+  // 배치 프로토콜: 번호 배열 in → 같은 길이 JSON 배열 out. 검증 가능한 계약이라 파싱 실패를
+  // office-compose가 감지해 재시도/개별 폴백한다 (조용한 손상 금지).
+  const translateBatch = async (texts) => {
+    const messages = [
+      {
+        role: 'system',
+        content: `You are a translation engine. Translate each string in the JSON array to ${toLabel}. `
+          + 'Return ONLY a JSON array of the same length, same order. Preserve numbers, code, URLs, placeholders and formatting inside strings. No commentary.',
+      },
+      { role: 'user', content: JSON.stringify(texts) },
+    ];
+    const result = await callOfficeText(messages, AI_TRANSLATE_MAX_TOKENS, 0.1, 'office-translate-spec');
+    const raw = String(result.answer || '').trim();
+    const start = raw.indexOf('[');
+    const end = raw.lastIndexOf(']');
+    if (start < 0 || end <= start) throw new Error('번역 응답에서 JSON 배열을 찾지 못했습니다');
+    return JSON.parse(raw.slice(start, end + 1));
+  };
+  try {
+    const result = await translateSpec({ type: docType, spec, to, translateBatch });
+    // 전수 실패 = 모델 경로 장애(로컬 Ollama 부재·키 없음 등) — 입력 문제(422)가 아니라 503.
+    if (!result.ok && result.allFailed) return sendJson(res, 503, { error: 'translate-spec failed', errors: result.errors });
+    if (!result.ok) return sendJson(res, 422, { error: 'translate-spec failed', errors: result.errors });
+    return sendJson(res, 200, {
+      ok: true,
+      docType,
+      to,
+      spec: result.spec,
+      previewHtml: renderPreviewHtml(docType, result.spec),
+      stats: result.stats,
+      warnings: result.warnings,
+    });
   } catch (e) {
     return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
   }
@@ -1978,11 +2381,21 @@ async function serveAiHelp(req, res) {
     ? { sql: dataEvidence.sql || null, rowCount: dataEvidence.rowCount ?? null, generated: !!dataEvidence.generated, error: dataEvidence.error || null }
     : null;
 
+  // D2(2026-07-14, 감사 F20): 브라우저가 떠나면(탭 닫기·새 질문으로 교체) 업스트림 생성을
+  // 중단한다 — 아무도 안 읽는 답변에 GPU를 태우지 않는다. 정상 완료 후의 close는 무해(no-op).
+  // 주의: req.on('close')는 요청 본문 소비 후엔 조기 종료를 못 잡는 Node 버전이 있다(실측) —
+  // 연결 종료를 항상 알리는 res.on('close') + writableEnded 판별이 정본.
+  const clientAbort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) clientAbort.abort();
+  });
+
   try {
     let streamMetaSent = false;
     const routed = await callRoutedAi(messages, AI_MAX_TOKENS, 0.25, {
       body,
       purpose: 'help',
+      signal: clientAbort.signal,
       // 로컬 Ollama 승자의 정제 토큰이 도착하는 즉시 meta→delta로 흘린다. 원격 승자는
       // onToken이 불리지 않으므로 아래 flushOneShot 경로로 떨어진다(논스트림 one-shot).
       onToken: wantStream
@@ -2220,22 +2633,50 @@ async function callOfficeText(messages, maxTokens, temperature, context = {}) {
   const safe = sanitizeMessages(messages, process.env);
   const ollama = await getOllamaStatus();
   const steps = [];
+  // 스트리밍(2026-07-14, help P1 패턴 확장 — 감사 D1): context.onToken이 있으면 로컬 Ollama
+  // 승자의 정제 토큰을 그대로 흘린다. 원격은 논스트림(one-shot) — 호출부가 처리.
+  // 접합 금지: 로컬이 토큰을 이미 내보낸 뒤 실패하면 원격 폴백으로 넘어가지 않고 던진다.
+  let streamStarted = false;
   if (ollama.available) {
     const model = context.localModel || pickOllamaModel(ollama, body, purpose, null) || AI_OLLAMA_MODEL;
-    steps.push(async () => ({
-      answer: await callOllamaAi(safe, maxTokens, temperature, model),
-      model,
-      provider: 'ollama',
-      providerLabel: 'Ollama local',
-    }));
+    steps.push(async () => {
+      const startedAt = Date.now();
+      let ttftMs = null;
+      const answer = await callOllamaAi(safe, maxTokens, temperature, model, {
+        signal: context.signal, // D2: 클라이언트 이탈 시 생성 중단
+        ...(context.onToken ? {
+          onDelta: (text) => {
+            streamStarted = true;
+            context.onToken(text, { provider: 'ollama', providerLabel: 'Ollama local', model, kind: 'local' });
+          },
+          onFirstToken: () => { ttftMs = Date.now() - startedAt; },
+        } : {}),
+      });
+      return {
+        answer,
+        model,
+        provider: 'ollama',
+        providerLabel: 'Ollama local',
+        streamed: streamStarted,
+        ttftMs,
+        latencyMs: Date.now() - startedAt,
+      };
+    });
   }
   if (getAiApiKey()) {
-    steps.push(async () => ({
-      answer: await callAi(safe, maxTokens, temperature),
-      model: AI_MODEL,
-      provider: AI_PROVIDER,
-      providerLabel: AI_PROVIDER_LABEL,
-    }));
+    steps.push(async () => {
+      const startedAt = Date.now();
+      const answer = await callAi(safe, maxTokens, temperature);
+      return {
+        answer,
+        model: AI_MODEL,
+        provider: AI_PROVIDER,
+        providerLabel: AI_PROVIDER_LABEL,
+        streamed: false,
+        ttftMs: null,
+        latencyMs: Date.now() - startedAt,
+      };
+    });
   }
   if (!steps.length) {
     const err = new Error('사용 가능한 AI가 없습니다. Ollama를 실행하거나 .env에 원격 API 키를 설정하세요.');
@@ -2247,12 +2688,84 @@ async function callOfficeText(messages, maxTokens, temperature, context = {}) {
     try {
       return await step();
     } catch (e) {
+      if (streamStarted) {
+        // 스트림 시작 후 실패 — 다른 모델 출력과 접합하면 안 된다. 호출부가 error 이벤트로 종료.
+        e.streamedPartial = true;
+        throw e;
+      }
       errors.push(e.message || String(e));
     }
   }
   const err = new Error(`모든 AI 경로 실패: ${errors.join(' | ')}`);
   err.statusCode = 502;
   throw err;
+}
+
+// code/translate 공용 옵트인 NDJSON 스트리밍 래퍼 (help의 P1 계약과 동일:
+// meta→delta→done/error, 첫 토큰 전 무바이트라 논스트림·오류 경로는 기존 JSON 그대로).
+// buildDone(result)로 도구별 done 필드(answer/translation)를 맞춘다.
+async function serveOfficeTextStreaming(req, res, body, messages, maxTokens, temperature, context, buildPayload) {
+  const wantStream = body.stream === true;
+  // D2: 클라이언트 이탈 시 업스트림 생성 중단 (help와 동일 — res.on('close')가 정본, 위 주석 참조).
+  const clientAbort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) clientAbort.abort();
+  });
+  let headersSent = false;
+  let metaSent = false;
+  const writeEvent = (obj) => {
+    if (!headersSent) {
+      headersSent = true;
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'X-Accel-Buffering': 'no',
+      });
+    }
+    res.write(`${JSON.stringify(obj)}\n`);
+  };
+  try {
+    const result = await callOfficeText(messages, maxTokens, temperature, {
+      ...context,
+      signal: clientAbort.signal,
+      onToken: wantStream
+        ? (text, route) => {
+            if (!metaSent) {
+              metaSent = true;
+              writeEvent({ event: 'meta', provider: route.provider, providerLabel: route.providerLabel || null, model: route.model, cached: false });
+            }
+            writeEvent({ event: 'delta', text });
+          }
+        : undefined,
+    });
+    const payload = buildPayload(result);
+    if (wantStream) {
+      if (!metaSent) {
+        // 원격(논스트림) 승자 — one-shot flush.
+        writeEvent({ event: 'meta', provider: result.provider, providerLabel: result.providerLabel || null, model: result.model, cached: false });
+        if (payload.answer) writeEvent({ event: 'delta', text: payload.answer });
+      }
+      writeEvent({
+        event: 'done',
+        answer: payload.answer || '',
+        latencyMs: Number.isFinite(result.latencyMs) ? result.latencyMs : null,
+        ttftMs: Number.isFinite(result.ttftMs) ? result.ttftMs : null,
+        streamed: !!result.streamed,
+      });
+      res.end();
+      return;
+    }
+    sendJson(res, 200, payload);
+  } catch (e) {
+    if (headersSent) {
+      try {
+        writeEvent({ event: 'error', error: e.message || String(e), partial: true });
+        res.end();
+      } catch (writeErr) { /* 소켓이 죽었으면 조용히 종료 */ }
+      return;
+    }
+    sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
+  }
 }
 
 const CODE_SYSTEM_PROMPT = [
@@ -2283,15 +2796,17 @@ async function serveAiCode(req, res) {
     { role: 'system', content: CODE_SYSTEM_PROMPT },
     { role: 'user', content: user },
   ];
-  try {
-    const out = await callOfficeText(messages, AI_CODE_MAX_TOKENS, 0.2, {
-      body: { request, mode: 'code', lang },
-      purpose: 'code',
-    });
-    return sendJson(res, 200, { ok: true, answer: out.answer, model: out.model, provider: out.providerLabel });
-  } catch (e) {
-    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
-  }
+  // 옵트인 스트리밍 (body.stream===true) — help P1 계약과 동일한 meta→delta→done/error.
+  return serveOfficeTextStreaming(
+    req,
+    res,
+    body,
+    messages,
+    AI_CODE_MAX_TOKENS,
+    0.2,
+    { body: { request, mode: 'code', lang }, purpose: 'code' },
+    (out) => ({ ok: true, answer: out.answer, model: out.model, provider: out.providerLabel })
+  );
 }
 
 const TRANSLATE_LANG_LABELS = {
@@ -2333,15 +2848,17 @@ async function serveAiTranslate(req, res) {
     { role: 'system', content: system },
     { role: 'user', content: user },
   ];
-  try {
-    const out = await callOfficeText(messages, AI_TRANSLATE_MAX_TOKENS, 0.1, {
-      body: { request: text, mode: 'translation' },
-      purpose: 'translate',
-    });
-    return sendJson(res, 200, { ok: true, translation: out.answer, model: out.model, provider: out.providerLabel });
-  } catch (e) {
-    return sendJson(res, e.statusCode || 502, { error: e.message || String(e) });
-  }
+  // 옵트인 스트리밍 (body.stream===true) — done.answer가 번역 정본 (JSON 계약은 translation 유지).
+  return serveOfficeTextStreaming(
+    req,
+    res,
+    body,
+    messages,
+    AI_TRANSLATE_MAX_TOKENS,
+    0.1,
+    { body: { request: text, mode: 'translation' }, purpose: 'translate' },
+    (out) => ({ ok: true, translation: out.answer, answer: out.answer, model: out.model, provider: out.providerLabel })
+  );
 }
 
 async function serveAiImage(req, res) {
@@ -2802,6 +3319,22 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/ai/office/extract') {
     serveAiOfficeExtract(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/files') {
+    serveAiOfficeFiles(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/preview') {
+    serveAiOfficePreview(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/compose/convert') {
+    serveAiOfficeConvert(req, res);
+    return;
+  }
+  if (p === '/api/ai/office/translate-spec') {
+    serveAiOfficeTranslateSpec(req, res);
     return;
   }
   if (p === '/api/ai/generate-set-events') {

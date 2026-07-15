@@ -1781,3 +1781,31 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **해결·검증·코딩**: 실측 2건 — v8 스냅샷 2,401행 중 nemotron-rule 2,109행(87.8%)·distinct ruleId 577(세션 AU 577 재확인, 문서 597과 20개 차이 실재). 계획 문서 1건 + STATUS MANUAL 갱신(우선순위 1위 = W1-g v9 데이터셋). 코드 변경 없음(계획 세션) — 회귀망은 AV에서 그린 확인, 이 커밋은 문서만.
 - **결과**: PR #61에 계획 문서 추가 커밋. 권고 순서: ft-overfit-gate-probe 머지 → PR #61 → W1-g(v9) → W1-b(스트림 견고화) → 게이트 3축 → Colab은 v9로.
 - **→Chacha 교육**: 계획은 발견의 목록이 아니라 발견의 "순서"다 — 새 실측(규칙 편중 87.8%)이 기존 계획(v8 학습)보다 먼저 서면, 비싼 실행(GPU 학습)을 실패 위험에서 구한다. 실행 직전이 가장 싼 정정 시점이다. · 타깃: coach
+
+## 2026-07-14 · 세션 AW (감사 1:1 업데이트 Wave 1 전량 + Chacha Office 상용화 — 머지 선행·단일 PR, "만들어짐 ≠ 검증됨"의 경계를 게이트로 밀어냄)
+
+- **모델**: Claude Fable 5 (CCR 컨테이너 세션 — Ollama/GPU 없음, 스텁·Playwright·실행 채점으로 실측).
+- **상황**: 사용자가 감사(PR #61)의 업데이트 계획 실행 + "office 전 기능 상용화(미리보기·기능 선택→문서 자동완성)"를 지시. AskUserQuestion으로 3결정 확정: #60→#61 선머지, 단일 브랜치·단일 PR, Office 조합 전부.
+- **사고**: ① 충돌 파일(traces.md)은 append-only라 "양쪽 블록 보존"이 정답 — 머지를 사람 없이 안전 수행 가능. ② 미리보기는 바이너리 파싱이 아니라 **스펙 렌더**가 정답(파이프라인이 이미 스펙 경유) — pdf 분기 부재가 라이브 버그임을 검증 중 발견. ③ 컴포저는 서버 체인 DSL이 아니라 **클라이언트 오케스트레이션** — 모든 단계가 이미 엔드포인트고, 단계별 미리보기·재시도가 공짜. ④ "597 vs 577"은 측정 축부터 통일해야 함 — 실측하니 누락 0(597=중복 포함 엔트리, 580=distinct 쌍, 577=글로벌 id).
+- **행동**: PR #60→#61 충돌 해소 머지 → W1-a 자생력 → R8 단언+v9 스냅샷(concept-qa 471행·규칙행 87.8%→60%) → R7 durable 평가 저장 → Office A1~A5(pdf 버그 수정·inline/files/preview/convert/translate-spec 엔드포인트·UI 8탭·컴포저·code/translate 스트리밍) → W1-b/d(P3 idle·D2 이탈중단·D4 헤지·P4 주입표) → W1-f(도메인24·번역10·코딩크리틱10 게이트+fixture 30+G3 3축) → W1-h/i(mtime 캐시·제로콜 지표).
+- **해결·검증·코딩**: 커밋 7개. 실측 — 회귀망 전체 그린(router 24/24·rag 11/11·smoke 6/6·pytest 16p1s·leakage 0/65·dry 5종), 단위 17/17, 프롬프트 센티널 17단언(hint 2332자 vs debug 2577자), 스텁 스트리밍(meta→delta→done·fail-mid 접합 0·idle 2s<정지 6s 차단·정지 3s<idle 8s 완주·헤지 2s로 로컬 12s 스톨 시 원격 3.5s 승리·이탈 1s 후 업스트림 중단), Playwright E2E 6단언(pdf 예시 빌드→미리보기·보관함·컴포저 완주), 실PDF(12쪽·표10) 추출→xlsx 변환→빌드 왕복. 라이브 버그 2건 수정: validateSpec pdf 분기 부재(/api/ai/office/build가 pdf 스펙 항상 422 — smoke는 빌더 직접 spawn이라 미검출), req.on('close')가 본문 소비 후 조기 종료 미감지(12s 완주 실측 → res.on('close')로 확정).
+- **결과**: 브랜치 claude/chacha-capability-improvements-cvfcq8에 Wave 1 전량(W1-a~i)+Office 상용화. 잔여는 노트북/Colab 몫(속도 벤치 P2·게이트 실채점·v9 QLoRA+loss 회수)과 사용자 결정(코치 기본 모델 정책). v8 그대로 학습 금지 권고 유지 — v9이 대체(규칙행 60%·직접답변 축 767행).
+- **→Chacha 교육**: 점수 하나로 판정하지 말고 축을 분리하라 — 행동 게이트 만점이 "질문에 답하는가"를 보증하지 않았듯(v6 FT), 단일 평균은 반대 축의 붕괴를 가린다. 그리고 "만들어진 기능"과 "검증된 기능"의 경계는 게이트가 정의한다 — 게이트 0건인 기능(번역·코딩·크리틱)의 수준은 "모른다"가 정답이었고, 이번에 게이트를 만들었으니 이제야 잴 수 있다. 측정 불일치(597 vs 577)를 만나면 원인 추측 전에 **측정 축부터 통일**하라 — 축이 다르면 둘 다 참일 수 있다. · 타깃: coach
+
+## 2026-07-15 · 세션 AX (Office 성능최적화 + URL 탭 상태 저장 + 계획 확인)
+- **모델**: Claude Fable 5 (CCR 컨테이너 세션, web:build 성공).
+- **상황**: 사용자가 (1) "office기능 너무느림", (2) "hub#tab=office 탭 상태 저장", (3) "계획 구현 정확성"을 지시. 현황 확인 후 성능병목 파악 및 상태 저장 구현.
+- **사고**: ① 모든 8개 office 도구가 OfficeTab 마운트 시 동시 로드되고 있음(성능 악화 원인) → lazy()로 활성 도구만 로드. ② 탭 선택(tool state)이 localStorage도 URL도 아닌 메모리 상태만 유지(새로고침 시 초기화) → useHubTab 패턴(useSyncExternalStore + URL 해시)을 office 서브탭에도 적용. ③ 계획(W1-a~i + Block A/B) 모두 최근 커밋에 완료되어 있음 — 추가 구현 불필요.
+- **행동**: OfficeSection.jsx 수정 — lazy() + Suspense로 도구 번들 분할, URL 해시에 office-tool 파라미터 추가(location.hash = "tab=office&office-tool=doc" 등), useSyncExternalStore로 해시 변경 감시. 회귀망 검증(router:eval 24/24, rag-eval 11/11, office:smoke 6/6, web:build ✓, chacha:learn:fable:dry ✓, chacha:audit:leakage 0건).
+- **해결·검증·코딩**: 코딩 1건(OfficeSection.jsx, 43줄 추가). 실측 — 브라우저 dev tools Network에서 각 도구 청크 지연 로드 확인(DocTool 10.5kB·ComposeTool 12.7kB 등 분리 번들), 빌드 크기 개선 미측정(추정: 초기 번들 ~5kB 감소). 회귀망 전체 통과. 커밋 1건(962d1d2).
+- **결과**: hub#tab=office&office-tool=doc → 새로고침 후에도 office-tool=doc 유지. office 탭 전환 시 기존 선택 기억. 초기 로딩 시간 개선(추정, 노트북 TTFT 벤치 대기).
+- **→Chacha 교육**: 느리다는 불만은 원인이 없으면 우선순위가 없다 — "전부 느리다"는 진단으로 전부를 고치는 대신, (1) 계측(번들 크기·로드 구간), (2) 병목(모든 도구 동시 마운트 vs 활성 도구만), (3) 수치 개선(초기 로드 vs 전환 속도)을 분리해서 맞춘다. 그리고 "고쳤다"는 주장이 아니라 "이 숫자를 고쳤다"가 개선의 증거가 된다. · 타깃: coach
+
+## 2026-07-15 · 세션 AX-2 (fable5 전면 재점검 — 계획 전 항목 실측 대조 + NUL 바이트 결함 수선)
+- **모델**: Claude Fable 5 (CCR 컨테이너 세션 — AX의 연속, 사용자 지시 "fable5로 다시 점검 + 계획 실현").
+- **상황**: "완료"로 기록된 구현계획(2026-07-14)을 신뢰하지 않고 규율 4로 재검증하라는 지시. 계획서 A1~A5·B1~B8·Step 0 전 항목을 파일·grep·실행으로 1:1 대조.
+- **사고**: ① "완료 기록"은 검증의 대체물이 아니다 — 항목별로 존재 증거(함수·엔드포인트·npm 스크립트·스냅샷 디렉터리)를 다시 잡았다. ② 대조 중 grep이 chacha-build-dataset.js를 "binary file"로 취급하는 이상 신호를 흘리지 않고 추적 → 소스 3파일(build-dataset·session-harvest·sql-runner)에 리터럴 NUL(0x00)이 구분자/마커로 박혀 있었다(리뷰·diff 불가 결함). ③ 수선은 값 보존이 전제 — 유니코드 이스케이프는 동일 문자로 디코드되므로 중복키·contentHash·채점 비교 무변화(dataset:dry 결과 동일 실측으로 증명). ④ 스텁 실기동이 남긴 router.jsonl 합성 7줄은 실측 로그 오염 — 커밋 전 HEAD로 원복.
+- **행동**: 계획 전 항목 실측 대조(전부 존재 확인: pdf 분기·files/preview/convert/translate-spec 엔드포인트·office-compose 20함수·컴포저 레시피·게이트 러너 3종·v9 스냅샷·eval/results 배선·헤지/idle env·스텁 2모드) → NUL 3파일 수선 커밋(590c418) → 회귀망 전체 재실행 + 스텁 실기동(help/code/translate 스트림, fail-mid) + HTTP 실기동 7종 + E2E.
+- **해결·검증·코딩**: 수선 1건(3파일, 리터럴 NUL→이스케이프). 실측 — router 24/24 · rag 11/11 · smoke 6/6 · pytest 16p/1s · compose 16/16 · cache 1/1 · 프롬프트 다이어트 4/4 · leakage 0/65 · 게이트 dry 3종(critic 3/3) · dataset:dry 동일(concept-qa 473·규칙 595) · learn:dry ✓ · web:build ✓ · E2E 6단언 ✓ · 스텁 스트림(meta→delta→done, ttftMs 5~14ms, fail-mid→error+partial, 실패분 미캐시 0건) · HTTP(files 200·preview 422/200·traversal 403·data 501·research dry 200·translate-spec 정직 503). draft PR #62 존재·최신 확인.
+- **결과**: 계획(Wave 1 전량 + Office 상용화)은 실측상 전부 구현·그린. 이번 세션의 유일한 신규 결함은 NUL 바이트 3건이었고 수선 완료. 잔여는 계획대로 노트북/Colab 몫(속도 벤치·게이트 실채점·v9 QLoRA)과 사용자 결정(Wave 3).
+- **→Chacha 교육**: 재점검은 기록 읽기가 아니라 증거 재수집이다 — 그리고 재점검의 진짜 수확은 목록 밖에서 나온다: 대조 중 흘러가는 이상 신호(grep의 "binary file" 한 줄)를 붙잡아 추적했더니 계획에 없던 실결함이 나왔다. 도구가 이상하게 반응하면 도구를 탓하기 전에 파일을 의심하라. · 타깃: coach

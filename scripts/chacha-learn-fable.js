@@ -1407,6 +1407,21 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
   const judged = rows.filter((row) => row.judge && row.judge.avg != null);
   const avgAll = judged.length ? judged.reduce((sum, row) => sum + row.judge.avg, 0) / judged.length : null;
   log('evaluate', model.kind, judged.length ? 'ok' : 'fail', `평가 완료: ${judged.length}/${fixtures.length}건 채점, 평균 ${avgAll == null ? '-' : avgAll.toFixed(2)}점 · judge=${judgeModel}`, judgeMeta);
+  // G3 축 분리(2026-07-14, 감사 F2): 단일 평균은 "스타일 과적합" 모델을 못 잡는다(v6 FT가
+  // 4.83으로 통과 후 실사용 붕괴 — 세션 AU). 직접QA 축(answers_the_question 프로브)이
+  // 바닥점(4.0) 미달이면 평균과 무관하게 배포 불가로 보고한다. 도메인 축은 별도 러너.
+  if (judged.length) {
+    const probeIds = new Set(fixtures.filter((f) => (f.judgeCriteria || []).includes('answers_the_question')).map((f) => f.id));
+    const axisAvg = (subset) => (subset.length ? subset.reduce((sum, row) => sum + row.judge.avg, 0) / subset.length : null);
+    const probeRows = judged.filter((row) => probeIds.has(row.fixtureId));
+    const behaviorRows = judged.filter((row) => !probeIds.has(row.fixtureId));
+    const probeAvg = axisAvg(probeRows);
+    const behaviorAvg = axisAvg(behaviorRows);
+    const floorFail = probeAvg != null && probeAvg < 4.0;
+    log('evaluate', model.kind, floorFail ? 'fail' : 'ok',
+      `G3 3축: 행동 ${behaviorAvg == null ? '-' : behaviorAvg.toFixed(2)}(n=${behaviorRows.length}) · 직접QA ${probeAvg == null ? '-' : probeAvg.toFixed(2)}(n=${probeRows.length})${floorFail ? ' ✗ 바닥점 4.0 미달 — 평균 무관 배포 불가 (스타일 과적합 신호)' : ''} · 도메인 축=chacha:domain:eval(별도 실행)`,
+      { ...judgeMeta, behaviorAvg, probeAvg, floorFail });
+  }
   return rows;
 }
 
@@ -1712,6 +1727,63 @@ async function main() {
   if (run.evalRows.length) {
     ensureDir(runDir);
     fs.writeFileSync(path.join(runDir, 'eval-results.json'), `${JSON.stringify(run.evalRows, null, 2)}\n`, 'utf-8');
+    // R7 durable 보존(2026-07-14, 감사 F7): 위 runDir(out/)과 EVAL_PARTIAL(session/)은 둘 다
+    // gitignore라 fixture별 세부 점수가 리포에 안 남았다 — 요약 한 줄로는 회귀·비교 재구성이
+    // 불가(과거 라운드 점수 재구성 실패의 원인). 여기서 커밋 경로 eval/results/에 압축본을 쓴다.
+    // answer 원문은 제외(용량·유출 방지) — 점수·verdict·근거 발췌만.
+    try {
+      const durableDir = path.join(ROOT, 'eval', 'results');
+      ensureDir(durableDir);
+      // G3 축 요약 — 모델별 행동/직접QA 평균 + 바닥점 판정 (도메인 축은 eval/results/domain-*.json).
+      const probeIds = new Set(fixtures.filter((f) => (f.judgeCriteria || []).includes('answers_the_question')).map((f) => f.id));
+      const axes = {};
+      for (const row of run.evalRows) {
+        if (!row.judge || row.judge.avg == null || row.carriedForward) continue;
+        const bucket = (axes[row.model] = axes[row.model] || { behavior: [], directQa: [] });
+        bucket[probeIds.has(row.fixtureId) ? 'directQa' : 'behavior'].push(row.judge.avg);
+      }
+      for (const [modelName, bucket] of Object.entries(axes)) {
+        const mean = (list) => (list.length ? Number((list.reduce((s, v) => s + v, 0) / list.length).toFixed(2)) : null);
+        axes[modelName] = {
+          behavior: mean(bucket.behavior),
+          behaviorN: bucket.behavior.length,
+          directQa: mean(bucket.directQa),
+          directQaN: bucket.directQa.length,
+          floorFail: bucket.directQa.length ? mean(bucket.directQa) < 4.0 : null,
+        };
+      }
+      const durable = {
+        runId,
+        savedAt: new Date().toISOString(),
+        fixtures: fixtures.length,
+        axes,
+        rows: run.evalRows.map((row) => ({
+          model: row.model,
+          kind: row.kind,
+          fixtureId: row.fixtureId,
+          ok: row.ok,
+          latencyMs: row.latencyMs,
+          selfJudged: row.selfJudged || false,
+          carriedForward: row.carriedForward || false,
+          judge: row.judge
+            ? {
+              avg: row.judge.avg,
+              verdict: row.judge.verdict,
+              scores: row.judge.scores || null,
+              judgeModel: row.judge.judgeModel || judgeConfig.model,
+              rationaleKo: clip(String(row.judge.rationaleKo || ''), 300),
+            }
+            : null,
+          error: row.error ? clip(String(row.error), 200) : undefined,
+          judgeError: row.judgeError ? clip(String(row.judgeError), 200) : undefined,
+        })),
+      };
+      const durableFile = path.join(durableDir, `${runId}.json`);
+      fs.writeFileSync(durableFile, `${JSON.stringify(durable, null, 2)}\n`, 'utf-8');
+      log('evaluate', null, 'ok', `fixture별 세부 점수 저장(커밋 경로): ${path.relative(ROOT, durableFile)} — ${durable.rows.length}행`);
+    } catch (e) {
+      log('evaluate', null, 'fail', `durable 평가 결과 저장 실패: ${String(e.message || e)}`);
+    }
   }
 
   // Stage 6: feedback

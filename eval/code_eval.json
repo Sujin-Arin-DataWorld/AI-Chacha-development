@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "source": "R3-c 코딩·크리틱 게이트 (2026-07-14, 감사 F9) — 코딩: 모델 생성 코드를 실제 실행(.venv python)으로 채점(kind:code, test는 생성 코드 뒤에 붙는 assert). 크리틱: 심어 둔 결함을 critic-loop의 실검사(키 불필요·결정적)가 잡는지(kind:critic). 문항 학습 유입 금지 — 서버 미경유. 러너: scripts/chacha-code-eval.js",
+  "cases": [
+    { "id": "code-mean-func", "kind": "code", "lang": "python", "request": "숫자 리스트를 받아 평균을 반환하는 함수 mittelwert(values)를 작성해줘. 빈 리스트면 None을 반환.", "test": "assert mittelwert([1, 2, 3]) == 2\nassert mittelwert([10]) == 10\nassert mittelwert([]) is None" },
+    { "id": "code-dedupe-order", "kind": "code", "lang": "python", "request": "리스트에서 순서를 유지하며 중복을 제거하는 함수 dedupe(items)를 작성해줘.", "test": "assert dedupe([3, 1, 3, 2, 1]) == [3, 1, 2]\nassert dedupe([]) == []" },
+    { "id": "code-csv-semicolon", "kind": "code", "lang": "python", "request": "세미콜론 구분 CSV 문자열(첫 줄은 헤더)을 받아 dict 리스트로 파싱하는 함수 parse_csv(text)를 표준 라이브러리만으로 작성해줘.", "test": "rows = parse_csv('stadt;wert\\nMainz;3\\nWiesbaden;5')\nassert rows == [{'stadt': 'Mainz', 'wert': '3'}, {'stadt': 'Wiesbaden', 'wert': '5'}]" },
+    { "id": "code-top-n", "kind": "code", "lang": "python", "request": "dict(이름→점수)에서 점수 상위 n개의 이름을 점수 내림차순 리스트로 반환하는 함수 top_n(scores, n)을 작성해줘.", "test": "assert top_n({'a': 1, 'b': 9, 'c': 5}, 2) == ['b', 'c']\nassert top_n({}, 3) == []" },
+    { "id": "code-safe-div", "kind": "code", "lang": "python", "request": "나눗셈 함수 safe_div(a, b)를 작성해줘. b가 0이면 None을 반환하고 예외를 던지지 않아야 해.", "test": "assert safe_div(10, 2) == 5\nassert safe_div(1, 0) is None" },
+    { "id": "code-date-format", "kind": "code", "lang": "python", "request": "'2026-07-14' 형식 문자열을 받아 '14.07.2026'(독일식)으로 바꾸는 함수 to_german_date(s)를 작성해줘.", "test": "assert to_german_date('2026-07-14') == '14.07.2026'\nassert to_german_date('2025-01-03') == '03.01.2025'" },
+    { "id": "code-word-count", "kind": "code", "lang": "python", "request": "문자열에서 단어 빈도를 세어 dict로 반환하는 함수 word_count(text)를 작성해줘. 대소문자는 무시(소문자 통일).", "test": "assert word_count('Ja ja NEIN') == {'ja': 2, 'nein': 1}\nassert word_count('') == {}" },
+    { "id": "critic-py-syntax", "kind": "critic", "lang": "python", "code": "def kaputt(x):\n    if x > 0\n        return x\n    return -x\n", "expectFinding": "py_compile" },
+    { "id": "critic-js-syntax", "kind": "critic", "lang": "js", "code": "function kaputt(x) {\n  if (x > 0 { return x; }\n  return -x;\n}\n", "expectFinding": "node --check" },
+    { "id": "critic-py-clean", "kind": "critic", "lang": "python", "code": "def sauber(x):\n    return abs(x)\n", "expectClean": true }
+  ]
+}

@@ -2,7 +2,10 @@
 
 // chacha-corpus-index — 코퍼스(corpus/*.md) + exemplar(knowledge/exemplars.json)의
 // 청크 단위 검색. 제로 의존성 BM25-lite (벡터 DB 없음 — 이 규모에선 불필요한 복잡도).
-// 인덱스는 knowledge/corpus_index.json 에 커밋되어 윈도우에서 재생성 없이 pull만으로 동작.
+// 주의: 인덱스(knowledge/corpus_index.json)는 .gitignore 대상이라 커밋되지 **않는다** —
+// 신규 체크아웃은 `npm run chacha:corpus:index`로 생성해야 하며, 없으면 searchIndex가
+// 빈 배열을 반환해 rag-eval이 조용히 6/11로 떨어진다(2026-07-14 실측 — 이전 주석
+// "커밋되어 pull만으로 동작"은 .gitignore와 모순된 거짓이었다).
 
 const fs = require('node:fs');
 const path = require('node:path');

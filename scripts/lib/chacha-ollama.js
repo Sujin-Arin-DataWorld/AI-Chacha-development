@@ -123,6 +123,12 @@ async function callOllamaChat(baseUrl, messages, options = {}) {
   const maxTokens = Number.isFinite(Number(options.maxTokens)) ? Number(options.maxTokens) : 700;
   const temperature = options.temperature == null ? 0.25 : Number(options.temperature);
   const timeoutMs = Math.max(5000, Number(options.timeoutMs) || 60000);
+  // P3 2단 타임아웃 (2026-07-14, 감사 F14·F21): 절대 60s 하나로는 "정상 진행 중인 스트림"도
+  // 끊는다. 첫 토큰 전에는 기존 timeoutMs를 유지하고(무응답 판정), 토큰이 흐르기 시작하면
+  // 청크 간 idle 간격(idleTimeoutMs)으로 전환 + 폭주 방지 총상한(totalTimeoutMs)만 둔다.
+  // 둘 다 옵션 — 미지정이면 기존 동작(절대 timeoutMs) 그대로라 기존 호출부 무회귀.
+  const idleTimeoutMs = Number(options.idleTimeoutMs) > 0 ? Math.max(1000, Number(options.idleTimeoutMs)) : 0;
+  const totalTimeoutMs = Number(options.totalTimeoutMs) > 0 ? Math.max(timeoutMs, Number(options.totalTimeoutMs)) : 0;
   const onDelta = typeof options.onDelta === 'function' ? options.onDelta : null;
   const onFirstToken = typeof options.onFirstToken === 'function' ? options.onFirstToken : null;
   const deltaFilter = onDelta ? makeThinkFilter() : null;
@@ -132,7 +138,30 @@ async function callOllamaChat(baseUrl, messages, options = {}) {
   // Node fetch(undici)의 헤더 타임아웃(~300초)이 먼저 끊어버린다. 스트리밍은 헤더가
   // 즉시 오고 토큰이 흐르는 동안 idle 타임아웃에 걸리지 않아 느린 8GB Mac에서도 안전하다.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let abortReason = `Ollama 응답 시간 초과 (${timeoutMs}ms, model=${model})`;
+  let timer = setTimeout(() => controller.abort(), timeoutMs);
+  const rearmIdle = () => {
+    if (!idleTimeoutMs) return; // 2단 미사용 — 기존 절대 타임아웃 유지
+    clearTimeout(timer);
+    abortReason = `Ollama 스트림 idle 초과 (${idleTimeoutMs}ms 동안 토큰 없음, model=${model})`;
+    timer = setTimeout(() => controller.abort(), idleTimeoutMs);
+  };
+  const totalTimer = totalTimeoutMs
+    ? setTimeout(() => {
+      abortReason = `Ollama 총 시간 상한 초과 (${totalTimeoutMs}ms, model=${model})`;
+      controller.abort();
+    }, totalTimeoutMs)
+    : null;
+  // D2 외부 중단 전파: 호출자(예: 브라우저 이탈을 감지한 서버)가 signal로 생성 자체를 끊는다.
+  const externalSignal = options.signal && typeof options.signal.addEventListener === 'function' ? options.signal : null;
+  const onExternalAbort = () => {
+    abortReason = '호출자가 중단함 (클라이언트 이탈 등)';
+    controller.abort();
+  };
+  if (externalSignal) {
+    if (externalSignal.aborted) onExternalAbort();
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   try {
     const requestBody = ollamaChatRequestBody({
       model,
@@ -187,6 +216,7 @@ async function callOllamaChat(baseUrl, messages, options = {}) {
             firstTokenAt = Date.now();
             if (onFirstToken) try { onFirstToken(firstTokenAt); } catch (e) { /* 계측은 응답을 못 깨뜨린다 */ }
           }
+          rearmIdle(); // 토큰이 흐르는 동안엔 idle 간격으로만 판정 (P3)
           if (deltaFilter) {
             const clean = deltaFilter.feed(piece);
             if (clean) try { onDelta(clean); } catch (e) { /* 소비자 오류가 수집을 못 깨뜨린다 */ }
@@ -202,13 +232,18 @@ async function callOllamaChat(baseUrl, messages, options = {}) {
     return stripThinking(content);
   } catch (e) {
     if (e && e.name === 'AbortError') {
-      throw new Error(`Ollama 응답 시간 초과 (${timeoutMs}ms, model=${model})`);
+      const err = new Error(abortReason);
+      err.aborted = true;
+      err.externalAbort = externalSignal ? externalSignal.aborted : false;
+      throw err;
     }
     if (e && e.statusCode) throw e;
     if (e && /Ollama/.test(String(e.message))) throw e;
     throw new Error(`Ollama 서버(${baseUrl}) 호출 실패: ${e.message || e}`);
   } finally {
     clearTimeout(timer);
+    if (totalTimer) clearTimeout(totalTimer);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
   }
 }
 
