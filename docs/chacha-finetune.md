@@ -38,8 +38,23 @@ QLoRA 실행기록 표(아래 "## 실행 기록")의 **짝**. 증류 라운드�
 | round3 | 2026-07-06 | 76섹션·415규칙 | 4.63 | 4.60 | 4.04 | 미상(후한 — nvidia 10·qwen35 9개 만점 → Nemotron 자기채점 추정) | 2.73·3·1.3 |
 | **round4** | **2026-07-07** | **105섹션·581규칙** | **4.03** | **4.05** | **3.48** | **`qwen2.5:7b`(로컬 7B — 과박·확정)** | 2.57·2.85·1.11 |
 | round4 재평가 | 2026-07-08 | 108섹션·597규칙 | 4.33 | 4.76 | 3.64(13/14)² | `meta/llama-3.3-70b-instruct`(NVIDIA, 70B) | 2.55·3.08·1.14 |
+| **round5** | **2026-07-16** | **132섹션·725규칙(6타깃 — language 50 신설)³** | 미평가 | 미평가 | 미평가 | (distill만 실행 — finish/평가 미실행) | 미조정 |
 
 ¹ round2 qwen35 첫 평가 1.57은 `<think>` 토큰 버그(빈 답 1점), `think:false` 수정 후 재평가 4.93.
+
+³ round5 (2026-07-16 새벽, 윈도우 세션 자율 실행): **미실행이던 round5 distill을 처음 실행** —
+132/132섹션 성공(캐시 재사용 122·신규 10), 페르소나 6종 합성(coach 158·coding 223·office 78·
+design 122·research 94·**language 50 신설** — Telc C1 가이드 PART I~III 흡수, Kapitel/Modul 출처 보존).
+포함 소스: round5 배선분(tutor-stance 3종, PR #53) + NvidiaSkill 10종 + `process-language-education` +
+`german-c1-grammar-redemittel`. 실행 환경 복구가 선행 조건이었다: ① `claude-fable-5.md`가 리포 안
+`get_my_smarty/`에 있는데 스크립트는 형제 경로를 봐서 **정션**(`DataSet\get_my_smarty` → 리포 내부)으로
+해소, ② `NvidiaSkill` 형제 리포 부재로 NV 소스 10종 전부 스킵되던 것을 **클론**으로 해소(스킵 상태로
+증류하면 round4 대비 규칙 유실·퇴화 — 2회 중단 후 재실행). 평가(finish)는 미실행 — 점수는 same-judge
+(`meta/llama-3.3-70b-instruct`) 원칙대로 후속 finish 런에서 회수한다. **알려진 이슈(정직성)**: 캐시
+재사용 섹션의 규칙엔 코치 런타임에 없는 "웹 검색 보완" 주장이 남아 있다(`cutoff-awareness` 등 —
+v9 데이터셋에도 동일 규칙 10행 존재, **신규 회귀 아님**·기존 상태 동등). :1032 능력번역 가드는 신규
+증류에만 적용되므로 근본 해소는 캐시 무효화 재증류가 필요 — 별도 정직성 라운드 과제. 같은 id에 ko가
+다른 규칙 15건(coding 위주)도 증류기 정리 과제로 남김.
 
 ² 2026-07-07 밤 `git checkout -- .`(pull 충돌 해소 중 실수)가 커밋 전이던 round4 persona json 5개를
 round2 상태로 되돌렸다. `session/finetune/synthesis-cache.json`(content-hash, untracked이라 checkout
