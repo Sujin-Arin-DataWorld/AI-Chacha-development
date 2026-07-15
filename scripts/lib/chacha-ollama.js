@@ -104,7 +104,8 @@ function ollamaChatRequestBody(opts = {}) {
   if (opts.temperature != null) modelOptions.temperature = Number(opts.temperature);
   if (Number.isFinite(Number(opts.maxTokens))) modelOptions.num_predict = Number(opts.maxTokens);
   // 8GB Mac에서는 KV 캐시 메모리를 줄이기 위해 num_ctx 축소가 필요할 수 있다.
-  if (Number.isFinite(Number(opts.numCtx))) modelOptions.num_ctx = Number(opts.numCtx);
+  // null/0은 무시(Number(null)=0의 오설정 방지 — num_ctx=0은 유효 의도가 아니다).
+  if (opts.numCtx != null && Number(opts.numCtx) > 0) modelOptions.num_ctx = Number(opts.numCtx);
   // 클라이언트(디자인 프론트)가 넘긴 raw options 병합 — 프록시 경로용.
   if (opts.options && typeof opts.options === 'object') Object.assign(modelOptions, opts.options);
   body.options = modelOptions;

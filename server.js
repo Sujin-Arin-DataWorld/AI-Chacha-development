@@ -48,6 +48,14 @@ const AI_OLLAMA_BASE_URL = String(process.env.AI_OLLAMA_BASE_URL || 'http://127.
 // RAM이 빠듯하면 AI_OLLAMA_KEEP_ALIVE=5m(또는 0)로 낮춘다.
 const AI_OLLAMA_KEEP_ALIVE = process.env.AI_OLLAMA_KEEP_ALIVE || '30m';
 const AI_OLLAMA_MODEL = process.env.AI_OLLAMA_MODEL || process.env.OLLAMA_MODEL || 'qwen2.5-coder:3b';
+// S2(2026-07-15): 서빙 경로 num_ctx. Ollama 기본(4096)에선 긴 코치 프롬프트(실측 4468토큰)가
+// 컨텍스트 초과로 로컬 거부→원격 폴백됐다(logs/router.jsonl). num_ctx는 프롬프트+생성 합이라
+// num_ctx ≥ p95(프롬프트)+num_predict가 필요 — 6144가 관측 4468 + S1 상한(≤768)을 덮는다.
+// 0/미설정이면 undefined로 넘겨 Ollama 기본 유지(8GB Mac은 KV 메모리 때문에 4096으로 낮춘다).
+const aiOllamaNumCtx = Number(process.env.AI_OLLAMA_NUM_CTX);
+const AI_OLLAMA_NUM_CTX = Number.isFinite(aiOllamaNumCtx) && aiOllamaNumCtx > 0
+  ? Math.max(2048, aiOllamaNumCtx)
+  : (process.env.AI_OLLAMA_NUM_CTX === '0' ? undefined : 6144);
 const AI_OLLAMA_STRONG_MODEL = process.env.AI_OLLAMA_STRONG_MODEL || 'qwen2.5-coder:3b';
 const AI_LLAMA_MODEL = process.env.AI_LLAMA_MODEL || 'llama3.2:3b';
 const aiOllamaTimeoutMs = Number(process.env.AI_OLLAMA_TIMEOUT_MS || 60000);
@@ -1320,6 +1328,7 @@ async function callOllamaAi(messages, maxTokens, temperature, model, extra = {})
     timeoutMs: AI_OLLAMA_TIMEOUT_MS,
     keepAlive: AI_OLLAMA_KEEP_ALIVE,
     think: false,
+    numCtx: extra.numCtx != null ? extra.numCtx : AI_OLLAMA_NUM_CTX, // S2: KV 창 명시(0/미설정→Ollama 기본)
     onDelta: extra.onDelta,
     onFirstToken: extra.onFirstToken,
     // P3: 클라이언트로 스트리밍 중일 때만 2단 타임아웃(첫 토큰 전 60s → 이후 idle+총상한).
