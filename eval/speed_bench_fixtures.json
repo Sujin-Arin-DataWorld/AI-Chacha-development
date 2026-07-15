@@ -18,6 +18,14 @@
     {
       "mode": "translate",
       "user": "다음 한국어 업무 메모를 독일어로 번역해 주세요. 코드·숫자·고유명사는 그대로 두세요: '공공데이터 포털에 CSV를 발행하기 전에 라이선스와 개인정보 검토를 마쳐야 합니다. 품질 게이트를 통과한 파일만 업로드하세요.'"
+    },
+    {
+      "mode": "german",
+      "user": "Konjunktiv II der Vergangenheit를 C1 수준으로 가르쳐 주세요. 언제 würde-형 대신 hätte/wäre + Partizip II를 써야 하는지, 자연스러운 예문 2~3개와 함께 설명해 주세요. 예문에는 짧은 한국어 뜻을 달아 주세요."
+    },
+    {
+      "mode": "schreiben",
+      "user": "다음 독일어 작문을 C1 기준으로 첨삭해 주세요 — 오류표(원문·유형·수정·근거), 수정본 전문, C1 대안 표현 순서로: 'Sehr geehrte Damen und Herren, ich schreibe Ihnen, weil ich möchte mich für die Stelle als Datenanalyst bewerben. Trotz ich habe wenig Erfahrung, bin ich sehr motiviert und lerne schnell. Ich würde mich freuen, wenn Sie mir eine Chance geben würden.'"
     }
   ]
 }
