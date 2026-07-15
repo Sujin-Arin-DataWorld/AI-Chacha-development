@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-15T18:07:28.798Z · 브랜치 `claude/german-quality-synergy` · HEAD `a9ea798 chacha synergy: S6 per-mode 정책에 german/schreiben→8B 권장 + speed-bench 독일어 fixture (AY-3)`
-- 동기화: `## claude/german-quality-synergy...origin/main [ahead 17]`
+- 생성: 2026-07-15T19:45:22.712Z · 브랜치 `claude/german-quality-synergy` · HEAD `690163e chacha synergy: Telc C1 가이드 corpus 임포트 (시너지 절차 §2 — 파일 main 도착으로 가능해짐)`
+- 동기화: `## claude/german-quality-synergy...origin/claude/german-quality-synergy [ahead 6]`
 
 ## 최근 커밋
 
 ```
+690163e chacha synergy: Telc C1 가이드 corpus 임포트 (시너지 절차 §2 — 파일 main 도착으로 가능해짐)
+f1ee00c Fix ChachaQLoRAv2v9run.ipynb: behavior+upload mode instead of github
+6159a4a Merge remote-tracking branch 'origin/main' into claude/german-quality-synergy
+5f1c8ab chacha: 세션 AY-3 트레이스(독일어↔품질·속도 통합) + STATUS 재생성 (규율 3)
 a9ea798 chacha synergy: S6 per-mode 정책에 german/schreiben→8B 권장 + speed-bench 독일어 fixture (AY-3)
 326e701 chacha synergy: ft-gate에 german 4축 편입 + behaviorResult picker 버그 수정 (AY-3)
-554fabd chacha: STATUS 재생성 (머지 후)
-eb517f2 Merge remote-tracking branch 'origin/claude/chacha-model-quality-speed' into claude/german-quality-synergy
-e1dfb6a finetune: ChachaQLoRAv2v9run.ipynb — v9 전용 노트북 (github 모드, 데이터셋 자동 로드)
-6e9ad70 Merge pull request #63 from Sujin-Arin-DataWorld/claude/german-c1-tutor
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -38,7 +38,7 @@ e1dfb6a finetune: ChachaQLoRAv2v9run.ipynb — v9 전용 노트북 (github 모�
 | 행동 픽스처 | 30개 (eval/fable_behavior_fixtures.json) |
 | RAG 평가 케이스 | 11개 · 라우터 평가 27개 |
 | 로컬 힌트 | 14개 · exemplar 497건 |
-| corpus 문서 | 9개 (공식 PDF 추출 3 + 시드 6 — 시드는 공식 URL 교체 대상) |
+| corpus 문서 | 10개 (공식 PDF 추출 4 + 시드 6 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
 | 파이프라인 로그 | 963행 (logs/learning_pipeline.jsonl) |
 
