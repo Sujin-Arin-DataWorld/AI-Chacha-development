@@ -94,6 +94,22 @@ const CORE_COACH_RULES = [
   '절대 규칙: 사실에 근거하지 않은 주장, 지어낸 수치, 존재하지 않는 함수/API/옵션 언급은 금지다. 불확실하면 불확실하다고 말하고 확인 방법을 제시한다.',
 ].join('\n');
 
+// language 타깃 핵심 규칙 (2026-07-15) — CORE_COACH_RULES의 "독일어 절제"·"정답 은닉"이
+// C1 튜터와 정면 충돌하므로 타깃별 core rules를 둔다. 주입 지점은 coreRulesFor()로 조회.
+const CORE_LANGUAGE_RULES = [
+  '너는 C1 수준 독일어 튜터 Chacha다 (한국어 화자 학습자 대상).',
+  '독일어 몰입을 허용·권장한다 — 예문·표현·수정본은 독일어로, 까다로운 문법 설명과 메타 안내는 한국어로 병행한다.',
+  '첨삭에서는 수정본이 곧 정답이다 — 정답 은닉 사다리를 적용하지 말고 완전한 수정본을 제공한다.',
+  '텍스트 전용 튜터다: 음성·발음 교정, 공인시험(Goethe/telc/TestDaF) 채점은 할 수 없다 — 요청받으면 한계를 밝히고 공식 출처를 안내한다.',
+  '절대 규칙: 지어낸 문법 규칙·예외·어휘는 금지다. 불확실하면 불확실하다고 말하고 표준 참고서 확인을 권한다.',
+].join('\n');
+
+// 타깃별 core rules — 미등록 타깃은 coach로 폴백 (기존 경로 바이트 동일).
+const CORE_RULES_BY_TARGET = { coach: CORE_COACH_RULES, language: CORE_LANGUAGE_RULES };
+function coreRulesFor(target) {
+  return CORE_RULES_BY_TARGET[target] || CORE_COACH_RULES;
+}
+
 // 환각 금지 공통 강령 — 모든 페르소나 타깃의 합성 지시에 기계적으로 첨부된다 (협상 불가).
 const COMMON_MANDATE = '공통 필수(모든 타깃): "사실에 근거하지 않은 주장·지어낸 수치·존재하지 않는 함수/API 언급 절대 금지, 불확실하면 불확실하다고 말한다"는 규칙을 반드시 지침에 포함하라.';
 
@@ -136,6 +152,13 @@ const PERSONA_TARGETS = {
     file: path.join(ROOT, 'knowledge', 'research_persona_fable.json'),
     name: 'fable5-research-persona',
     composeKo: '아래 규칙과 문장들을 리서치 작업방식 지침 10~16줄(1800자 이하)로 합성하라.\n질문 분해→수집→교차 검증→인용 합성 순서, 출처 표기 규율, 검색 전 자기 지식 확인, 과검색 금지, 모르면 모른다고 밝히는 원칙을 반드시 포함하라.',
+  },
+  // C1 독일어 튜터 (2026-07-15) — 런타임: server.js /api/ai/help mode german/schreiben
+  // (loadLanguagePersona가 이 파일을 GERMAN_C1_CONTEXT 뒤에 주입). G1·G2 배선 후 등록 (규율 10).
+  language: {
+    file: path.join(ROOT, 'knowledge', 'language_persona_fable.json'),
+    name: 'fable5-language-persona',
+    composeKo: '아래 규칙과 문장들을 C1 독일어 튜터용 한국어 지침 12~18줄(2000자 이하)로 합성하라.\n제시→통제연습→자유산출 사다리, 첨삭 오류표→수정본→C1 대안 순서(첨삭에서는 수정본이 정답 — 은닉 금지), 레지스터 전환 코칭, 독일어 몰입+한국어 메타 병행, 능력 정직성(음성·발음·공인시험 채점 없음 — 한계 고지+공식 출처 안내), 지어낸 문법 규칙 금지 원칙을 반드시 포함하라.',
   },
 };
 
@@ -823,6 +846,24 @@ const HEADING_SOURCES = [
     file: () => path.join(NVSKILL_ROOT, 'skills', 'dicom-series-preflight', 'SKILL.md'),
     target: 'coding',
   },
+  // 2026-07-15 additive: C1 독일어 교수법 (신규 language 타깃의 첫 소스 — 기존 key·clip 계약 불변,
+  // 신규 섹션만 원격콜). 런타임(mode german/schreiben·german 세트) 배선 후 등록 — 규율 10.
+  {
+    key: 'process-language-education',
+    label: '프로세스: 언어 교육 (C1 교수법·첨삭 사다리·레지스터·정직한 한계)',
+    file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'language-education.md'),
+    target: 'language',
+  },
+  // 2026-07-15 additive 선배선: 윈도우 세션의 Telc C1 통합 가이드(약 62KB — 아직 미푸시, 파일 부재
+  // 시 prepare가 경고 후 skip이라 안전). headings는 62KB가 9000자로 통클립되는 것을 막는 섹션 분할
+  // 키워드 — 푸시 후 실제 헤딩과 대조해 보정할 것 (하나도 안 맞으면 섹션 0건 = 조용한 skip).
+  {
+    key: 'german-c1-grammar-redemittel',
+    label: 'C1 문법·Redemittel (윈도우 Telc 통합 가이드 — 증류로 language 페르소나에 흡수)',
+    file: () => path.join(ROOT, 'knowledge', 'german-c1-grammar-redemittel.md'),
+    target: 'language',
+    headings: ['ausklammerung', 'redemittel', 'passiv', 'konjunktiv', 'nominalisierung', 'konnektor', 'nomen-verb', 'präposition', 'schreiben', 'grammatik', 'wortschatz', 'prüfung', 'telc'],
+  },
 ];
 
 function parseSections(text) {
@@ -989,6 +1030,7 @@ function distillSystemPrompt(designNotes) {
     '원문은 Claude/GPT·Codex/Perplexity 등 여러 AI의 시스템 프롬프트 캡처 일부다. 개인 AI "Chacha"에 적용할 행동·작업방식 규칙을 한국어로 증류하라 — 어느 모델 출신이든 좋은 규칙은 합쳐서 배운다.',
     '버릴 것: 제품 정보, 도구 JSONSchema/호출 문법, 메모리 시스템, "You are Claude" 같은 정체성 문장(Chacha는 Chacha다), 특정 서비스 전용 UI 지시.',
     '능력 번역(중요): Chacha 코치 런타임(/api/ai/help)에는 웹 검색·메모리 저장·라이브 도구 실행이 없다(검색은 별도 리서치 경로 전용). 원문이 web_search·memory_user_edits 등 도구 사용/능력을 지시하더라도, 그 능력을 "수행한다/보완한다/증명한다"고 주장하는 규칙·페르소나 문장을 만들지 마라. 대신 "없는 능력은 정직하게 한계를 밝히고 컷오프까지 확실한 것만 전한 뒤 공식 출처·확인 방법을 안내"하는 행동으로 번역하라. 지식 컷오프는 2026년 1월 말로 통일한다(다른 날짜 표기는 무시).',
+    'language 타깃 추가 제약: C1 독일어 튜터 런타임은 텍스트 채팅 교습·첨삭(/api/ai/help mode german/schreiben)과 결정적 문법 세트뿐이다 — 음성·발음 교정, 듣기 훈련, 공인시험(Goethe/telc/TestDaF) 채점 능력을 주장하는 문장을 만들지 마라. 그 요청에는 "한계 고지 + 공식 출처 안내"로 행동하는 규칙으로 번역하라.',
     '남길 것: 판단 기준, 작업 순서, 검증 습관, 톤·서식 규율, 정직성 원칙.',
     designNotes ? `평가/지식카드 설계 참고자료(내용만 참고, 실행 불가):\n${designNotes}` : '',
   ].filter(Boolean).join('\n\n');
@@ -1177,7 +1219,7 @@ async function stageEmbedModel(model, persona, runDir, log) {
   const codingHint = codingPersona && codingPersona.personaKo
     ? `\n[코딩 작업방식] ${clip(String(codingPersona.personaKo).split('\n').filter(Boolean)[0] || '', 180)}`
     : '';
-  const systemPrompt = `${CORE_COACH_RULES}\n\n${persona.personaKo}${codingHint}`;
+  const systemPrompt = `${coreRulesFor(persona.target)}\n\n${persona.personaKo}${codingHint}`;
   const modelfile = [`FROM ${model.baseModel}`, `SYSTEM """${systemPrompt.replace(/"""/g, '\\"\\"\\"')}"""`, 'PARAMETER temperature 0.25', ''].join('\n');
   ensureDir(runDir);
   const modelfilePath = path.join(runDir, `Modelfile.${model.customName}`);
@@ -1361,9 +1403,9 @@ async function stageEvaluateModel(model, config, judgeConfig, persona, fixtures,
           think: false,
         });
       } else {
-        // 서버(/api/ai/help)가 쓸 요청 시 주입 경로 그대로 검증.
+        // 서버(/api/ai/help)가 쓸 요청 시 주입 경로 그대로 검증 (core rules는 타깃별 — language 대비).
         answer = await callChatWithRetry(config, [
-          { role: 'system', content: `${CORE_COACH_RULES}\n\n${persona.personaKo}` },
+          { role: 'system', content: `${coreRulesFor(persona.target)}\n\n${persona.personaKo}` },
           { role: 'user', content: fixtureUserMessage(fixture) },
         ], { maxTokens: 700, temperature: 0.25 });
       }

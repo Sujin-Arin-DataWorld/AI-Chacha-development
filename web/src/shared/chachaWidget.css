@@ -162,3 +162,12 @@
   font-size: 16px;
 }
 .chacha-input-row button:disabled { opacity: 0.5; cursor: progress; }
+
+/* 독일어 C1 탭 안내 힌트 (2026-07-15) */
+.chacha-german-hint { font-size: 12px; }
+.chacha-german-hint a { font-weight: 700; text-decoration: underline; }
+.chacha-hint-dismiss {
+  display: block; margin-top: 6px; border: 0; background: none;
+  color: inherit; opacity: 0.6; font-size: 11px; cursor: pointer; padding: 0;
+  text-decoration: underline;
+}

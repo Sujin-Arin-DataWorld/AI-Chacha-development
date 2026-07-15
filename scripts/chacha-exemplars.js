@@ -24,7 +24,8 @@ function clip(text, max) {
 }
 
 function extractSolution(problem) {
-  for (const key of ['solution_sql', 'solution_py', 'solution_r', 'solution_code', 'solution']) {
+  // solution_text: german(어학) 세트의 정본 정답 (2026-07-15 — 미인식이면 힌트 폴백으로 격하됐다)
+  for (const key of ['solution_sql', 'solution_py', 'solution_r', 'solution_code', 'solution', 'solution_text']) {
     if (problem[key]) return { code: String(problem[key]), key };
   }
   return null;

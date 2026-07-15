@@ -9,7 +9,7 @@ import { AiCoach } from './AiCoach.jsx'
 import { EngineLoadingSpinner } from './EngineLoadingSpinner.jsx'
 import { Banner, SqlTable, SqlErrorHelp, CaseRows } from './OutputParts.jsx'
 
-const LANG_LABEL = { sql: 'SQL', postgres: 'PG', python: 'PYTHON', r: 'R' }
+const LANG_LABEL = { sql: 'SQL', postgres: 'PG', python: 'PYTHON', r: 'R', german: 'DE' }
 
 // Ported from app.js's renderProblemView() + onRun()/onGrade()/onExplain(). The WASM engine
 // is loaded via a Suspense boundary (useProblemRunner -> useSuspenseQuery), keyed by
@@ -36,6 +36,9 @@ export function ProblemView({ s, p, progressKey, initialCode, dayTheme, onCodeCh
 function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChange, hintsRevealed, onRevealNext, progress }) {
   const runner = useProblemRunner(s.lang)
   const editorRef = useRef(null)
+  const isGerman = s.lang === 'german'
+  // german(어학) 답안은 코드가 아니라 한 문장 — CodeMirror 대신 일반 textarea state로 관리한다.
+  const [germanAnswer, setGermanAnswer] = useState(initialCode || '')
   const [output, setOutput] = useState(null)
   const [outputText, setOutputText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -46,9 +49,12 @@ function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChan
     setOutput(null)
     setOutputText('')
     setSolvedLocally(false)
+    if (isGerman) setGermanAnswer(initialCode || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progressKey])
 
   function currentCode() {
+    if (isGerman) return germanAnswer
     return editorRef.current?.getValue() ?? initialCode
   }
 
@@ -116,6 +122,47 @@ function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChan
     setBusy(true)
     const code = currentCode()
     try {
+      if (isGerman) {
+        // text_cases — 결정적 텍스트 비교. fail 시 수락 대안 전체를 공개한다:
+        // 미등재 정답은 fail로 보이므로 "채점하는 척"이 되지 않게 정직하게 안내한다.
+        const r = await runner.grade.mutateAsync({ userCode: code, grader: p.grader })
+        if (r.error) {
+          setOutput(
+            <>
+              <Banner kind="err">⚠ 채점 불가 — 문제 데이터 오류</Banner>
+              <pre className="errbox">{r.error}</pre>
+            </>,
+          )
+        } else if (r.ok) {
+          progress.record(progressKey, true)
+          setSolvedLocally(true)
+          setOutput(
+            <Banner kind="pass">✓ 통과! 정답과 일치합니다. 아래 📖 해설이 열렸습니다.</Banner>,
+          )
+        } else {
+          progress.record(progressKey, false)
+          setOutput(
+            <>
+              <Banner kind="fail">✗ 등재된 정답과 불일치</Banner>
+              <div className="cmp-col">
+                <h4>수락되는 답</h4>
+                <ul className="german-alts">
+                  {(r.expectedAlts || []).map((alt) => (
+                    <li key={alt}>
+                      <code>{alt}</code>
+                    </li>
+                  ))}
+                </ul>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  채점은 등재된 대안과의 결정적 비교입니다 — 문법적으로 맞는 다른 표현이 거부됐다고 생각되면,
+                  그 표현이 실제로 맞는지 AI 코치에게 물어보고 세트에 대안 추가를 제안해 주세요.
+                </div>
+              </div>
+            </>,
+          )
+        }
+        return
+      }
       if (isSqlLike(s.lang)) {
         setOutput(<Banner kind="info">채점 중…</Banner>)
         const r = await runner.grade.mutateAsync({
@@ -290,26 +337,44 @@ function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChan
         </details>
       )}
 
-      <SchemaPanel s={s} runner={runner} />
+      {!isGerman && <SchemaPanel s={s} runner={runner} />}
 
-      <CodeEditor
-        ref={editorRef}
-        problemKey={progressKey}
-        initialValue={initialCode}
-        lang={s.lang}
-        dayTheme={dayTheme}
-        onChange={(code) => onCodeChange(progressKey, code)}
-        onRun={onRun}
-        onGrade={onGrade}
-      />
+      {isGerman ? (
+        <textarea
+          className="german-answer"
+          value={germanAnswer}
+          placeholder="독일어 답안을 여기에 쓰세요 — 문제의 시작 어구를 지키세요."
+          rows={3}
+          onChange={(e) => {
+            setGermanAnswer(e.target.value)
+            onCodeChange(progressKey, e.target.value)
+          }}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') onGrade()
+          }}
+        />
+      ) : (
+        <CodeEditor
+          ref={editorRef}
+          problemKey={progressKey}
+          initialValue={initialCode}
+          lang={s.lang}
+          dayTheme={dayTheme}
+          onChange={(code) => onCodeChange(progressKey, code)}
+          onRun={onRun}
+          onGrade={onGrade}
+        />
+      )}
 
       <div className="toolbar">
         <button className="btn primary" disabled={busy} onClick={onGrade} title="⌘/Ctrl+Enter">
           ✓ 채점 <span className="key-hint">⌘/Ctrl+Enter</span>
         </button>
-        <button className="btn" disabled={busy} onClick={onRun} title="Shift+Enter">
-          ▶ 실행 <span className="key-hint">Shift+Enter</span>
-        </button>
+        {!isGerman && (
+          <button className="btn" disabled={busy} onClick={onRun} title="Shift+Enter">
+            ▶ 실행 <span className="key-hint">Shift+Enter</span>
+          </button>
+        )}
         {s.lang === 'postgres' && (
           <button className="btn" disabled={busy} onClick={onExplain} title="EXPLAIN — 내 쿼리의 실행계획 보기 (실제 실행 아님)">
             🔍 실행계획
@@ -318,7 +383,8 @@ function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChan
         <button
           className="btn ghost"
           onClick={() => {
-            editorRef.current?.resetTo(p.starter || '')
+            if (isGerman) setGermanAnswer(p.starter || '')
+            else editorRef.current?.resetTo(p.starter || '')
             setOutput(null)
             setOutputText('')
           }}

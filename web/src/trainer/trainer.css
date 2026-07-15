@@ -781,3 +781,36 @@ button.btn.tiny { padding: 3px 10px; font-size: 12.5px; }
   color: var(--muted);
   font-size: 13.5px;
 }
+
+/* ── 독일어(어학) 문제 — text_cases 답안 입력·대안 표시 (2026-07-15 german 트랙) ── */
+.german-answer {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--line, #cdd4de);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  font-family: inherit;
+  background: var(--card, #fff);
+  color: inherit;
+  resize: vertical;
+  margin-bottom: 10px;
+}
+.german-answer:focus {
+  outline: 2px solid var(--accent, #4a7dff);
+  outline-offset: 1px;
+}
+.german-alts {
+  margin: 6px 0 8px;
+  padding-left: 18px;
+}
+.german-alts li {
+  margin: 3px 0;
+}
+.german-alts code {
+  font-family: inherit;
+  background: var(--code-bg, rgba(125, 125, 125, 0.12));
+  padding: 2px 6px;
+  border-radius: 4px;
+}

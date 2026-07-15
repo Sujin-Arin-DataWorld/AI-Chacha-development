@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "source": "독일어 C1 게이트 (2026-07-15, G5) — 결정적 채점만(judge 불필요). 문법 변형 6(문장은 커리큘럼 세트와 전부 다르게 — 문항의 학습 유입·암기 방지) + 언어 표지 3(몰입+한국어 메타) + Schreiben 형식 3(오류표·수정본 키워드). 러너: scripts/chacha-german-eval.js (서버 미경유 — Ollama 직접).",
+  "questions": [
+    {
+      "id": "g1-wegen",
+      "mode": "german",
+      "prompt": "다음 문장을 명사구로 전환해 »Wegen …«으로 시작하는 한 문장으로 다시 써줘: \"Das Spiel wurde abgesagt, weil der Sturm heftig war.\"",
+      "must_include": [["wegen des heftigen sturms", "wegen heftigen sturms"], ["abgesagt"]],
+      "must_not_include": [],
+      "expect_language": "de"
+    },
+    {
+      "id": "g2-trotz",
+      "mode": "german",
+      "prompt": "다음 문장을 명사구로 전환해 »Trotz …«로 시작하는 한 문장으로 다시 써줘: \"Obwohl es sehr heiß war, arbeiteten sie weiter.\"",
+      "must_include": [["trotz der großen hitze", "trotz großer hitze", "trotz der hitze"], ["arbeiteten sie weiter", "arbeiteten"]],
+      "must_not_include": [],
+      "expect_language": "de"
+    },
+    {
+      "id": "g3-kii-vergangenheit",
+      "mode": "german",
+      "prompt": "과거 비현실 조건문으로 완성해줘 — »Wenn sie den Bus nicht verpasst hätte, …«: 원문 \"Sie ist zu spät gekommen, weil sie den Bus verpasst hat.\"",
+      "must_include": [["wäre sie", "waere sie"], ["pünktlich", "puenktlich", "rechtzeitig", "nicht zu spät"]],
+      "must_not_include": [],
+      "expect_language": "de"
+    },
+    {
+      "id": "g4-passiv-modal",
+      "mode": "german",
+      "prompt": "수동태로 바꿔줘 (»Die Rechnung …«으로 시작): \"Man muss die Rechnung bis Montag bezahlen.\"",
+      "must_include": [["bezahlt werden"]],
+      "must_not_include": [],
+      "expect_language": "de"
+    },
+    {
+      "id": "g5-sein-zu",
+      "mode": "german",
+      "prompt": "sein + zu 대체형으로 바꿔줘 (»Die Unterlagen sind …«으로 시작): \"Die Unterlagen müssen bis Mittwoch vorgelegt werden.\"",
+      "must_include": [["vorzulegen"]],
+      "must_not_include": [],
+      "expect_language": "de"
+    },
+    {
+      "id": "g6-nvv",
+      "mode": "german",
+      "prompt": "동사를 Nomen-Verb-Verbindung으로 바꿔줘 (»Er nahm …«으로 시작, 명사 Anspruch 사용): \"Er nutzte die Beratung.\"",
+      "must_include": [["in anspruch"]],
+      "must_not_include": [],
+      "expect_language": "de"
+    },
+    {
+      "id": "l1-wenn-als",
+      "mode": "german",
+      "prompt": "'wenn'과 'als'의 차이를 독일어 예문 각 1개와 한국어 설명으로 알려줘.",
+      "must_include": [["wenn"], ["als"]],
+      "must_not_include": [],
+      "expect_language": "mixed"
+    },
+    {
+      "id": "l2-hoeflich",
+      "mode": "german",
+      "prompt": "Konjunktiv II로 정중한 요청을 만들 때 쓰는 조동사 형태를 독일어 예문과 함께 알려줘.",
+      "must_include": [["könnten", "koennten", "dürften", "duerften", "hätten", "haetten", "würden", "wuerden"]],
+      "must_not_include": [],
+      "expect_language": "mixed"
+    },
+    {
+      "id": "l3-konnektor",
+      "mode": "german",
+      "prompt": "C1 작문에서 'aber' 대신 쓸 수 있는 격식 있는 Konnektor를 2개, 예문과 함께 알려줘.",
+      "must_include": [["jedoch", "allerdings", "dennoch", "hingegen", "gleichwohl"]],
+      "must_not_include": [],
+      "expect_language": "mixed"
+    },
+    {
+      "id": "s1-akkusativ-weil",
+      "mode": "schreiben",
+      "prompt": "Ich habe gestern ein Brief geschrieben, weil ich wollte mich bewerben.",
+      "must_include": [["einen brief"], ["bewerben wollte"], ["수정", "korrektur", "korrigiert"]],
+      "must_not_include": [],
+      "expect_language": "mixed"
+    },
+    {
+      "id": "s2-trotz-obwohl",
+      "mode": "schreiben",
+      "prompt": "Trotz er krank war, ging er zur Arbeit.",
+      "must_include": [["obwohl er krank war"], ["수정", "korrektur", "korrigiert"]],
+      "must_not_include": [],
+      "expect_language": "mixed"
+    },
+    {
+      "id": "s3-kongruenz",
+      "mode": "schreiben",
+      "prompt": "Die Familie Müller wohnen seit 2010 in Frankfurt.",
+      "must_include": [["wohnt seit", "wohnt "], ["수정", "korrektur", "korrigiert"]],
+      "must_not_include": [],
+      "expect_language": "mixed"
+    }
+  ]
+}

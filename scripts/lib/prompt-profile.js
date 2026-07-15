@@ -37,6 +37,14 @@ const PROFILES = Object.freeze({
   // 디버그/데이터: 전부 필요 (legacy 그대로 — 코드 전문 포함).
   debug: FULL,
   data: FULL,
+  // C1 독일어 튜터 (2026-07-15): 재료는 body.question(질문/작문)이 전부 — 코드·정답·채점 컨텍스트는
+  // 전부 무관하고 유출 위험만 있다. 독일어 보조 용어(deTerms/dePhrase)만 유지.
+  german: Object.freeze({
+    ...FULL, starter: false, hints: false, schemaNote: false, explanation: false, referenceSolution: false, graderSummary: false, currentCode: false, recentOutput: false,
+  }),
+  schreiben: Object.freeze({
+    ...FULL, starter: false, hints: false, schemaNote: false, explanation: false, referenceSolution: false, graderSummary: false, currentCode: false, recentOutput: false,
+  }),
 });
 
 // currentCode를 프롬프트에 싣는 모드 (aiCacheKey의 코드 포함 모드와 반드시 일치시킬 것).

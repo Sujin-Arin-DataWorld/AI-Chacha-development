@@ -149,6 +149,35 @@ function auditProblem(setEntry, p, index, findings) {
   }
   if (p.level && !LEVELS.has(p.level)) findings.push(`${where}: level 값 오류 — ${p.level}`);
   const gtype = p.grader && p.grader.type;
+  if (setEntry.lang === 'german') {
+    // 어학 세트(2026-07-15): text_cases — 코드 실행 없는 결정적 텍스트 비교. 유출 규칙은
+    // 동일 정신: 학습자가 채울 여백(starter)·힌트·concept.example에 정답이 있으면 안 된다.
+    // 짧은 정답(전치사 "an" 등)의 부분 문자열 오탐을 막기 위해 단어 경계로 비교한다.
+    if (gtype !== 'text_cases') findings.push(`${where}: grader.type은 text_cases여야 함 (실측 ${gtype})`);
+    const answers = ((p.grader && p.grader.answers) || []).filter((a) => typeof a === 'string' && a.trim());
+    if (!answers.length) findings.push(`${where}: text_cases인데 answers 비어 있음`);
+    if (p.solution_text && answers.length && p.solution_text !== answers[0] && !answers.includes(p.solution_text)) {
+      findings.push(`${where}: solution_text가 answers에 없음 — 정본 불일치`);
+    }
+    const norm = (s) => String(s || '').normalize('NFC').replace(/[„“”«»‚‘’‹›]/g, '"').replace(/\s+/g, ' ').trim();
+    const containsAnswer = (haystack, answer) => {
+      const h = norm(haystack);
+      const a = norm(answer).replace(/[.!?]+$/, '').trim();
+      if (!h || !a) return false;
+      const esc = a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(?<![A-Za-zÄÖÜäöüß])${esc}(?![A-Za-zÄÖÜäöüß])`).test(h);
+    };
+    for (const answer of answers) {
+      if (containsAnswer(p.starter, answer)) findings.push(`${where}: starter에 정답 유출 — ${answer.slice(0, 40)}`);
+      (p.hints || []).forEach((hint, i) => {
+        if (containsAnswer(hint, answer)) findings.push(`${where}: hints[${i}]에 정답 유출 — ${answer.slice(0, 40)}`);
+      });
+      if (p.concept && containsAnswer(p.concept.example, answer)) {
+        findings.push(`${where}: concept.example에 정답 유출 — ${answer.slice(0, 40)}`);
+      }
+    }
+    return;
+  }
   if (SQL_LANGS.has(setEntry.lang)) {
     if (gtype !== 'result_set') findings.push(`${where}: grader.type은 result_set이어야 함 (실측 ${gtype})`);
     if (!p.solution_sql) findings.push(`${where}: solution_sql 없음`);

@@ -704,6 +704,11 @@
     try {
       const r = await fetch('/api/manifest');
       state.manifest = await r.json();
+      // german(어학) 세트는 이 클래식 프런트에 러너가 없다 — 목록에서 제외 (React 트레이너 전용,
+      // 2026-07-15). 여기서 걸러야 딥링크·로드맵·오늘의 세션까지 전부 안전하다.
+      if (state.manifest && Array.isArray(state.manifest.sets)) {
+        state.manifest.sets = state.manifest.sets.filter((s) => s.lang !== 'german');
+      }
       Progress.setKnownSets((state.manifest.sets || []).map((s) => s.id));
       renderSets();
       renderReviewBar(); // manifest 반영해 뱃지(known-sets 필터) 갱신

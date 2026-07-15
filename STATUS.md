@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-15T14:32:28.144Z · 브랜치 `claude/chacha-capability-improvements-cvfcq8` · HEAD `590c418 chacha: 소스 3파일의 리터럴 NUL 바이트를 유니코드 이스케이프로 교체 (재점검 발견)`
-- 동기화: `## claude/chacha-capability-improvements-cvfcq8...origin/claude/chacha-capability-improvements-cvfcq8 [ahead 1]`
+- 생성: 2026-07-15T17:45:28.138Z · 브랜치 `claude/german-c1-tutor` · HEAD `27fd508 chacha german: 시너지 배선 — 윈도우 산출물(Telc 가이드·V10)과의 결합점 (23에이전트 적대 검증 감사)`
+- 동기화: `## claude/german-c1-tutor...origin/claude/german-c1-tutor [ahead 1]`
 
 ## 최근 커밋
 
 ```
-590c418 chacha: 소스 3파일의 리터럴 NUL 바이트를 유니코드 이스케이프로 교체 (재점검 발견)
-bb72cce chacha: 세션 AX 기록 + STATUS 갱신 (office 성능최적화 + URL 탭 상태 저장)
-962d1d2 chacha office: P7 성능최적화 — 도구 lazy load + URL 탭 상태 저장 (hub#tab=office&office-tool=tool)
-6ee1c29 chacha: 세션 AW 종료 절차 — traces 블록(3필드) + STATUS MANUAL 갱신 (규율 3·8·종료 절차)
-1c939ee chacha: W1-h·W1-i — loadKnowledge mtime 캐시(P6) + 제로콜 응답률 지표·힌트 후보 초안(D5) (감사 F15·F16)
-dd7e6a2 chacha: W1-f 게이트 3축 — 도메인 지식·번역·코딩크리틱 게이트 신설 + fixture 30 + G3 축 분리 (감사 F1·F2·F5·F6·F8·F9)
+27fd508 chacha german: 시너지 배선 — 윈도우 산출물(Telc 가이드·V10)과의 결합점 (23에이전트 적대 검증 감사)
+254414b chacha: logs/router.jsonl 원복 — 세션 AY 스텁 E2E가 남긴 합성 이벤트 4줄 제거 (실측 로그 오염 방지, G6 커밋에 실수 포함분)
+b30c41d chacha german: G6 — 사용 문서 + 세션 AY 종료 절차 (규율 3·규율 8 예고)
+e9032f2 chacha german: G5 — 독일어 C1 게이트 (12문항 결정적 채점 + 러너)
+fac989f chacha german: G4 — 생성기 등록: language 페르소나 타깃 + 교수법 증류 소스 (규율 9·10)
+b071099 chacha german: G3 — 허브 '독일어 C1' 탭 (튜터 채팅·Schreiben 첨삭·커리큘럼)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -36,8 +36,8 @@ dd7e6a2 chacha: W1-f 게이트 3축 — 도메인 지식·번역·코딩크리�
 | 자산 | 수치 |
 |---|---|
 | 행동 픽스처 | 30개 (eval/fable_behavior_fixtures.json) |
-| RAG 평가 케이스 | 11개 · 라우터 평가 24개 |
-| 로컬 힌트 | 14개 · exemplar 473건 |
+| RAG 평가 케이스 | 11개 · 라우터 평가 27개 |
+| 로컬 힌트 | 14개 · exemplar 497건 |
 | corpus 문서 | 9개 (공식 PDF 추출 3 + 시드 6 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
 | 파이프라인 로그 | 963행 (logs/learning_pipeline.jsonl) |
@@ -56,14 +56,16 @@ dd7e6a2 chacha: W1-f 게이트 3축 — 도메인 지식·번역·코딩크리�
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
--1. **노트북: help 스트리밍 체감 실측 + 새 계측 수확** (세션 AV, 브랜치
-   claude/chacha-review-performance-36by45, draft PR #61) — pull 후 클래식 프런트에서 AI 코치 사용
-   → 첫 토큰까지 체감 확인, `npm run chacha:router:report`로 p50/p95·TTFT 확인(route_success에
-   ttftMs·streamed 필드 신설). 전 기능 점검 보고서는 docs/chacha-capability-review-2026-07-14.md.
-   **감사 1:1 업데이트 계획 = docs/chacha-update-plan-2026-07-14.md** (Wave 0~3, W1-a~i 브랜치
-   단위 분해) — 우선순위 1위는 **W1-g(v9 데이터셋: 직접답변 축 보강)**: v8은 규칙행 87.8% 실측
-   (2,109/2,401)이라 그대로 Colab 학습하면 세션 AU가 관측한 "메타만 토하는" 붕괴 재발 위험.
-   사용자 결정 4건은 계획 Wave 3(모델 정책·머지 순서·CLAUDE.md 규율·v8 vs v9).
+-2. **윈도우/노트북: 독일어 C1 모델 축 마무리** (세션 AY, 브랜치 claude/german-c1-tutor —
+   절차 정본: docs/chacha-german-c1.md "윈도우/노트북 몫") — ① 이 브랜치 pull 먼저
+   (**learn-fable.js·language-education.md는 컨테이너본이 정본 — 윈도우 로컬 작업본 폐기**, 규율 1)
+   ② language 페르소나 증류 실행 → knowledge/language_persona_fable.json (수기 편집 금지 — 규율 9)
+   ③ 데이터셋은 **v10-2026-07-15 신규 스냅샷** (커밋된 v9 불변 — 윈도우 로컬 "v9 1828행"을 v9로
+   푸시 금지, 규율 8; 머지 후 재빌드하면 concept-qa가 german 24카드 자동 흡수)
+   ④ QLoRA → 게이트 실채점: 기존 3축 + `chacha:german:eval`(12) ⑤ finetune.md 실행기록 표 + STATUS.
+-1. **~~감사 1:1 업데이트 계획(Wave 1 전량) + Office 상용화~~ 완료·머지** (PR #62, 세션 AW/AX) —
+   fable5 재점검으로 회귀망 전체 그린 재확인 + NUL 바이트 결함 3건 수선 후 머지. 노트북 잔여는
+   아래 8번(Wave 2 실측 배치). 라우터 fixture는 27로 증가(독일어 튜터 3 추가 — 세션 AY).
 0. **~~python 29·r 5·sql 5 = 39세트 concept 신설 + 힌트 1개~~ 완료** (세션 AE, 브랜치
    claude/hide-answers-py-r-sql, draft PR) — 35파일 재작성: concept 카드 신설(수정 파일 보유율 100%)·
    힌트 전부 1개·sql 절 골격 시그니처화. 채점필드 origin/main 0 diff · audit:leakage --strict 게이트 0 ·
@@ -130,6 +132,19 @@ dd7e6a2 chacha: W1-f 게이트 3축 — 도메인 지식·번역·코딩크리�
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
+- **독일어 C1 선생님 = 런타임 먼저, 페르소나는 나중 (규율 10을 순서로)** (세션 AY, 2026-07-15,
+  브랜치 claude/german-c1-tutor) — ① 튜터 모드 2종(`german` 교습·`schreiben` 첨삭): 코치 경로의
+  독일어 억제·정답 은닉과 정면 충돌이라 **모드 스코프 분기**(LANGUAGE_TUTOR_MODES →
+  GERMAN_C1_CONTEXT 전용 경로, coach 페르소나 폴백 금지 — 은닉 사다리가 첨삭[수정본=정답]과 충돌,
+  미증류 시 무페르소나+내장 컨텍스트). ② 라우터는 german/schreiben을 NIM +8(critic 동급 — 텍스트
+  규칙 +3~6을 뒤집는 크기), fixture 27로 잠금. ③ 어학 채점 신설: lang `german` + grader
+  `text_cases`(web/src/shared/textCases.mjs — 브라우저·Node 공용, 대소문자 보존 기본) — 시작 어구
+  고정으로 정답 유한성 보장, fail 시 대안 전체 공개, 자유 작문은 채점하는 척 금지(비점수 첨삭만).
+  채점기·감사기(problems-audit/verify·leakage) 배선은 첫 세트와 **원자 커밋**(분리 시 audit이
+  비SQL에 io_cases 강제 → 중간 red). ④ C1 세트 3종 24문제(Umformung·Konjunktiv/Passiv·NVV/
+  Konnektoren) + 허브 🇩🇪 탭(튜터 채팅·첨삭 2열·커리큘럼, german-tool= URL 상태) + language
+  페르소나 타깃/증류 소스(language-education.md)/CORE_RULES_BY_TARGET + `chacha:german:eval`
+  12문항. 사용 문서: docs/chacha-german-c1.md. 윈도우 병렬 세션과 파일 소유권 분리(위 -2번).
 - **v8 학습 보류·v9 대체 + 규칙행 상한(cap 60%) + 커버리지 단언** (세션 AW, 2026-07-14, 컨테이너) —
   "597 vs 577" 완전 해소: 측정 축 차이였다(597=중복 포함 엔트리·580=distinct (페르소나,id) 쌍·
   577=페르소나 간 공유 id 3개 접힌 글로벌 distinct) — **v8 누락 0**. 진짜 문제는 규칙행 87.8%

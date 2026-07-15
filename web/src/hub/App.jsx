@@ -15,6 +15,7 @@ import { HackathonCard } from './HackathonCard.jsx'
 import { HackathonTab } from './sections/HackathonSection.jsx'
 import { WissenTab } from './sections/WissenSection.jsx'
 import { OfficeTab } from './sections/OfficeSection.jsx'
+import { GermanTab } from './sections/GermanSection.jsx'
 import './hub.css'
 
 async function fetchManifest() {
@@ -26,6 +27,7 @@ async function fetchManifest() {
 const TABS = [
   { key: 'home', icon: '🏠', label: { ko: '홈', de: 'Start' } },
   { key: 'roadmap', icon: '🗺️', label: { ko: '로드맵', de: 'Roadmap' } },
+  { key: 'german', icon: '🇩🇪', label: { ko: '독일어 C1', de: 'Deutsch C1' } },
   { key: 'hackathon', icon: '🏆', label: { ko: '해커톤', de: 'Hackathon' } },
   { key: 'wissen', icon: '🧠', label: { ko: 'Chacha 상태', de: 'Wissen' } },
   { key: 'office', icon: '📄', label: { ko: 'Office', de: 'Office' } },
@@ -181,6 +183,16 @@ export function App() {
               <h2>🧠 {lang === 'ko' ? 'Chacha AI 상태' : 'Wissen'}</h2>
             </div>
             <WissenTab />
+          </section>
+        )}
+
+        {tab === 'german' && (
+          <section className="cat">
+            <div className="cat-head">
+              <span className="cat-dot" style={{ background: 'var(--deutsch)' }} />
+              <h2>🇩🇪 {lang === 'ko' ? '독일어 C1' : 'Deutsch C1'}</h2>
+            </div>
+            <GermanTab lang={lang} />
           </section>
         )}
 
