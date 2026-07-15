@@ -1800,3 +1800,12 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **해결·검증·코딩**: 코딩 1건(OfficeSection.jsx, 43줄 추가). 실측 — 브라우저 dev tools Network에서 각 도구 청크 지연 로드 확인(DocTool 10.5kB·ComposeTool 12.7kB 등 분리 번들), 빌드 크기 개선 미측정(추정: 초기 번들 ~5kB 감소). 회귀망 전체 통과. 커밋 1건(962d1d2).
 - **결과**: hub#tab=office&office-tool=doc → 새로고침 후에도 office-tool=doc 유지. office 탭 전환 시 기존 선택 기억. 초기 로딩 시간 개선(추정, 노트북 TTFT 벤치 대기).
 - **→Chacha 교육**: 느리다는 불만은 원인이 없으면 우선순위가 없다 — "전부 느리다"는 진단으로 전부를 고치는 대신, (1) 계측(번들 크기·로드 구간), (2) 병목(모든 도구 동시 마운트 vs 활성 도구만), (3) 수치 개선(초기 로드 vs 전환 속도)을 분리해서 맞춘다. 그리고 "고쳤다"는 주장이 아니라 "이 숫자를 고쳤다"가 개선의 증거가 된다. · 타깃: coach
+
+## 2026-07-15 · 세션 AX-2 (fable5 전면 재점검 — 계획 전 항목 실측 대조 + NUL 바이트 결함 수선)
+- **모델**: Claude Fable 5 (CCR 컨테이너 세션 — AX의 연속, 사용자 지시 "fable5로 다시 점검 + 계획 실현").
+- **상황**: "완료"로 기록된 구현계획(2026-07-14)을 신뢰하지 않고 규율 4로 재검증하라는 지시. 계획서 A1~A5·B1~B8·Step 0 전 항목을 파일·grep·실행으로 1:1 대조.
+- **사고**: ① "완료 기록"은 검증의 대체물이 아니다 — 항목별로 존재 증거(함수·엔드포인트·npm 스크립트·스냅샷 디렉터리)를 다시 잡았다. ② 대조 중 grep이 chacha-build-dataset.js를 "binary file"로 취급하는 이상 신호를 흘리지 않고 추적 → 소스 3파일(build-dataset·session-harvest·sql-runner)에 리터럴 NUL(0x00)이 구분자/마커로 박혀 있었다(리뷰·diff 불가 결함). ③ 수선은 값 보존이 전제 — 유니코드 이스케이프는 동일 문자로 디코드되므로 중복키·contentHash·채점 비교 무변화(dataset:dry 결과 동일 실측으로 증명). ④ 스텁 실기동이 남긴 router.jsonl 합성 7줄은 실측 로그 오염 — 커밋 전 HEAD로 원복.
+- **행동**: 계획 전 항목 실측 대조(전부 존재 확인: pdf 분기·files/preview/convert/translate-spec 엔드포인트·office-compose 20함수·컴포저 레시피·게이트 러너 3종·v9 스냅샷·eval/results 배선·헤지/idle env·스텁 2모드) → NUL 3파일 수선 커밋(590c418) → 회귀망 전체 재실행 + 스텁 실기동(help/code/translate 스트림, fail-mid) + HTTP 실기동 7종 + E2E.
+- **해결·검증·코딩**: 수선 1건(3파일, 리터럴 NUL→이스케이프). 실측 — router 24/24 · rag 11/11 · smoke 6/6 · pytest 16p/1s · compose 16/16 · cache 1/1 · 프롬프트 다이어트 4/4 · leakage 0/65 · 게이트 dry 3종(critic 3/3) · dataset:dry 동일(concept-qa 473·규칙 595) · learn:dry ✓ · web:build ✓ · E2E 6단언 ✓ · 스텁 스트림(meta→delta→done, ttftMs 5~14ms, fail-mid→error+partial, 실패분 미캐시 0건) · HTTP(files 200·preview 422/200·traversal 403·data 501·research dry 200·translate-spec 정직 503). draft PR #62 존재·최신 확인.
+- **결과**: 계획(Wave 1 전량 + Office 상용화)은 실측상 전부 구현·그린. 이번 세션의 유일한 신규 결함은 NUL 바이트 3건이었고 수선 완료. 잔여는 계획대로 노트북/Colab 몫(속도 벤치·게이트 실채점·v9 QLoRA)과 사용자 결정(Wave 3).
+- **→Chacha 교육**: 재점검은 기록 읽기가 아니라 증거 재수집이다 — 그리고 재점검의 진짜 수확은 목록 밖에서 나온다: 대조 중 흘러가는 이상 신호(grep의 "binary file" 한 줄)를 붙잡아 추적했더니 계획에 없던 실결함이 나왔다. 도구가 이상하게 반응하면 도구를 탓하기 전에 파일을 의심하라. · 타깃: coach

@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-15T14:19:32.930Z · 브랜치 `claude/chacha-capability-improvements-cvfcq8` · HEAD `962d1d2 chacha office: P7 성능최적화 — 도구 lazy load + URL 탭 상태 저장 (hub#tab=office&office-tool=tool)`
-- 동기화: `## claude/chacha-capability-improvements-cvfcq8...origin/claude/chacha-capability-improvements-cvfcq8`
+- 생성: 2026-07-15T14:32:28.144Z · 브랜치 `claude/chacha-capability-improvements-cvfcq8` · HEAD `590c418 chacha: 소스 3파일의 리터럴 NUL 바이트를 유니코드 이스케이프로 교체 (재점검 발견)`
+- 동기화: `## claude/chacha-capability-improvements-cvfcq8...origin/claude/chacha-capability-improvements-cvfcq8 [ahead 1]`
 
 ## 최근 커밋
 
 ```
+590c418 chacha: 소스 3파일의 리터럴 NUL 바이트를 유니코드 이스케이프로 교체 (재점검 발견)
+bb72cce chacha: 세션 AX 기록 + STATUS 갱신 (office 성능최적화 + URL 탭 상태 저장)
 962d1d2 chacha office: P7 성능최적화 — 도구 lazy load + URL 탭 상태 저장 (hub#tab=office&office-tool=tool)
 6ee1c29 chacha: 세션 AW 종료 절차 — traces 블록(3필드) + STATUS MANUAL 갱신 (규율 3·8·종료 절차)
 1c939ee chacha: W1-h·W1-i — loadKnowledge mtime 캐시(P6) + 제로콜 응답률 지표·힌트 후보 초안(D5) (감사 F15·F16)
 dd7e6a2 chacha: W1-f 게이트 3축 — 도메인 지식·번역·코딩크리틱 게이트 신설 + fixture 30 + G3 축 분리 (감사 F1·F2·F5·F6·F8·F9)
-d5396c2 chacha: W1-b·W1-d — 스트림 강화(P3 idle·D2 이탈중단·D4 헤지) + 프롬프트 다이어트(P4) (감사 F13·F14·F20·F21)
-7246825 chacha office: A4·A5 — 허브 8도구 UI + 자동완성 컴포저 + code/translate 스트리밍 (감사 R6·D1/F10·F12)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
