@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-15T17:45:28.138Z · 브랜치 `claude/german-c1-tutor` · HEAD `27fd508 chacha german: 시너지 배선 — 윈도우 산출물(Telc 가이드·V10)과의 결합점 (23에이전트 적대 검증 감사)`
-- 동기화: `## claude/german-c1-tutor...origin/claude/german-c1-tutor [ahead 1]`
+- 생성: 2026-07-15T18:00:00.238Z · 브랜치 `claude/german-quality-synergy` · HEAD `eb517f2 Merge remote-tracking branch 'origin/claude/chacha-model-quality-speed' into claude/german-quality-synergy`
+- 동기화: `## claude/german-quality-synergy...origin/main [ahead 14]`
 
 ## 최근 커밋
 
 ```
+eb517f2 Merge remote-tracking branch 'origin/claude/chacha-model-quality-speed' into claude/german-quality-synergy
+e1dfb6a finetune: ChachaQLoRAv2v9run.ipynb — v9 전용 노트북 (github 모드, 데이터셋 자동 로드)
+6e9ad70 Merge pull request #63 from Sujin-Arin-DataWorld/claude/german-c1-tutor
+284ee07 chacha: 세션 AY-2 트레이스(시너지 감사 — 23에이전트 적대 검증) + STATUS 재생성 (규율 3)
 27fd508 chacha german: 시너지 배선 — 윈도우 산출물(Telc 가이드·V10)과의 결합점 (23에이전트 적대 검증 감사)
 254414b chacha: logs/router.jsonl 원복 — 세션 AY 스텁 E2E가 남긴 합성 이벤트 4줄 제거 (실측 로그 오염 방지, G6 커밋에 실수 포함분)
-b30c41d chacha german: G6 — 사용 문서 + 세션 AY 종료 절차 (규율 3·규율 8 예고)
-e9032f2 chacha german: G5 — 독일어 C1 게이트 (12문항 결정적 채점 + 러너)
-fac989f chacha german: G4 — 생성기 등록: language 페르소나 타깃 + 교수법 증류 소스 (규율 9·10)
-b071099 chacha german: G3 — 허브 '독일어 C1' 탭 (튜터 채팅·Schreiben 첨삭·커리큘럼)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -25,11 +25,11 @@ b071099 chacha german: G3 — 허브 '독일어 C1' 탭 (튜터 채팅·Schreibe
 | Nemotron 550B (원격 NIM, 40RPM) | teacher·복잡 작업 | 요청 시 페르소나 주입 (server.js) — 키는 .env (저장소 밖) |
 | chacha-qwen-fable / llama-fable (3B) | 라운드1 완료판 | coach 페르소나 내장 (라운드1: 4.13 / 3.08점) |
 | chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 페르소나 5/5 (아래 줄 실측) |
-| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF chacha-qwen35-fable-ft-v3.gguf, chacha-qwen35-fable-ft.gguf |
+| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | 학습 실행 3건 기록됨 (finetune.md 실행기록) — GGUF는 로컬/레지스트리(git 제외). 배포 상태는 표의 '판정' 열 참조 |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-10T18-32-31-204Z — 마지막 이벤트 2026-07-10T19:16:07.183Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 108개 섹션 저장됨 (재실행 시 재사용)
+- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
 
