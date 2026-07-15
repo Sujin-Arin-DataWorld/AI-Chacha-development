@@ -196,7 +196,9 @@ function routeAiRequest(input = {}) {
     qwenScore += 3;
     qwenKeywords.push(`mode:${mode}`);
   }
-  if (/^(translation|german|interview|summary)$/i.test(mode)) {
+  // german 모드는 2026-07-15부터 C1 튜터 모드(아래 nvidia +8) — llama 가산 목록에서 제거.
+  // (제거 시점에 mode:'german'을 쓰는 fixture 0개 실측 — 기존 라우팅 무영향.)
+  if (/^(translation|interview|summary)$/i.test(mode)) {
     llamaScore += 3;
     llamaKeywords.push(`mode:${mode}`);
   }
@@ -216,7 +218,9 @@ function routeAiRequest(input = {}) {
   }
   // critic(코드 비평·에러 분석)과 architect(파이프라인 설계·Big-O)는 명시적 심층 모드 —
   // 질문 텍스트가 코드 키워드(qwen 우세)여도 모드 선택이 이긴다 (+8: qwen 키워드 다수를 뒤집는 크기).
-  if (/^(critic|architect)$/i.test(mode)) {
+  // german/schreiben(C1 튜터·첨삭): C1 품질은 로컬 3B로 부족 — NIM 우선. 독일어 질문 텍스트가
+  // LLAMA_RULES에 +3~6으로 걸리므로 +8이어야 확실히 뒤집힌다. 원격 차단 시 폴백은 후보 정렬상 llama.
+  if (/^(critic|architect|german|schreiben)$/i.test(mode)) {
     nvidiaScore += 8;
     nvidiaKeywords.push(`mode:${mode}`);
   }
