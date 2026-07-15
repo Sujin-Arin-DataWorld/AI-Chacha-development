@@ -854,6 +854,16 @@ const HEADING_SOURCES = [
     file: () => path.join(ROOT, '.agents', 'skills', 'chacha-process', 'language-education.md'),
     target: 'language',
   },
+  // 2026-07-15 additive 선배선: 윈도우 세션의 Telc C1 통합 가이드(약 62KB — 아직 미푸시, 파일 부재
+  // 시 prepare가 경고 후 skip이라 안전). headings는 62KB가 9000자로 통클립되는 것을 막는 섹션 분할
+  // 키워드 — 푸시 후 실제 헤딩과 대조해 보정할 것 (하나도 안 맞으면 섹션 0건 = 조용한 skip).
+  {
+    key: 'german-c1-grammar-redemittel',
+    label: 'C1 문법·Redemittel (윈도우 Telc 통합 가이드 — 증류로 language 페르소나에 흡수)',
+    file: () => path.join(ROOT, 'knowledge', 'german-c1-grammar-redemittel.md'),
+    target: 'language',
+    headings: ['ausklammerung', 'redemittel', 'passiv', 'konjunktiv', 'nominalisierung', 'konnektor', 'nomen-verb', 'präposition', 'schreiben', 'grammatik', 'wortschatz', 'prüfung', 'telc'],
+  },
 ];
 
 function parseSections(text) {

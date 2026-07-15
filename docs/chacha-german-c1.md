@@ -72,6 +72,40 @@ indirekte Rede(Konjunktiv I) · Redemittel(논증 표현 — 찬반·양보·결
 5. **실행기록** — `docs/chacha-finetune.md` 실행기록 표에 실측 행 추가(실행됨≠기록됨≠배포됨
    구분) + `npm run chacha:status`로 STATUS 재생성 + 커밋 (규율 8).
 
+## 윈도우 산출물 시너지 절차 (2026-07-15 시너지 감사 — 23에이전트 적대 검증)
+
+윈도우 세션의 Telc C1 가이드·knowledge/german-c1-grammar-redemittel.md·V10 데이터셋과 이 구현을
+결합하는 정본 절차. **핵심 실측**: knowledge/*.md는 어떤 경로로도 검색·색인되지 않는다 — 푸시만으로는
+튜터가 활용 0. corpus/ 임포트(RAG 경로)와 증류 소스 등록(페르소나 경로)은 보완재라 둘 다 배선한다.
+
+1. **[윈도우] 파일 푸시** — knowledge/german-c1-grammar-redemittel.md(+Telc 가이드 본문 포함)를
+   그대로 커밋·푸시. 이게 없으면 아래 전부 무의미(기록 안 된 산출물은 존재하지 않는다).
+2. **[컨테이너] corpus 임포트** — `npm run chacha:corpus -- md knowledge/german-c1-grammar-redemittel.md`
+   → corpus/german-c1-grammar-redemittel.md 생성(git-tracked)+인덱스 자동 갱신. 이후 german/schreiben
+   요청마다 관련 청크 최대 2개가 자동 주입된다(retrieveContext corpus 쿼터 — 배선은 이미 존재).
+   임포트 후 `npm run chacha:rag-eval`로 기존 케이스 무회귀 확인(BM25 전역 df 변동) + german
+   retrieval 케이스 additive 추가.
+3. **[전 기기] 인덱스 재생성** — corpus_index.json은 .gitignore라 커밋되지 않는다. **서빙하는
+   기기마다 pull 후 `npm run chacha:corpus:index` 1회 필수** — 안 하면 검색이 조용히 빈손이 된다
+   (2026-07-14 rag-eval 6/11 전례와 같은 메커니즘).
+4. **[윈도우] 증류 재실행** — HEADING_SOURCES에 `german-c1-grammar-redemittel`(target language)이
+   선배선돼 있다(파일 부재 시 자동 skip). 푸시 후 증류를 돌리면 가이드가 language 페르소나로
+   흡수된다. **주의**: 등록된 headings 키워드가 실제 파일 헤딩과 하나도 안 맞으면 조용히 0섹션 —
+   증류 로그에서 이 소스의 섹션 수를 확인하고 안 맞으면 headings 배열을 실제 제목으로 보정.
+5. **[윈도우] V10 검증** — 1,831행은 산술상 german 24카드 포함 빌드와 일치한다(시너지 감사가
+   "미포함" 가설을 적대 검증으로 반박). 결정적 확인:
+   `grep -c '"engine":"german"' <v10>/chacha_sft.train.jsonl` — **24 내외면 포함**(v10 후보로 유효),
+   0이면 main 기반 빌드였다는 뜻(재빌드 필요). 단 **language 페르소나 규칙행은 어느 쪽이든 0**이다
+   — 페르소나 미증류 + 빌더 PERSONA_FILES 등록이 이 브랜치에서야 추가됐기 때문. **정본 v10은
+   이 브랜치 머지 + language 증류 후 재빌드**(그 전 스냅샷은 v10-pre로 로컬 보존만).
+6. **[머지 순서] PR #63 먼저 → quality-speed 리베이스** (충돌 3파일 — traces.md append-only·
+   STATUS MANUAL·learn-fable 인접 2줄, 전부 해소 용이 실측). 머지 후 결합 커밋 3건:
+   ① ft-gate 4축화 — `chacha:german:eval` 결과(eval/results/german-*.json)를 축으로 편입 +
+   **ft-gate behaviorResult 픽커 수정 필수**(현재 `!f.startsWith('domain-')` 필터라 german-*.json을
+   행동 결과로 오인하는 잠복 버그 — quality-speed 브랜치 실측) ② S6 per-mode 정책 env에
+   `german=chacha-llama8-fable,schreiben=chacha-llama8-fable`(코더 3B 대신 8B 언어모델 로컬 폴백 —
+   코드 무변경, env 1줄) ③ speed-bench에 german/schreiben fixture.
+
 ## 검증 명령 모음
 
 ```bash
