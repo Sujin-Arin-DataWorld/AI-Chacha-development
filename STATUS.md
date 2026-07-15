@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-15T18:00:00.238Z · 브랜치 `claude/german-quality-synergy` · HEAD `eb517f2 Merge remote-tracking branch 'origin/claude/chacha-model-quality-speed' into claude/german-quality-synergy`
-- 동기화: `## claude/german-quality-synergy...origin/main [ahead 14]`
+- 생성: 2026-07-15T18:07:28.798Z · 브랜치 `claude/german-quality-synergy` · HEAD `a9ea798 chacha synergy: S6 per-mode 정책에 german/schreiben→8B 권장 + speed-bench 독일어 fixture (AY-3)`
+- 동기화: `## claude/german-quality-synergy...origin/main [ahead 17]`
 
 ## 최근 커밋
 
 ```
+a9ea798 chacha synergy: S6 per-mode 정책에 german/schreiben→8B 권장 + speed-bench 독일어 fixture (AY-3)
+326e701 chacha synergy: ft-gate에 german 4축 편입 + behaviorResult picker 버그 수정 (AY-3)
+554fabd chacha: STATUS 재생성 (머지 후)
 eb517f2 Merge remote-tracking branch 'origin/claude/chacha-model-quality-speed' into claude/german-quality-synergy
 e1dfb6a finetune: ChachaQLoRAv2v9run.ipynb — v9 전용 노트북 (github 모드, 데이터셋 자동 로드)
 6e9ad70 Merge pull request #63 from Sujin-Arin-DataWorld/claude/german-c1-tutor
-284ee07 chacha: 세션 AY-2 트레이스(시너지 감사 — 23에이전트 적대 검증) + STATUS 재생성 (규율 3)
-27fd508 chacha german: 시너지 배선 — 윈도우 산출물(Telc 가이드·V10)과의 결합점 (23에이전트 적대 검증 감사)
-254414b chacha: logs/router.jsonl 원복 — 세션 AY 스텁 E2E가 남긴 합성 이벤트 4줄 제거 (실측 로그 오염 방지, G6 커밋에 실수 포함분)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)

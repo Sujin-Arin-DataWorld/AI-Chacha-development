@@ -1836,3 +1836,12 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **해결·검증·코딩**: 워크플로 23에이전트(150만 토큰·툴콜 420) — 발견 37건 중 18건 적대 검증. 배선 8파일. 실측 — exemplar 재수확 후 엔진별 24×5=120 자동 재균형(german 편입), dataset:dry concept 497 불변, rag 11/11, router 27/27, leakage 0, web:build ✓. 잠복 버그 1건 발견(quality-speed 브랜치 ft-gate 픽커가 german-*.json을 행동 결과로 오인 — 머지 시 수정 필요로 문서화).
 - **결과**: PR #63이 윈도우 산출물의 수신처로 완성 — 푸시되면 corpus 임포트 1명령·증류 1실행으로 튜터 RAG·페르소나·데이터셋 3경로에 자동 흡수. 머지 순서 확정(#63 → quality-speed 리베이스+결합 커밋 3건).
 - **→Chacha 교육**: 시너지는 파일을 옆에 두는 게 아니라 소비 경로에 꽂는 것이다 — 지식 파일이 리포에 있어도 색인·증류·빌더 등록이 없으면 모델에겐 존재하지 않는다. 그리고 자기 가설(V10 미포함)이 적대 검증에 깨지면 그게 감사의 성공이다 — 반박된 가설 위에 세웠을 계획(재빌드 강요)이 낭비였을 것이므로. · 타깃: language
+
+## 2026-07-15 · 세션 AY-3 (독일어 C1 ↔ 품질·속도 Wave 통합 — 충돌 해소가 시너지, 잠복 버그 실수정)
+- **모델**: Claude Opus 4.8 — CCR 컨테이너 세션 (AY 연속, 사용자 지시 "머지하고 나머지 시너지도 작업").
+- **상황**: PR #63(독일어 C1) 머지 후, 병렬 세션 AX-3의 quality-speed 브랜치(FT 품질·속도 게이트, PR 미개설)와 결합. AY-2 시너지 감사가 지정한 결합 커밋 3건 + 머지 충돌 3파일 해소.
+- **사고**: ① traces.md는 append-only라 양쪽 세션 블록(AX-3·AY·AY-2)을 전부 보존하고 시간순 정렬. ② learn-fable 충돌은 대체가 아니라 결합 — 내 coreRulesFor(persona.target)[타깃별 core rules]와 quality-speed의 buildModelfile[num_ctx 베이킹]은 독립 개선이라 둘 다 살리는 게 정답(감사 예측대로 "충돌 해소 결과가 오히려 시너지"). ③ ft-gate picker 버그는 실재 — behaviorResult가 `!domain-`만 배제해 german-/translate-/code- eval 출력을 행동 결과로 오인(4 러너가 같은 디렉터리에 씀). positive match(fable-<runId>)로 정확히 짚어야 한다. ④ german 4축은 opt-in — 결과 있을 때만 필수(일반 배포에서 독일어 게이트 강제 금지). ⑤ S6는 의도적 inert라 값 하드코딩 금지 — .env.example에 권장값 문서화만.
+- **행동**: 통합 브랜치 claude/german-quality-synergy(origin/main 기점) → quality-speed 머지(충돌 3파일 해소: traces append-only 보존·learn-fable 결합·STATUS MANUAL 양쪽 병합+재생성) → 결합 커밋 3: ①ft-gate german 4축+picker 버그 수정(326e701) ②S6 env 문서화+speed-bench german/schreiben fixture(a9ea798) ③STATUS/트레이스.
+- **해결·검증·코딩**: 머지 1 + 결합 커밋 2. 실측 — 단위 81/81(ft-gate 7→11 신규 4: german opt-in·바닥·picker 회귀·extractAxes), 회귀망 전체 그린(router 27/27·rag 11/11·smoke 6·pytest 16p1s·leakage 68파일 0·learn/dataset dry·german/domain/ft-gate/speed-bench dry·self-test 6/6·prompt-diet 4·web:build✓·node --check 8), quality-speed 신규 단위 12파일 무회귀. ft-gate dry 4축 GO/NO-GO 시각검증.
+- **결과**: 독일어 C1 + 품질·속도 Wave가 한 브랜치로 통합 — ft-gate가 이제 4축(행동·직접QA·도메인·german opt-in), 잠복 픽커 버그 수정, per-mode 8B 정책·speed-bench 독일어 fixture 문서화. draft PR로 사용자 리뷰 대기(quality-speed 원 브랜치 대체).
+- **→Chacha 교육**: 머지 충돌은 둘 중 하나를 고르라는 게 아니라 둘을 합치라는 신호일 때가 많다 — 같은 줄을 고친 두 개선(타깃별 규칙·num_ctx 베이킹)이 독립이면 결합이 정답이고, 그때 충돌 해소가 곧 시너지다. 그리고 새 기능이 공유 자원(eval/results/ 디렉터리)에 파일을 더하면, 그걸 읽던 기존 코드(picker)가 조용히 오작동하는지 반드시 확인하라 — 내 4번째 러너가 남의 3축 게이트를 깨뜨릴 뻔했다. · 타깃: coding
