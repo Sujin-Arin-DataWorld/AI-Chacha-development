@@ -1,5 +1,3 @@
-import { TABS } from '../data.js'
-
 export function Sidebar({ open, onToggle, lang, setLang }) {
   const labels = {
     ko: { home: '홈', roadmap: '로드맵', german: '독일어 C1', hackathon: '해커톤', wissen: 'Chacha 상태', office: 'Office', study: '학습 추적' },
@@ -19,7 +17,7 @@ export function Sidebar({ open, onToggle, lang, setLang }) {
       <nav className="sidebar-nav">
         <h3 className="nav-title">{open ? 'Navigation' : ''}</h3>
         {['home', 'study', 'roadmap', 'german', 'hackathon', 'wissen', 'office'].map((key) => (
-          <a key={key} href={`#${key}`} className={`nav-item ${location.hash.includes(key) ? 'active' : ''}`}>
+          <a key={key} href={`#tab=${key}`} className={`nav-item ${location.hash.includes(`tab=${key}`) ? 'active' : ''}`}>
             <span className="nav-icon">{ICON_MAP[key]}</span>
             {open && <span className="nav-label">{t[key]}</span>}
           </a>

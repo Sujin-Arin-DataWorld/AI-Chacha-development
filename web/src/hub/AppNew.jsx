@@ -29,10 +29,11 @@ export function AppNew() {
     localStorage.setItem('hub-lang', next)
   }
 
-  const { data: manifest, isLoading: isLoadingManifest } = useQuery({
+  const { data: manifest } = useQuery({
     queryKey: ['manifest'],
     queryFn: fetchManifest,
     staleTime: 5 * 60 * 1000,
+    retry: 1,
   })
 
   const renderContent = useCallback(() => {
@@ -55,16 +56,6 @@ export function AppNew() {
         return <Dashboard lang={lang} />
     }
   }, [tab, lang])
-
-  if (isLoadingManifest) {
-    return (
-      <Layout lang={lang} setLang={setLang} theme={theme}>
-        <div style={{ padding: '2rem', textAlign: 'center', color: '#6b7280' }}>
-          로딩 중...
-        </div>
-      </Layout>
-    )
-  }
 
   return (
     <Layout lang={lang} setLang={setLang} theme={theme}>
