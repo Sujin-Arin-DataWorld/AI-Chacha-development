@@ -73,7 +73,10 @@
     "test:router-metrics": "node --test scripts/tests/router-metrics.test.js",
     "test:mode-tokens": "node --test scripts/tests/ai-mode-tokens.test.js",
     "test:ollama-body": "node --test scripts/tests/ollama-request-body.test.js",
-    "test:modelfile": "node --test scripts/tests/modelfile.test.js"
+    "test:modelfile": "node --test scripts/tests/modelfile.test.js",
+    "chacha:speed-bench": "node scripts/chacha-speed-bench.js",
+    "chacha:speed-bench:dry": "node scripts/chacha-speed-bench.js --dry-run",
+    "test:speed-bench": "node --test scripts/tests/speed-bench-fixtures.test.js"
   },
   "engines": {
     "node": ">=18"
