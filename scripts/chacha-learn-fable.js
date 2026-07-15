@@ -17,6 +17,7 @@ const { pacedCallWithRetry } = require('./lib/remote-pace');
 const { collectSkillReferences } = require('./lib/nvidia-skills-runtime');
 const { routeAiRequest } = require('./lib/chacha-router');
 const { collectSessionLessons } = require('./lib/trace-sft');
+const { buildModelfile } = require('./lib/modelfile');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -1178,7 +1179,12 @@ async function stageEmbedModel(model, persona, runDir, log) {
     ? `\n[코딩 작업방식] ${clip(String(codingPersona.personaKo).split('\n').filter(Boolean)[0] || '', 180)}`
     : '';
   const systemPrompt = `${CORE_COACH_RULES}\n\n${persona.personaKo}${codingHint}`;
-  const modelfile = [`FROM ${model.baseModel}`, `SYSTEM """${systemPrompt.replace(/"""/g, '\\"\\"\\"')}"""`, 'PARAMETER temperature 0.25', ''].join('\n');
+  // S3: num_ctx·num_predict를 베이킹 — `ollama run`·eval 경로가 Ollama 기본(4096)을 쓰던 컨텍스트
+  // 초과를 막는다. 런타임 옵션이 우선하므로 서빙 경로(S1/S2)와 무충돌. env로 오버라이드.
+  const modelfile = buildModelfile(model.baseModel, systemPrompt, {
+    numCtx: Number(process.env.AI_LEARN_NUM_CTX) || undefined,
+    numPredict: Number(process.env.AI_LEARN_NUM_PREDICT) || undefined,
+  });
   ensureDir(runDir);
   const modelfilePath = path.join(runDir, `Modelfile.${model.customName}`);
   fs.writeFileSync(modelfilePath, modelfile, 'utf-8');
