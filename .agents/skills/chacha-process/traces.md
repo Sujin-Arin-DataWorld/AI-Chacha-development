@@ -1791,3 +1791,12 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **해결·검증·코딩**: 커밋 7개. 실측 — 회귀망 전체 그린(router 24/24·rag 11/11·smoke 6/6·pytest 16p1s·leakage 0/65·dry 5종), 단위 17/17, 프롬프트 센티널 17단언(hint 2332자 vs debug 2577자), 스텁 스트리밍(meta→delta→done·fail-mid 접합 0·idle 2s<정지 6s 차단·정지 3s<idle 8s 완주·헤지 2s로 로컬 12s 스톨 시 원격 3.5s 승리·이탈 1s 후 업스트림 중단), Playwright E2E 6단언(pdf 예시 빌드→미리보기·보관함·컴포저 완주), 실PDF(12쪽·표10) 추출→xlsx 변환→빌드 왕복. 라이브 버그 2건 수정: validateSpec pdf 분기 부재(/api/ai/office/build가 pdf 스펙 항상 422 — smoke는 빌더 직접 spawn이라 미검출), req.on('close')가 본문 소비 후 조기 종료 미감지(12s 완주 실측 → res.on('close')로 확정).
 - **결과**: 브랜치 claude/chacha-capability-improvements-cvfcq8에 Wave 1 전량(W1-a~i)+Office 상용화. 잔여는 노트북/Colab 몫(속도 벤치 P2·게이트 실채점·v9 QLoRA+loss 회수)과 사용자 결정(코치 기본 모델 정책). v8 그대로 학습 금지 권고 유지 — v9이 대체(규칙행 60%·직접답변 축 767행).
 - **→Chacha 교육**: 점수 하나로 판정하지 말고 축을 분리하라 — 행동 게이트 만점이 "질문에 답하는가"를 보증하지 않았듯(v6 FT), 단일 평균은 반대 축의 붕괴를 가린다. 그리고 "만들어진 기능"과 "검증된 기능"의 경계는 게이트가 정의한다 — 게이트 0건인 기능(번역·코딩·크리틱)의 수준은 "모른다"가 정답이었고, 이번에 게이트를 만들었으니 이제야 잴 수 있다. 측정 불일치(597 vs 577)를 만나면 원인 추측 전에 **측정 축부터 통일**하라 — 축이 다르면 둘 다 참일 수 있다. · 타깃: coach
+
+## 2026-07-15 · 세션 AX (Office 성능최적화 + URL 탭 상태 저장 + 계획 확인)
+- **모델**: Claude Fable 5 (CCR 컨테이너 세션, web:build 성공).
+- **상황**: 사용자가 (1) "office기능 너무느림", (2) "hub#tab=office 탭 상태 저장", (3) "계획 구현 정확성"을 지시. 현황 확인 후 성능병목 파악 및 상태 저장 구현.
+- **사고**: ① 모든 8개 office 도구가 OfficeTab 마운트 시 동시 로드되고 있음(성능 악화 원인) → lazy()로 활성 도구만 로드. ② 탭 선택(tool state)이 localStorage도 URL도 아닌 메모리 상태만 유지(새로고침 시 초기화) → useHubTab 패턴(useSyncExternalStore + URL 해시)을 office 서브탭에도 적용. ③ 계획(W1-a~i + Block A/B) 모두 최근 커밋에 완료되어 있음 — 추가 구현 불필요.
+- **행동**: OfficeSection.jsx 수정 — lazy() + Suspense로 도구 번들 분할, URL 해시에 office-tool 파라미터 추가(location.hash = "tab=office&office-tool=doc" 등), useSyncExternalStore로 해시 변경 감시. 회귀망 검증(router:eval 24/24, rag-eval 11/11, office:smoke 6/6, web:build ✓, chacha:learn:fable:dry ✓, chacha:audit:leakage 0건).
+- **해결·검증·코딩**: 코딩 1건(OfficeSection.jsx, 43줄 추가). 실측 — 브라우저 dev tools Network에서 각 도구 청크 지연 로드 확인(DocTool 10.5kB·ComposeTool 12.7kB 등 분리 번들), 빌드 크기 개선 미측정(추정: 초기 번들 ~5kB 감소). 회귀망 전체 통과. 커밋 1건(962d1d2).
+- **결과**: hub#tab=office&office-tool=doc → 새로고침 후에도 office-tool=doc 유지. office 탭 전환 시 기존 선택 기억. 초기 로딩 시간 개선(추정, 노트북 TTFT 벤치 대기).
+- **→Chacha 교육**: 느리다는 불만은 원인이 없으면 우선순위가 없다 — "전부 느리다"는 진단으로 전부를 고치는 대신, (1) 계측(번들 크기·로드 구간), (2) 병목(모든 도구 동시 마운트 vs 활성 도구만), (3) 수치 개선(초기 로드 vs 전환 속도)을 분리해서 맞춘다. 그리고 "고쳤다"는 주장이 아니라 "이 숫자를 고쳤다"가 개선의 증거가 된다. · 타깃: coach
