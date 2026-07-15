@@ -79,7 +79,8 @@
     "test:speed-bench": "node --test scripts/tests/speed-bench-fixtures.test.js",
     "test:mode-model": "node --test scripts/tests/ai-mode-model.test.js",
     "chacha:ft:guard": "node scripts/chacha-ft-verdict-guard.js",
-    "test:ft-verdict": "node --test scripts/tests/ft-verdict.test.js"
+    "test:ft-verdict": "node --test scripts/tests/ft-verdict.test.js",
+    "test:direct-qa": "node --test scripts/tests/direct-qa-gate.test.js"
   },
   "engines": {
     "node": ">=18"
