@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useSyncExternalStore, useCallback, lazy, Suspense } from 'react'
 import { Reveal } from '../../shared/motion.jsx'
 
-import { ComposeTool } from './office/ComposeTool.jsx'
-import { CodeTool } from './office/CodeTool.jsx'
-import { DataTool } from './office/DataTool.jsx'
-import { DocTool } from './office/DocTool.jsx'
-import { FileLibrary } from './office/FileLibrary.jsx'
-import { ImageTool } from './office/ImageTool.jsx'
-import { ResearchTool } from './office/ResearchTool.jsx'
-import { TranslateTool } from './office/TranslateTool.jsx'
+// Lazy load tools to avoid rendering all at once (performance fix)
+const ComposeTool = lazy(() => import('./office/ComposeTool.jsx').then(m => ({ default: m.ComposeTool })))
+const CodeTool = lazy(() => import('./office/CodeTool.jsx').then(m => ({ default: m.CodeTool })))
+const DataTool = lazy(() => import('./office/DataTool.jsx').then(m => ({ default: m.DataTool })))
+const DocTool = lazy(() => import('./office/DocTool.jsx').then(m => ({ default: m.DocTool })))
+const FileLibrary = lazy(() => import('./office/FileLibrary.jsx').then(m => ({ default: m.FileLibrary })))
+const ImageTool = lazy(() => import('./office/ImageTool.jsx').then(m => ({ default: m.ImageTool })))
+const ResearchTool = lazy(() => import('./office/ResearchTool.jsx').then(m => ({ default: m.ResearchTool })))
+const TranslateTool = lazy(() => import('./office/TranslateTool.jsx').then(m => ({ default: m.TranslateTool })))
 
 // Chacha Office — 도구 컨테이너. 각 도구는 web/src/hub/sections/office/ 아래 파일로 분리
 // (2026-07-14 상용화 개편: 리서치·데이터·보관함·자동완성 컴포저 신설 — 감사 R6 배선).
@@ -28,8 +29,30 @@ const TOOLS = [
   { key: 'image', icon: '🎨', label: '이미지' },
 ]
 
+// URL hash-based tool state (persists across page reloads, like main hub tab)
+function getToolFromHash() {
+  const m = location.hash.match(/office-tool=([^&]+)/)
+  return m ? decodeURIComponent(m[1]) : 'doc'
+}
+
+function setOfficeToolInHash(next) {
+  const hash = location.hash.slice(1)
+  const params = new URLSearchParams(hash)
+  params.set('office-tool', next)
+  location.hash = params.toString()
+}
+
 export function OfficeTab() {
-  const [tool, setTool] = useState('doc')
+  const subscribe = useCallback((onChange) => {
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+  const tool = useSyncExternalStore(subscribe, getToolFromHash, () => 'doc')
+
+  function setTool(next) {
+    setOfficeToolInHash(next)
+  }
+
   return (
     <Reveal as="div" className="chacha-card">
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
@@ -39,14 +62,16 @@ export function OfficeTab() {
           </button>
         ))}
       </div>
-      {tool === 'doc' && <DocTool />}
-      {tool === 'compose' && <ComposeTool />}
-      {tool === 'research' && <ResearchTool />}
-      {tool === 'code' && <CodeTool />}
-      {tool === 'translate' && <TranslateTool />}
-      {tool === 'data' && <DataTool />}
-      {tool === 'files' && <FileLibrary />}
-      {tool === 'image' && <ImageTool />}
+      <Suspense fallback={<div style={{ padding: '20px', textAlign: 'center' }}>로딩 중…</div>}>
+        {tool === 'doc' && <DocTool />}
+        {tool === 'compose' && <ComposeTool />}
+        {tool === 'research' && <ResearchTool />}
+        {tool === 'code' && <CodeTool />}
+        {tool === 'translate' && <TranslateTool />}
+        {tool === 'data' && <DataTool />}
+        {tool === 'files' && <FileLibrary />}
+        {tool === 'image' && <ImageTool />}
+      </Suspense>
     </Reveal>
   )
 }
