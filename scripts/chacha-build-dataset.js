@@ -163,13 +163,13 @@ function loadRules() {
     const target = persona.target || 'coach';
     for (const rule of persona.rules) {
       if (!rule || !rule.ko) continue;
-      const exactKey = `${target} ${rule.id} ${sha1(String(rule.ko))}`;
+      const exactKey = `${target}\u0000${rule.id}\u0000${sha1(String(rule.ko))}`;
       if (seenExact.has(exactKey)) {
         dupExact += 1;
         continue;
       }
       seenExact.add(exactKey);
-      const pairKey = `${target} ${rule.id}`;
+      const pairKey = `${target}\u0000${rule.id}`;
       if (byTargetId.has(pairKey)) conflicts.push(`${target}/${rule.id}`);
       byTargetId.set(pairKey, true);
       rules.push({ id: rule.id, ko: rule.ko, target, file: path.basename(file) });
