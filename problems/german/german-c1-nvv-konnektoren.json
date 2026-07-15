@@ -1,0 +1,181 @@
+{
+  "id": "german-c1-nvv-konnektoren",
+  "lang": "german",
+  "title": "독일어 C1 · Nomen-Verb-Verbindungen & Konnektoren",
+  "source": "C1 어휘·문체 핵심: 기능동사구(NVV)와 이중 접속사·격식 Konnektoren, 고정 전치사. 각 문제는 시작 어구 또는 빈칸이 고정되어 있다.",
+  "schema_note": "답은 지시된 형식(한 문장 또는 한 단어). 대소문자·격·어순이 채점된다 (문장 끝 구두점은 무시). 등재된 대안만 정답으로 인정된다.",
+  "lessons": [
+    {
+      "title": "NVV가 왜 C1 어휘인가",
+      "body": "eine Entscheidung treffen(결정하다), Kritik üben an(비판하다), Rücksicht nehmen auf(배려하다) 같은 기능동사구는 단순 동사보다 격식이 높고, 시험 읽기 지문과 공문서에 상시 등장한다. 명사가 의미를, 동사(treffen/üben/nehmen)가 문법을 나른다 — 동사·전치사·격이 세트로 고정되므로 통째로 외운다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "n1",
+      "level": "심화",
+      "prompt": "동사를 Nomen-Verb-Verbindung으로 바꾸세요 (명사 Entscheidung 사용). 원문: \"Der Vorstand entschied gestern.\" — »Der Vorstand traf …«로 시작하는 한 문장으로 쓰세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Der Vorstand traf gestern eine Entscheidung."],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Der Vorstand traf gestern eine Entscheidung.",
+      "concept": {
+        "name": "eine Entscheidung treffen — 기능동사구의 기본형",
+        "summary": "entscheiden = eine Entscheidung treffen. 기능동사(treffen)는 의미가 비고 명사가 내용을 나른다. 부사(gestern)는 중간 자리, 명사구는 문장 끝으로 간다.",
+        "example": "Die Jury entschied schnell. → Die Jury traf schnell eine Entscheidung."
+      },
+      "hints": ["treffen 뒤에 올 명사구의 관사와 자리(문장 끝)를 정하세요."],
+      "explanation": "traf(2위, Präteritum) + gestern(중간) + eine Entscheidung(4격, 끝). NVV에서 명사는 대개 부정관사를 갖는다.",
+      "de_terms": ["die Nomen-Verb-Verbindung — 기능동사구"]
+    },
+    {
+      "id": "n2",
+      "level": "심화",
+      "prompt": "동사를 Nomen-Verb-Verbindung으로 바꾸세요 (Rücksicht nehmen 사용). 원문: \"Bitte berücksichtigen Sie die Anwohner.\" — »Bitte nehmen Sie …«로 시작하세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Bitte nehmen Sie Rücksicht auf die Anwohner."],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Bitte nehmen Sie Rücksicht auf die Anwohner.",
+      "concept": {
+        "name": "Rücksicht nehmen auf + Akkusativ",
+        "summary": "berücksichtigen = Rücksicht nehmen auf + 4격. NVV는 명사(Rücksicht)와 고정 전치사(auf)가 세트다 — 전치사와 격까지 외워야 완성이다.",
+        "example": "Wir berücksichtigen Ihre Wünsche. → Wir nehmen Rücksicht auf Ihre Wünsche."
+      },
+      "hints": ["Rücksicht의 짝 전치사는 auf이고 4격을 요구합니다."],
+      "explanation": "nehmen Sie(명령형) + Rücksicht(무관사) + auf die Anwohner(4격). 원문의 직접목적어가 전치사구로 이동한다.",
+      "de_terms": ["Rücksicht nehmen auf — ~을 배려하다"]
+    },
+    {
+      "id": "n3",
+      "level": "심화",
+      "prompt": "동사를 Nomen-Verb-Verbindung으로 바꾸세요 (Kritik üben 사용). 원문: \"Die Opposition kritisierte den Gesetzentwurf scharf.\" — »Die Opposition übte …«로 시작하세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": [
+          "Die Opposition übte scharfe Kritik an dem Gesetzentwurf.",
+          "Die Opposition übte scharfe Kritik am Gesetzentwurf."
+        ],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Die Opposition übte scharfe Kritik am Gesetzentwurf.",
+      "concept": {
+        "name": "Kritik üben an + Dativ",
+        "summary": "kritisieren = Kritik üben an + 3격. 부사(scharf)는 명사의 형용사(scharfe Kritik)로 변신한다 — NVV 전환에서 부사→형용사 이동은 단골 패턴이다.",
+        "example": "Die Presse kritisierte die Entscheidung heftig. → Die Presse übte heftige Kritik an der Entscheidung."
+      },
+      "hints": ["scharf는 Kritik의 형용사가 되고, 대상은 an + 3격으로 갑니다."],
+      "explanation": "an + dem Gesetzentwurf = am Gesetzentwurf (축약형·비축약형 모두 정답). scharf → scharfe(여성 4격 어미).",
+      "de_terms": ["Kritik üben an — ~을 비판하다"]
+    },
+    {
+      "id": "n4",
+      "level": "심화",
+      "prompt": "je … desto 구문으로 바꾸세요. 원문: \"Wenn man mehr übt, wird man besser.\" — »Je …«로 시작하는 한 문장으로 쓰세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": [
+          "Je mehr man übt, desto besser wird man.",
+          "Je mehr man übt, umso besser wird man."
+        ],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Je mehr man übt, desto besser wird man.",
+      "concept": {
+        "name": "je + Komparativ, desto/umso + Komparativ",
+        "summary": "비례 구문: je절은 부문장(동사 끝), desto절은 'desto + 비교급 + 동사 + 주어' 어순이다. 비교급이 두 절 모두에 필요하다.",
+        "example": "Wenn man früher bucht, zahlt man weniger. → Je früher man bucht, desto weniger zahlt man."
+      },
+      "hints": ["je절은 동사가 끝으로(부문장), desto절은 비교급 바로 뒤에 동사가 옵니다."],
+      "explanation": "Je mehr man übt(부문장) + desto besser wird man(도치). umso는 desto와 완전히 교체 가능하다.",
+      "de_terms": ["der Proportionalsatz — 비례문"]
+    },
+    {
+      "id": "n5",
+      "level": "심화",
+      "prompt": "이중 접속사 sowohl … als auch로 바꾸세요. 원문: \"Er spricht Deutsch und auch Französisch.\" — »Er spricht sowohl …«로 시작하세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Er spricht sowohl Deutsch als auch Französisch."],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Er spricht sowohl Deutsch als auch Französisch.",
+      "concept": {
+        "name": "zweiteilige Konnektoren — sowohl … als auch",
+        "summary": "이중 접속사는 짝이 고정이다: sowohl … als auch(둘 다), entweder … oder(둘 중 하나), weder … noch(둘 다 아님), nicht nur … sondern auch(뿐만 아니라). 짝을 바꾸면 오답이다.",
+        "example": "Sie kann singen und auch tanzen. → Sie kann sowohl singen als auch tanzen."
+      },
+      "hints": ["sowohl의 고정 짝은 als auch입니다 — und auch를 그 짝으로 바꾸세요."],
+      "explanation": "sowohl A als auch B — 문장 구조는 그대로, 접속사만 격식형으로 바뀐다.",
+      "de_terms": ["sowohl … als auch — A도 B도"]
+    },
+    {
+      "id": "n6",
+      "level": "심화",
+      "prompt": "zwar … aber 구문으로 한 문장으로 합치세요. 원문: \"Das Angebot ist günstig. Es hat jedoch Nachteile.\" — »Zwar …«로 시작하세요 (Zwar 뒤 도치에 주의).",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Zwar ist das Angebot günstig, aber es hat Nachteile."],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Zwar ist das Angebot günstig, aber es hat Nachteile.",
+      "concept": {
+        "name": "zwar … aber — 양보 후 반전",
+        "summary": "zwar가 문두에 오면 동사가 바로 뒤따르는 도치가 일어난다(Zwar ist …). aber절은 정상 어순. '인정하지만 그러나'의 격식 패턴으로, 논증 Schreiben의 반론 처리에 필수다.",
+        "example": "Der Plan ist teuer. Er ist jedoch wirksam. → Zwar ist der Plan teuer, aber er ist wirksam."
+      },
+      "hints": ["Zwar가 1위를 차지하면 동사(ist)가 2위로 — 주어는 그 뒤로 밀립니다."],
+      "explanation": "Zwar ist das Angebot günstig(도치) + aber es hat Nachteile(정상 어순). jedoch는 aber로 흡수된다.",
+      "de_terms": ["zwar … aber — 비록 ~이지만"]
+    },
+    {
+      "id": "n7",
+      "level": "심화",
+      "prompt": "빈칸에 알맞은 전치사 한 단어를 쓰세요: \"Die Teilnahme ___ der Konferenz ist kostenlos.\"",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["an"],
+        "normalize": { "stripFinalPunct": true, "caseInsensitive": true }
+      },
+      "solution_text": "an",
+      "concept": {
+        "name": "명사의 고정 전치사 — die Teilnahme an + Dativ",
+        "summary": "teilnehmen an처럼 동사의 고정 전치사는 파생 명사에도 유지된다: die Teilnahme an, das Interesse an, die Antwort auf, der Grund für. 명사+전치사 세트는 C1 빈칸 문제의 최빈출 유형이다.",
+        "example": "die Antwort ___ die Frage → auf (die Antwort auf + Akkusativ — 동사 antworten auf에서 상속)"
+      },
+      "hints": ["동사 teilnehmen이 어떤 전치사와 결합하는지 떠올리세요 — 파생 명사도 같은 전치사를 씁니다."],
+      "explanation": "die Teilnahme an + 3격 (der Konferenz). 동사 teilnehmen an의 전치사가 명사에 상속된다.",
+      "de_terms": ["die Präpositionalergänzung — 전치사 보충어"]
+    },
+    {
+      "id": "n8",
+      "level": "심화",
+      "prompt": "빈칸에 알맞은 2격 지배 전치사 한 단어를 쓰세요 (문두이므로 대문자): \"___ des schlechten Wetters wurde das Fest verschoben.\" (뜻: 날씨가 나빠서 축제가 연기되었다)",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Wegen", "Aufgrund"],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Wegen",
+      "concept": {
+        "name": "Genitivpräpositionen — wegen·trotz·während·aufgrund",
+        "summary": "2격 지배 전치사 4형제: wegen(때문에)·trotz(에도 불구하고)·während(동안)·aufgrund(근거로). 의미가 문맥을 결정한다 — 연기의 '이유'는 wegen/aufgrund, '양보'는 trotz.",
+        "example": "___ der Ferien bleibt das Büro geschlossen. → Während (방학 동안)"
+      },
+      "hints": ["축제가 연기된 것은 나쁜 날씨 '때문'입니다 — 이유의 2격 전치사를 고르세요."],
+      "explanation": "이유를 나타내는 Wegen(또는 격식체 Aufgrund)이 정답. Trotz라면 '나쁜 날씨에도 불구하고 연기했다'가 되어 뜻이 맞지 않는다.",
+      "de_terms": ["wegen + Genitiv — ~때문에"]
+    }
+  ]
+}

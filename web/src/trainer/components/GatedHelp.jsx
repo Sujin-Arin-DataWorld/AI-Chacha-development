@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 const REVEAL_AFTER_FAILS = 2
-const solutionOf = (p) => p.solution_sql || p.solution_code || ''
+const solutionOf = (p) => p.solution_sql || p.solution_code || p.solution_text || ''
 
 // Ported from app.js's renderGatedHelp(): solution/explanation/FAQ unlock after solving or
 // after REVEAL_AFTER_FAILS failed grade attempts (revealing marks the key so review queues

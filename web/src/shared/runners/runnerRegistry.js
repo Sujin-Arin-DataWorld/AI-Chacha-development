@@ -2,6 +2,7 @@ import { useSqlEngineReady, useSqlRun, useSqlGrade } from './useSqlRunner.js'
 import { usePgEngineReady, usePgRun, usePgGrade } from './usePgRunner.js'
 import { usePyEngineReady, usePyRun, usePyGrade } from './usePythonRunner.js'
 import { useREngineReady, useRRun, useRGrade } from './useRRunner.js'
+import { useGermanEngineReady, useGermanRun, useGermanGrade } from './germanRunner.js'
 
 // Replaces the `lang === 'postgres' ? PgRunner : SqlRunner` / `lang === 'r' ? RRunner :
 // PyRunner` ternaries repeated at every app.js call site with one hook returning a uniform
@@ -11,6 +12,7 @@ import { useREngineReady, useRRun, useRGrade } from './useRRunner.js'
 export function useProblemRunner(lang) {
   if (lang === 'postgres') return usePgBundle()
   if (lang === 'r') return useRBundle()
+  if (lang === 'german') return useGermanBundle()
   return useSqlOrPyBundle(lang)
 }
 
@@ -44,5 +46,12 @@ function useRBundle() {
   const ready = useREngineReady()
   const run = useRRun()
   const grade = useRGrade()
+  return { ready, run, grade }
+}
+
+function useGermanBundle() {
+  const ready = useGermanEngineReady()
+  const run = useGermanRun()
+  const grade = useGermanGrade()
   return { ready, run, grade }
 }

@@ -1,0 +1,184 @@
+{
+  "id": "german-c1-konjunktiv-passiv",
+  "lang": "german",
+  "title": "독일어 C1 · Konjunktiv II & Passiv",
+  "source": "C1 문법 핵심: 비현실 조건·정중 표현(Konjunktiv II)과 수동태·수동 대체형(Passiversatz). 각 문제는 시작 어구가 고정되어 있다.",
+  "schema_note": "답은 독일어 한 문장. 대소문자·어순·시제가 채점된다 (문장 끝 구두점은 무시). 등재된 대안만 정답으로 인정된다.",
+  "lessons": [
+    {
+      "title": "Konjunktiv II 두 시제 · Passiv 대체형",
+      "body": "Konjunktiv II는 시제가 둘뿐이다: 현재(hätte/wäre/käme 또는 würde+Inf.)와 과거(hätte/wäre + Partizip II). 과거의 비현실은 항상 hätte/wäre + P2 — würde로 만들 수 없다. Passiv 대체형(sein+zu, sich lassen, -bar)은 격식문에서 müssen/können+Passiv를 압축하는 C1 필수 장치다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "k1",
+      "level": "심화",
+      "prompt": "현실 문장을 비현실 조건문(Konjunktiv II 현재)으로 바꾸세요. 원문: \"Ich habe keine Zeit, deshalb komme ich nicht mit.\" — »Wenn ich Zeit hätte, …«로 시작하는 한 문장으로 쓰세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": [
+          "Wenn ich Zeit hätte, käme ich mit.",
+          "Wenn ich Zeit hätte, würde ich mitkommen."
+        ],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Wenn ich Zeit hätte, käme ich mit.",
+      "concept": {
+        "name": "Konjunktiv II 현재 — 비현실 조건",
+        "summary": "현실의 부정(keine Zeit)을 비현실 긍정 조건(Zeit hätte)으로 뒤집고, 귀결절도 Konjunktiv II로 쓴다. 강동사는 고유형(käme), 그 외는 würde + 부정사가 표준.",
+        "example": "Ich habe kein Auto, deshalb fahre ich mit dem Bus. → Wenn ich ein Auto hätte, führe ich nicht mit dem Bus."
+      },
+      "hints": ["귀결절의 kommen을 Konjunktiv II로 — 고유형(käme)과 würde형 둘 다 가능합니다."],
+      "explanation": "부정 → 긍정 반전이 핵심: nicht mitkommen → käme ich mit. mitkommen의 분리전철은 käme ... mit으로 분리된다.",
+      "de_terms": ["der irreale Konditionalsatz — 비현실 조건문"]
+    },
+    {
+      "id": "k2",
+      "level": "심화",
+      "prompt": "과거의 비현실 조건문(Konjunktiv II 과거)으로 바꾸세요. 원문: \"Er hat den Zug verpasst, weil er zu spät aufgestanden ist.\" — »Wenn er früher aufgestanden wäre, …«로 시작하세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Wenn er früher aufgestanden wäre, hätte er den Zug nicht verpasst."],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Wenn er früher aufgestanden wäre, hätte er den Zug nicht verpasst.",
+      "concept": {
+        "name": "Konjunktiv II 과거 — hätte/wäre + Partizip II",
+        "summary": "이미 일어난 일의 반대 상상은 hätte/wäre + Partizip II 한 가지뿐이다(würde 불가). 조동사 선택은 완료형과 같다: 이동/상태변화 동사는 wäre, 나머지는 hätte.",
+        "example": "Sie hat die Stelle nicht bekommen, weil sie sich zu spät beworben hat. → Wenn sie sich früher beworben hätte, hätte sie die Stelle bekommen."
+      },
+      "hints": ["귀결절은 verpassen의 과거 비현실 — hätte + Partizip II에 부정(nicht)을 더하세요."],
+      "explanation": "aufstehen(상태변화) → wäre aufgestanden, verpassen(타동사) → hätte verpasst. 현실(verpasst)의 반대이므로 nicht가 필요하다.",
+      "de_terms": ["die Vergangenheitsform des Konjunktivs II — 접속법 2식 과거"]
+    },
+    {
+      "id": "k3",
+      "level": "심화",
+      "prompt": "비현실 소망문으로 바꾸세요. 원문: \"Leider wohne ich nicht in Berlin.\" — »Wenn ich doch …«로 시작하는 소망문 한 문장으로 쓰세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": [
+          "Wenn ich doch in Berlin wohnen würde!",
+          "Wenn ich doch in Berlin wohnte!"
+        ],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Wenn ich doch in Berlin wohnen würde!",
+      "concept": {
+        "name": "irrealer Wunschsatz — doch/nur + Konjunktiv II",
+        "summary": "비현실 소망문은 wenn + Konjunktiv II에 소사 doch/nur/bloß를 넣고 느낌표로 닫는다. 현실의 부정(nicht)은 소망에서 사라진다 — 원하는 상태를 그대로 말한다.",
+        "example": "Leider habe ich keinen Urlaub. → Wenn ich doch Urlaub hätte!"
+      },
+      "hints": ["소망문에서는 현실의 nicht가 사라집니다 — wohnen을 Konjunktiv II로 만들면 됩니다."],
+      "explanation": "wohnen은 약동사라 고유형(wohnte)이 직설법 과거와 같아 보이므로 구어에서는 würde형을 선호한다. 둘 다 정답.",
+      "de_terms": ["der Wunschsatz — 소망문", "die Partikel — 소사(doch/nur)"]
+    },
+    {
+      "id": "k4",
+      "level": "심화",
+      "prompt": "Konjunktiv II로 더 정중하게 바꾸세요. 원문: \"Können Sie mir helfen?\" — »Könnten …«으로 시작하는 의문문으로 쓰세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": [
+          "Könnten Sie mir helfen?",
+          "Könnten Sie mir bitte helfen?"
+        ],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Könnten Sie mir helfen?",
+      "concept": {
+        "name": "höfliche Bitte — Konjunktiv II der Modalverben",
+        "summary": "요청을 정중하게 만드는 표준 장치: können → könnten, dürfen → dürften, haben → hätten (Hätten Sie kurz Zeit?). 비현실이 아니라 거리두기(공손)의 Konjunktiv II다.",
+        "example": "Kann ich das Fenster öffnen? → Dürfte ich das Fenster öffnen?"
+      },
+      "hints": ["können의 Konjunktiv II 형태 하나만 바꾸면 됩니다 — 나머지 어순은 그대로."],
+      "explanation": "Können → Könnten. bitte를 넣은 형태도 자연스러워 정답. 사무·이메일 레지스터의 기본기다.",
+      "de_terms": ["die Höflichkeitsform — 공손 표현"]
+    },
+    {
+      "id": "k5",
+      "level": "심화",
+      "prompt": "man 능동문을 수동태로 바꾸세요(시제 유지: Präteritum). 원문: \"Man baute die Kirche im 12. Jahrhundert.\" — »Die Kirche …«로 시작하세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Die Kirche wurde im 12. Jahrhundert gebaut."],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Die Kirche wurde im 12. Jahrhundert gebaut.",
+      "concept": {
+        "name": "Vorgangspassiv Präteritum — wurde + Partizip II",
+        "summary": "man 능동문은 행위자 없는 수동문의 표준 원천이다: 목적어(die Kirche, 4격)가 주어(1격)로 승격되고 man은 사라진다. Präteritum 수동은 wurde + Partizip II.",
+        "example": "Man eröffnete das Rathaus 1905. → Das Rathaus wurde 1905 eröffnet."
+      },
+      "hints": ["목적어 die Kirche가 주어가 되고 man은 사라집니다 — bauen의 Partizip II는 문장 끝으로."],
+      "explanation": "baute(Präteritum) → wurde ... gebaut. 시간 부사구(im 12. Jahrhundert)는 중간 자리 유지.",
+      "de_terms": ["das Vorgangspassiv — 동작 수동"]
+    },
+    {
+      "id": "k6",
+      "level": "심화",
+      "prompt": "man 능동문을 수동태로 바꾸세요(시제 유지: Perfekt). 원문: \"Man hat das Museum renoviert.\" — »Das Museum …«으로 시작하세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Das Museum ist renoviert worden."],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Das Museum ist renoviert worden.",
+      "concept": {
+        "name": "Passiv Perfekt — ist + Partizip II + worden",
+        "summary": "수동 완료형은 sein 조동사 + Partizip II + worden(geworden이 아님!)이다. worden은 수동 완료의 표지로, 능동 완료(hat renoviert)와 짝을 이룬다.",
+        "example": "Man hat die Straße gesperrt. → Die Straße ist gesperrt worden."
+      },
+      "hints": ["수동 완료의 조동사는 sein이고, 문장 끝에는 geworden이 아니라 worden이 옵니다."],
+      "explanation": "hat renoviert(능동 Perfekt) → ist renoviert worden(수동 Perfekt). 'wurde renoviert'는 Präteritum이라 시제 유지 조건에 어긋난다.",
+      "de_terms": ["worden — 수동 완료 표지"]
+    },
+    {
+      "id": "k7",
+      "level": "심화",
+      "prompt": "화법조동사가 있는 문장을 수동태로 바꾸세요. 원문: \"Man muss den Antrag bis Freitag einreichen.\" — »Der Antrag …«으로 시작하세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Der Antrag muss bis Freitag eingereicht werden."],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Der Antrag muss bis Freitag eingereicht werden.",
+      "concept": {
+        "name": "Passiv mit Modalverb — Modalverb + Partizip II + werden",
+        "summary": "화법조동사 수동은 조동사가 2위에 남고 문장 끝이 Partizip II + werden(부정사)으로 닫힌다. 관공서 문서의 최빈출 패턴(muss eingereicht/beantragt/vorgelegt werden).",
+        "example": "Man kann das Formular online ausfüllen. → Das Formular kann online ausgefüllt werden."
+      },
+      "hints": ["muss는 2위에 그대로 — 문장 끝을 Partizip II + werden으로 닫으세요."],
+      "explanation": "einreichen → eingereicht werden. 4격 목적어 den Antrag이 1격 주어 Der Antrag으로 승격된다.",
+      "de_terms": ["das Modalverb — 화법조동사"]
+    },
+    {
+      "id": "k8",
+      "level": "심화",
+      "prompt": "수동태를 sein + zu 대체형으로 바꾸세요. 원문: \"Der Antrag muss bis Freitag eingereicht werden.\" — »Der Antrag ist …«로 시작하세요.",
+      "starter": "",
+      "grader": {
+        "type": "text_cases",
+        "answers": ["Der Antrag ist bis Freitag einzureichen."],
+        "normalize": { "stripFinalPunct": true }
+      },
+      "solution_text": "Der Antrag ist bis Freitag einzureichen.",
+      "concept": {
+        "name": "Passiversatz sein + zu + Infinitiv",
+        "summary": "sein + zu + 부정사는 müssen/können + 수동을 압축하는 격식 대체형이다: muss eingereicht werden = ist einzureichen. 분리동사는 zu가 전철과 어간 사이에 끼어든다(ein-zu-reichen).",
+        "example": "Die Rechnung muss sofort bezahlt werden. → Die Rechnung ist sofort zu bezahlen."
+      },
+      "hints": ["einreichen은 분리동사입니다 — zu가 들어갈 위치에 주의하세요."],
+      "explanation": "muss ... eingereicht werden → ist ... einzureichen. 관공서·계약서 레지스터의 핵심 압축 장치.",
+      "de_terms": ["der Passiversatz — 수동 대체형"]
+    }
+  ]
+}

@@ -44,6 +44,15 @@ const COMMON_TAIL = [
 ]
 
 export function aiModeDefs(lang) {
+  if (lang === 'german') {
+    // 어학 세트: 코드 실무 모드들은 무관 — 코칭(hint/teach/concept) + C1 튜터 2종만.
+    return [
+      ...COMMON_MODES,
+      { mode: 'german', label: '독일어 튜터' },
+      { mode: 'schreiben', label: '작문 첨삭' },
+      { mode: 'concept', label: '개념' },
+    ]
+  }
   if (isSqlLike(lang)) {
     const defs = [...COMMON_MODES, { mode: 'syntax', label: 'SQL 문법' }, { mode: 'dialect', label: 'MySQL 차이' }, ...COMMON_TAIL]
     if (lang === 'postgres') defs.splice(2, 0, { mode: 'explain', label: '실행계획 해설' })

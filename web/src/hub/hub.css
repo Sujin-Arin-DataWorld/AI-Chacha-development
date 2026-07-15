@@ -14,6 +14,7 @@
   --stats: #b8863c;
   --geo: #e8825a;
   --amt: #8a6fd6;
+  --deutsch: #c8a24a;
   --hack: #d15b8f;
   --shadow: 0 1px 3px rgba(60, 50, 30, 0.08), 0 8px 24px rgba(60, 50, 30, 0.06);
   --radius: 16px;
@@ -32,6 +33,7 @@
   --stats: #d3a760;
   --geo: #f0946e;
   --amt: #a48ce6;
+  --deutsch: #dcb968;
   --hack: #e37bab;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.28);
 }
