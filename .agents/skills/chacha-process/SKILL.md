@@ -27,6 +27,7 @@ SFT 시드(finetune/seed_dataset.jsonl)의 원천이다.
 | [orchestrate.md](orchestrate.md) | 큰 작업 분해 | 분해→병렬 조사→적대적 검증→합성, 브리프에 증거 강제 |
 | [escalate.md](escalate.md) | 모델·노력 고르기 | 난이도 판정이 먼저 — 최소 비용 지능, ultracode는 L3 전용 |
 | [finetune.md](finetune.md) | 가중치 학습 (QLoRA) | 프롬프트 먼저·게이트 먼저·어댑터 선저장, 숫자로만 전환 |
+| [language-education.md](language-education.md) | C1 독일어 교습·첨삭 | 제시→통제연습→자유산출, 첨삭에서는 수정본이 정답, 몰입+한국어 메타 |
 
 ## 사용
 
