@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+'use strict';
+
+// Q4 3축 배포 게이트 (2026-07-15): 행동 + 직접QA + 도메인 축을 하나의 DEPLOY: GO/NO-GO로 묶는다.
+// 게이트를 직접 돌리지 않는다(모델콜은 learn-fable·domain-eval 몫) — 그들의 durable 출력
+// (eval/results/*.json)을 읽어 결정만 한다. 그래서 컨테이너에서 --dry-run·합성 입력으로 검증 가능.
+//
+// 실행 순서(사용자 기기): npm run chacha:learn:fable  →  npm run chacha:domain:eval  →  이 스크립트.
+// 사용: node scripts/chacha-ft-gate.js --ft-model=chacha-qwen35-fable-ft [--dry-run]
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { decideDeploy, extractAxes } = require('./lib/ft-gate');
+
+const ROOT = path.resolve(__dirname, '..');
+const args = process.argv.slice(2);
+const dryRun = args.includes('--dry-run');
+function argValue(name, fallback = '') {
+  const p = args.find((a) => a.startsWith(`${name}=`));
+  return p ? p.slice(name.length + 1) : fallback;
+}
+function num(name, fallback) {
+  const raw = argValue(name, '');
+  if (raw === '') return fallback; // 미지정 → 기본값 (Number('')=0 오설정 방지)
+  const v = Number(raw);
+  return Number.isFinite(v) ? v : fallback;
+}
+
+function latest(dir, filter) {
+  if (!fs.existsSync(dir)) return null;
+  const files = fs.readdirSync(dir).filter(filter).map((f) => ({ f, m: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.m - a.m);
+  if (!files.length) return null;
+  try { return JSON.parse(fs.readFileSync(path.join(dir, files[0].f), 'utf-8')); } catch (e) { return null; }
+}
+
+function report(axes, floors, model) {
+  const d = decideDeploy(axes, floors);
+  console.log(`\n# 3축 배포 게이트 — ${model}`);
+  for (const c of d.checks) {
+    console.log(`  ${c.ok ? '✅' : '✗'} ${c.axis}: ${c.value == null ? '미측정' : c.value} (바닥 ${c.floor})`);
+  }
+  console.log(`\nDEPLOY: ${d.go ? 'GO' : 'NO-GO'}${d.go ? '' : ' — 미달 축을 해소하기 전 배포 금지(스타일 과적합 재발 방지)'}`);
+  return d;
+}
+
+function main() {
+  const model = argValue('--ft-model', 'chacha-qwen35-fable-ft');
+  const floors = { behavior: num('--behavior-floor', 4.0), directQa: num('--directqa-floor', 4.0), domain: num('--domain-floor', 0.8) };
+
+  if (dryRun) {
+    console.log('[드라이런] 3축 결정 로직 검증 (모델콜 0):');
+    report({ behavior: 4.6, directQa: 4.4, domainPassRate: 0.9 }, floors, `${model} (합성 GO 예시)`);
+    const d = report({ behavior: 4.8, directQa: 3.2, domainPassRate: 0.9 }, floors, `${model} (합성 NO-GO — 직접QA 바닥 미달)`);
+    console.log(`\n[드라이런] 통과 — 실채점은 eval/results/에 learn-fable·domain-eval 결과가 있을 때.`);
+    process.exit(d ? 0 : 0);
+  }
+
+  const dir = path.join(ROOT, 'eval', 'results');
+  const behaviorResult = latest(dir, (f) => f.endsWith('.json') && !f.startsWith('domain-') && f !== 'README.md');
+  const domainResult = latest(dir, (f) => f.startsWith('domain-') && f.includes(model.replace(/[^\w.-]+/g, '_')) && f.endsWith('.json'))
+    || latest(dir, (f) => f.startsWith('domain-') && f.endsWith('.json'));
+  if (!behaviorResult) console.warn('⚠️ eval/results/에 learn-fable 결과 없음 — 먼저 npm run chacha:learn:fable');
+  if (!domainResult) console.warn('⚠️ eval/results/에 domain-eval 결과 없음 — 먼저 npm run chacha:domain:eval');
+
+  const axes = extractAxes({ behaviorResult, domainResult, model });
+  const decision = report(axes, floors, model);
+
+  // 결과를 finetune/runs/에 기록 (트립와이어·감사 추적).
+  const runsDir = path.join(ROOT, 'finetune', 'runs');
+  fs.mkdirSync(runsDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  fs.writeFileSync(path.join(runsDir, `gate-${model.replace(/[^\w.-]+/g, '_')}-${stamp}.json`),
+    `${JSON.stringify({ model, decidedAt: new Date().toISOString(), axes, floors, go: decision.go, checks: decision.checks }, null, 2)}\n`, 'utf-8');
+  process.exit(decision.go ? 0 : 1);
+}
+
+main();

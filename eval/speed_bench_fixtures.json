@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "source": "S5 속도벤치 픽스처 (2026-07-15, W2-a) — 모드별 대표 프롬프트 1개. 프로덕션 프롬프트 크기를 반영하려 debug는 긴 코드블록을 포함(프롬프트 토큰 = num_ctx 헤드룸 검증). 러너: scripts/chacha-speed-bench.js. ⚠️ translate는 AI_MODE_INSTRUCTIONS에 없는 벤치-로컬 모드다 — 서빙 라우팅과 다르며 로컬 번역 지연의 대표값으로만 쓴다.",
+  "system": "당신은 SQL/Python/Open Data 학습 코치입니다. 정답 전체 코드를 주지 말고 한국어로 간결히, 다음 한 단계만 도와주세요.",
+  "fixtures": [
+    {
+      "mode": "hint",
+      "user": "GROUP BY로 부서별 평균 급여를 구했는데 평균이 특정 값보다 큰 부서만 남기고 싶어요. WHERE를 썼더니 오류가 나요. 정답 쿼리는 주지 말고 다음 한 단계만 짚어 주세요."
+    },
+    {
+      "mode": "debug",
+      "user": "이 파이썬 코드가 독일식 소수점('1.234,56')을 float로 못 바꿔요. 오류 원인과 확인 순서를 정답 코드 없이 짚어 주세요.\n\n```python\nimport pandas as pd\n\ndef load_sales(path):\n    df = pd.read_csv(path, sep=';')\n    # Betrag 열이 '1.234,56' 형식(독일식 천단위 점 · 소수점 콤마)\n    df['Betrag'] = df['Betrag'].astype(float)\n    df['Datum'] = pd.to_datetime(df['Datum'])\n    monthly = df.groupby(df['Datum'].dt.to_period('M'))['Betrag'].sum()\n    return monthly\n\nif __name__ == '__main__':\n    result = load_sales('umsatz.csv')\n    print(result)\n    # ValueError: could not convert string to float: '1.234,56'\n```\n\n실행하면 astype(float) 줄에서 ValueError가 나요. thousands와 decimal 인자를 어디에 어떻게 줘야 하는지, 그리고 to_datetime의 dayfirst 함정도 함께 알려 주세요. 전체 정답 코드는 쓰지 말고 확인 순서만요."
+    },
+    {
+      "mode": "teach",
+      "user": "SQL 윈도우 함수를 처음 배워요. ROW_NUMBER, RANK, DENSE_RANK가 어떻게 다른지 기초부터 단계식으로 가르쳐 주세요. 이 문제의 정답 코드는 쓰지 마세요."
+    },
+    {
+      "mode": "translate",
+      "user": "다음 한국어 업무 메모를 독일어로 번역해 주세요. 코드·숫자·고유명사는 그대로 두세요: '공공데이터 포털에 CSV를 발행하기 전에 라이선스와 개인정보 검토를 마쳐야 합니다. 품질 게이트를 통과한 파일만 업로드하세요.'"
+    }
+  ]
+}

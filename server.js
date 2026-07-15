@@ -48,6 +48,14 @@ const AI_OLLAMA_BASE_URL = String(process.env.AI_OLLAMA_BASE_URL || 'http://127.
 // RAM이 빠듯하면 AI_OLLAMA_KEEP_ALIVE=5m(또는 0)로 낮춘다.
 const AI_OLLAMA_KEEP_ALIVE = process.env.AI_OLLAMA_KEEP_ALIVE || '30m';
 const AI_OLLAMA_MODEL = process.env.AI_OLLAMA_MODEL || process.env.OLLAMA_MODEL || 'qwen2.5-coder:3b';
+// S2(2026-07-15): 서빙 경로 num_ctx. Ollama 기본(4096)에선 긴 코치 프롬프트(실측 4468토큰)가
+// 컨텍스트 초과로 로컬 거부→원격 폴백됐다(logs/router.jsonl). num_ctx는 프롬프트+생성 합이라
+// num_ctx ≥ p95(프롬프트)+num_predict가 필요 — 6144가 관측 4468 + S1 상한(≤768)을 덮는다.
+// 0/미설정이면 undefined로 넘겨 Ollama 기본 유지(8GB Mac은 KV 메모리 때문에 4096으로 낮춘다).
+const aiOllamaNumCtx = Number(process.env.AI_OLLAMA_NUM_CTX);
+const AI_OLLAMA_NUM_CTX = Number.isFinite(aiOllamaNumCtx) && aiOllamaNumCtx > 0
+  ? Math.max(2048, aiOllamaNumCtx)
+  : (process.env.AI_OLLAMA_NUM_CTX === '0' ? undefined : 6144);
 const AI_OLLAMA_STRONG_MODEL = process.env.AI_OLLAMA_STRONG_MODEL || 'qwen2.5-coder:3b';
 const AI_LLAMA_MODEL = process.env.AI_LLAMA_MODEL || 'llama3.2:3b';
 const aiOllamaTimeoutMs = Number(process.env.AI_OLLAMA_TIMEOUT_MS || 60000);
@@ -97,6 +105,19 @@ const aiCodeMaxTokens = Number(process.env.AI_CODE_MAX_TOKENS || 2000);
 const AI_CODE_MAX_TOKENS = Number.isFinite(aiCodeMaxTokens) ? Math.max(256, aiCodeMaxTokens) : 2000;
 const aiTranslateMaxTokens = Number(process.env.AI_TRANSLATE_MAX_TOKENS || 1500);
 const AI_TRANSLATE_MAX_TOKENS = Number.isFinite(aiTranslateMaxTokens) ? Math.max(256, aiTranslateMaxTokens) : 1500;
+// S1(2026-07-15, 감사 F11 후속): per-mode num_predict 상한 — CPU 4~8 tok/s에서 출력 길이가 곧
+// 지연이라(900토큰≈112~225s로 예산 초과·완결 불가), 전 모드에 AI_MAX_TOKENS 하나를 주던 구조가
+// 로컬 9B가 답을 못 끝내는 근본원인이었다. 순수 로직은 ./scripts/lib/ai-mode-tokens(유닛 테스트).
+// ⚠️ think:false 경로 전용 — thinking 켜진 경로(eval·ollama run)에 재사용 금지(빈 답 위험).
+const { parseModeTokenMap, maxTokensForMode } = require('./scripts/lib/ai-mode-tokens');
+const AI_MODE_MAX_TOKENS_OVERRIDES = parseModeTokenMap(process.env.AI_MODE_MAX_TOKENS, AI_GENERATE_MAX_TOKENS);
+const maxTokensFor = (mode) => maxTokensForMode(mode, { overrides: AI_MODE_MAX_TOKENS_OVERRIDES, fallback: AI_MAX_TOKENS });
+// S6(2026-07-15, P2): per-mode 로컬 모델 정책. 빈 맵=inert. 값은 속도벤치(S5) 후 사용자 결정.
+const { parseModeModelMap, modeModelFor } = require('./scripts/lib/ai-mode-model');
+const AI_MODE_MODEL = parseModeModelMap(process.env.AI_MODE_MODEL); // 예: 'hint=qwen2.5-coder:3b'
+if (Object.keys(AI_MODE_MODEL).length) {
+  console.log(`[AI] per-mode 모델 정책 활성: ${Object.entries(AI_MODE_MODEL).map(([k, v]) => `${k}→${v}`).join(', ')} (미설치 태그는 무시)`);
+}
 // 이미지: 챗과 다른 호스트지만 같은 NVIDIA 키. env로 오버라이드 가능.
 const AI_IMAGE_BASE_URL = (process.env.AI_IMAGE_BASE_URL || 'https://ai.api.nvidia.com/v1/genai').replace(/\/+$/, '');
 const AI_IMAGE_MODEL = process.env.AI_IMAGE_MODEL || 'black-forest-labs/flux.1-schnell';
@@ -1214,6 +1235,12 @@ function classifyAiIntent(body, purpose, localHintAvailable = false) {
 
 function pickOllamaModel(status, body, purpose, intent) {
   const models = status.models || [];
+  // S6: per-mode 모델 정책 — 설정+설치된 경우만 오버라이드, 아니면 폴스루(원격-vs-로컬·헤지는 불변).
+  // generate-set은 강모델 고정 경로라 제외한다.
+  if (purpose !== 'generate-set') {
+    const modeModel = modeModelFor(body && body.mode, AI_MODE_MODEL, models);
+    if (modeModel) return modeModel;
+  }
   const text = problemSearchText(body);
   const llama = firstInstalled(models, [
     AI_LLAMA_MODEL,
@@ -1367,6 +1394,7 @@ async function callOllamaAi(messages, maxTokens, temperature, model, extra = {})
     timeoutMs: AI_OLLAMA_TIMEOUT_MS,
     keepAlive: AI_OLLAMA_KEEP_ALIVE,
     think: false,
+    numCtx: extra.numCtx != null ? extra.numCtx : AI_OLLAMA_NUM_CTX, // S2: KV 창 명시(0/미설정→Ollama 기본)
     onDelta: extra.onDelta,
     onFirstToken: extra.onFirstToken,
     // P3: 클라이언트로 스트리밍 중일 때만 2단 타임아웃(첫 토큰 전 60s → 이후 idle+총상한).
@@ -2446,7 +2474,9 @@ async function serveAiHelp(req, res) {
 
   try {
     let streamMetaSent = false;
-    const routed = await callRoutedAi(messages, AI_MAX_TOKENS, 0.25, {
+    // S1: help 경로만 per-mode 상한. generate-set(AI_GENERATE_MAX_TOKENS)·office·code/translate는
+    // 각자 예산 유지 — 여기만 바꿔 격리한다.
+    const routed = await callRoutedAi(messages, maxTokensFor(body.mode), 0.25, {
       body,
       purpose: 'help',
       signal: clientAbort.signal,

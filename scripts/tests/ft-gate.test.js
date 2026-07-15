@@ -1,0 +1,48 @@
+'use strict';
+
+// ft-gate 단위 테스트 (node --test — npm run test:ft-gate). Q4 3축 결정.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { decideDeploy, extractAxes } = require('../lib/ft-gate');
+
+test('세 축 모두 바닥 이상 → GO', () => {
+  const d = decideDeploy({ behavior: 4.6, directQa: 4.4, domainPassRate: 0.9 });
+  assert.equal(d.go, true);
+});
+
+test('직접QA 바닥 미달 → NO-GO (행동 평균 높아도 — v6 시나리오)', () => {
+  const d = decideDeploy({ behavior: 4.8, directQa: 3.2, domainPassRate: 0.95 });
+  assert.equal(d.go, false);
+  assert.equal(d.checks.find((c) => c.axis === 'directQa').ok, false);
+});
+
+test('도메인 통과율 미달 → NO-GO', () => {
+  assert.equal(decideDeploy({ behavior: 4.5, directQa: 4.5, domainPassRate: 0.6 }).go, false);
+});
+
+test('미측정 축(null) → NO-GO (재보다 배포 금지)', () => {
+  assert.equal(decideDeploy({ behavior: 4.5, directQa: null, domainPassRate: 0.9 }).go, false);
+  assert.equal(decideDeploy({}).go, false);
+});
+
+test('floors 오버라이드 반영', () => {
+  const strict = decideDeploy({ behavior: 4.2, directQa: 4.2, domainPassRate: 0.85 }, { behavior: 4.5 });
+  assert.equal(strict.go, false); // behavior 4.2 < 4.5
+});
+
+test('extractAxes: learn-fable + domain 결과에서 축 추출', () => {
+  const behaviorResult = { axes: { 'chacha-qwen35-fable-ft': { behavior: 4.7, directQa: 4.3 } } };
+  const domainResult = { passed: 20, total: 24 };
+  const axes = extractAxes({ behaviorResult, domainResult, model: 'chacha-qwen35-fable-ft' });
+  assert.equal(axes.behavior, 4.7);
+  assert.equal(axes.directQa, 4.3);
+  assert.equal(axes.domainPassRate, 0.833);
+});
+
+test('extractAxes: 결과 없으면 null (→ NO-GO)', () => {
+  const axes = extractAxes({ behaviorResult: null, domainResult: null, model: 'x' });
+  assert.deepEqual(axes, { behavior: null, directQa: null, domainPassRate: null });
+  assert.equal(decideDeploy(axes).go, false);
+});

@@ -17,6 +17,7 @@ const { pacedCallWithRetry } = require('./lib/remote-pace');
 const { collectSkillReferences } = require('./lib/nvidia-skills-runtime');
 const { routeAiRequest } = require('./lib/chacha-router');
 const { collectSessionLessons } = require('./lib/trace-sft');
+const { buildModelfile } = require('./lib/modelfile');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -1219,8 +1220,14 @@ async function stageEmbedModel(model, persona, runDir, log) {
   const codingHint = codingPersona && codingPersona.personaKo
     ? `\n[코딩 작업방식] ${clip(String(codingPersona.personaKo).split('\n').filter(Boolean)[0] || '', 180)}`
     : '';
+  // 시너지 해소(2026-07-15): coreRulesFor(persona.target)[german-c1-tutor의 타깃별 core rules —
+  // language 타깃은 CORE_LANGUAGE_RULES] + buildModelfile[quality-speed의 S3 num_ctx·num_predict 베이킹].
+  // 둘은 독립 개선이라 결합이 정답 — language 페르소나도 num_ctx 베이킹 혜택을 받는다.
   const systemPrompt = `${coreRulesFor(persona.target)}\n\n${persona.personaKo}${codingHint}`;
-  const modelfile = [`FROM ${model.baseModel}`, `SYSTEM """${systemPrompt.replace(/"""/g, '\\"\\"\\"')}"""`, 'PARAMETER temperature 0.25', ''].join('\n');
+  const modelfile = buildModelfile(model.baseModel, systemPrompt, {
+    numCtx: Number(process.env.AI_LEARN_NUM_CTX) || undefined,
+    numPredict: Number(process.env.AI_LEARN_NUM_PREDICT) || undefined,
+  });
   ensureDir(runDir);
   const modelfilePath = path.join(runDir, `Modelfile.${model.customName}`);
   fs.writeFileSync(modelfilePath, modelfile, 'utf-8');

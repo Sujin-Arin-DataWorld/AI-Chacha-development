@@ -26,6 +26,7 @@ const { callChat, clip, ensureDir, getAiConfig, readJsonIfExists } = require('./
 const { pacedCallWithRetry } = require('./lib/remote-pace');
 const { buildExemplarRecords } = require('./lib/exemplar-sft');
 const { buildTraceRecords } = require('./lib/trace-sft');
+const { ruleContribution } = require('./lib/rule-dedup');
 const { loadNvidiaEvalCases } = require('./lib/nvidia-evals-sft');
 const { buildConceptRecords } = require('./lib/concept-sft');
 
@@ -481,14 +482,16 @@ async function main() {
           continue;
         }
       }
-      for (const ex of examples) {
-        if (ex.score < args.minScore) continue;
-        const key = sha1(ex.user);
-        if (seen.has(key)) continue;
-        const record = toRecord(ex.user, ex.assistant, { origin: 'nemotron-rule', ruleId: rule.id, target: rule.target, score: ex.score });
-        if (!validRecord(record)) continue;
-        seen.add(key);
-        records.push(record);
+      // Q5: 규칙 기여를 순수 함수로 계산(검사 순서 동일) — 0건이면 관측 경고.
+      const built = ruleContribution(examples, seen, {
+        minScore: args.minScore,
+        keyOf: (ex) => sha1(ex.user),
+        build: (ex) => toRecord(ex.user, ex.assistant, { origin: 'nemotron-rule', ruleId: rule.id, target: rule.target, score: ex.score }),
+        isValid: (rec) => validRecord(rec),
+      });
+      for (const rec of built) records.push(rec);
+      if (built.length === 0) {
+        console.warn(`  ⚠️ 규칙 ${rule.id}(${rule.target || '?'}) 0건 기여 — 전량 중복(sha1(user)) 또는 score<${args.minScore}. 스냅샷 페르소나 누락 위험(규율: 분포로 검증).`);
       }
       done += 1;
       if (done % 10 === 0) console.log(`  규칙 ${done}/${rules.length} · 누적 ${records.length}건 (캐시 재사용 ${cacheHits})`);
@@ -505,6 +508,11 @@ async function main() {
     } else if (done < rules.length) {
       console.warn(`  ⚠️ 규칙 ${rules.length - done}/${rules.length}개가 합성 실패로 건너뜀 — 재실행하면 실패분만 재시도된다 (나머지는 캐시).`);
     }
+    // Q5: 규칙행 target 분포를 항상 출력(절단 여부 무관) — 0건 target을 조기에 드러낸다.
+    const gotAll = {};
+    for (const r of records) if (r.meta.origin === 'nemotron-rule') gotAll[r.meta.target || '?'] = (gotAll[r.meta.target || '?'] || 0) + 1;
+    const missingAll = [...new Set(rules.map((r) => r.target || '?'))].filter((t) => !gotAll[t]);
+    console.log(`  규칙행 target 분포: ${JSON.stringify(gotAll)}${missingAll.length ? ` · ⚠️ 0건 target: ${missingAll.join(', ')} (스냅샷 중단 대상)` : ''}`);
     for (const question of questions) {
       if (records.length >= args.max) break;
       const qKey = sha1(`fb:${question}`);
