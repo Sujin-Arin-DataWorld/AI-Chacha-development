@@ -343,5 +343,42 @@
       "provider": "ollama",
       "model": "qwen2.5-coder:3b"
     }
+  },
+  {
+    "id": "german_tutor_mode_routes_to_nvidia",
+    "input": {
+      "text": "Konjunktiv II der Vergangenheit를 예문으로 가르쳐줘.",
+      "mode": "german"
+    },
+    "expected": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b"
+    }
+  },
+  {
+    "id": "schreiben_mode_routes_to_nvidia",
+    "input": {
+      "text": "Sehr geehrte Damen und Herren, hiermit bewerbe ich mich... 이 작문 첨삭해줘.",
+      "mode": "schreiben"
+    },
+    "expected": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b"
+    }
+  },
+  {
+    "id": "german_tutor_falls_back_to_llama_when_remote_disabled",
+    "env": {
+      "AI_ALLOW_REMOTE": "false"
+    },
+    "input": {
+      "text": "독일어 Nominalisierung 규칙을 C1 수준으로 설명해줘.",
+      "mode": "german"
+    },
+    "expected": {
+      "provider": "ollama",
+      "model": "llama3.2:3b",
+      "allowRemote": false
+    }
   }
 ]

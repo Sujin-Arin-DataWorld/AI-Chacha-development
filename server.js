@@ -90,6 +90,9 @@ const AI_LOG_ENABLED = String(process.env.AI_LOG || 'on').toLowerCase() !== 'off
 const AI_ROUTER_LOG_ENABLED = String(process.env.AI_ROUTER_LOG || 'on').toLowerCase() !== 'off';
 const AI_ROUTER_LEARNING = String(process.env.AI_ROUTER_LEARNING || '0') === '1';
 const AI_PERSONA_FILE = process.env.AI_PERSONA_FILE || '';
+// C1 독일어 튜터 페르소나(증류 산출물). 파일 부재 = 아직 미증류 — 서버 내장 GERMAN_C1_CONTEXT만으로
+// 동작한다 (coach 페르소나 폴백 금지: 정답 비노출 사다리가 Schreiben 첨삭[수정본=정답]과 충돌).
+const AI_LANGUAGE_PERSONA_FILE = process.env.AI_LANGUAGE_PERSONA_FILE || 'knowledge/language_persona_fable.json';
 const aiCacheMax = Number(process.env.AI_CACHE_MAX || 80);
 const AI_CACHE_MAX = Number.isFinite(aiCacheMax) ? Math.max(10, Math.min(500, aiCacheMax)) : 80;
 const aiNvidiaTimeoutMs = Number(process.env.AI_NVIDIA_TIMEOUT_MS || 120000);
@@ -128,12 +131,14 @@ const AI_LOCAL_HELP_MODES = csvSet(
 );
 const AI_REMOTE_HELP_MODES = csvSet(
   process.env.AI_REMOTE_HELP_MODES ||
-    'opendata,pipeline,api,pdf,wiesbaden,genesis,interview'
+    // german/schreiben: C1 교습 품질은 로컬 3B로 부족 — 원격 NIM 우선 (2026-07-15, 라우터 +8과 짝)
+    'opendata,pipeline,api,pdf,wiesbaden,genesis,interview,german,schreiben'
 );
 const AI_HELP_CACHE = new Map();
 let OLLAMA_STATUS_CACHE = { ts: 0, available: false, models: [], error: '' };
 let ROUTER_LEARNING_CACHE = { ts: 0, data: {} };
 let COACH_PERSONA_CACHE = { ts: 0, data: null };
+let LANGUAGE_PERSONA_CACHE = { ts: 0, data: null };
 const GENERATE_SET_SSE_STREAMS = new Map();
 
 const TYPES = {
@@ -195,6 +200,27 @@ function loadCoachPersona() {
     COACH_PERSONA_CACHE = { ts: now, data: null };
   }
   return COACH_PERSONA_CACHE.data;
+}
+
+// loadCoachPersona와 같은 15초 캐시 계약 — 파일이 없으면 null (미증류 상태의 정직한 표현).
+function loadLanguagePersona() {
+  if (!AI_LANGUAGE_PERSONA_FILE) return null;
+  const now = Date.now();
+  if (now - LANGUAGE_PERSONA_CACHE.ts < 15000) return LANGUAGE_PERSONA_CACHE.data;
+  const file = path.isAbsolute(AI_LANGUAGE_PERSONA_FILE)
+    ? AI_LANGUAGE_PERSONA_FILE
+    : path.join(ROOT, AI_LANGUAGE_PERSONA_FILE);
+  try {
+    if (!fs.existsSync(file)) {
+      LANGUAGE_PERSONA_CACHE = { ts: now, data: null };
+      return null;
+    }
+    const data = readJson(file);
+    LANGUAGE_PERSONA_CACHE = { ts: now, data: data && typeof data === 'object' ? data : null };
+  } catch (e) {
+    LANGUAGE_PERSONA_CACHE = { ts: now, data: null };
+  }
+  return LANGUAGE_PERSONA_CACHE.data;
 }
 
 function loadEnvFile(file) {
@@ -542,6 +568,10 @@ const AI_MODE_INSTRUCTIONS = {
   teach: '학습자가 이 주제를 처음 배운다고 가정하고 기초부터 단계식으로 가르치세요: ① 이 개념이 왜 필요한지 한 문장 ② 최소 문법/형태 ③ 이 문제와 다른 재료(다른 테이블·변수·값)의 미니 예시 1개 ④ 흔한 함정 1개 ⑤ 이해 확인 질문 1개로 마무리. 이 문제의 정답 코드는 쓰지 마세요.',
   explain: '컨텍스트의 최근 실행/채점 출력에 EXPLAIN 실행계획이 있으면 그 계획만 근거로 해석하세요: 각 노드(Seq Scan, Index Scan, Sort, HashAggregate 등)가 무엇을 하는지, cost/rows 추정치가 뜻하는 것, 어디가 느려질 수 있는지를 초보자용 한국어로 설명합니다. 출력에 실행계획이 없으면 없다고 밝히고 🔍 실행계획 버튼을 먼저 누르라고 안내하세요. 수치를 지어내지 마세요.',
   data: '컨텍스트에 [실데이터] 블록이 있으면 그 수치만 사실로 사용해 답하고, 실행된 SQL을 근거로 코칭하세요. 학습자가 직접 쓴 SQL이면 결과를 보고 다음 단계 힌트를 주되 정답 전체는 쓰지 마세요. [실데이터 조회 실패] 블록이 있으면 실패 사실을 밝히고 수치를 추측하지 마세요.',
+  // C1 독일어 튜터 모드 2종 (2026-07-15) — 코치 모드들과 달리 독일어 몰입을 허용/권장한다.
+  // 시스템 프롬프트도 별도 경로(GERMAN_C1_CONTEXT — coachSystemPrompt(mode) 분기)를 탄다.
+  german: 'C1 수준 독일어 튜터로 답하세요. 질문된 문법·어휘·표현을 독일어 예문 중심으로 가르치되(C1 레지스터), 까다로운 설명은 한국어 메타 설명을 병행하세요. 예문은 자연스러운 현대 독일어로 2~4개, 각 예문에 짧은 한국어 뜻을 답니다. 존재하지 않는 문법 규칙이나 지어낸 예외를 만들지 말고, 불확실하면 불확실하다고 밝히세요.',
+  schreiben: '학습자가 보낸 독일어 작문을 C1 기준으로 첨삭하세요. 순서: ① 오류표(마크다운 표: 원문 | 오류 유형 | 수정 | 근거 한 줄) ② 수정본 전문(첨삭에서는 수정본이 곧 정답이므로 완전한 형태로 제공) ③ C1 수준 대안 표현 2~3개(Nominalisierung, Konnektor, 레지스터 상향 등). 원문에 없는 내용을 새로 지어내 추가하지 마세요. 원문이 독일어가 아니면 독일어 작문을 보내 달라고 정중히 안내하세요.',
 };
 
 const PUBLIC_DATA_CONTEXT = [
@@ -586,6 +616,19 @@ const GERMAN_ASSIST_CONTEXT =
         '- DE 줄은 최대 용어 3개 + 짧은 문장 1개로 제한합니다. 관련 독일어가 없으면 생략해도 됩니다.',
       ].join('\n');
 
+// C1 독일어 튜터 모드 — 이 모드들에서는 GERMAN_ASSIST_CONTEXT의 "독일어 억제" 규칙이 목적과
+// 정반대이므로 COACH_SYSTEM_PROMPT 대신 아래 GERMAN_C1_CONTEXT 경로를 탄다 (2026-07-15).
+const LANGUAGE_TUTOR_MODES = new Set(['german', 'schreiben']);
+
+const GERMAN_C1_CONTEXT = [
+  '당신은 C1 수준 독일어 튜터입니다 (한국어 화자 학습자 대상).',
+  '절대 규칙: 사실에 근거하지 않은 주장, 지어낸 문법 규칙·예외·어휘는 금지입니다. 불확실하면 불확실하다고 밝히고 확인 방법(사전·공식 문법서)을 제시하세요.',
+  '언어 규칙: 독일어 몰입을 허용하고 권장합니다 — 예문·표현·수정본은 독일어로, 까다로운 문법 설명과 메타 안내는 한국어로 병행합니다. (이 모드는 코치 모드의 "독일어 절제" 규칙을 따르지 않습니다.)',
+  '수준 규칙: 예문과 대안 표현은 C1 레지스터(Nominalstil, 격식 Konnektoren, 관용적 Nomen-Verb-Verbindungen)를 지향하되, 학습자가 이해 못 하면 B2 수준으로 낮춰 다리를 놓아 주세요.',
+  '첨삭 규칙: Schreiben 첨삭에서는 수정본이 곧 정답입니다 — 코치 모드의 정답 은닉 사다리를 적용하지 말고 완전한 수정본을 제공하세요.',
+  '정직한 한계: 이 튜터는 텍스트 기반입니다 — 음성·발음 교정 기능이 없고, Goethe/telc/TestDaF 등 공인시험의 공식 채점 기준을 대신할 수 없습니다. 관련 요청에는 한계를 밝히고 공식 출처를 안내하세요.',
+].join('\n');
+
 const COACH_SYSTEM_PROMPT = [
   '당신은 MySQL, SQLite, PostgreSQL, Python/pandas, R, MapLibre GL JS, Geodaten, GeoJSON, PostGIS, 데이터 시각화, 맵 시각화 전문가 학습 코치입니다.',
   '한국어로 답하세요.',
@@ -609,7 +652,14 @@ const COACH_SYSTEM_PROMPT = [
 // 로컬 Ollama 커스텀 모델(chacha-*-fable)은 Modelfile SYSTEM을 갖지만, 요청에 system 메시지를
 // 보내면 Ollama가 내장 SYSTEM을 덮어쓴다. 따라서 /api/ai/help의 작동 메커니즘은 이 요청 시
 // 주입이며, 내장 SYSTEM은 `ollama run` 직접 사용과 파이프라인 평가를 커버한다.
-function coachSystemPrompt() {
+function coachSystemPrompt(mode) {
+  // C1 튜터 모드: 코치 프롬프트(정답 은닉 사다리·독일어 억제)가 아니라 튜터 전용 경로.
+  // language 페르소나가 아직 증류 전이면(파일 부재) GERMAN_C1_CONTEXT만으로 동작한다.
+  if (LANGUAGE_TUTOR_MODES.has(String(mode || '').toLowerCase())) {
+    const persona = loadLanguagePersona();
+    if (!persona || !persona.personaKo) return GERMAN_C1_CONTEXT;
+    return `${GERMAN_C1_CONTEXT}\n[Fable 페르소나 규칙 — 시스템 프롬프트 증류본, 파인튜닝 아님]\n${clip(persona.personaKo, 2600)}`;
+  }
   const persona = loadCoachPersona();
   if (!persona || !persona.personaKo) return COACH_SYSTEM_PROMPT;
   return `${COACH_SYSTEM_PROMPT}\n[Fable 페르소나 규칙 — 시스템 프롬프트 증류본, 파인튜닝 아님]\n${clip(persona.personaKo, 2600)}`;
@@ -680,13 +730,17 @@ function buildAiPrompt(body, dataEvidence = null) {
   const attemptCount = Math.max(1, Number(body.attemptCount || 1));
   const retrievedContext = AI_RETRIEVAL_CONTEXT ? retrieveContext(ROOT, body, { limit: 3 }) : [];
   const nvidiaSkillContext = AI_NVIDIA_SKILLS ? buildNvidiaSkillPromptContext(ROOT, body) : '';
+  const tutorMode = LANGUAGE_TUTOR_MODES.has(mode);
   return [
     `요청 유형: ${mode}`,
     `요청 지침: ${AI_MODE_INSTRUCTIONS[mode]}`,
-    `현재 문제/요청 반복 횟수 attemptCount: ${attemptCount}`,
-    attemptCount >= 3
-      ? '학생이 이 문제에서 여러 번 막혔습니다. 전체 정답은 금지하지만, 필요한 경우 1~3줄 이하의 작은 코드/식 조각은 허용됩니다.'
-      : '학생이 아직 충분히 시도 중입니다. 코드 조각 없이 개념 이름, 다른 예시, 질문 중심으로 답하세요.',
+    // 튜터 모드에서는 attemptCount 코칭 문구("코드 조각" 은닉 사다리)가 첨삭·교습과 부정합 — 생략.
+    tutorMode ? '' : `현재 문제/요청 반복 횟수 attemptCount: ${attemptCount}`,
+    tutorMode
+      ? ''
+      : attemptCount >= 3
+        ? '학생이 이 문제에서 여러 번 막혔습니다. 전체 정답은 금지하지만, 필요한 경우 1~3줄 이하의 작은 코드/식 조각은 허용됩니다.'
+        : '학생이 아직 충분히 시도 중입니다. 코드 조각 없이 개념 이름, 다른 예시, 질문 중심으로 답하세요.',
     `학습자 질문: ${clip(body.question, 1600) || '(질문 없음)'}`,
     '',
     retrievedContext.length
@@ -2400,7 +2454,7 @@ async function serveAiHelp(req, res) {
   const messages = [
     {
       role: 'system',
-      content: coachSystemPrompt(),
+      content: coachSystemPrompt(String(body.mode || '').toLowerCase()),
     },
     { role: 'user', content: buildAiPrompt(body, dataEvidence) },
   ];

@@ -24,6 +24,8 @@
     "chacha:translate:eval:dry": "node scripts/chacha-translate-eval.js --dry-run",
     "chacha:code:eval": "node scripts/chacha-code-eval.js",
     "chacha:code:eval:dry": "node scripts/chacha-code-eval.js --dry-run",
+    "chacha:german:eval": "node scripts/chacha-german-eval.js",
+    "chacha:german:eval:dry": "node scripts/chacha-german-eval.js --dry-run",
     "chacha:promote": "node scripts/promote-hint.js",
     "chacha:learn:fable": "node scripts/chacha-learn-fable.js",
     "chacha:learn:fable:dry": "node scripts/chacha-learn-fable.js --dry-run",

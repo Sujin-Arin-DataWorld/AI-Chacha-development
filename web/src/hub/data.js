@@ -37,6 +37,9 @@ export const CATS = [
   { key: 'amt', var: '--amt', icon: '🏛️', name: { ko: 'Amt · 거버넌스 · 시나리오', de: 'Amt · Governance · Szenarien' },
     sub: { ko: '통계 비밀보호·Lineage·DCAT 발행, 실제 업무 다단계 시나리오(①~⑥)', de: 'Geheimhaltung, Lineage, DCAT, mehrstufige Praxis-Szenarien' },
     chips: ['Geheimhaltung §16', 'Lineage·재현성', 'DCAT-AP 메타데이터', '인구추계 2040', 'Hitzeinseln', 'Sozialindex', 'WAP 발행게이트'] },
+  { key: 'deutsch', var: '--deutsch', icon: '🇩🇪', name: { ko: '독일어 C1', de: 'Deutsch C1' },
+    sub: { ko: 'Umformung(명사화·동사화), Konjunktiv II·Passiv, Nomen-Verb-Verbindungen·Konnektoren — 결정적 채점', de: 'Umformung, Konjunktiv II & Passiv, NVV & Konnektoren — deterministisch bewertet' },
+    chips: ['Nominalstil↔Verbalstil', 'Konjunktiv II', 'Passiv(-ersatz)', 'NVV', 'Konnektoren', '고정 전치사'] },
 ]
 
 export const CATEGORY_OF = {
@@ -53,14 +56,14 @@ export const CATEGORY_OF = {
   'wiesbaden-szenario-validierung': 'amt', 'wiesbaden-szenario-bevoelkerung': 'amt', 'wiesbaden-szenario-hitze': 'amt',
   'wiesbaden-szenario-sozialindex': 'amt', 'wiesbaden-szenario-waerme': 'amt', 'wiesbaden-szenario-opendata': 'amt',
 }
-export const CATEGORY_FALLBACK = { sql: 'sql', postgres: 'sql', python: 'python', r: 'stats' }
+export const CATEGORY_FALLBACK = { sql: 'sql', postgres: 'sql', python: 'python', r: 'stats', german: 'deutsch' }
 export function categoryOf(s) {
   return CATEGORY_OF[s.id] || CATEGORY_FALLBACK[s.lang] || 'python'
 }
 export const STAGE_ICONS = ['⓪', '①', '②', '③', '④']
 
-export const LANG_LABEL = { sql: 'SQL', postgres: 'PostgreSQL', python: 'Python', r: 'R' }
-export const LANG_COLOR = { sql: 'var(--sql)', postgres: 'var(--amt)', python: 'var(--python)', r: 'var(--stats)' }
+export const LANG_LABEL = { sql: 'SQL', postgres: 'PostgreSQL', python: 'Python', r: 'R', german: 'Deutsch' }
+export const LANG_COLOR = { sql: 'var(--sql)', postgres: 'var(--amt)', python: 'var(--python)', r: 'var(--stats)', german: 'var(--deutsch)' }
 
 export function levelOf(s) {
   const x = (s.id + ' ' + s.title).toLowerCase()

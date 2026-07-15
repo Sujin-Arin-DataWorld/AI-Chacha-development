@@ -44,6 +44,19 @@ const QUERY_EXPANSIONS = {
   '라이선스': ['license', 'lizenz', 'dl-de'],
   '버스': ['bus', 'transit', 'gtfs'],
   '인구': ['population', 'bevölkerung', 'bevoelkerung'],
+  // 독일어 C1 문법 축 (2026-07-15): 한국어 질의("명사화 규칙")가 독일어 문법 코퍼스
+  // (corpus/german-c1-*.md — Telc 가이드 임포트분)에 닿게 하는 짝. 코퍼스 부재 시 무해(매칭 0).
+  '명사화': ['nominalisierung', 'nominalstil'],
+  '수동태': ['passiv', 'vorgangspassiv', 'passiversatz'],
+  '접속법': ['konjunktiv'],
+  '접속사': ['konnektor', 'konnektoren'],
+  '전치사': ['präposition', 'praeposition', 'genitiv'],
+  '기능동사': ['nomen-verb-verbindung', 'funktionsverbgefüge'],
+  '작문': ['schreiben', 'redemittel'],
+  '첨삭': ['korrektur', 'schreiben'],
+  '괄호외치': ['ausklammerung'],
+  '어순': ['wortstellung', 'satzklammer', 'ausklammerung'],
+  '시험': ['prüfung', 'pruefung', 'telc', 'goethe', 'testdaf'],
 };
 
 function tokenize(text) {

@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-15T15:59:30.728Z · 브랜치 `claude/chacha-capability-improvements-cvfcq8` · HEAD `6816b5c chacha quality Q5: 규칙별 기여 관측 — 조용한 규칙 탈락 경고 (dedup 사각지대)`
-- 동기화: `## claude/chacha-capability-improvements-cvfcq8...origin/claude/chacha-capability-improvements-cvfcq8 [ahead 11]`
+- 생성: 2026-07-15T17:45:28.138Z · 브랜치 `claude/german-c1-tutor` · HEAD `27fd508 chacha german: 시너지 배선 — 윈도우 산출물(Telc 가이드·V10)과의 결합점 (23에이전트 적대 검증 감사)`
+- 동기화: `## claude/german-c1-tutor...origin/claude/german-c1-tutor [ahead 1]`
 
 ## 최근 커밋
 
 ```
-6816b5c chacha quality Q5: 규칙별 기여 관측 — 조용한 규칙 탈락 경고 (dedup 사각지대)
-2c5accf chacha quality Q1·Q2·Q3(노트북): 안티-과적합 학습 + 직접-QA 하드블록 + loss 회수 셀
-4d327d4 chacha quality Q4: 통합 3축 배포 게이트 (chacha:ft:gate — 하나의 GO/NO-GO)
-5dcf1e7 chacha quality Q2: 직접-QA 하드블록 결정적 로직 (노트북 셀 ⑨ 미러 원천)
-e010279 chacha quality Q3: loss 회수 트립와이어 (chacha:ft:guard + runs 스키마)
-b7ff1f2 chacha speed S6: per-mode 로컬 모델 정책 배선 (inert) — P2 결정 배선
+27fd508 chacha german: 시너지 배선 — 윈도우 산출물(Telc 가이드·V10)과의 결합점 (23에이전트 적대 검증 감사)
+254414b chacha: logs/router.jsonl 원복 — 세션 AY 스텁 E2E가 남긴 합성 이벤트 4줄 제거 (실측 로그 오염 방지, G6 커밋에 실수 포함분)
+b30c41d chacha german: G6 — 사용 문서 + 세션 AY 종료 절차 (규율 3·규율 8 예고)
+e9032f2 chacha german: G5 — 독일어 C1 게이트 (12문항 결정적 채점 + 러너)
+fac989f chacha german: G4 — 생성기 등록: language 페르소나 타깃 + 교수법 증류 소스 (규율 9·10)
+b071099 chacha german: G3 — 허브 '독일어 C1' 탭 (튜터 채팅·Schreiben 첨삭·커리큘럼)
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -25,19 +25,19 @@ b7ff1f2 chacha speed S6: per-mode 로컬 모델 정책 배선 (inert) — P2 결
 | Nemotron 550B (원격 NIM, 40RPM) | teacher·복잡 작업 | 요청 시 페르소나 주입 (server.js) — 키는 .env (저장소 밖) |
 | chacha-qwen-fable / llama-fable (3B) | 라운드1 완료판 | coach 페르소나 내장 (라운드1: 4.13 / 3.08점) |
 | chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 페르소나 5/5 (아래 줄 실측) |
-| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF chacha-qwen35-fable-ft-v3.gguf, chacha-qwen35-fable-ft.gguf |
+| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | 학습 실행 3건 기록됨 (finetune.md 실행기록) — GGUF는 로컬/레지스트리(git 제외). 배포 상태는 표의 '판정' 열 참조 |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
 - 학습 파이프라인 마지막 런: fable-2026-07-10T18-32-31-204Z — 마지막 이벤트 2026-07-10T19:16:07.183Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 108개 섹션 저장됨 (재실행 시 재사용)
+- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
 
 | 자산 | 수치 |
 |---|---|
 | 행동 픽스처 | 30개 (eval/fable_behavior_fixtures.json) |
-| RAG 평가 케이스 | 11개 · 라우터 평가 24개 |
-| 로컬 힌트 | 14개 · exemplar 473건 |
+| RAG 평가 케이스 | 11개 · 라우터 평가 27개 |
+| 로컬 힌트 | 14개 · exemplar 497건 |
 | corpus 문서 | 9개 (공식 PDF 추출 3 + 시드 6 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
 | 파이프라인 로그 | 963행 (logs/learning_pipeline.jsonl) |
@@ -56,24 +56,16 @@ b7ff1f2 chacha speed S6: per-mode 로컬 모델 정책 배선 (inert) — P2 결
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
-▶. **[세션 AX-3] Colab: v9 안티-과적합 학습 (턴키 — 컨테이너 절반 완료)** — 노트북
-   `finetune/ChachaQLoRAv2v7run.ipynb`가 이제 v9 지정 + 안티-과적합(EPOCHS 2·LR 1e-4·조기중단·최적
-   체크포인트 복원, Q1) + 직접-QA 하드블록(셀 ⑨, 붕괴 시 GGUF 차단, Q2) + loss 회수 셀(⑨-2 →
-   finetune/runs/, Q3)까지 편집됨. **Colab에서 Run만 하면 됨.** 이후 순서: `npm run chacha:ft:guard`
-   (loss 트립와이어) → `chacha:learn:fable` + `chacha:domain:eval`(Ollama 기기) → `npm run
-   chacha:ft:gate`(3축 GO/NO-GO — GO일 때만 배포) → `npm run chacha:speed-bench --models=…
-   --modes=hint,debug,teach,translate`로 TTFT·total·tok/s p50/p95 실측 → `.env` AI_MODE_MODEL(P2
-   정책값)·AI_MODE_MAX_TOKENS·AI_OLLAMA_NUM_CTX 확정. 속도 레버는 컨테이너에 실장 완료(per-mode
-   num_predict·num_ctx 6144·Modelfile PARAMETER·router-report provider/mode p50/p95+context-exceeded
-   KPI). 상세 = 계획 chacha-twinkling-cerf.md.
--1. **노트북: help 스트리밍 체감 실측 + 새 계측 수확** (세션 AV, 브랜치
-   claude/chacha-review-performance-36by45, draft PR #61) — pull 후 클래식 프런트에서 AI 코치 사용
-   → 첫 토큰까지 체감 확인, `npm run chacha:router:report`로 p50/p95·TTFT 확인(route_success에
-   ttftMs·streamed 필드 신설). 전 기능 점검 보고서는 docs/chacha-capability-review-2026-07-14.md.
-   **감사 1:1 업데이트 계획 = docs/chacha-update-plan-2026-07-14.md** (Wave 0~3, W1-a~i 브랜치
-   단위 분해) — 우선순위 1위는 **W1-g(v9 데이터셋: 직접답변 축 보강)**: v8은 규칙행 87.8% 실측
-   (2,109/2,401)이라 그대로 Colab 학습하면 세션 AU가 관측한 "메타만 토하는" 붕괴 재발 위험.
-   사용자 결정 4건은 계획 Wave 3(모델 정책·머지 순서·CLAUDE.md 규율·v8 vs v9).
+-2. **윈도우/노트북: 독일어 C1 모델 축 마무리** (세션 AY, 브랜치 claude/german-c1-tutor —
+   절차 정본: docs/chacha-german-c1.md "윈도우/노트북 몫") — ① 이 브랜치 pull 먼저
+   (**learn-fable.js·language-education.md는 컨테이너본이 정본 — 윈도우 로컬 작업본 폐기**, 규율 1)
+   ② language 페르소나 증류 실행 → knowledge/language_persona_fable.json (수기 편집 금지 — 규율 9)
+   ③ 데이터셋은 **v10-2026-07-15 신규 스냅샷** (커밋된 v9 불변 — 윈도우 로컬 "v9 1828행"을 v9로
+   푸시 금지, 규율 8; 머지 후 재빌드하면 concept-qa가 german 24카드 자동 흡수)
+   ④ QLoRA → 게이트 실채점: 기존 3축 + `chacha:german:eval`(12) ⑤ finetune.md 실행기록 표 + STATUS.
+-1. **~~감사 1:1 업데이트 계획(Wave 1 전량) + Office 상용화~~ 완료·머지** (PR #62, 세션 AW/AX) —
+   fable5 재점검으로 회귀망 전체 그린 재확인 + NUL 바이트 결함 3건 수선 후 머지. 노트북 잔여는
+   아래 8번(Wave 2 실측 배치). 라우터 fixture는 27로 증가(독일어 튜터 3 추가 — 세션 AY).
 0. **~~python 29·r 5·sql 5 = 39세트 concept 신설 + 힌트 1개~~ 완료** (세션 AE, 브랜치
    claude/hide-answers-py-r-sql, draft PR) — 35파일 재작성: concept 카드 신설(수정 파일 보유율 100%)·
    힌트 전부 1개·sql 절 골격 시그니처화. 채점필드 origin/main 0 diff · audit:leakage --strict 게이트 0 ·
@@ -140,19 +132,19 @@ b7ff1f2 chacha speed S6: per-mode 로컬 모델 정책 배선 (inert) — P2 결
 - 월간: 재학습 사이클 (docs/chacha-self-learning.md — 트리거: 실사용 긍정 피드백 30건+)
 
 ### 최근 결정 (겹치는 판단 방지용)
-- **모델 품질·속도 개선 Wave = 컨테이너 절반 실장 + 기기 절반 턴키** (세션 AX-3, 2026-07-15,
-  Opus 4.8, PR #62 확장 11커밋) — fable5가 "노트북 몫"으로만 넘긴 품질·속도를 실제 개선했다.
-  **속도(S1~S6)**: per-mode num_predict 상한(#1 레버 — 900토큰이 CPU 4~8tok/s에서 완결불가이던 것)·
-  서빙 num_ctx 6144(실측 4468토큰이 4096 초과로 원격 폴백이던 증거)·Modelfile num_ctx/num_predict
-  베이킹·router-report provider/mode p50/p95+route_failed 사유(context_size = num_ctx 튜닝 KPI)·
-  속도벤치 하네스(W2-a 턴키·dry 가능)·per-mode 모델정책 inert 배선(P2, 값은 사용자 결정).
-  **품질(Q1~Q5)**: 노트북 안티-과적합(조기중단+최적 체크포인트 복원·EPOCHS 2·LR 1e-4 — "마지막=
-  최과적합 배포"가 붕괴 근본원인)·직접-QA 하드블록(v6 메타드리프트 시그니처 결정적 차단, JS 미러
-  유닛검증)·loss 회수 트립와이어(chacha:ft:guard — 배포판정엔 loss 필수, 주석 전 v6 행을 FAIL시켜
-  동작 증명)·3축 배포 게이트(chacha:ft:gate)·규칙 dedup 관측. 단위 77/77·회귀망 그린·web:build✓.
-  **미실측(컨테이너 한계·정직 표기)**: 실제 v9 학습·Ollama 지연·pytest(17)/office:smoke(6) —
-  Python/GPU 없음, 노트북/기기 몫. **정직화**: v6 실행기록 행에 배포금지(실사용 과적합 붕괴, 세션 AU)
-  주석 추가 — 게이트 4.83 ✅ 단독 기재는 스타일 과적합을 못 잡은 오해 소지였다.
+- **독일어 C1 선생님 = 런타임 먼저, 페르소나는 나중 (규율 10을 순서로)** (세션 AY, 2026-07-15,
+  브랜치 claude/german-c1-tutor) — ① 튜터 모드 2종(`german` 교습·`schreiben` 첨삭): 코치 경로의
+  독일어 억제·정답 은닉과 정면 충돌이라 **모드 스코프 분기**(LANGUAGE_TUTOR_MODES →
+  GERMAN_C1_CONTEXT 전용 경로, coach 페르소나 폴백 금지 — 은닉 사다리가 첨삭[수정본=정답]과 충돌,
+  미증류 시 무페르소나+내장 컨텍스트). ② 라우터는 german/schreiben을 NIM +8(critic 동급 — 텍스트
+  규칙 +3~6을 뒤집는 크기), fixture 27로 잠금. ③ 어학 채점 신설: lang `german` + grader
+  `text_cases`(web/src/shared/textCases.mjs — 브라우저·Node 공용, 대소문자 보존 기본) — 시작 어구
+  고정으로 정답 유한성 보장, fail 시 대안 전체 공개, 자유 작문은 채점하는 척 금지(비점수 첨삭만).
+  채점기·감사기(problems-audit/verify·leakage) 배선은 첫 세트와 **원자 커밋**(분리 시 audit이
+  비SQL에 io_cases 강제 → 중간 red). ④ C1 세트 3종 24문제(Umformung·Konjunktiv/Passiv·NVV/
+  Konnektoren) + 허브 🇩🇪 탭(튜터 채팅·첨삭 2열·커리큘럼, german-tool= URL 상태) + language
+  페르소나 타깃/증류 소스(language-education.md)/CORE_RULES_BY_TARGET + `chacha:german:eval`
+  12문항. 사용 문서: docs/chacha-german-c1.md. 윈도우 병렬 세션과 파일 소유권 분리(위 -2번).
 - **v8 학습 보류·v9 대체 + 규칙행 상한(cap 60%) + 커버리지 단언** (세션 AW, 2026-07-14, 컨테이너) —
   "597 vs 577" 완전 해소: 측정 축 차이였다(597=중복 포함 엔트리·580=distinct (페르소나,id) 쌍·
   577=페르소나 간 공유 id 3개 접힌 글로벌 distinct) — **v8 누락 0**. 진짜 문제는 규칙행 87.8%

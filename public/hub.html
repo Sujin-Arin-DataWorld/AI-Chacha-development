@@ -259,7 +259,7 @@ document.getElementById("theme").addEventListener("click",()=>{ theme=theme==="d
 
 /* ---------- 시작 ---------- */
 applyTheme();
-fetch("/api/manifest").then(r=>r.json()).then(m=>{ manifest=m; render(); })
+fetch("/api/manifest").then(r=>r.json()).then(m=>{ if(m&&Array.isArray(m.sets)){ m.sets=m.sets.filter(s=>s.lang!=="german"); } /* german(어학)은 클래식 러너 없음 — React 허브(/hub) 전용 */ manifest=m; render(); })
   .catch(()=>{ document.getElementById("cats").innerHTML='<div class="loading">manifest 로드 실패 — <code>node server.js</code> 로 실행 후 <code>/hub.html</code> 로 여세요.<br>Bitte über <code>node server.js</code> starten.</div>'; applyI18n(); });
 </script>
 </body>

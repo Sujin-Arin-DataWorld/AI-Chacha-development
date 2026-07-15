@@ -331,10 +331,57 @@ function verifyPython(set, findings, warnings, counters) {
   }
 }
 
+// german(text_cases) — 코드 실행 없음: 브라우저 채점기와 **같은 파일**(web/src/shared/textCases.js,
+// ESM)을 동적 import해 채점 의미의 이중 구현을 막는다 (2026-07-15, german 트랙과 짝).
+// 검사: ① answers 각각이 매처를 self-pass(자기일관성) ② starter가 채점 통과하면 유출 FAIL
+// ③ 정규화 후 중복 대안 경고.
+let TEXT_CASES_MOD = null;
+async function loadTextCases() {
+  if (!TEXT_CASES_MOD) {
+    const { pathToFileURL } = require('node:url');
+    // .mjs — 리포 package.json에 "type":"module"이 없어 .js는 Node에서 CJS로 해석된다.
+    TEXT_CASES_MOD = await import(pathToFileURL(path.join(ROOT, 'web', 'src', 'shared', 'textCases.mjs')).href);
+  }
+  return TEXT_CASES_MOD;
+}
+
+async function verifyGerman(set, findings, warnings, counters) {
+  const { gradeTextCases, normalizeText } = await loadTextCases();
+  for (const p of set.problems || []) {
+    const where = `${set.id}/${p.id}`;
+    const grader = p.grader || {};
+    if (grader.type !== 'text_cases') {
+      findings.push(`${where}: grader.type이 text_cases가 아님 (${grader.type})`);
+      continue;
+    }
+    const answers = (grader.answers || []).filter((a) => typeof a === 'string' && a.trim());
+    if (!answers.length) {
+      findings.push(`${where}: answers 비어 있음`);
+      continue;
+    }
+    counters.executed += 1;
+    for (const answer of answers) {
+      const r = gradeTextCases(answer, grader);
+      if (!r.ok) findings.push(`${where}: 정답 "${answer.slice(0, 40)}"이 자기 채점을 통과하지 못함`);
+    }
+    const seen = new Set();
+    for (const answer of answers) {
+      const key = normalizeText(answer, grader.normalize || {});
+      if (seen.has(key)) warnings.push(`${where}: 정규화 후 중복 대안 — ${answer.slice(0, 40)}`);
+      seen.add(key);
+    }
+    if (String(p.starter || '').trim()) {
+      const starterResult = gradeTextCases(p.starter, grader);
+      if (starterResult.ok) findings.push(`${where}: starter가 그대로 채점 통과 — 정답 유출 (실행 결정판)`);
+    }
+  }
+}
+
 async function verifySet(set, findings, warnings, skips, counters) {
   if (set.lang === 'postgres') return verifySqlLike(set, findings, warnings, counters);
   if (set.lang === 'sql') return verifySqlLike(set, findings, warnings, counters);
   if (set.lang === 'python') return verifyPython(set, findings, warnings, counters);
+  if (set.lang === 'german') return verifyGerman(set, findings, warnings, counters);
   if (set.lang === 'r') {
     if (rscriptAvailable()) return verifyR(set, findings, warnings, counters);
     skips.push(`${set.id}: r 실행기 없음(Rscript 부재) — 정적 게이트(problems:audit)만 적용됨`);
@@ -372,6 +419,28 @@ const SELF_TEST_SETS = [
     ],
   },
   {
+    id: 'fx-de',
+    lang: 'german',
+    problems: [
+      {
+        id: 'ok1',
+        level: '심화',
+        prompt: 'fixture',
+        starter: '',
+        grader: { type: 'text_cases', answers: ['Trotz des Regens kam sie.'], normalize: { stripFinalPunct: true } },
+        expectFinding: false,
+      },
+      {
+        id: 'leak1',
+        level: '심화',
+        prompt: 'fixture',
+        starter: 'Trotz des Regens kam sie.',
+        grader: { type: 'text_cases', answers: ['Trotz des Regens kam sie.'], normalize: { stripFinalPunct: true } },
+        expectFinding: true,
+      },
+    ],
+  },
+  {
     id: 'fx-py',
     lang: 'python',
     problems: [
@@ -399,19 +468,21 @@ const SELF_TEST_SETS = [
 
 async function runSelfTest() {
   let failed = 0;
+  let total = 0;
   for (const set of SELF_TEST_SETS) {
     const findings = [];
     const warnings = [];
     const skips = [];
     await verifySet(set, findings, warnings, skips, { executed: 0 });
     for (const p of set.problems) {
+      total += 1;
       const hit = findings.some((f) => f.includes(`${set.id}/${p.id}`));
       const ok = hit === !!p.expectFinding;
       if (!ok) failed += 1;
       console.log(`${ok ? 'PASS' : 'FAIL'} ${set.id}/${p.id} (expect finding=${!!p.expectFinding}, got=${hit})`);
     }
   }
-  console.log(`\nself-test: ${4 - failed}/4 ok`);
+  console.log(`\nself-test: ${total - failed}/${total} ok`);
   process.exit(failed ? 1 : 0);
 }
 

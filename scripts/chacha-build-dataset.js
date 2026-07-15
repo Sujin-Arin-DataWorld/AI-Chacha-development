@@ -43,6 +43,9 @@ const PERSONA_FILES = [
   'office_persona_fable.json',
   'design_persona_fable.json',
   'research_persona_fable.json',
+  // language (독일어 C1 튜터, 2026-07-15): 증류 전엔 파일이 없어 자동 skip — 증류되면 규칙행이
+  // 자동 편입된다. 이 등록이 없으면 페르소나가 생겨도 데이터셋에 language 규칙 0행 (시너지 감사 실측).
+  'language_persona_fable.json',
 ].map((name) => path.join(ROOT, 'knowledge', name));
 
 const SYSTEM_KO = '너는 개인 학습 코치이자 어시스턴트 Chacha다. 한국어로 답하고, 정직하며, 결론부터 말한다. 모르는 것은 지어내지 않는다.';

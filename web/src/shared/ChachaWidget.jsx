@@ -5,6 +5,11 @@ import './chachaWidget.css'
 const OPEN_KEY = 'chacha-widget-open'
 const QUICK_PROMPTS = ['오늘 뭐부터 풀면 좋을까?', '지금 진도가 어느 정도야?', 'SQL 윈도우 함수 쉽게 설명해줘']
 
+// 독일어 학습 질문 감지 (2026-07-15) — 이 위젯은 범용 채팅이라 C1 튜터 경로(GERMAN_C1_CONTEXT·
+// 원격 NIM 라우팅·첨삭 형식)를 타지 않는다. 독일어 질문이 감지되면 품질 경로(허브 독일어 C1 탭)를
+// 안내한다 — 요청 경로는 바꾸지 않는다(위젯 정체성 유지, 최소 침습).
+const GERMAN_HINT_RE = /독일어|Konjunktiv|Passiv|Nominalisierung|Redemittel|Ausklammerung|Grammatik|telc|Goethe|TestDaF|첨삭|[äöüß]/i
+
 async function askChacha(history) {
   // 하드코딩 system 프롬프트를 보내지 않는다 — Ollama에서 그 메시지는 Modelfile SYSTEM을
   // '덮어써' 증류된 Chacha 페르소나(chacha-qwen35-fable 등, .env AI_OLLAMA_MODEL)를 지워버린다.
@@ -32,6 +37,8 @@ export function ChachaWidget() {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [germanHintDismissed, setGermanHintDismissed] = useState(false)
+  const [showGermanHint, setShowGermanHint] = useState(false)
   const listRef = useRef(null)
 
   useEffect(() => {
@@ -45,6 +52,7 @@ export function ChachaWidget() {
   async function send(text) {
     const content = (text ?? input).trim()
     if (!content || busy) return
+    if (!germanHintDismissed && GERMAN_HINT_RE.test(content)) setShowGermanHint(true)
     const nextHistory = [...messages, { role: 'user', content }]
     setMessages(nextHistory)
     setInput('')
@@ -100,6 +108,13 @@ export function ChachaWidget() {
                 </div>
               )}
               {error && <div className="chacha-msg error">⚠ {error}</div>}
+              {showGermanHint && !germanHintDismissed && (
+                <div className="chacha-msg ai chacha-german-hint">
+                  🇩🇪 독일어 학습 질문은 <a href="/hub#tab=german">허브 → 독일어 C1 탭</a>이 더 좋아요 — C1
+                  튜터 전용 경로(원격 모델 우선·첨삭 형식)로 답합니다. 이 채팅은 범용 모드예요.
+                  <button className="chacha-hint-dismiss" onClick={() => setGermanHintDismissed(true)}>다시 안 보기</button>
+                </div>
+              )}
             </div>
             {messages.length <= 1 && (
               <div className="chacha-quick-chips">

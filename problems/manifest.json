@@ -506,6 +506,27 @@
       "count": 8,
       "stage": 3,
       "order": 4
+    },
+    {
+      "id": "german-c1-umformung",
+      "lang": "german",
+      "title": "독일어 C1 · Umformung — 명사화·동사화 전환",
+      "file": "german/german-c1-umformung.json",
+      "count": 8
+    },
+    {
+      "id": "german-c1-konjunktiv-passiv",
+      "lang": "german",
+      "title": "독일어 C1 · Konjunktiv II & Passiv",
+      "file": "german/german-c1-konjunktiv-passiv.json",
+      "count": 8
+    },
+    {
+      "id": "german-c1-nvv-konnektoren",
+      "lang": "german",
+      "title": "독일어 C1 · Nomen-Verb-Verbindungen & Konnektoren",
+      "file": "german/german-c1-nvv-konnektoren.json",
+      "count": 8
     }
   ]
 }

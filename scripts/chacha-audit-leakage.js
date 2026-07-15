@@ -134,8 +134,34 @@ function solutionIdentifiers(solution) {
   return ids;
 }
 
+// german(text_cases) 세트 — 정답은 grader.answers 문자열들. starter/hints에 정답이 단어 경계로
+// 등장하면 계층1 위반 (2026-07-15). 짧은 정답("an")의 부분 문자열 오탐을 경계로 차단한다.
+function auditGermanProblem(p) {
+  const findings = [];
+  const answers = ((p.grader && p.grader.answers) || []).filter((a) => typeof a === 'string' && a.trim());
+  const norm = (s) => String(s || '').normalize('NFC').replace(/[„“”«»‚‘’‹›]/g, '"').replace(/\s+/g, ' ').trim();
+  const contains = (haystack, answer) => {
+    const h = norm(haystack);
+    const a = norm(answer).replace(/[.!?]+$/, '').trim();
+    if (!h || !a) return false;
+    const esc = a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![A-Za-zÄÖÜäöüß])${esc}(?![A-Za-zÄÖÜäöüß])`).test(h);
+  };
+  const hints = Array.isArray(p.hints) ? p.hints.join(' ⎯ ') : '';
+  for (const answer of answers) {
+    if (contains(p.starter, answer)) {
+      findings.push({ layer: 1, kind: 'starter-정답', detail: `starter에 정답 등장: ${answer.slice(0, 40)}` });
+    }
+    if (contains(hints, answer)) {
+      findings.push({ layer: 1, kind: 'hints-정답', detail: `힌트에 정답 등장: ${answer.slice(0, 40)}` });
+    }
+  }
+  return findings;
+}
+
 // ── 검사 ──────────────────────────────────────────────────────────────────────
 function auditProblem(p, lang, seedIdents) {
+  if (lang === 'german') return auditGermanProblem(p);
   const findings = [];
   const solution = p.solution_sql || p.solution || '';
   const starter = p.starter || '';
@@ -209,7 +235,7 @@ function seedColumns(seedSql) {
 
 function run() {
   let files = [];
-  for (const sub of ['postgres', 'sql', 'python', 'r']) {
+  for (const sub of ['postgres', 'sql', 'python', 'r', 'german']) {
     const dir = path.join(PROBLEMS, sub);
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir)) {
