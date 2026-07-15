@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-15T16:33:35.203Z · 브랜치 `claude/german-c1-tutor` · HEAD `e9032f2 chacha german: G5 — 독일어 C1 게이트 (12문항 결정적 채점 + 러너)`
-- 동기화: `## claude/german-c1-tutor...origin/main [ahead 5]`
+- 생성: 2026-07-15T17:45:28.138Z · 브랜치 `claude/german-c1-tutor` · HEAD `27fd508 chacha german: 시너지 배선 — 윈도우 산출물(Telc 가이드·V10)과의 결합점 (23에이전트 적대 검증 감사)`
+- 동기화: `## claude/german-c1-tutor...origin/claude/german-c1-tutor [ahead 1]`
 
 ## 최근 커밋
 
 ```
+27fd508 chacha german: 시너지 배선 — 윈도우 산출물(Telc 가이드·V10)과의 결합점 (23에이전트 적대 검증 감사)
+254414b chacha: logs/router.jsonl 원복 — 세션 AY 스텁 E2E가 남긴 합성 이벤트 4줄 제거 (실측 로그 오염 방지, G6 커밋에 실수 포함분)
+b30c41d chacha german: G6 — 사용 문서 + 세션 AY 종료 절차 (규율 3·규율 8 예고)
 e9032f2 chacha german: G5 — 독일어 C1 게이트 (12문항 결정적 채점 + 러너)
 fac989f chacha german: G4 — 생성기 등록: language 페르소나 타깃 + 교수법 증류 소스 (규율 9·10)
 b071099 chacha german: G3 — 허브 '독일어 C1' 탭 (튜터 채팅·Schreiben 첨삭·커리큘럼)
-244c8aa chacha german: G2 — lang german + text_cases 채점기 + C1 문법 3세트 24문제 (원자)
-236b1de chacha german: G1 — C1 튜터 런타임 모드 2종 (german·schreiben)
-c1177ec Merge pull request #62 from Sujin-Arin-DataWorld/claude/chacha-capability-improvements-cvfcq8
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -37,7 +37,7 @@ c1177ec Merge pull request #62 from Sujin-Arin-DataWorld/claude/chacha-capabilit
 |---|---|
 | 행동 픽스처 | 30개 (eval/fable_behavior_fixtures.json) |
 | RAG 평가 케이스 | 11개 · 라우터 평가 27개 |
-| 로컬 힌트 | 14개 · exemplar 473건 |
+| 로컬 힌트 | 14개 · exemplar 497건 |
 | corpus 문서 | 9개 (공식 PDF 추출 3 + 시드 6 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
 | 파이프라인 로그 | 963행 (logs/learning_pipeline.jsonl) |
