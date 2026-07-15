@@ -80,7 +80,10 @@
     "test:mode-model": "node --test scripts/tests/ai-mode-model.test.js",
     "chacha:ft:guard": "node scripts/chacha-ft-verdict-guard.js",
     "test:ft-verdict": "node --test scripts/tests/ft-verdict.test.js",
-    "test:direct-qa": "node --test scripts/tests/direct-qa-gate.test.js"
+    "test:direct-qa": "node --test scripts/tests/direct-qa-gate.test.js",
+    "chacha:ft:gate": "node scripts/chacha-ft-gate.js",
+    "chacha:ft:gate:dry": "node scripts/chacha-ft-gate.js --dry-run",
+    "test:ft-gate": "node --test scripts/tests/ft-gate.test.js"
   },
   "engines": {
     "node": ">=18"
