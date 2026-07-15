@@ -1854,3 +1854,33 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **해결·검증·코딩**: 머지 1·cherry-pick 1·임포트 커밋 1. 실측 — buildModelfile 3곳·coreRulesFor 5곳·traces 07-15 블록 6개 복원 확인, 단위 81/81·router 27/27·rag 11/11·smoke 6·pytest 16p1s·leakage 68파일 0·german/ft-gate dry·learn/dataset dry·self-test 6/6·prompt-diet 4·web:build✓. main 대비 유니크 diff는 ft-gate 4축+picker 수정·S6 env·speed-bench fixture·buildModelfile 복원·traces 복원으로 수렴(8파일 +163/-44).
 - **결과**: PR #65가 충돌 없이 main에 머지 가능 상태 — 유실 복원 포함이라 이 머지는 단순 재동기화가 아니라 데이터 복구다. quality-speed 브랜치는 9db0e89 편입으로 완전 포함 — 삭제 대상(컨테이너 원격 삭제 불가, 사용자 안내).
 - **→Chacha 교육**: 병렬 세션이 같은 충돌을 각자 해소하면 한쪽 해소가 다른 쪽 개선을 조용히 지울 수 있다 — 머지 전에 "상대 해소본에서 무엇이 사라졌나"를 grep으로 실측하라(coreRulesFor는 살았는데 buildModelfile import가 0이면 그게 유실의 증거다). append-only 파일의 블록 수 세기는 가장 싼 유실 감지기다. · 타깃: coding
+
+## 세션 (윈도우 야간 자율런, 2026-07-16 새벽) — round5 증류 첫 실행 + v10 완성 + v9 콜랩 발진
+
+- **상황**: 사용자 취침 전 위임("계획 100% 검증까지 완벽하게"). v9 콜랩 직전 점검 + C1 콘텐츠 학습 반영 +
+  "라운드5에서 멈춘 기록" 조사. 실측: round1~4는 기록돼 있고 round5가 유일한 미실행(배선만) —
+  인식이 반대였다. v9 워킹트리는 CRLF(매니페스트 해시 불일치), v9엔 독일어 0행(설계상 v10 몫).
+- **사고**: v9는 불변·오늘 그대로 콜랩(사용자 확정), C1은 knowledge 병합→round5 증류→v10 경로.
+  증류는 소스 완전성이 생명 — 소스 스킵 상태로 돌면 round4 대비 규칙 유실 퇴화로 덮어씀.
+- **행동·결과**: ① .gitattributes(`finetune/datasets/**/*.jsonl -text`)+LF 복원 → sha256 매니페스트
+  정확 일치(13c781dd/1206a1a7). ② v9 노트북 수리본+가드 커밋·푸시(ebed29f, plumbing으로 워킹트리
+  무간섭 — 병렬 세션이 main에서 작업 중이었음). ③ 오프라인 게이트 그린(leakage 0·dqa 6/6·ft-gate
+  11/11·verdict 9/9·ft:gate:dry). ④ C1 마스터 가이드 완전판 병합(+737줄, PART II·III — 기존 파일은
+  PART I에서 절단돼 있었음)+토론코칭 헤딩(20790f2). ⑤ round5 증류: 소스 스킵 2회 감지·중단
+  (fable-5.md 형제경로 부재→정션, NvidiaSkill 리포 부재→클론) 후 132/132 섹션 성공, 페르소나 6종
+  725규칙(language 50 신설 — C1 PART I~III 흡수·Kapitel 출처 보존). finetune.md 라운드표에 round5
+  행 기록(점수 미평가 명시, d822d83). ⑥ v10 빌드: 1차 max=1200 절단(v7 가드가 차단·처방) → max=3500
+  재실행 — exit 127 크래시 2회(재실행으로 회복, 원인 미상·기록) + language 규칙 4건 teacher JSON
+  불량(비결정) → 재시도 루프로 708/708 커버리지 완성. train 1,826/val 96, 규칙행 60.0%, 6타깃 전부.
+  스냅샷 v10-2026-07-15(manifest version 10, language 50). ⑦ v10 노트북 생성(가드 1766~1886,
+  ast 0에러, v9 잔존참조 0). ⑧ v9 콜랩은 사용자가 실행 개시(pip resolver 경고는 무해 판정).
+- **모델**: Claude (Opus 4.8→Fable 5 전환, 윈도우 VS Code 세션) + teacher nvidia/nemotron-3-ultra-550b
+- **해결·검증·코딩**: 커밋 4(ebed29f·20790f2·d822d83·v10 예정)·정션 1·클론 1·증류 132섹션·합성
+  708규칙 커버리지·게이트 5종 그린·노트북 2권(v9 수리·v10 신규) ast 전수 0에러. 실측 정정: 메모리의
+  "V9 1,828행"은 오류(실측 1,821), "V10 생성됨·language 증류됨(07-15)"도 당시 미실행(배선만)이었다.
+- **알려진 이슈(정직 기록)**: 캐시 재사용 규칙에 코치 런타임에 없는 "웹 검색 보완" 주장 잔존
+  (cutoff-awareness 등 — v9 데이터셋에도 동일 10행, 신규 회귀 아님). :1032 능력번역 가드는 신규 증류에만
+  적용 — 근본 해소는 캐시 무효화 재증류(별도 정직성 라운드). same-id-diff-ko 15건 증류기 정리 과제.
+- **→Chacha 교육**: 증류·합성처럼 "소스 목록을 자동으로 긁는" 파이프라인은 실행 전에 소스 해석
+  결과(스킵 목록)를 먼저 읽어라 — exit 0이어도 소스 절반이 스킵된 산출물은 성공이 아니라 조용한
+  퇴화다. 그리고 커버리지 게이트가 막아준 건 실패가 아니라 시스템이 일한 것이다. · 타깃: coding
