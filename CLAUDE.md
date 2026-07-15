@@ -36,11 +36,13 @@
    스켈레톤을 무조건 생성하고, SessionEnd가 트레이스 미기록 세션의 ⚠️ 스텁을 자동 append 한다
    (차단 없음). ⚠️ 스텁은 학습에서 제외되며, 스텁의 ⚠️ 필드를 채우는 것은 append-only의
    허용된 예외다 — 완성이지 수정이 아니다.
-4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(24) · `chacha:rag-eval`(11) ·
+4. **검증 없이 완료 선언 금지**: 회귀망 = `chacha:router:eval`(27) · `chacha:rag-eval`(11) ·
    `office:smoke`(6) · pytest(17, scripts/) · `chacha:learn:fable:dry` · `chacha:dataset:dry` ·
-   `chacha:audit:leakage`(문제 세트 정답 노출 게이트 — 계층1·2 위반 0). 실행 스크립트는
-   require 금지 — `node --check`와 `--dry-run`으로만 검증. (수치는 2026-07-06 실측 —
-   이전 표기 pytest 8은 실측 9와도 불일치했던 스테일 값.) 검증은 **내 diff만이 아니라 회귀망
+   `chacha:audit:leakage`(문제 세트 정답 노출 게이트 — 계층1·2 위반 0) ·
+   `chacha:german:eval:dry`(독일어 C1 게이트 구조 검증). 실행 스크립트는
+   require 금지 — `node --check`와 `--dry-run`으로만 검증. (라우터 27은 2026-07-15 실측 —
+   german/schreiben fixture 3 추가. 이전 표기 pytest 8은 실측 9와도 불일치했던 스테일 값.)
+   검증은 **내 diff만이 아니라 회귀망
    전체**를 돌려 남이 들여온 red까지 실측하고, 놀라운 지표는 `git stash` 대조로 내 delta부터
    확인한다(세션 AD/AE — 누출게이트 red가 내 변경이 아니라 다른 세션 머지발이었다).
 5. **실수는 기록으로**: 오판이 판명되면 숨기지 않고 traces.md에 정정 기록.
