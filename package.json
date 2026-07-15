@@ -71,7 +71,22 @@
     "chacha:audit:leakage:dry": "node scripts/chacha-audit-leakage.js --dry-run",
     "web:dev": "vite",
     "web:build": "vite build",
-    "web:preview": "vite preview"
+    "web:preview": "vite preview",
+    "test:router-metrics": "node --test scripts/tests/router-metrics.test.js",
+    "test:mode-tokens": "node --test scripts/tests/ai-mode-tokens.test.js",
+    "test:ollama-body": "node --test scripts/tests/ollama-request-body.test.js",
+    "test:modelfile": "node --test scripts/tests/modelfile.test.js",
+    "chacha:speed-bench": "node scripts/chacha-speed-bench.js",
+    "chacha:speed-bench:dry": "node scripts/chacha-speed-bench.js --dry-run",
+    "test:speed-bench": "node --test scripts/tests/speed-bench-fixtures.test.js",
+    "test:mode-model": "node --test scripts/tests/ai-mode-model.test.js",
+    "chacha:ft:guard": "node scripts/chacha-ft-verdict-guard.js",
+    "test:ft-verdict": "node --test scripts/tests/ft-verdict.test.js",
+    "test:direct-qa": "node --test scripts/tests/direct-qa-gate.test.js",
+    "chacha:ft:gate": "node scripts/chacha-ft-gate.js",
+    "chacha:ft:gate:dry": "node scripts/chacha-ft-gate.js --dry-run",
+    "test:ft-gate": "node --test scripts/tests/ft-gate.test.js",
+    "test:rule-dedup": "node --test scripts/tests/rule-dedup.test.js"
   },
   "engines": {
     "node": ">=18"
