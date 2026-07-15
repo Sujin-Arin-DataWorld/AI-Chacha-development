@@ -45,13 +45,8 @@ function pct(part, total) {
   return `${((part / total) * 100).toFixed(1)}%`;
 }
 
-// nearest-rank 백분위 — route_success 서브셋 전용 (cache_hit 등의 latencyMs:0 왜곡 방지).
-function percentile(values, p) {
-  const nums = values.map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-  if (!nums.length) return null;
-  const rank = Math.max(1, Math.ceil((p / 100) * nums.length));
-  return nums[rank - 1];
-}
+// percentile/failReason은 ./lib/router-metrics 공유(report·bench와 동일 구현 — 드리프트 방지).
+const { percentile, failReason } = require('./lib/router-metrics');
 
 function groupBy(records, fn) {
   const map = new Map();
@@ -111,6 +106,8 @@ const fallbackCount = records.filter((r) => r.fallback).length;
 const avgLatency = avg(records.map((r) => r.latencyMs));
 const routeSuccesses = records.filter((r) => r.event === 'route_success');
 const p95Latency = percentile(routeSuccesses.map((r) => r.latencyMs), 95);
+// S2 num_ctx 튜닝 KPI: 컨텍스트 초과로 로컬이 거부된 route_failed 건수.
+const ctxExceeded = records.filter((r) => r.event === 'route_failed' && failReason(r.error) === 'context_size_exceeded').length;
 const avgConfidence = avg(records.map((r) => r.confidence));
 const topKeywords = keywordCounts(records).slice(0, 12);
 const recent = records.slice(-20).reverse();
@@ -154,6 +151,7 @@ const html = `<!doctype html>
       <div class="metric">Fallbacks<b>${fallbackCount}</b></div>
       <div class="metric">Avg Latency<b>${avgLatency == null ? '-' : `${avgLatency.toFixed(0)}ms`}</b></div>
       <div class="metric">P95 Latency (success)<b>${p95Latency == null ? '-' : `${p95Latency.toFixed(0)}ms`}</b></div>
+      <div class="metric">Ctx-exceeded (num_ctx KPI)<b>${ctxExceeded}</b></div>
     </div>
     <section>
       <h2>Provider Mix</h2>

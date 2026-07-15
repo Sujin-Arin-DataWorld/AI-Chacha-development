@@ -69,7 +69,8 @@
     "chacha:audit:leakage:dry": "node scripts/chacha-audit-leakage.js --dry-run",
     "web:dev": "vite",
     "web:build": "vite build",
-    "web:preview": "vite preview"
+    "web:preview": "vite preview",
+    "test:router-metrics": "node --test scripts/tests/router-metrics.test.js"
   },
   "engines": {
     "node": ">=18"
