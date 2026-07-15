@@ -94,6 +94,13 @@ const aiCodeMaxTokens = Number(process.env.AI_CODE_MAX_TOKENS || 2000);
 const AI_CODE_MAX_TOKENS = Number.isFinite(aiCodeMaxTokens) ? Math.max(256, aiCodeMaxTokens) : 2000;
 const aiTranslateMaxTokens = Number(process.env.AI_TRANSLATE_MAX_TOKENS || 1500);
 const AI_TRANSLATE_MAX_TOKENS = Number.isFinite(aiTranslateMaxTokens) ? Math.max(256, aiTranslateMaxTokens) : 1500;
+// S1(2026-07-15, 감사 F11 후속): per-mode num_predict 상한 — CPU 4~8 tok/s에서 출력 길이가 곧
+// 지연이라(900토큰≈112~225s로 예산 초과·완결 불가), 전 모드에 AI_MAX_TOKENS 하나를 주던 구조가
+// 로컬 9B가 답을 못 끝내는 근본원인이었다. 순수 로직은 ./scripts/lib/ai-mode-tokens(유닛 테스트).
+// ⚠️ think:false 경로 전용 — thinking 켜진 경로(eval·ollama run)에 재사용 금지(빈 답 위험).
+const { parseModeTokenMap, maxTokensForMode } = require('./scripts/lib/ai-mode-tokens');
+const AI_MODE_MAX_TOKENS_OVERRIDES = parseModeTokenMap(process.env.AI_MODE_MAX_TOKENS, AI_GENERATE_MAX_TOKENS);
+const maxTokensFor = (mode) => maxTokensForMode(mode, { overrides: AI_MODE_MAX_TOKENS_OVERRIDES, fallback: AI_MAX_TOKENS });
 // 이미지: 챗과 다른 호스트지만 같은 NVIDIA 키. env로 오버라이드 가능.
 const AI_IMAGE_BASE_URL = (process.env.AI_IMAGE_BASE_URL || 'https://ai.api.nvidia.com/v1/genai').replace(/\/+$/, '');
 const AI_IMAGE_MODEL = process.env.AI_IMAGE_MODEL || 'black-forest-labs/flux.1-schnell';
@@ -2392,7 +2399,9 @@ async function serveAiHelp(req, res) {
 
   try {
     let streamMetaSent = false;
-    const routed = await callRoutedAi(messages, AI_MAX_TOKENS, 0.25, {
+    // S1: help 경로만 per-mode 상한. generate-set(AI_GENERATE_MAX_TOKENS)·office·code/translate는
+    // 각자 예산 유지 — 여기만 바꿔 격리한다.
+    const routed = await callRoutedAi(messages, maxTokensFor(body.mode), 0.25, {
       body,
       purpose: 'help',
       signal: clientAbort.signal,
