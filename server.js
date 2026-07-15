@@ -109,6 +109,12 @@ const AI_TRANSLATE_MAX_TOKENS = Number.isFinite(aiTranslateMaxTokens) ? Math.max
 const { parseModeTokenMap, maxTokensForMode } = require('./scripts/lib/ai-mode-tokens');
 const AI_MODE_MAX_TOKENS_OVERRIDES = parseModeTokenMap(process.env.AI_MODE_MAX_TOKENS, AI_GENERATE_MAX_TOKENS);
 const maxTokensFor = (mode) => maxTokensForMode(mode, { overrides: AI_MODE_MAX_TOKENS_OVERRIDES, fallback: AI_MAX_TOKENS });
+// S6(2026-07-15, P2): per-mode 로컬 모델 정책. 빈 맵=inert. 값은 속도벤치(S5) 후 사용자 결정.
+const { parseModeModelMap, modeModelFor } = require('./scripts/lib/ai-mode-model');
+const AI_MODE_MODEL = parseModeModelMap(process.env.AI_MODE_MODEL); // 예: 'hint=qwen2.5-coder:3b'
+if (Object.keys(AI_MODE_MODEL).length) {
+  console.log(`[AI] per-mode 모델 정책 활성: ${Object.entries(AI_MODE_MODEL).map(([k, v]) => `${k}→${v}`).join(', ')} (미설치 태그는 무시)`);
+}
 // 이미지: 챗과 다른 호스트지만 같은 NVIDIA 키. env로 오버라이드 가능.
 const AI_IMAGE_BASE_URL = (process.env.AI_IMAGE_BASE_URL || 'https://ai.api.nvidia.com/v1/genai').replace(/\/+$/, '');
 const AI_IMAGE_MODEL = process.env.AI_IMAGE_MODEL || 'black-forest-labs/flux.1-schnell';
@@ -1175,6 +1181,12 @@ function classifyAiIntent(body, purpose, localHintAvailable = false) {
 
 function pickOllamaModel(status, body, purpose, intent) {
   const models = status.models || [];
+  // S6: per-mode 모델 정책 — 설정+설치된 경우만 오버라이드, 아니면 폴스루(원격-vs-로컬·헤지는 불변).
+  // generate-set은 강모델 고정 경로라 제외한다.
+  if (purpose !== 'generate-set') {
+    const modeModel = modeModelFor(body && body.mode, AI_MODE_MODEL, models);
+    if (modeModel) return modeModel;
+  }
   const text = problemSearchText(body);
   const llama = firstInstalled(models, [
     AI_LLAMA_MODEL,

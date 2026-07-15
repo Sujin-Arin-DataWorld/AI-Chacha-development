@@ -76,7 +76,8 @@
     "test:modelfile": "node --test scripts/tests/modelfile.test.js",
     "chacha:speed-bench": "node scripts/chacha-speed-bench.js",
     "chacha:speed-bench:dry": "node scripts/chacha-speed-bench.js --dry-run",
-    "test:speed-bench": "node --test scripts/tests/speed-bench-fixtures.test.js"
+    "test:speed-bench": "node --test scripts/tests/speed-bench-fixtures.test.js",
+    "test:mode-model": "node --test scripts/tests/ai-mode-model.test.js"
   },
   "engines": {
     "node": ">=18"
