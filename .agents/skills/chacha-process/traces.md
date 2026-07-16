@@ -1909,3 +1909,77 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **→Chacha 교육**: 재증류 대상을 정할 땐 "무엇이 잘못됐나"가 아니라 "왜 가드가 못 막았나"를 증명하라 —
   캐시 타임스탬프가 가드 신설일보다 앞서면 그 섹션들이 정확한 표적이고, 나머지는 건드릴 이유가 없다.
   표적 수술이 전면 재증류보다 낫다: 비교가능성이 살고, 원격콜이 준다. · 타깃: coding
+
+## 세션 (윈도우 VS Code, 2026-07-16) — AppNew Hub UI 3버그 수정 (오피스 무스타일·해커톤/독일어 카드 무반응)
+
+- **상황**: 사용자 버그 리포트(스크린샷 3장) — ① Office 탭 모든 도구의 폼이 왼쪽으로 쏠리고 텍스트 겹침
+  ② 해커톤 프로젝트 카드 클릭 무반응 ③ 독일어 C1 학습 주제 카드 클릭 무반응. AppNew 리디자인
+  (6586f89) 이후 발생.
+- **사고**: 스타일 깨짐은 "CSS 미작성"이 아니라 "로드 경로 단절"을 먼저 의심 — office/german 도구
+  컴포넌트들은 hub.css의 클래스(chacha-office-form·btn·muted·office-* 등)를 쓰는데, hub.css는 구
+  App.jsx만 import하고 main.jsx→AppNew 트리는 로드하지 않음을 grep으로 실측. 추가로
+  german-section.css의 전역 `.btn{flex:1; background 없음}`이 오피스 버튼까지 오염. 카드 무반응은
+  둘 다 onClick 핸들러 자체가 없었음(신규 UI가 클릭 가능해 보이게만 만들어짐) — 서버에 projects/
+  README를 서빙하는 라우트도 없음을 라우트 표 grep으로 확인.
+- **행동·결과**: ① `sections/chacha-tools.css` 신설 — hub.css의 도구 스타일을 `.chacha-tools` 스코프로
+  이식(새 팔레트 적응, german-section 전역 .btn을 특이도로 이김), Office/German 패널 div에 클래스
+  부착. ② server.js `/api/project-readme?name=` 신설(슬러그 정규식 화이트리스트, 12개 프로젝트 전부
+  README 존재 실측) + HackathonSectionNew 카드 onClick→README 모달(pre-wrap 원문, ESC/백드롭 닫기).
+  ③ GermanSectionNew TopicCard 6종 onClick→튜터 탭 전환+주제 질문 자동 전송(seed 객체 동일성 가드로
+  중복 전송 차단, 탭 전환 시 seed 클리어) + topic-card cursor:pointer.
+- **모델**: Claude Fable 5 (윈도우 VS Code 세션)
+- **해결·검증·코딩**: 파일 6개 수정+1개 신설+server.js 라우트 1개. 실측 검증: `node --check server.js`
+  통과, `npm run web:build` 성공(hub CSS 번들에 chacha-tools/readme-overlay/german-chat 포함 확인),
+  서버 기동 후 API 실측 — happy 200(hackathon-kit md 6,046자)·경로탈출 400·미존재 404·/hub 200,
+  `office:smoke` 6/6 통과. 시각 확인은 브라우저 실행 필요(미실측 — 사용자 확인 대기). 커밋 안 함:
+  작업 트리에 타 세션의 미커밋 리디자인 변경 30여 파일이 섞여 있어 커밋 분리는 사용자 판단에 맡김.
+- **→Chacha 교육**: UI가 통째로 깨져 보이면 개별 스타일 버그가 아니라 "그 스타일 시트가 이 엔트리에
+  로드되는가"부터 실측하라 — 마이그레이션에서 컴포넌트만 옮기고 CSS import 그래프를 안 옮기면 전부
+  무스타일로 무너진다. 그리고 전역 셀렉터(.btn, button)는 다른 섹션 CSS까지 오염시키니 섹션 CSS는
+  반드시 스코프를 갖춰라. · 태깅: coding
+
+## 세션 (윈도우 VS Code, 2026-07-16) — 독일어 학습주제 전용패널 + 트레이너 탭분리 + 해커톤 재시작
+
+- **상황**: 앞 세션 3버그 수정 후속. 사용자 3요청 — ① 독일어 학습주제 카드가 "튜터에 질문 전송"만
+  하는데, 각 주제 클릭 시 개념·헷갈리는 포인트·예문·연습문제가 나와야 함(콘텐츠 확보·구성 계획 요구)
+  ② 해커톤 "아직도" unknown api ③ 트레이너 학습화면 텍스트 과밀로 집중 안 됨. + 미커밋 리디자인
+  먼저 커밋푸시.
+- **사고**: ②의 "아직도"는 코드가 아니라 **런타임 상태** 의심 → Get-CimInstance로 실측하니 포트 3000을
+  **PID 9248(node server.js, 수정 전 프로세스)**가 물고 있었음. 존재하는 라우트인데 catch-all로 빠져
+  "unknown api". 재시작이 해결(코드는 이미 맞음). ①은 리포에 권위 소스가 있나 먼저 grep →
+  knowledge/german-c1-grammar-redemittel.md(52KB, PART I 핵심문법 5선 + Redemittel 6단계)가 6개 주제
+  전부 커버 → **환각 없이 정적 작성**. ③은 SetInfo+ProblemView 스택이 원인 → 사용자 선택으로 탭 분리.
+- **행동·결과**: 계획모드로 3설계결정 확정(전용패널/자가확인/탭분리) 후 실행.
+  ① germanTopics.js(6주제, 원문 발췌 — 예문 원문일치 grep 검증) + TopicContent.jsx(정답 토글) +
+  GermanSectionNew 카드→패널 교체(튜터 브리지 유지). ② PID 9932/9248만 종료(학습 PID 48092 보존),
+  npm start 재기동, /api/project-readme 200 실측(hackathon-kit·oepnv-schatten·capstone). ③ App.jsx
+  [문제][이론] 탭바 + ProblemView ConceptCard 추출·hideConcept, 이론탭에 SetInfo+개념 집약.
+- **모델**: Claude Fable 5 (윈도우 VS Code) + Explore 없이 직접 탐색
+- **해결·검증·코딩**: 신규 2 + 수정 6 파일. 커밋 2개(9a6a828 리디자인 21파일, 5c2223d 독일어+트레이너
+  8파일) main 푸시. 실측: web:build 성공(hub 번들 35→51KB, 독일어 콘텐츠분 증가), UTF-8 번들에
+  topic-pitfall·정답보기·lässt sich 포함 확인, germanTopics ESM node --check OK, server.js OK,
+  office:smoke 6/6, 라이브 서버가 최신 번들 서빙 200. 콘텐츠 정확성은 원문 grep 대조로 확인.
+- **→Chacha 교육**: "아직도 안 된다"는 사용자 보고를 코드 재수정으로 받지 말고 **런타임 프로세스부터
+  실측**하라 — 포트 점유 프로세스가 옛 코드를 물고 있으면 파일이 맞아도 옛 응답이 나온다. 그리고
+  학습 콘텐츠는 지어내지 말고 리포의 권위 소스를 grep으로 찾아 발췌·대조하라(환각 배제 절대규칙).
+  · 태깅: coding
+
+## 세션 (윈도우, 2026-07-16 오전) — v9 FT 게이트 완주: 3축 GO (Chacha 첫 배포가능 FT)
+
+- **상황**: 사용자가 v9 콜랩 완주 후 GGUF·⑨게이트 출력·⑨-2 회수 JSON 제공. 버전 파일명 정책 확정.
+- **행동·결과**: ① GGUF 4버전 정렬(v3/v6/v7[사용자 증언 — "미실행" 기록과 상충=미기록 런 규율8 공백
+  정직 기록]/v9 — 무버전 동명 2본이 실제 다른 가중치였음을 중간구간 해시로 증명, 버전 정책의 실증).
+  ② 회수 JSON을 finetune/runs/ 커밋, ft:guard OK. val loss best 1.1162(단조감소·과적합 신호 0),
+  콜랩 게이트 8/8+직접QA 4/4. ③ Ollama `chacha-qwen35-fable-ft-v9` 등록(버전 태그).
+  ④ 비교평가에서 SYSTEM판 스킵 발견 → 원인 `buildModelfile is not defined`(PR#64 일방해소가 유실한
+  import — 사용처·주석만 복원되고 require 누락) → import 복구. ⑤ ft-gate가 "최신 fable 파일 1개만"
+  읽어 FT축을 미측정 오판 → 대상 모델 axes가 든 최신 파일 탐색으로 수정(unit 11/11 유지).
+  ⑥ 같은 밤·같은 judge 비교: **SYSTEM 4.58 → FT-v9 4.62** (directQa 4.40 vs 4.17 — FT 우세),
+  domain 21/24(88%) → **3축 게이트 GO**(4.7/4.4/0.875). 표 기입 완료. .env 전환은 실사용 스모크 후
+  사용자 결정으로 남김(v6 교훈: 게이트≠실사용).
+- **모델**: Claude Fable 5 (윈도우) + judge meta/llama-3.3-70b-instruct 고정
+- **해결·검증·코딩**: 코드 수정 2(import 복구·게이트 파일선택 버그), 평가 3런(FT 30·SYSTEM 30·domain
+  24), 게이트 GO 1, 커밋·푸시. 수치 전부 실측.
+- **→Chacha 교육**: "게이트가 미측정이라 한다"는 축이 진짜 없다는 뜻이 아니다 — 판독기가 어느 파일을
+  읽는지부터 실측하라. 그리고 병렬 세션의 충돌 해소는 사용처만 복원되고 import가 빠지는 식으로
+  반쪽 유실될 수 있다 — "정의됐는가"는 grep 두 번(사용처+require)으로 확인된다. · 타깃: coding
