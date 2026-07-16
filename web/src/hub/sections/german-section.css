@@ -138,6 +138,11 @@
   border-color: #667eea;
 }
 
+.topic-card.active {
+  border-color: #667eea;
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.35);
+}
+
 .topic-icon {
   font-size: 3rem;
   margin-bottom: 1rem;

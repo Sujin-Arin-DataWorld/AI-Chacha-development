@@ -11,11 +11,23 @@ import { Banner, SqlTable, SqlErrorHelp, CaseRows } from './OutputParts.jsx'
 
 const LANG_LABEL = { sql: 'SQL', postgres: 'PG', python: 'PYTHON', r: 'R', german: 'DE' }
 
+// 문제의 개념 설명 카드 — 문제 탭 밀집도를 낮추기 위해 이론 탭에서도 재사용한다(중복 방지).
+export function ConceptCard({ p }) {
+  if (!p?.concept || !(p.concept.name || p.concept.summary || p.concept.example)) return null
+  return (
+    <div className="concept-card">
+      {p.concept.name && <div className="concept-name">📚 {p.concept.name}</div>}
+      {p.concept.summary && <div className="concept-summary">{p.concept.summary}</div>}
+      {p.concept.example && <pre className="concept-example">{p.concept.example}</pre>}
+    </div>
+  )
+}
+
 // Ported from app.js's renderProblemView() + onRun()/onGrade()/onExplain(). The WASM engine
 // is loaded via a Suspense boundary (useProblemRunner -> useSuspenseQuery), keyed by
 // language so switching between e.g. a SQL and a Python problem remounts the boundary
 // cleanly rather than trying to conditionally skip hook calls (see runnerRegistry.js).
-export function ProblemView({ s, p, progressKey, initialCode, dayTheme, onCodeChange, hintsRevealed, onRevealNext, progress }) {
+export function ProblemView({ s, p, progressKey, initialCode, dayTheme, onCodeChange, hintsRevealed, onRevealNext, progress, hideConcept }) {
   return (
     <Suspense key={s.lang} fallback={<EngineLoadingSpinner lang={s.lang} />}>
       <ProblemViewInner
@@ -28,12 +40,13 @@ export function ProblemView({ s, p, progressKey, initialCode, dayTheme, onCodeCh
         hintsRevealed={hintsRevealed}
         onRevealNext={onRevealNext}
         progress={progress}
+        hideConcept={hideConcept}
       />
     </Suspense>
   )
 }
 
-function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChange, hintsRevealed, onRevealNext, progress }) {
+function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChange, hintsRevealed, onRevealNext, progress, hideConcept }) {
   const runner = useProblemRunner(s.lang)
   const editorRef = useRef(null)
   const isGerman = s.lang === 'german'
@@ -313,13 +326,7 @@ function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChan
         </span>
       </div>
 
-      {p.concept && (p.concept.name || p.concept.summary || p.concept.example) && (
-        <div className="concept-card">
-          {p.concept.name && <div className="concept-name">📚 {p.concept.name}</div>}
-          {p.concept.summary && <div className="concept-summary">{p.concept.summary}</div>}
-          {p.concept.example && <pre className="concept-example">{p.concept.example}</pre>}
-        </div>
-      )}
+      {!hideConcept && <ConceptCard p={p} />}
 
       <div className="problem-prompt">{p.prompt}</div>
 

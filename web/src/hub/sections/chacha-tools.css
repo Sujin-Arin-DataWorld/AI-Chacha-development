@@ -181,3 +181,45 @@
 .chacha-tools .german-input-row textarea { flex: 1; resize: vertical; min-height: 60px; }
 .chacha-tools .german-input-row .btn { flex: 0 0 auto; white-space: nowrap; }
 .chacha-tools .german-correction { white-space: pre-wrap; }
+
+/* ── 학습주제 전용 패널 (TopicContent) ── */
+.chacha-tools .topic-content-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  margin-bottom: 8px;
+}
+.chacha-tools .topic-section { margin-top: 20px; }
+.chacha-tools .topic-section:first-of-type { margin-top: 12px; }
+.chacha-tools .topic-section h3 { font-size: 15px; margin: 0 0 10px; color: var(--text); }
+.chacha-tools .topic-concept { font-size: 14px; line-height: 1.7; color: var(--text); margin: 0; }
+
+.chacha-tools .topic-pitfall {
+  border-left: 3px solid var(--amber);
+  background: var(--warn-bg);
+  border-radius: 0 8px 8px 0;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+.chacha-tools .topic-pitfall-point { font-weight: 700; font-size: 13.5px; color: var(--text); margin-bottom: 3px; }
+.chacha-tools .topic-pitfall-detail { font-size: 13px; line-height: 1.6; color: var(--muted); }
+
+.chacha-tools .topic-examples { display: flex; flex-direction: column; gap: 8px; }
+.chacha-tools .topic-example {
+  border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface);
+}
+.chacha-tools .topic-example-de { font-size: 13.5px; line-height: 1.6; color: var(--text); }
+.chacha-tools .topic-example-ko { font-size: 12.5px; line-height: 1.5; color: var(--muted); margin-top: 4px; }
+
+.chacha-tools .topic-exercise {
+  border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; background: var(--surface);
+}
+.chacha-tools .topic-ex-prompt { font-size: 13.5px; line-height: 1.6; color: var(--text); }
+.chacha-tools .topic-ex-num {
+  display: inline-block; font-weight: 700; color: var(--accent); margin-right: 6px; font-size: 12.5px;
+}
+.chacha-tools .topic-ex-hint { font-size: 12px; color: var(--muted); margin: 6px 0; }
+.chacha-tools .topic-ex-toggle { margin-top: 6px; padding: 5px 12px; font-size: 12.5px; }
+.chacha-tools .topic-answer {
+  margin-top: 10px; padding: 10px 12px; border-radius: 8px;
+  background: var(--ok-bg); border: 1px solid var(--ok-bd); color: var(--text);
+  font-size: 13.5px; line-height: 1.6; white-space: pre-wrap;
+}

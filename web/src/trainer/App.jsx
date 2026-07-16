@@ -8,7 +8,7 @@ import { buildTodaySessionKeys } from '../shared/meisterweg.js'
 import { ChachaWidget } from '../shared/ChachaWidget.jsx'
 import { MeisterwegMini, ReviewBar, SetSearch, SetList, ProblemList } from './components/Sidebar.jsx'
 import { SetInfo } from './components/SetInfo.jsx'
-import { ProblemView } from './components/ProblemView.jsx'
+import { ProblemView, ConceptCard } from './components/ProblemView.jsx'
 import { Home } from './components/Home.jsx'
 import { GenerateSetPanel } from './components/GenerateSetPanel.jsx'
 import { QueueList } from './components/QueueList.jsx'
@@ -34,6 +34,8 @@ function AppInner() {
   const queryClient = useQueryClient()
   const { setId: hashSetId } = useHashRoute()
   const [theme, setTheme] = useState(initialTheme)
+  // 학습화면 탭 — 밀집도 완화용. 'problem'(기본, 간결) / 'theory'(세트 이론 + 개념). 문제 바뀌면 문제 탭으로 리셋.
+  const [workspaceTab, setWorkspaceTab] = useState('problem')
   const [searchQuery, setSearchQuery] = useState('')
   const [queue, setQueue] = useState(null) // { title, items } while view is reviewQueue/todaySession
   const openedFromHashRef = useRef(false)
@@ -149,6 +151,11 @@ function AppInner() {
   const activeProblem = state.set && state.pIndex >= 0 ? state.set.problems[state.pIndex] : null
   const progressKey = activeProblem ? `${state.setId}::${activeProblem.id}` : null
 
+  // 다른 문제로 이동하면 항상 문제 탭에 착지 — 이론을 다시 펼치지 않아도 바로 풀 수 있게.
+  useEffect(() => {
+    setWorkspaceTab('problem')
+  }, [progressKey])
+
   return (
     <>
     <div id="topbar">
@@ -196,8 +203,32 @@ function AppInner() {
       </div>
 
       <div id="workspace">
-        <div id="set-info">{state.view === 'set' && state.set && <SetInfo s={state.set} />}</div>
-        <div id="problem-view">
+        {state.view === 'set' && state.set && activeProblem && (
+          <div className="workspace-tabs">
+            <button
+              className={`workspace-tab ${workspaceTab === 'problem' ? 'active' : ''}`}
+              onClick={() => setWorkspaceTab('problem')}
+            >
+              📝 문제
+            </button>
+            <button
+              className={`workspace-tab ${workspaceTab === 'theory' ? 'active' : ''}`}
+              onClick={() => setWorkspaceTab('theory')}
+            >
+              📖 이론
+            </button>
+          </div>
+        )}
+
+        {/* 이론 탭 — 세트 이론(SetInfo) + 활성 문제 개념카드를 여기로 몰아 문제 화면 밀집도 완화 */}
+        {state.view === 'set' && state.set && (
+          <div id="set-info" hidden={!!activeProblem && workspaceTab !== 'theory'}>
+            <SetInfo s={state.set} />
+            {activeProblem && <ConceptCard p={activeProblem} />}
+          </div>
+        )}
+
+        <div id="problem-view" hidden={state.view === 'set' && !!activeProblem && workspaceTab !== 'problem'}>
           {state.view === 'home' && (
             <Home manifest={manifest} index={index} progress={progress} onSelectSet={selectSet} onOpenTodaySession={openTodaySession} />
           )}
@@ -219,6 +250,7 @@ function AppInner() {
               hintsRevealed={state.hintsRevealed[progressKey] || 0}
               onRevealNext={() => dispatch({ type: 'REVEAL_NEXT_HINT', key: progressKey })}
               progress={progress}
+              hideConcept
             />
           )}
         </div>

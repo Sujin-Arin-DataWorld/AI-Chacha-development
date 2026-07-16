@@ -1,6 +1,8 @@
 import { lazy, Suspense, useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useProgress } from '../../shared/useProgress.js'
+import { GERMAN_TOPICS } from './german/germanTopics.js'
+import { TopicContent } from './german/TopicContent.jsx'
 import './german-section.css'
 import './chacha-tools.css'
 
@@ -15,7 +17,9 @@ const SchreibenTool = lazy(async () => {
 
 export function GermanSectionNew({ lang = 'ko' }) {
   const [tool, setTool] = useState('tutor')
-  // 주제 카드 클릭 → 튜터 탭 전환 + 해당 주제 질문 자동 전송 (클릭마다 새 객체라 재클릭도 동작)
+  // 학습주제 카드 클릭 → 전용 패널(TopicContent)이 튜터 영역을 교체. null이면 도구(튜터/첨삭/커리큘럼) 표시.
+  const [selectedTopic, setSelectedTopic] = useState(null)
+  // 튜터 자동전송 seed — TopicContent의 "튜터에게 질문" 브리지에서만 사용 (클릭마다 새 객체)
   const [tutorSeed, setTutorSeed] = useState(null)
   const progress = useProgress()
   const solved = progress.solvedKeys()
@@ -73,13 +77,25 @@ export function GermanSectionNew({ lang = 'ko' }) {
 
   const t = translations[lang] || translations.ko
 
-  function askTutor(question) {
-    setTool('tutor')
-    setTutorSeed({ question })
-    // 탭 전환 직후 튜터 패널로 스크롤 — 주제 그리드가 패널 위에 있어 클릭 결과가 안 보인다
+  function scrollToPanel() {
+    // 주제 그리드가 패널 위에 있어 클릭 결과가 화면 밖일 수 있다 — 패널을 뷰포트 상단으로.
     requestAnimationFrame(() => {
       document.querySelector('.german-tool-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
+  }
+
+  // 학습주제 카드 클릭 → 전용 패널에 그 주제 콘텐츠 표시.
+  function openTopic(topic) {
+    setSelectedTopic(topic)
+    scrollToPanel()
+  }
+
+  // TopicContent 하단 브리지 → 튜터 탭으로 전환 + 질문 자동 전송.
+  function askTutor(question) {
+    setSelectedTopic(null)
+    setTool('tutor')
+    setTutorSeed({ question })
+    scrollToPanel()
   }
 
   return (
@@ -96,18 +112,16 @@ export function GermanSectionNew({ lang = 'ko' }) {
       <div className="topics-section">
         <h2>{t.topics}</h2>
         <div className="topics-grid">
-          <TopicCard icon="🏷️" title={t.ausklammerung} desc="상대절을 문장 끝으로 이동"
-            onClick={() => askTutor('Ausklammerung을 C1 수준으로 예문과 함께 설명해줘')} />
-          <TopicCard icon="💬" title={t.redemittel} desc="실용적인 표현과 숙어"
-            onClick={() => askTutor('Telc C1 시험에 유용한 Redemittel을 주제별로 정리해줘')} />
-          <TopicCard icon="📖" title={t.grammar} desc="고급 문법 구조"
-            onClick={() => askTutor('C1 심화 문법(Nominalisierung, Partizipialattribut)을 예문으로 설명해줘')} />
-          <TopicCard icon="⚡" title={t.konj} desc="조건법 과거와 비실재"
-            onClick={() => askTutor('Konjunktiv II der Vergangenheit를 예문으로 설명해줘')} />
-          <TopicCard icon="🎭" title={t.passiv} desc="수동태의 모든 형태"
-            onClick={() => askTutor('Passiv와 Passiversatzformen을 C1 수준으로 정리해줘')} />
-          <TopicCard icon="🗣️" title="회화 연습" desc="실제 상황별 대화"
-            onClick={() => askTutor('실제 상황별 C1 회화 표현(Diskussion, Beschwerde)을 예문 대화로 연습시켜줘')} />
+          {GERMAN_TOPICS.map((topic) => (
+            <TopicCard
+              key={topic.id}
+              icon={topic.icon}
+              title={topic.title}
+              desc={topic.subtitle}
+              active={selectedTopic?.id === topic.id}
+              onClick={() => openTopic(topic)}
+            />
+          ))}
         </div>
       </div>
 
@@ -120,8 +134,8 @@ export function GermanSectionNew({ lang = 'ko' }) {
         ].map((tab) => (
           <button
             key={tab.key}
-            className={`german-tool-tab ${tool === tab.key ? 'active' : ''}`}
-            onClick={() => { setTool(tab.key); setTutorSeed(null) }}
+            className={`german-tool-tab ${!selectedTopic && tool === tab.key ? 'active' : ''}`}
+            onClick={() => { setTool(tab.key); setTutorSeed(null); setSelectedTopic(null) }}
           >
             {tab.label}
           </button>
@@ -131,9 +145,15 @@ export function GermanSectionNew({ lang = 'ko' }) {
       {/* Content */}
       <div className="german-tool-panel chacha-tools">
         <Suspense fallback={<div className="loading">로딩 중…</div>}>
-          {tool === 'tutor' && <TutorChat seed={tutorSeed} />}
-          {tool === 'schreiben' && <SchreibenTool />}
-          {tool === 'curriculum' && <Curriculum sets={germanSets} lang={lang} t={t} solvedCounts={setSolvedCount} />}
+          {selectedTopic ? (
+            <TopicContent topic={selectedTopic} onClose={() => setSelectedTopic(null)} onAskTutor={askTutor} />
+          ) : (
+            <>
+              {tool === 'tutor' && <TutorChat seed={tutorSeed} />}
+              {tool === 'schreiben' && <SchreibenTool />}
+              {tool === 'curriculum' && <Curriculum sets={germanSets} lang={lang} t={t} solvedCounts={setSolvedCount} />}
+            </>
+          )}
         </Suspense>
       </div>
     </div>
@@ -180,9 +200,9 @@ function CurriculumCard({ set, solvedCount }) {
   )
 }
 
-function TopicCard({ icon, title, desc, onClick }) {
+function TopicCard({ icon, title, desc, onClick, active }) {
   return (
-    <div className="topic-card" onClick={onClick} role="button" tabIndex={0}
+    <div className={`topic-card ${active ? 'active' : ''}`} onClick={onClick} role="button" tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.() } }}>
       <div className="topic-icon">{icon}</div>
       <h3>{title}</h3>
