@@ -1,0 +1,22 @@
+# chacha-qwen35-fable-ft-v9 — v9 안티-과적합 QLoRA 산출물(GGUF) 등록용.
+# 사용: cd finetune && ollama create chacha-qwen35-fable-ft-v9 -f Modelfile.qwen35-ft-v9
+# 전제: chacha-qwen35-fable-ft-v9.gguf 가 이 폴더에 있어야 한다.
+# 파일명 정책 (2026-07-16, 사용자 확정): GGUF는 버전 접미사(-v9)로 보존 — 무버전 이름이
+# 서로 다른 학습본을 덮어쓰던 혼란 방지(07-10/07-13 무버전 2본이 실제로 다른 가중치였음 실측).
+# 학습: v9-2026-07-14 스냅샷(train 1,821/val 96) · EPOCHS 2 · LR 1e-4 · 조기중단+최적 체크포인트 ·
+# 직접-QA 하드블록 통과분만 GGUF화 — docs/chacha-finetune.md v9 절.
+FROM ./chacha-qwen35-fable-ft-v9.gguf
+
+TEMPLATE """{{ if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ .Response }}<|im_end|>
+"""
+PARAMETER stop <|im_start|>
+PARAMETER stop <|im_end|>
+PARAMETER temperature 0.25
+
+# 학습 데이터의 system과 동일한 문장 — 바꾸면 학습 분포에서 벗어난다.
+SYSTEM """너는 개인 학습 코치이자 어시스턴트 Chacha다. 한국어로 답하고, 정직하며, 결론부터 말한다. 모르는 것은 지어내지 않는다."""
