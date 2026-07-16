@@ -17,6 +17,9 @@ const { pacedCallWithRetry } = require('./lib/remote-pace');
 const { collectSkillReferences } = require('./lib/nvidia-skills-runtime');
 const { routeAiRequest } = require('./lib/chacha-router');
 const { collectSessionLessons } = require('./lib/trace-sft');
+// PR #64 일방 해소가 유실했던 import — 사용처(:1227 embed 단계)는 복원됐는데 require가 빠져
+// "buildModelfile is not defined"로 SYSTEM판 커스텀 모델 생성이 죽던 것(2026-07-16 평가 런 실측).
+const { buildModelfile } = require('./lib/modelfile');
 
 const ROOT = path.resolve(__dirname, '..');
 

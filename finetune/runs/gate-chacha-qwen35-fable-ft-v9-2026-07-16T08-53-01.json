@@ -1,0 +1,37 @@
+{
+  "model": "chacha-qwen35-fable-ft-v9",
+  "decidedAt": "2026-07-16T08:53:01.204Z",
+  "axes": {
+    "behavior": null,
+    "directQa": null,
+    "domainPassRate": 0.875,
+    "germanPassRate": null
+  },
+  "floors": {
+    "behavior": 4,
+    "directQa": 4,
+    "domain": 0.8,
+    "german": 0.7
+  },
+  "go": false,
+  "checks": [
+    {
+      "axis": "behavior",
+      "value": null,
+      "floor": 4,
+      "ok": false
+    },
+    {
+      "axis": "directQa",
+      "value": null,
+      "floor": 4,
+      "ok": false
+    },
+    {
+      "axis": "domain",
+      "value": 0.875,
+      "floor": 0.8,
+      "ok": true
+    }
+  ]
+}

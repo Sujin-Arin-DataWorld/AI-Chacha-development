@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-15T19:45:22.712Z · 브랜치 `claude/german-quality-synergy` · HEAD `690163e chacha synergy: Telc C1 가이드 corpus 임포트 (시너지 절차 §2 — 파일 main 도착으로 가능해짐)`
-- 동기화: `## claude/german-quality-synergy...origin/claude/german-quality-synergy [ahead 6]`
+- 생성: 2026-07-15T23:56:38.452Z · 브랜치 `main` · HEAD `6586f89 Use AppNew: Modern Modernize-style redesign`
+- 동기화: `## main...origin/main`
 
 ## 최근 커밋
 
 ```
-690163e chacha synergy: Telc C1 가이드 corpus 임포트 (시너지 절차 §2 — 파일 main 도착으로 가능해짐)
-f1ee00c Fix ChachaQLoRAv2v9run.ipynb: behavior+upload mode instead of github
-6159a4a Merge remote-tracking branch 'origin/main' into claude/german-quality-synergy
-5f1c8ab chacha: 세션 AY-3 트레이스(독일어↔품질·속도 통합) + STATUS 재생성 (규율 3)
-a9ea798 chacha synergy: S6 per-mode 정책에 german/schreiben→8B 권장 + speed-bench 독일어 fixture (AY-3)
-326e701 chacha synergy: ft-gate에 german 4축 편입 + behaviorResult picker 버그 수정 (AY-3)
+6586f89 Use AppNew: Modern Modernize-style redesign
+9d9eaac Rollback: Use original App.jsx instead of AppNew
+f8a0589 Fix routing: disable manifest loading block + sidebar hash format
+1b4392d Complete full frontend integration: All sections redesigned + unified layout
+590bb1e Complete section redesign: German, Office, Hackathon with modern UI
+c143fab Complete website redesign: Modernize whitebox layout + white theme
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -25,11 +25,12 @@ a9ea798 chacha synergy: S6 per-mode 정책에 german/schreiben→8B 권장 + spe
 | Nemotron 550B (원격 NIM, 40RPM) | teacher·복잡 작업 | 요청 시 페르소나 주입 (server.js) — 키는 .env (저장소 밖) |
 | chacha-qwen-fable / llama-fable (3B) | 라운드1 완료판 | coach 페르소나 내장 (라운드1: 4.13 / 3.08점) |
 | chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 페르소나 5/5 (아래 줄 실측) |
-| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | 학습 실행 3건 기록됨 (finetune.md 실행기록) — GGUF는 로컬/레지스트리(git 제외). 배포 상태는 표의 '판정' 열 참조 |
+| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF chacha-qwen35-fable-ft-v3.gguf, chacha-qwen35-fable-ft.gguf |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
-- 학습 파이프라인 마지막 런: fable-2026-07-10T18-32-31-204Z — 마지막 이벤트 2026-07-10T19:16:07.183Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
+- 학습 파이프라인 마지막 런: fable-2026-07-15T23-18-48-701Z — 마지막 이벤트 2026-07-15T23:21:37.841Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
+- 최근 평가(fixture별 세부는 eval/results/): fable-2026-07-15T16-16-29-630Z: chacha-qwen35-fable 4.73(n=30) · chacha-llama8-fable 3.70(n=30) · judge=meta/llama-3.3-70b-instruct (eval/results/)
+- 증류 캐시: 132개 섹션 저장됨 (재실행 시 재사용)
 
 ## 자산 수치 (실측)
 
@@ -40,7 +41,7 @@ a9ea798 chacha synergy: S6 per-mode 정책에 german/schreiben→8B 권장 + spe
 | 로컬 힌트 | 14개 · exemplar 497건 |
 | corpus 문서 | 10개 (공식 PDF 추출 4 + 시드 6 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
-| 파이프라인 로그 | 963행 (logs/learning_pipeline.jsonl) |
+| 파이프라인 로그 | 1956행 (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)
 
@@ -56,14 +57,20 @@ a9ea798 chacha synergy: S6 per-mode 정책에 german/schreiben→8B 권장 + spe
 
 <!-- MANUAL:START (이 블록은 자동 생성이 보존한다 — 세션이 직접 갱신) -->
 ### 다음 할 일 (우선순위순)
--3. **윈도우/노트북: 독일어 C1 모델 축 마무리** (세션 AY/AY-2, 절차 정본: docs/chacha-german-c1.md
-   "윈도우 산출물 시너지 절차") — ① knowledge/german-c1-grammar-redemittel.md **푸시**(윈도우 —
-   지금 미푸시) ② 컨테이너: `chacha:corpus -- md` 임포트 + rag-eval 재확인 ③ 전 기기: pull 후
-   `chacha:corpus:index` 1회(인덱스 gitignore) ④ language 페르소나 증류 → knowledge/
-   language_persona_fable.json(수기 편집 금지 — 규율 9; 빌더 PERSONA_FILES·HEADING_SOURCES 선배선 완료)
-   ⑤ 데이터셋은 **v10-2026-07-15 신규 스냅샷**(커밋된 v9 불변 — 규율 8; V10 1,831행은 german 24 포함
-   빌드와 산술 일치 실측, `grep -c '"engine":"german"'`로 확인) ⑥ QLoRA → 게이트: 3축 + `chacha:
-   german:eval`(12) + `chacha:ft:gate`(german 4축 편입) ⑦ finetune.md 실행기록 표 + STATUS.
+-3. **윈도우/노트북: 독일어 C1 모델 축 마무리** (세션 AY/AY-2, 절차 정본: docs/chacha-german-c1.md)
+   — **①④⑤ 완료 (2026-07-16 새벽 윈도우 자율런, 브랜치 claude/v9-notebook-guards)**:
+   ① C1 가이드 **완전판 병합**(PART II·III +737줄, 20790f2)·푸시 ✅ ④ **round5 증류 첫 실행** —
+   132/132섹션·페르소나 6종 725규칙·language_persona_fable.json 신설(규칙 50, finetune.md 라운드표
+   round5 행 기록 d822d83) ✅ ⑤ **v10-2026-07-15 스냅샷 생성** — train 1,826/val 96·커버리지
+   708/708·targetCounts language 50 + **v10 노트북**(ChachaQLoRAv2v10run.ipynb, 가드 1766~1886) ✅.
+   잔여: ② 컨테이너 `chacha:corpus -- md` 임포트+rag-eval ③ 전 기기 pull 후 `chacha:corpus:index`
+   ⑥ v10 QLoRA(v9 게이트 결과 후) → 3축+`chacha:german:eval`(12)+`chacha:ft:gate` ⑦ 표+STATUS.
+   **round6 완료(같은 밤)**: "웹 검색 보완" 허위주장 → 표적 재증류로 **해소**(5섹션 18규칙 정직 번역,
+   personaKo 3주장 소멸, coach 허위주장 행 10→0) + language 규칙행 주제 정합 41%→**100%**(빌더
+   타깃 인지형 프롬프트+따옴표 금지 — finetune.md round6 각주 ⁴). v10 스냅샷은 round6판으로 재생성됨.
+   ⚠️ 잔여 이슈: process-traces 소스 첫 9,000자 동결(07-06 이후 세션 미반영 — 배선 결함, 후속) ·
+   same-id-diff-ko 15건(증류기 정리) · 빌더 exit 127 간헐 크래시 2회(재실행 회복, 원인 미상) ·
+   round5·6 점수 미평가(finish 런 몫, judge 고정).
 -2. **[세션 AX-3] Colab: v9 안티-과적합 학습 (턴키 — 컨테이너 절반 완료)** — 노트북
    `finetune/ChachaQLoRAv2v9run.ipynb`(v9 전용) 또는 v7run이 v9 지정 + 안티-과적합(EPOCHS 2·LR 1e-4·
    조기중단·최적 체크포인트 복원, Q1) + 직접-QA 하드블록(셀 ⑨, 붕괴 시 GGUF 차단, Q2) + loss 회수

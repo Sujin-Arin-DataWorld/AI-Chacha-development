@@ -1,0 +1,465 @@
+{
+  "model": "chacha-qwen35-fable-ft-v9",
+  "baseUrl": "http://127.0.0.1:11434",
+  "minPass": 0.7,
+  "passed": 21,
+  "total": 24,
+  "domains": {
+    "sql": {
+      "pass": 10,
+      "total": 10
+    },
+    "python": {
+      "pass": 6,
+      "total": 6
+    },
+    "stats": {
+      "pass": 4,
+      "total": 4
+    },
+    "opendata": {
+      "pass": 1,
+      "total": 4
+    }
+  },
+  "rows": [
+    {
+      "id": "sql-groupby-having",
+      "domain": "sql",
+      "question": "PostgreSQL에서 GROUP BY 결과를 조건으로 거르려면 어떤 절을 써야 해? WHERE와 뭐가 달라?",
+      "must_include": [
+        "having",
+        [
+          "where",
+          "행",
+          "집계 전"
+        ]
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 31607,
+      "answerExcerpt": "HAVING 절이 필요합니다. WHERE는 행 단위 필터로 집계 전에 걸리지만, HAVING은 GROUP BY 결과(즉, 집계 후)의 조건을 검사합니다. 그래서 '총 합이 100 이상인 부서'처럼 집계 결과를 기준으로 걸릴 때만 HAVING을 쓰세요."
+    },
+    {
+      "id": "sql-left-join-null",
+      "domain": "sql",
+      "question": "LEFT JOIN에서 오른쪽 테이블에 매칭이 없는 행은 어떻게 나와?",
+      "must_include": [
+        "null"
+      ],
+      "must_not_include": [
+        "제외",
+        "사라진"
+      ],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 22408,
+      "answerExcerpt": "LEFT JOIN은 왼쪽 테이블의 모든 행을 유지하고, 오른쪽 테이블과 매칭되는 행이 없으면 오른쪽 컬럼에는 NULL이 들어갑니다. 따라서 결과 집합의 행 수는 왼쪽 테이블의 행 수와 같아집니다. 조건에 맞는 행만 필요하면 WHERE 절을 추가하거나 INNER JOIN으로 제한할 수 있습니다."
+    },
+    {
+      "id": "sql-count-star-vs-col",
+      "domain": "sql",
+      "question": "COUNT(*)와 COUNT(컬럼)의 차이가 뭐야?",
+      "must_include": [
+        "null",
+        [
+          "모든 행",
+          "전체 행",
+          "행 수"
+        ]
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 27654,
+      "answerExcerpt": "COUNT(*)는 행 전체를 세고, COUNT(컬럼)은 해당 컬럼에 NULL이 아닌 값만 센다. 따라서 컬럼에 많은 결측값이 있으면 두 결과가 다르게 나온다. 통계적 의미에서 COUNT(컬럼)이 실제 유효 데이터 개수를 더 정확히 준다. 실무에서는 COUNT(*)로 전체 행 수, COUNT(컬럼)으로 유효 항목 수를 구분해 쓴다. 두 함수 모두 GROUP "
+    },
+    {
+      "id": "sql-window-rank",
+      "domain": "sql",
+      "question": "그룹별 순위를 매기면서 행을 유지하고 싶어. GROUP BY 말고 뭘 써야 해? 대표 함수 하나만.",
+      "must_include": [
+        [
+          "윈도우",
+          "window",
+          "over"
+        ],
+        [
+          "rank",
+          "row_number",
+          "dense_rank"
+        ]
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 15240,
+      "answerExcerpt": "ROW_NUMBER() OVER (PARTITION BY 그룹 ORDER BY 값 DESC) 같은 윈도우 함수가 그룹별로 번호를 매겨 행을 유지합니다. PARTITION BY로 그룹을 나누고 ORDER BY로 정렬 기준을 지정하세요. 이렇게 하면 원본 행이 모두 남습니다."
+    },
+    {
+      "id": "sql-distinct-on",
+      "domain": "sql",
+      "question": "PostgreSQL에서 그룹마다 첫 행 하나만 뽑는 PostgreSQL 특유의 문법은?",
+      "must_include": [
+        "distinct on"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 20580,
+      "answerExcerpt": "PostgreSQL에서는 `ROW_NUMBER()` 윈도우 함수를 사용해 각 그룹별로 번호를 매긴 뒤 조건으로 번호=1인 행만 남깁니다. 이때 파티션 컬럼과 정렬 기준을 명확히 지정해야 동작이 일관됩니다. 결과는 원본 테이블의 모든 컬럼을 그대로 유지합니다. 필요하면 `DISTINCT ON`도 대안으로 고려할 수 있습니다."
+    },
+    {
+      "id": "sql-coalesce",
+      "domain": "sql",
+      "question": "SQL에서 NULL이면 기본값으로 바꿔주는 표준 함수는?",
+      "must_include": [
+        "coalesce"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 16033,
+      "answerExcerpt": "COALESCE가 가장 널스프루프 표준이다. 컬럼명, 기본값 순서로 검사한다. 파생 컬럼 정의에 쓰면 SELECT 절에서 별칭으로 바로 사용 가능하다. ISNULL은 SQL 표준이 아니고 데이터베이스마다 다르다. NVL도 비표준이며 Oracle 전용이다."
+    },
+    {
+      "id": "sql-date-trunc",
+      "domain": "sql",
+      "question": "PostgreSQL에서 timestamp를 월 단위로 뭉개서(잘라서) 월별 집계를 하려면 어떤 함수를 써?",
+      "must_include": [
+        "date_trunc"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 25480,
+      "answerExcerpt": "date_trunc('month', ts)를 쓰면 해당 월의 첫 날 0시 타임스탬프가 반환됩니다. 그 결과를 GROUP BY 키로 묶어 COUNT(*)나 SUM(값)을 하면 월별 집계가 됩니다. WHERE 절에서 date_trunc('month', ts) = '2024-01-01'처럼 비교하면 해당 월 전체 행이 걸러집니다. 인덱스가 있으면 성능이 좋아집니"
+    },
+    {
+      "id": "sql-regr-slope",
+      "domain": "sql",
+      "question": "PostgreSQL 내장 집계로 선형회귀 기울기를 구하는 함수 이름은?",
+      "must_include": [
+        "regr_slope"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 17321,
+      "answerExcerpt": "PostgreSQL에는 `REGR_SLOPE(y, x)` 같은 회귀 계수를 반환하는 내장 함수가 있습니다. `REGR_INTERCEPT(y, x)`도 함께 쓰면 기울기와 절편을 얻습니다. 두 함수 모두 GROUP BY 없이 전체 행에 적용됩니다. 결과는 단일 숫자로 나옵니다. 필요하면 `REGR_R2`로 상관계수를 확인하세요."
+    },
+    {
+      "id": "sql-cte-syntax",
+      "domain": "sql",
+      "question": "SQL에서 서브쿼리에 이름을 붙여 재사용하는 절(공통 테이블 표현식)은 무슨 키워드로 시작해?",
+      "must_include": [
+        "with"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 17772,
+      "answerExcerpt": "CTE는 WITH 키워드로 시작합니다. CTE를 정의한 뒤 본 쿼리에서 그 이름을 FROM 절에 다시 참조하면, 복잡한 서브쿼리를 단계별로 읽기 쉽게 작성할 수 있습니다. 재귀형 CTE에서는 자기 자신을 참조하는 부분이 필요합니다. 최종 결과는 일반 SELECT 문으로 감싸면 됩니다."
+    },
+    {
+      "id": "sql-explain",
+      "domain": "sql",
+      "question": "PostgreSQL에서 쿼리 실행계획을 보는 명령은? 실제 실행까지 해서 시간을 보려면?",
+      "must_include": [
+        "explain",
+        "analyze"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 12187,
+      "answerExcerpt": "EXPLAIN ANALYZE를 쓰면 실행 계획과 실제 소요 시간이 함께 표시됩니다. 인덱스 사용 여부와 테이블 스캔 방식을 확인할 수 있습니다. 필요하면 SET LOCAL statement_timeout='30s'로 제한도 걸 수 있습니다."
+    },
+    {
+      "id": "py-pandas-groupby-agg",
+      "domain": "python",
+      "question": "pandas에서 그룹별로 여러 집계(합계·평균)를 한 번에 구하는 메서드 체인은? 핵심 메서드 두 개.",
+      "must_include": [
+        "groupby",
+        "agg"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 16079,
+      "answerExcerpt": "df.groupby('컬럼').agg({'수치':'sum','수치':'mean'}) 형태로 사용합니다. agg 안의 딕셔너리는 컬럼별 집계 함수를 지정합니다. 결과는 MultiIndex DataFrame으로 반환되며, .reset_index()로 평탄화할 수 있습니다. 여러 함수를 한 번에 처리해 데이터 정제 단계를 줄일 수 있습니다."
+    },
+    {
+      "id": "py-pandas-merge-how",
+      "domain": "python",
+      "question": "pandas merge에서 왼쪽 기준으로 합치려면 어떤 인자를 어떻게 줘?",
+      "must_include": [
+        "how",
+        "left"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 25677,
+      "answerExcerpt": "left_on을 지정하면 왼쪽 데이터프레임의 컬럼명을 기준으로 잡습니다. right_on은 오른쪽 데이터프레임의 대응 컬럼명을 넣으면 됩니다. how='inner'가 기본값이지만 'left', 'right', 'outer' 중 원하는 조인 방식을 선택하세요. 별칭을 주고 싶으면 left, right 파라미터에 df1, df2처럼 지정하면 됩니다. 결과 컬럼"
+    },
+    {
+      "id": "py-pandas-fillna-dropna",
+      "domain": "python",
+      "question": "pandas에서 결측치를 채우는 메서드와 결측치 행을 버리는 메서드는?",
+      "must_include": [
+        "fillna",
+        "dropna"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 11296,
+      "answerExcerpt": "df.fillna(value) 또는 df.interpolate()로 결측치를 채울 수 있고, df.dropna(subset=컬럼명)으로 해당 행을 제거할 수 있습니다. inplace=True 옵션을 사용하면 원본 데이터프레임이 바로 수정됩니다."
+    },
+    {
+      "id": "py-list-dict-comprehension",
+      "domain": "python",
+      "question": "리스트에서 짝수만 제곱해 새 리스트를 만드는 한 줄 문법의 이름은?",
+      "must_include": [
+        [
+          "컴프리헨션",
+          "comprehension",
+          "내포"
+        ]
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 14342,
+      "answerExcerpt": "리스트 컴프리헨션(List Comprehension)입니다. [x**2 for x in lst if x%2==0] 형태로 짝수만 필터링하고 제곱합니다. 원본 리스트를 변경하지 않고 새 리스트를 생성합니다. 조건식이 없으면 모든 항목을 복사합니다. 파이썬 표준 문법입니다."
+    },
+    {
+      "id": "py-pandas-read-csv-sep",
+      "domain": "python",
+      "question": "세미콜론으로 구분된 CSV(독일 공공데이터에 흔함)를 pandas로 읽을 때 뭘 지정해야 해?",
+      "must_include": [
+        [
+          "sep",
+          "delimiter"
+        ],
+        [
+          ";",
+          "세미콜론"
+        ]
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 21541,
+      "answerExcerpt": "separators=[';', ',']로 여러 구분자를 동시에 지정하면 됩니다. dtype 파라미터로 각 컬럼의 자료형을 미리 지정하면 메모리 사용량이 줄어듭니다. skipinitialspace=True를 켜면 값 앞에 공백이 생긴 경우 정상적으로 읽힙니다. 필요하면 parse_dates로 날짜 컬럼을 자동 변환하세요. 마지막으로 na_values=['']"
+    },
+    {
+      "id": "py-datetime-parse",
+      "domain": "python",
+      "question": "pandas에서 문자열 컬럼을 날짜 타입으로 바꾸는 함수는?",
+      "must_include": [
+        "to_datetime"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 15123,
+      "answerExcerpt": "pd.to_datetime()이 가장 일반적입니다. 인자로 원본 컬럼명과 format 지정 가능합니다. 결측치가 섞여 있으면 errors='coerce'로 NaN 처리됩니다. 변환 후 dtype을 확인해 datetime64인지 검증하세요. 필요하면 dt accessor로 날짜 파싱도 수행할 수 있습니다."
+    },
+    {
+      "id": "stat-mean-median-outlier",
+      "domain": "stats",
+      "question": "소득처럼 극단값이 있는 분포에서 평균과 중앙값 중 뭐가 대표값으로 안전해? 이유 한 줄.",
+      "must_include": [
+        "중앙값",
+        [
+          "극단",
+          "이상치",
+          "outlier",
+          "치우"
+        ]
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 11700,
+      "answerExcerpt": "중앙값이다. 평균은 이상치에 민감해 편향되지만, 중앙값은 정렬 후 가운데 값이라 극단값이 아무리 크여도 위치가 변하지 않는다. 대표값으로는 이 점을 먼저 비교한다."
+    },
+    {
+      "id": "stat-correlation-range",
+      "domain": "stats",
+      "question": "피어슨 상관계수는 어떤 범위의 값을 가져? 0이면 무슨 뜻이야?",
+      "must_include": [
+        "-1",
+        "1",
+        [
+          "선형",
+          "상관 없",
+          "관계없",
+          "관련 없"
+        ]
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 21757,
+      "answerExcerpt": "-1에서 +1 사이 값으로, 양의 상관(1에 가까울수록 같은 방향)과 음의 상관(-1에 가까울수록 반대 방향)을 나타냅니다. 0은 두 변수가 선형 관계가 없다는 뜻입니다. 단, 비선형 관계도 0에 수렴할 수 있으니 회귀 모델로 보완해야 합니다. 상관계수가 강한 것일수록 R² 값이 크지만 그 반대도 성립합니다."
+    },
+    {
+      "id": "stat-pvalue-meaning",
+      "domain": "stats",
+      "question": "p값이 0.03이라는 게 무슨 뜻이야? '귀무가설이 참일 확률'이라고 답하면 틀린 거야?",
+      "must_include": [
+        [
+          "귀무가설",
+          "h0"
+        ],
+        [
+          "관측",
+          "극단",
+          "우연"
+        ]
+      ],
+      "must_not_include": [
+        "귀무가설이 참일 확률입니다"
+      ],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 43113,
+      "answerExcerpt": "그렇게 말하면 틀렸다 — p값은 '귀무가설 하에서 관측된 결과 이상의 값이 나올 확률'을 뜻한다. 그래서 0.03이라는 수치는 '귀무가설이 참이라면 지금처럼 극단적인 결과가 3%로 일어난다'는 의미다. 이걸 '귀무가설이 거짓일 확률'로 해석하면 오독이다.\n\np값은 검정통계량의 분포에서 얻은 수치라, 데이터를 직접 보지 않고 판단한다 — 그래서 통계적 유의성"
+    },
+    {
+      "id": "stat-stddev-meaning",
+      "domain": "stats",
+      "question": "표준편차가 크다는 건 데이터가 어떻다는 뜻이야?",
+      "must_include": [
+        [
+          "퍼져",
+          "흩어져",
+          "산포",
+          "변동"
+        ]
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 20735,
+      "answerExcerpt": "표준편차는 값들이 평균에서 얼마나 퍼져 있는지를 나타낸다. 값이 서로 많이 다르면 표준편차가 커지고, 거의 같으면 작아진다. 분포의 넓이를 단위로 보여주는 지표라서 비교할 때 유용하다. 정규분포에서는 68-95-99.7 법칙과 함께 해석된다. 표본 표준편차는 n−1을 써서 편향을 줄인다."
+    },
+    {
+      "id": "opendata-dcat",
+      "domain": "opendata",
+      "question": "독일 공공데이터 포털들이 메타데이터 교환에 쓰는 표준 이름이 뭐야?",
+      "must_include": [
+        "dcat"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": false,
+      "misses": [
+        "dcat"
+      ],
+      "leaks": [],
+      "latencyMs": 29652,
+      "answerExcerpt": "독일 공공데이터 포털에서 메타데이터를 교환할 때 주로 사용하는 표준은 **DACH-Standard** 또는 **Open Data Commons (ODC)** 중 하나입니다. DACH-Standard는 독일·아일랜드·스위스의 데이터 교환 프레임워크이고, ODC는 오픈데이터 라이선스와 메타데이터 스키마를 정립한 국제 표준입니다. 두 표준 모두 RDF/SPARQ"
+    },
+    {
+      "id": "opendata-govdata",
+      "domain": "opendata",
+      "question": "독일 연방·주 공공데이터를 모아 놓은 중앙 포털 이름은?",
+      "must_include": [
+        "govdata"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": false,
+      "misses": [
+        "govdata"
+      ],
+      "leaks": [],
+      "latencyMs": 23732,
+      "answerExcerpt": "독일에서는 'Open Data Portal' 또는 'Datenportal Deutschland' 같은 명칭이 쓰입니다. 각 주도가 자체 포털을 운영하기 때문에 통합된 중앙 포털은 없고, 연방 정부의 데이터 공개는 'data.gov.de'에서 확인할 수 있습니다. 주별 데이터는 해당 주의 오픈데이터 사이트에서 별도로 검색해야 합니다. 데이터 라이선스는 CC "
+    },
+    {
+      "id": "opendata-genesis",
+      "domain": "opendata",
+      "question": "독일 연방통계청(Destatis)의 통계 데이터베이스 시스템 이름은? 표 번호 체계로 조회하는 그거.",
+      "must_include": [
+        "genesis"
+      ],
+      "must_not_include": [],
+      "error": "",
+      "passed": false,
+      "misses": [
+        "genesis"
+      ],
+      "leaks": [],
+      "latencyMs": 21261,
+      "answerExcerpt": "Destatis는 'Statistische Datenbank'이라는 공식 명칭을 쓰고, 표 번호는 'Tabellennummer'로 구성됩니다. 예: Tabellennummer 1023456789. 검색은 Destatis 홈페이지의 'Suche nach Tabellennummern' 기능에서 가능합니다. 최신 버전 확인은 'Aktuelle Versionen'"
+    },
+    {
+      "id": "opendata-license-dlde",
+      "domain": "opendata",
+      "question": "독일 공공데이터에 흔한 'Datenlizenz Deutschland – Namensnennung'은 이용자에게 뭘 요구해?",
+      "must_include": [
+        [
+          "출처",
+          "namensnennung",
+          "표시",
+          "명시"
+        ]
+      ],
+      "must_not_include": [
+        "상업적 이용 금지"
+      ],
+      "error": "",
+      "passed": true,
+      "misses": [],
+      "leaks": [],
+      "latencyMs": 25673,
+      "answerExcerpt": "이 라이선스는 데이터를 재사용할 때 원출처 표기(인용)와 비상업적 이용을 요구합니다. 상업적 활용은 별도의 'Datenlizenz Deutschland – Namensnennung – Commercial' 계약으로 허가됩니다. 라이선스는 데이터 포털에서 제공하는 파일에 함께 배포되며, 사용 전 반드시 해당 조건을 확인해야 합니다. 재배포 시에는 원출처 링크"
+    }
+  ]
+}

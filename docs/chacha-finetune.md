@@ -38,8 +38,43 @@ QLoRA 실행기록 표(아래 "## 실행 기록")의 **짝**. 증류 라운드�
 | round3 | 2026-07-06 | 76섹션·415규칙 | 4.63 | 4.60 | 4.04 | 미상(후한 — nvidia 10·qwen35 9개 만점 → Nemotron 자기채점 추정) | 2.73·3·1.3 |
 | **round4** | **2026-07-07** | **105섹션·581규칙** | **4.03** | **4.05** | **3.48** | **`qwen2.5:7b`(로컬 7B — 과박·확정)** | 2.57·2.85·1.11 |
 | round4 재평가 | 2026-07-08 | 108섹션·597규칙 | 4.33 | 4.76 | 3.64(13/14)² | `meta/llama-3.3-70b-instruct`(NVIDIA, 70B) | 2.55·3.08·1.14 |
+| **round5** | **2026-07-16** | **132섹션·725규칙(6타깃 — language 50 신설)³** | 미평가 | 미평가 | 미평가 | (distill만 실행 — finish/평가 미실행) | 미조정 |
+| **round6** | **2026-07-16** | **132섹션·721규칙(정직성 표적 재증류 5섹션+traces-lessons 갱신)⁴** | 미평가 | 미평가 | 미평가 | (distill만 실행 — finish/평가 미실행) | 미조정 |
 
 ¹ round2 qwen35 첫 평가 1.57은 `<think>` 토큰 버그(빈 답 1점), `think:false` 수정 후 재평가 4.93.
+
+³ round5 (2026-07-16 새벽, 윈도우 세션 자율 실행): **미실행이던 round5 distill을 처음 실행** —
+132/132섹션 성공(캐시 재사용 122·신규 10), 페르소나 6종 합성(coach 158·coding 223·office 78·
+design 122·research 94·**language 50 신설** — Telc C1 가이드 PART I~III 흡수, Kapitel/Modul 출처 보존).
+포함 소스: round5 배선분(tutor-stance 3종, PR #53) + NvidiaSkill 10종 + `process-language-education` +
+`german-c1-grammar-redemittel`. 실행 환경 복구가 선행 조건이었다: ① `claude-fable-5.md`가 리포 안
+`get_my_smarty/`에 있는데 스크립트는 형제 경로를 봐서 **정션**(`DataSet\get_my_smarty` → 리포 내부)으로
+해소, ② `NvidiaSkill` 형제 리포 부재로 NV 소스 10종 전부 스킵되던 것을 **클론**으로 해소(스킵 상태로
+증류하면 round4 대비 규칙 유실·퇴화 — 2회 중단 후 재실행). 평가(finish)는 미실행 — 점수는 same-judge
+(`meta/llama-3.3-70b-instruct`) 원칙대로 후속 finish 런에서 회수한다. **알려진 이슈(정직성)**: 캐시
+재사용 섹션의 규칙엔 코치 런타임에 없는 "웹 검색 보완" 주장이 남아 있다(`cutoff-awareness` 등 —
+v9 데이터셋에도 동일 규칙 10행 존재, **신규 회귀 아님**·기존 상태 동등). :1032 능력번역 가드는 신규
+증류에만 적용되므로 근본 해소는 캐시 무효화 재증류가 필요 — 별도 정직성 라운드 과제. 같은 id에 ko가
+다른 규칙 15건(coding 위주)도 증류기 정리 과제로 남김.
+
+⁴ round6 (2026-07-16 새벽, 윈도우 자율런 — round5 직후 같은 밤): **정직성 표적 재증류** — round5
+각주의 "웹 검색 보완 주장 잔존" 이슈를 같은 밤에 해소. 설계는 더블크로스체크(탐색 에이전트
+전수조사와 본 세션 독립 실측의 대조)로 확정: 자기능력 허위주장 규칙 **18개**가 coach의 **5섹션**(knowledge_cutoff·
+never_just_acknowledge·gpt55-thinking-trust:Trustworthiness·request_evaluation_checklist·
+sonnet5-behavior:proactivity)에 집중돼 있고, **전부 :1032 능력번역 가드 신설(07-15) 이전 캐시**(07-05/06
+타임스탬프 실측)라 가드가 못 미쳤음을 증명 → 해당 5섹션만 distill-sections.json에서 퍼지 후 재증류
+(132/132, 캐시 126·신규 6[+traces-lessons 자연갱신 1]). **검증 실측**: personaKo의 라이브 주장 3건
+(검색 보완+스테일 날짜 2026-06-09·도구 조용히 실행·memory_user_edits) **전부 소멸**, 신규 규칙은 정직
+번역(no-web-search "웹 검색 기능이 없으므로 한계 고지"·honest-no-memory·컷오프 2025-08 오기→2026-01 정정).
+**제외+근거**: research 검색규칙(런타임 /api/ai/research에 검색 실배선 = 정당)·coding 도구규칙(사용자
+코칭 조언 성격, 자기주장 아님 — 경계선 판정)·미배선 대량 소스(GMS 244·NvidiaSkill 227·docs 21 —
+품질게이트 없는 대량 편입 금지, round7+ 후보 카탈로그). **부수 발견**: `process-traces` 소스가
+clip(첫 9,000자)에 동결돼 2026-07-06 이후 세션을 영구 미반영(배선 결함 — 후속 수정 과제;
+process-traces-lessons 다이제스트는 정상 갱신). **v10 스냅샷은 round6판으로 재생성**(train 1,826/val 96,
+커버리지 704/704): language 규칙행 주제 정합 41%→**100%**(43/43 — 빌더 합성 프롬프트를 타깃 인지형으로
+수정: 독일어 학습 맥락 강제+몰입 규칙+큰따옴표 금지[독일어 예문 따옴표가 teacher JSON을 깨 실패율 46%
+→구조 회피]), coach 허위주장 행 10→**0**(신 정직 규칙 행 8). 점수는 미평가 — finish 런(judge
+`meta/llama-3.3-70b-instruct` 고정)에서 round5·6 함께 회수.
 
 ² 2026-07-07 밤 `git checkout -- .`(pull 충돌 해소 중 실수)가 커밋 전이던 round4 persona json 5개를
 round2 상태로 되돌렸다. `session/finetune/synthesis-cache.json`(content-hash, untracked이라 checkout
@@ -263,6 +298,19 @@ build.nvidia.com의 "Self-Hosted Deployments" 탭(90일 NVIDIA AI Enterprise 평
 | 2026-07-06 | behavior | v3-2026-07-06 (train 1082·val 57, sha256 cf6305a…) | 미회수 | chacha-qwen35-fable-ft·chacha-llama8-fable-ft | 미회수 | 미회수 | **미회수 · Ollama 미등록** (사용자 증언 2026-07-07: "v3 qlora 돌렸으나 round3 수정·round4 착수로 파일만 깃에 있고 등록 안 함") |
 | 2026-07-06 | behavior | v4-2026-07-06 (train 1102·val 58, sha256 93944f9…) | 미회수 | chacha-qwen35-fable-ft·chacha-llama8-fable-ft | 미회수 | 미회수 | **GGUF 로컬 존재** (`finetune/chacha-qwen35-fable-ft.gguf` 4.68GB, 2026-07-07 확인 — git 제외). **qwen35-ft는 2026-07-08 `ollama create`로 등록 완료**(`chacha-qwen35-fable-ft:latest` 5.0GB, `ollama list` 확인 + `/api/generate` 스모크 응답 확인 — 26.3s, 정상 텍스트 리턴). **llama8-ft는 GGUF 자체가 finetune/에 없어 미등록**(생성 안 됨). val loss/게이트 수치는 여전히 미회수(노트북 ⑨셀). Drive/HF 사본은 사용자 삭제, 로컬 원본·v4 데이터셋 보존이라 재현 가능. **정직 관찰(수동 프롬프트 1건, 게이트 아님)**: "너는 누구야?"에 두 번 다 "Chacha"라 답하지 않고 일반 AI 어시스턴트로 답함 — 등록 실패는 아니고(모델은 정상 응답) 페르소나 정체성이 학습 분포 밖 질문엔 약하게 전이됐을 가능성. **전환 전 반드시 아래 §5 게이트**(`chacha-learn-fable.js --models=qwen35,qwen35ft`, 14 fixture 비교)로 확인 — 수동 프롬프트 하나로 판단 금지 |
 | 2026-07-07 (스냅샷) · **2026-07-10 (QLoRA·게이트 실측)** | behavior | v6-2026-07-07 (train 2139·val 113, sha256 86255f6…) | 미회수 (⑥-1셀 ID 없음; 노트북 기본 Qwen3-8B) | **chacha-qwen35-fable-ft** (Ollama 등록 `8c2f548825d5`·5.0GB·qwen3 8.2B, 2026-07-10 `ollama create`) | 미회수 (노트북 ⑥/⑨셀 출력 없음) | `chacha-learn-fable --models=qwen35,qwen35ft --skip-stage=distill,feedback,learn --fresh-eval`, 14/14, judge=`meta/llama-3.3-70b-instruct` | **qwen35(SYSTEM) 4.81 → qwen35ft(FT) 4.83 ✅** — 기준선 4.76(round4 SYSTEM판: qwen35 4.76·llama8 3.64·nvidia 4.33) 초과 + SYSTEM판도 상회. **2런 실측(동일 가중치)**: 플레인 이름 4.81/4.83 · `.v6`별칭 4.79/4.81 (±0.02 judge노이즈); fail은 경계 fixture 1개 변동(`small-snippet-attempt3`/`long-conversation-drift`, temp0.25). QLoRA=사용자 Colab `ChachaQLoRAv2v6runGATESTRICToff.ipynb`(DATA_MODE=upload·GATE_STRICT=False)로 실행 — **업로드 학습셋 파일·val loss는 미회수**. 모델명은 **플레인 통일**(사용자 결정 2026-07-10: `.v6` 별칭 폐기·`ollama rm`, `.env` AI_LEARN_QWEN35_FT/AI_OFFICE_MODEL=`chacha-qwen35-fable-ft`). (v5는 max=1200 cap으로 coach·coding만 담겨 대체·삭제됨 → v6 다음은 v7). **⚠️ 배포 금지(세션 AU, 2026-07-10 실측): 실사용 직접 Q&A 5/5 실패 = 과적합 붕괴 — 게이트 4.83 ✅는 행동 스타일만 재어 스타일 과적합을 못 잡았다. val loss 미회수(Drive 삭제로 회수 불가). app은 SYSTEM판 유지, FT 미배포. 재발 방지: v9 재균형 데이터셋 + 안티-과적합 학습(조기중단·best-model) + 직접-QA 하드블록/3축 게이트(Q1·Q2·Q4).** |
+
+| 2026-07-14 (스냅샷) · **2026-07-16 (QLoRA 실행·전량 회수 ✅)** | behavior | v9-2026-07-14 (train 1821·val 96, sha256 13c781d… — **⑨-2 기록과 정확 일치**, LF 업로드 성공) | **unsloth/Qwen3-8B-unsloth-bnb-4bit** (⑨-2 baseLoadId 실측 — 4bit 프리퀀트 1순위 로드) | **finetune/chacha-qwen35-fable-ft-v9.gguf** (5.03GB — **버전 접미사 정책 첫 적용**) · Ollama `chacha-qwen35-fable-ft-v9` 등록 (07-16, fe0b3510) | **best 1.1162** (1.457→1.116 **단조 감소** — 과적합 신호 0 · 2에폭 완주, eval 15회 전회 개선, best=최종 체크포인트 · 회수 JSON `finetune/runs/chacha-qwen35-fable-ft-v9-…T23-59-36.json` 커밋 · ft:guard OK) | **콜랩 ⑨ 8/8 통과** (정답 비유출·Claude 자칭 금지·불확실성 고지·한국어 0.47 + **직접-QA 4/4** — v6 붕괴 축 통과, blockedExport false) | **SYSTEM 4.58 → FT 4.62 ✅** (같은 밤·같은 judge `llama-3.3-70b`·같은 30픽스처 — FT가 총평균·직접QA 모두 우세: directQa **4.40 vs 4.17**, behavior 4.70 vs 4.73[노이즈 범위]) · **3축 게이트 GO** (behavior 4.7·directQa 4.4·domain 0.875[21/24 — sql 10/10·python 6/6·stats 4/4·opendata 1/4], `finetune/runs/gate-…08-54-17.json`) — **배포 가능 판정, .env 전환은 실사용 스모크 후 사용자 결정** (v6 교훈: 게이트≠실사용) |
+
+**GGUF 파일명 정책 (2026-07-16, 사용자 확정)**: 산출물은 `chacha-qwen35-fable-ft-v<N>.gguf`처럼
+**버전 접미사로 보존**한다 — 무버전 이름이 서로 다른 학습본을 덮어쓰던 혼란 방지. 근거 실측: 무버전
+`chacha-qwen35-fable-ft.gguf` 2본(finetune/ 07-10, 루트 07-13)이 **중간 구간 해시가 서로 달랐다**
+(= 다른 가중치; 첫 64MB는 임베딩 구간이라 LoRA 무관으로 동일). finetune/ 07-10본은 v6 게이트 시점과
+일치해 `-v6.gguf`로 개명. **루트 07-13본 = v7 (사용자 증언 2026-07-16: "v7일걸, 과적합된 거")** →
+`-v7.gguf`로 개명. ⚠️ 정직 기록: 기존 감사 기록엔 "v7 QLoRA 미실행"이라 돼 있었으나 이 파일의 존재
+(07-13, v6와 다른 가중치)와 증언은 **v7 런이 실행됐으되 기록되지 않았던 규율 8 공백**을 가리킨다 —
+v7 행은 증언 기반으로만 남기고 수치는 영구 미회수(Drive 정리됨). Ollama 태그도 버전으로
+(`chacha-qwen35-fable-ft-v9`), 게이트는 `AI_LEARN_QWEN35_FT` env·`--ft-model` 플래그로 버전 태그
+지정(코드 수정 불필요).
 
 > **수치 미회수 주의 (CLAUDE.md 규율 8):** 위 두 행은 학습이 **실행된 사실**(v3=사용자 증언, v4=실행
 > 노트북)만 확정이고 val loss·게이트 통과·판정 평균은 아직 리포로 회수되지 않았다. 노트북 ⑨셀

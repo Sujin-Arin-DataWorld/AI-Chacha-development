@@ -1854,3 +1854,145 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **해결·검증·코딩**: 머지 1·cherry-pick 1·임포트 커밋 1. 실측 — buildModelfile 3곳·coreRulesFor 5곳·traces 07-15 블록 6개 복원 확인, 단위 81/81·router 27/27·rag 11/11·smoke 6·pytest 16p1s·leakage 68파일 0·german/ft-gate dry·learn/dataset dry·self-test 6/6·prompt-diet 4·web:build✓. main 대비 유니크 diff는 ft-gate 4축+picker 수정·S6 env·speed-bench fixture·buildModelfile 복원·traces 복원으로 수렴(8파일 +163/-44).
 - **결과**: PR #65가 충돌 없이 main에 머지 가능 상태 — 유실 복원 포함이라 이 머지는 단순 재동기화가 아니라 데이터 복구다. quality-speed 브랜치는 9db0e89 편입으로 완전 포함 — 삭제 대상(컨테이너 원격 삭제 불가, 사용자 안내).
 - **→Chacha 교육**: 병렬 세션이 같은 충돌을 각자 해소하면 한쪽 해소가 다른 쪽 개선을 조용히 지울 수 있다 — 머지 전에 "상대 해소본에서 무엇이 사라졌나"를 grep으로 실측하라(coreRulesFor는 살았는데 buildModelfile import가 0이면 그게 유실의 증거다). append-only 파일의 블록 수 세기는 가장 싼 유실 감지기다. · 타깃: coding
+
+## 세션 (윈도우 야간 자율런, 2026-07-16 새벽) — round5 증류 첫 실행 + v10 완성 + v9 콜랩 발진
+
+- **상황**: 사용자 취침 전 위임("계획 100% 검증까지 완벽하게"). v9 콜랩 직전 점검 + C1 콘텐츠 학습 반영 +
+  "라운드5에서 멈춘 기록" 조사. 실측: round1~4는 기록돼 있고 round5가 유일한 미실행(배선만) —
+  인식이 반대였다. v9 워킹트리는 CRLF(매니페스트 해시 불일치), v9엔 독일어 0행(설계상 v10 몫).
+- **사고**: v9는 불변·오늘 그대로 콜랩(사용자 확정), C1은 knowledge 병합→round5 증류→v10 경로.
+  증류는 소스 완전성이 생명 — 소스 스킵 상태로 돌면 round4 대비 규칙 유실 퇴화로 덮어씀.
+- **행동·결과**: ① .gitattributes(`finetune/datasets/**/*.jsonl -text`)+LF 복원 → sha256 매니페스트
+  정확 일치(13c781dd/1206a1a7). ② v9 노트북 수리본+가드 커밋·푸시(ebed29f, plumbing으로 워킹트리
+  무간섭 — 병렬 세션이 main에서 작업 중이었음). ③ 오프라인 게이트 그린(leakage 0·dqa 6/6·ft-gate
+  11/11·verdict 9/9·ft:gate:dry). ④ C1 마스터 가이드 완전판 병합(+737줄, PART II·III — 기존 파일은
+  PART I에서 절단돼 있었음)+토론코칭 헤딩(20790f2). ⑤ round5 증류: 소스 스킵 2회 감지·중단
+  (fable-5.md 형제경로 부재→정션, NvidiaSkill 리포 부재→클론) 후 132/132 섹션 성공, 페르소나 6종
+  725규칙(language 50 신설 — C1 PART I~III 흡수·Kapitel 출처 보존). finetune.md 라운드표에 round5
+  행 기록(점수 미평가 명시, d822d83). ⑥ v10 빌드: 1차 max=1200 절단(v7 가드가 차단·처방) → max=3500
+  재실행 — exit 127 크래시 2회(재실행으로 회복, 원인 미상·기록) + language 규칙 4건 teacher JSON
+  불량(비결정) → 재시도 루프로 708/708 커버리지 완성. train 1,826/val 96, 규칙행 60.0%, 6타깃 전부.
+  스냅샷 v10-2026-07-15(manifest version 10, language 50). ⑦ v10 노트북 생성(가드 1766~1886,
+  ast 0에러, v9 잔존참조 0). ⑧ v9 콜랩은 사용자가 실행 개시(pip resolver 경고는 무해 판정).
+- **모델**: Claude (Opus 4.8→Fable 5 전환, 윈도우 VS Code 세션) + teacher nvidia/nemotron-3-ultra-550b
+- **해결·검증·코딩**: 커밋 4(ebed29f·20790f2·d822d83·v10 예정)·정션 1·클론 1·증류 132섹션·합성
+  708규칙 커버리지·게이트 5종 그린·노트북 2권(v9 수리·v10 신규) ast 전수 0에러. 실측 정정: 메모리의
+  "V9 1,828행"은 오류(실측 1,821), "V10 생성됨·language 증류됨(07-15)"도 당시 미실행(배선만)이었다.
+- **알려진 이슈(정직 기록)**: 캐시 재사용 규칙에 코치 런타임에 없는 "웹 검색 보완" 주장 잔존
+  (cutoff-awareness 등 — v9 데이터셋에도 동일 10행, 신규 회귀 아님). :1032 능력번역 가드는 신규 증류에만
+  적용 — 근본 해소는 캐시 무효화 재증류(별도 정직성 라운드). same-id-diff-ko 15건 증류기 정리 과제.
+- **→Chacha 교육**: 증류·합성처럼 "소스 목록을 자동으로 긁는" 파이프라인은 실행 전에 소스 해석
+  결과(스킵 목록)를 먼저 읽어라 — exit 0이어도 소스 절반이 스킵된 산출물은 성공이 아니라 조용한
+  퇴화다. 그리고 커버리지 게이트가 막아준 건 실패가 아니라 시스템이 일한 것이다. · 타깃: coding
+
+## 세션 (윈도우 야간 자율런 2부, 2026-07-16 새벽) — round6 정직성 재증류 + v10 품질 완성
+
+- **상황**: 사용자 지시 "round6 소스를 깊게 고민·더블크로스체크·실행·기록". 동시에 v10 1차 빌드에서
+  language 규칙행 46개 중 27개가 주제 이탈(독일어 문법 규칙이 R/pandas 질문에 얹힘)로 실측됨.
+- **사고**: round6은 "새 소스 대량 추가"가 아니라 실측된 결함 해소가 정답 — ① 가드 이전 캐시가 보존한
+  자기능력 허위주장(검색·메모리도구) ② language 합성 주제 이탈. 더블체크: 탐색 에이전트 전수조사와
+  내 독립 실측을 대조 — 내 1차 목록(3섹션)이 불완전했고 에이전트가 5섹션 18규칙 + personaKo 라이브
+  주장 3건 + 가드 이전 타임스탬프 증명까지 확보. research 검색규칙은 런타임 실배선이라 정당(퍼지 제외).
+- **행동·결과**: ① distill-sections.json에서 5섹션 퍼지 → round6 증류(132/132, 신규 6) → personaKo
+  주장 3건 전부 소멸·신규 규칙 정직 번역(no-web-search·honest-no-memory·컷오프 2025-08→2026-01 정정)
+  실측 확인. ② 빌더 합성 프롬프트 타깃 인지형 수정(language: 독일어 학습 맥락 강제+몰입 규칙) —
+  1차 재빌드에서 독일어 예문 큰따옴표가 teacher JSON을 깨 실패율 46% 발견 → 따옴표 금지 지시 추가로
+  구조 해소(실패 22→3→1→0, 4회차 704/704). ③ v10 스냅샷 round6판 재생성(train 1,826/val 96):
+  **language 정합 43/43=100%**(1차 41%), **coach 허위주장 행 10→0**(신 정직 규칙 행 8). v10 노트북
+  재검증(ast 0에러). ④ finetune.md round6 행+각주 ⁴(설계 근거·제외 사유·부수 발견 기록).
+- **모델**: Claude Fable 5 (윈도우 VS Code, 자율런) + 탐색 에이전트 1 + teacher nemotron-3-ultra-550b
+- **해결·검증·코딩**: 퍼지 5섹션·증류 1런·빌더 수정 2건(주제 정합+JSON 안정성)·재빌드 5런(재시도 루프
+  수렴)·검증 스크립트 3종(정합률·정직성·노트북). 수치 전부 실측: 18규칙→0, 27이탈→0, 704/704.
+- **알려진 잔여(정직 기록)**: process-traces 소스가 clip(첫 9,000자)에 동결 — 07-06 이후 세션 영구
+  미반영(배선 결함, 후속 수정 과제). same-id-diff-ko 15건. 미배선 카탈로그(GMS 244·NvidiaSkill 227·
+  docs 21)는 round7+ 후보 — 품질게이트 없이 대량 편입 금지.
+- **→Chacha 교육**: 재증류 대상을 정할 땐 "무엇이 잘못됐나"가 아니라 "왜 가드가 못 막았나"를 증명하라 —
+  캐시 타임스탬프가 가드 신설일보다 앞서면 그 섹션들이 정확한 표적이고, 나머지는 건드릴 이유가 없다.
+  표적 수술이 전면 재증류보다 낫다: 비교가능성이 살고, 원격콜이 준다. · 타깃: coding
+
+## 세션 (윈도우 VS Code, 2026-07-16) — AppNew Hub UI 3버그 수정 (오피스 무스타일·해커톤/독일어 카드 무반응)
+
+- **상황**: 사용자 버그 리포트(스크린샷 3장) — ① Office 탭 모든 도구의 폼이 왼쪽으로 쏠리고 텍스트 겹침
+  ② 해커톤 프로젝트 카드 클릭 무반응 ③ 독일어 C1 학습 주제 카드 클릭 무반응. AppNew 리디자인
+  (6586f89) 이후 발생.
+- **사고**: 스타일 깨짐은 "CSS 미작성"이 아니라 "로드 경로 단절"을 먼저 의심 — office/german 도구
+  컴포넌트들은 hub.css의 클래스(chacha-office-form·btn·muted·office-* 등)를 쓰는데, hub.css는 구
+  App.jsx만 import하고 main.jsx→AppNew 트리는 로드하지 않음을 grep으로 실측. 추가로
+  german-section.css의 전역 `.btn{flex:1; background 없음}`이 오피스 버튼까지 오염. 카드 무반응은
+  둘 다 onClick 핸들러 자체가 없었음(신규 UI가 클릭 가능해 보이게만 만들어짐) — 서버에 projects/
+  README를 서빙하는 라우트도 없음을 라우트 표 grep으로 확인.
+- **행동·결과**: ① `sections/chacha-tools.css` 신설 — hub.css의 도구 스타일을 `.chacha-tools` 스코프로
+  이식(새 팔레트 적응, german-section 전역 .btn을 특이도로 이김), Office/German 패널 div에 클래스
+  부착. ② server.js `/api/project-readme?name=` 신설(슬러그 정규식 화이트리스트, 12개 프로젝트 전부
+  README 존재 실측) + HackathonSectionNew 카드 onClick→README 모달(pre-wrap 원문, ESC/백드롭 닫기).
+  ③ GermanSectionNew TopicCard 6종 onClick→튜터 탭 전환+주제 질문 자동 전송(seed 객체 동일성 가드로
+  중복 전송 차단, 탭 전환 시 seed 클리어) + topic-card cursor:pointer.
+- **모델**: Claude Fable 5 (윈도우 VS Code 세션)
+- **해결·검증·코딩**: 파일 6개 수정+1개 신설+server.js 라우트 1개. 실측 검증: `node --check server.js`
+  통과, `npm run web:build` 성공(hub CSS 번들에 chacha-tools/readme-overlay/german-chat 포함 확인),
+  서버 기동 후 API 실측 — happy 200(hackathon-kit md 6,046자)·경로탈출 400·미존재 404·/hub 200,
+  `office:smoke` 6/6 통과. 시각 확인은 브라우저 실행 필요(미실측 — 사용자 확인 대기). 커밋 안 함:
+  작업 트리에 타 세션의 미커밋 리디자인 변경 30여 파일이 섞여 있어 커밋 분리는 사용자 판단에 맡김.
+- **→Chacha 교육**: UI가 통째로 깨져 보이면 개별 스타일 버그가 아니라 "그 스타일 시트가 이 엔트리에
+  로드되는가"부터 실측하라 — 마이그레이션에서 컴포넌트만 옮기고 CSS import 그래프를 안 옮기면 전부
+  무스타일로 무너진다. 그리고 전역 셀렉터(.btn, button)는 다른 섹션 CSS까지 오염시키니 섹션 CSS는
+  반드시 스코프를 갖춰라. · 태깅: coding
+
+## 세션 (윈도우 VS Code, 2026-07-16) — 독일어 학습주제 전용패널 + 트레이너 탭분리 + 해커톤 재시작
+
+- **상황**: 앞 세션 3버그 수정 후속. 사용자 3요청 — ① 독일어 학습주제 카드가 "튜터에 질문 전송"만
+  하는데, 각 주제 클릭 시 개념·헷갈리는 포인트·예문·연습문제가 나와야 함(콘텐츠 확보·구성 계획 요구)
+  ② 해커톤 "아직도" unknown api ③ 트레이너 학습화면 텍스트 과밀로 집중 안 됨. + 미커밋 리디자인
+  먼저 커밋푸시.
+- **사고**: ②의 "아직도"는 코드가 아니라 **런타임 상태** 의심 → Get-CimInstance로 실측하니 포트 3000을
+  **PID 9248(node server.js, 수정 전 프로세스)**가 물고 있었음. 존재하는 라우트인데 catch-all로 빠져
+  "unknown api". 재시작이 해결(코드는 이미 맞음). ①은 리포에 권위 소스가 있나 먼저 grep →
+  knowledge/german-c1-grammar-redemittel.md(52KB, PART I 핵심문법 5선 + Redemittel 6단계)가 6개 주제
+  전부 커버 → **환각 없이 정적 작성**. ③은 SetInfo+ProblemView 스택이 원인 → 사용자 선택으로 탭 분리.
+- **행동·결과**: 계획모드로 3설계결정 확정(전용패널/자가확인/탭분리) 후 실행.
+  ① germanTopics.js(6주제, 원문 발췌 — 예문 원문일치 grep 검증) + TopicContent.jsx(정답 토글) +
+  GermanSectionNew 카드→패널 교체(튜터 브리지 유지). ② PID 9932/9248만 종료(학습 PID 48092 보존),
+  npm start 재기동, /api/project-readme 200 실측(hackathon-kit·oepnv-schatten·capstone). ③ App.jsx
+  [문제][이론] 탭바 + ProblemView ConceptCard 추출·hideConcept, 이론탭에 SetInfo+개념 집약.
+- **모델**: Claude Fable 5 (윈도우 VS Code) + Explore 없이 직접 탐색
+- **해결·검증·코딩**: 신규 2 + 수정 6 파일. 커밋 2개(9a6a828 리디자인 21파일, 5c2223d 독일어+트레이너
+  8파일) main 푸시. 실측: web:build 성공(hub 번들 35→51KB, 독일어 콘텐츠분 증가), UTF-8 번들에
+  topic-pitfall·정답보기·lässt sich 포함 확인, germanTopics ESM node --check OK, server.js OK,
+  office:smoke 6/6, 라이브 서버가 최신 번들 서빙 200. 콘텐츠 정확성은 원문 grep 대조로 확인.
+- **→Chacha 교육**: "아직도 안 된다"는 사용자 보고를 코드 재수정으로 받지 말고 **런타임 프로세스부터
+  실측**하라 — 포트 점유 프로세스가 옛 코드를 물고 있으면 파일이 맞아도 옛 응답이 나온다. 그리고
+  학습 콘텐츠는 지어내지 말고 리포의 권위 소스를 grep으로 찾아 발췌·대조하라(환각 배제 절대규칙).
+  · 태깅: coding
+
+## 세션 (윈도우, 2026-07-16 오전) — v9 FT 게이트 완주: 3축 GO (Chacha 첫 배포가능 FT)
+
+- **상황**: 사용자가 v9 콜랩 완주 후 GGUF·⑨게이트 출력·⑨-2 회수 JSON 제공. 버전 파일명 정책 확정.
+- **행동·결과**: ① GGUF 4버전 정렬(v3/v6/v7[사용자 증언 — "미실행" 기록과 상충=미기록 런 규율8 공백
+  정직 기록]/v9 — 무버전 동명 2본이 실제 다른 가중치였음을 중간구간 해시로 증명, 버전 정책의 실증).
+  ② 회수 JSON을 finetune/runs/ 커밋, ft:guard OK. val loss best 1.1162(단조감소·과적합 신호 0),
+  콜랩 게이트 8/8+직접QA 4/4. ③ Ollama `chacha-qwen35-fable-ft-v9` 등록(버전 태그).
+  ④ 비교평가에서 SYSTEM판 스킵 발견 → 원인 `buildModelfile is not defined`(PR#64 일방해소가 유실한
+  import — 사용처·주석만 복원되고 require 누락) → import 복구. ⑤ ft-gate가 "최신 fable 파일 1개만"
+  읽어 FT축을 미측정 오판 → 대상 모델 axes가 든 최신 파일 탐색으로 수정(unit 11/11 유지).
+  ⑥ 같은 밤·같은 judge 비교: **SYSTEM 4.58 → FT-v9 4.62** (directQa 4.40 vs 4.17 — FT 우세),
+  domain 21/24(88%) → **3축 게이트 GO**(4.7/4.4/0.875). 표 기입 완료. .env 전환은 실사용 스모크 후
+  사용자 결정으로 남김(v6 교훈: 게이트≠실사용).
+- **모델**: Claude Fable 5 (윈도우) + judge meta/llama-3.3-70b-instruct 고정
+- **해결·검증·코딩**: 코드 수정 2(import 복구·게이트 파일선택 버그), 평가 3런(FT 30·SYSTEM 30·domain
+  24), 게이트 GO 1, 커밋·푸시. 수치 전부 실측.
+- **→Chacha 교육**: "게이트가 미측정이라 한다"는 축이 진짜 없다는 뜻이 아니다 — 판독기가 어느 파일을
+  읽는지부터 실측하라. 그리고 병렬 세션의 충돌 해소는 사용처만 복원되고 import가 빠지는 식으로
+  반쪽 유실될 수 있다 — "정의됐는가"는 grep 두 번(사용처+require)으로 확인된다. · 타깃: coding
+
+## 2026-07-16 · 세션 20260716_110658 (자동 기록 — 세션이 트레이스를 남기지 않아 훅이 생성. ⚠️ 필드는 검토·보완 대상)
+
+### (세션이 채움)
+- **상황**: (세션이 채움)
+- **사고**: ⚠️수동 — 세션 당사자가 채울 것 (스크립트는 추론을 지어내지 않는다)
+- **행동**:
+  - 세션 시작 (훅 자동 생성)
+- **결과**: (세션이 채움)
+- **모델**: ⚠️수동 (session_state.md에 모델 표기가 있으면 그 원문)
+- **해결·검증·코딩**:
+  - git diff 요약: 17 files changed, 3121 insertions(+), 257 deletions(-)
+- **→Chacha 교육**: ⚠️수동 — 이 세션에서 Chacha에게 가르칠 것 1가지 이상

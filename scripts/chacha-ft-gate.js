@@ -61,7 +61,22 @@ function main() {
   // behavior는 learn-fable의 fable-<runId>.json — positive match. (버그 수정 AY-3: 이전엔 `!domain-`
   // 배제뿐이라 german-/translate-/code- eval 출력을 행동 결과로 오인했다. eval 러너 4종이 같은
   // 디렉터리에 쓰므로 fable- 접두로 정확히 짚는다.)
-  const behaviorResult = latest(dir, (f) => f.startsWith('fable-') && f.endsWith('.json'));
+  // 버그 수정 2026-07-16: "최신 1개"만 읽으면 FT 평가 뒤 다른 모델 평가가 돌 때마다 FT축이
+  // "미측정"으로 오판된다(v9 게이트에서 실측 — SYSTEM 단독 재평가가 최신 파일이 되자 NO-GO 오판).
+  // 대상 모델의 axes가 든 "그 모델의 최신" 파일을 신선한 순으로 찾는다.
+  const behaviorResult = (() => {
+    const files = fs.readdirSync(dir)
+      .filter((f) => f.startsWith('fable-') && f.endsWith('.json'))
+      .map((f) => ({ f, m: fs.statSync(path.join(dir, f)).mtimeMs }))
+      .sort((a, b) => b.m - a.m);
+    for (const { f } of files) {
+      try {
+        const data = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf-8'));
+        if (data && data.axes && data.axes[model]) return data;
+      } catch { /* skip corrupt */ }
+    }
+    return latest(dir, (f) => f.startsWith('fable-') && f.endsWith('.json'));
+  })();
   const byPrefix = (prefix) => latest(dir, (f) => f.startsWith(prefix) && f.includes(slug) && f.endsWith('.json'))
     || latest(dir, (f) => f.startsWith(prefix) && f.endsWith('.json'));
   const domainResult = byPrefix('domain-');
