@@ -39,6 +39,7 @@ QLoRA 실행기록 표(아래 "## 실행 기록")의 **짝**. 증류 라운드�
 | **round4** | **2026-07-07** | **105섹션·581규칙** | **4.03** | **4.05** | **3.48** | **`qwen2.5:7b`(로컬 7B — 과박·확정)** | 2.57·2.85·1.11 |
 | round4 재평가 | 2026-07-08 | 108섹션·597규칙 | 4.33 | 4.76 | 3.64(13/14)² | `meta/llama-3.3-70b-instruct`(NVIDIA, 70B) | 2.55·3.08·1.14 |
 | **round5** | **2026-07-16** | **132섹션·725규칙(6타깃 — language 50 신설)³** | 미평가 | 미평가 | 미평가 | (distill만 실행 — finish/평가 미실행) | 미조정 |
+| **round6** | **2026-07-16** | **132섹션·721규칙(정직성 표적 재증류 5섹션+traces-lessons 갱신)⁴** | 미평가 | 미평가 | 미평가 | (distill만 실행 — finish/평가 미실행) | 미조정 |
 
 ¹ round2 qwen35 첫 평가 1.57은 `<think>` 토큰 버그(빈 답 1점), `think:false` 수정 후 재평가 4.93.
 
@@ -55,6 +56,25 @@ design 122·research 94·**language 50 신설** — Telc C1 가이드 PART I~III
 v9 데이터셋에도 동일 규칙 10행 존재, **신규 회귀 아님**·기존 상태 동등). :1032 능력번역 가드는 신규
 증류에만 적용되므로 근본 해소는 캐시 무효화 재증류가 필요 — 별도 정직성 라운드 과제. 같은 id에 ko가
 다른 규칙 15건(coding 위주)도 증류기 정리 과제로 남김.
+
+⁴ round6 (2026-07-16 새벽, 윈도우 자율런 — round5 직후 같은 밤): **정직성 표적 재증류** — round5
+각주의 "웹 검색 보완 주장 잔존" 이슈를 같은 밤에 해소. 설계는 더블크로스체크(탐색 에이전트
+전수조사와 본 세션 독립 실측의 대조)로 확정: 자기능력 허위주장 규칙 **18개**가 coach의 **5섹션**(knowledge_cutoff·
+never_just_acknowledge·gpt55-thinking-trust:Trustworthiness·request_evaluation_checklist·
+sonnet5-behavior:proactivity)에 집중돼 있고, **전부 :1032 능력번역 가드 신설(07-15) 이전 캐시**(07-05/06
+타임스탬프 실측)라 가드가 못 미쳤음을 증명 → 해당 5섹션만 distill-sections.json에서 퍼지 후 재증류
+(132/132, 캐시 126·신규 6[+traces-lessons 자연갱신 1]). **검증 실측**: personaKo의 라이브 주장 3건
+(검색 보완+스테일 날짜 2026-06-09·도구 조용히 실행·memory_user_edits) **전부 소멸**, 신규 규칙은 정직
+번역(no-web-search "웹 검색 기능이 없으므로 한계 고지"·honest-no-memory·컷오프 2025-08 오기→2026-01 정정).
+**제외+근거**: research 검색규칙(런타임 /api/ai/research에 검색 실배선 = 정당)·coding 도구규칙(사용자
+코칭 조언 성격, 자기주장 아님 — 경계선 판정)·미배선 대량 소스(GMS 244·NvidiaSkill 227·docs 21 —
+품질게이트 없는 대량 편입 금지, round7+ 후보 카탈로그). **부수 발견**: `process-traces` 소스가
+clip(첫 9,000자)에 동결돼 2026-07-06 이후 세션을 영구 미반영(배선 결함 — 후속 수정 과제;
+process-traces-lessons 다이제스트는 정상 갱신). **v10 스냅샷은 round6판으로 재생성**(train 1,826/val 96,
+커버리지 704/704): language 규칙행 주제 정합 41%→**100%**(43/43 — 빌더 합성 프롬프트를 타깃 인지형으로
+수정: 독일어 학습 맥락 강제+몰입 규칙+큰따옴표 금지[독일어 예문 따옴표가 teacher JSON을 깨 실패율 46%
+→구조 회피]), coach 허위주장 행 10→**0**(신 정직 규칙 행 8). 점수는 미평가 — finish 런(judge
+`meta/llama-3.3-70b-instruct` 고정)에서 round5·6 함께 회수.
 
 ² 2026-07-07 밤 `git checkout -- .`(pull 충돌 해소 중 실수)가 커밋 전이던 round4 persona json 5개를
 round2 상태로 되돌렸다. `session/finetune/synthesis-cache.json`(content-hash, untracked이라 checkout
