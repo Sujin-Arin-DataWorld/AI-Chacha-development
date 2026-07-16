@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Layout } from './layout/Layout.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
@@ -11,6 +11,8 @@ import { GermanSectionNew } from './sections/GermanSectionNew.jsx'
 import { Roadmap } from '../shared/Roadmap.jsx'
 import { ChachaWidget } from '../shared/ChachaWidget.jsx'
 import { useProgress } from '../shared/useProgress.js'
+import { useIndex } from '../trainer/hooks/useApi.js'
+import '../shared/roadmap-light.css'
 
 async function fetchManifest() {
   const r = await fetch('/api/manifest')
@@ -23,6 +25,7 @@ export function AppNew() {
   const [theme] = useState(() => localStorage.getItem('hub-theme') || 'light')
   const { tab, setTab } = useHubTab()
   const progress = useProgress()
+  const { data: index } = useIndex()
 
   function setLang(next) {
     setLangState(next)
@@ -36,14 +39,27 @@ export function AppNew() {
     retry: 1,
   })
 
+  useEffect(() => {
+    if (manifest?.sets) {
+      progress.setKnownSets(manifest.sets.map(s => s.id))
+    }
+  }, [manifest, progress])
+
   const renderContent = useCallback(() => {
     switch (tab) {
       case 'home':
-        return <Dashboard lang={lang} />
+        return <Dashboard lang={lang} setTab={setTab} />
       case 'study':
         return <StudyPlanNew lang={lang} />
       case 'roadmap':
-        return <Roadmap />
+        return (
+          <Roadmap
+            manifest={manifest}
+            index={index}
+            progress={progress}
+            onSelectSet={(id) => { location.href = '/#set=' + encodeURIComponent(id) }}
+          />
+        )
       case 'german':
         return <GermanSectionNew lang={lang} />
       case 'hackathon':
@@ -53,25 +69,14 @@ export function AppNew() {
       case 'office':
         return <OfficeSectionNew lang={lang} />
       default:
-        return <Dashboard lang={lang} />
+        return <Dashboard lang={lang} setTab={setTab} />
     }
-  }, [tab, lang])
+  }, [tab, lang, manifest, index, progress, setTab])
 
   return (
     <Layout lang={lang} setLang={setLang} theme={theme}>
-      <div style={{ display: 'flex', gap: '2rem', maxWidth: '1800px', margin: '0 auto' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>{renderContent()}</div>
-        <aside
-          style={{
-            width: '340px',
-            flexShrink: 0,
-            maxHeight: 'calc(100vh - 100px)',
-            overflowY: 'auto',
-          }}
-        >
-          <ChachaWidget />
-        </aside>
-      </div>
+      <div style={{ maxWidth: '1800px', margin: '0 auto' }}>{renderContent()}</div>
+      <ChachaWidget />
     </Layout>
   )
 }

@@ -1,0 +1,183 @@
+/* Chacha 도구 공용 스타일 — hub.css(구 App 전용)에서 이식, AppNew 트리용.
+   office/*, german/* 도구 컴포넌트들은 hub.css의 폼·버튼·미리보기 클래스를 쓰는데
+   AppNew는 hub.css를 로드하지 않아 전부 무스타일로 깨졌다 (2026-07-16 실측).
+   전부 .chacha-tools 하위로 스코프 — german-section.css의 전역 .btn{flex:1}·button 규칙을
+   특이도(0,2,0)로 이긴다. 팔레트는 새 디자인(white/#e9ecef/#3b82f6)에 맞춰 조정. */
+
+.chacha-tools {
+  --bg: #f9fafb;
+  --surface: #ffffff;
+  --surface2: #f3f4f6;
+  --border: #e9ecef;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --accent: #3b82f6;
+  --green: #16a34a;
+  --amber: #b45309;
+  --ok-bg: #ecfdf5;
+  --ok-bd: #a7f3d0;
+  --warn-bg: #fef3c7;
+  --warn-bd: #fde68a;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.chacha-tools .muted { color: var(--muted); }
+.chacha-tools code { font-family: var(--mono); font-size: 12px; }
+
+/* ── 버튼 ── */
+.chacha-tools .btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  padding: 7px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.chacha-tools .btn:hover { border-color: var(--accent); background: var(--surface2); box-shadow: none; }
+.chacha-tools .btn.primary,
+.chacha-tools a.btn.primary { background: linear-gradient(135deg, #5b8def, #8a6fd6); border-color: transparent; color: #fff; font-weight: 600; }
+.chacha-tools .btn.ghost { background: transparent; }
+.chacha-tools .btn:disabled { opacity: 0.5; cursor: progress; }
+
+/* ── 결과 배너·오류 ── */
+.chacha-tools .result-banner {
+  border-radius: 8px; padding: 10px 13px;
+  font-size: 13.5px; font-weight: 600;
+}
+.chacha-tools .result-banner.pass { background: var(--ok-bg); color: var(--green); border: 1px solid var(--ok-bd); }
+.chacha-tools .result-banner.err { background: var(--warn-bg); color: var(--amber); border: 1px solid var(--warn-bd); }
+.chacha-tools .office-error {
+  margin-top: 12px; border-radius: 8px; padding: 10px 13px; font-size: 13.5px; font-weight: 600;
+  background: var(--warn-bg); color: var(--amber); border: 1px solid var(--warn-bd);
+}
+
+/* ── 폼 ── */
+.chacha-tools .chacha-office-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 680px;
+  margin: 0;
+}
+.chacha-tools .chacha-office-form select,
+.chacha-tools .chacha-office-form input,
+.chacha-tools .chacha-office-form textarea {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: 14px 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+  line-height: 1.5;
+  transition: border-color 0.2s ease;
+}
+.chacha-tools .chacha-office-form select:hover,
+.chacha-tools .chacha-office-form input:hover,
+.chacha-tools .chacha-office-form textarea:hover { border-color: var(--accent); }
+.chacha-tools .chacha-office-form select:focus,
+.chacha-tools .chacha-office-form input:focus,
+.chacha-tools .chacha-office-form textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+.chacha-tools .chacha-office-form textarea { min-height: 150px; resize: vertical; }
+.chacha-tools .chacha-office-form label { display: block; }
+
+/* ── Office 문서 도구 — 미리보기/다운로드/스펙/히스토리/업로드 ── */
+.chacha-tools .office-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.chacha-tools .office-result { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.chacha-tools .office-warn { font-size: 12px; color: var(--amber); line-height: 1.6; }
+.chacha-tools .office-prompt {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 12px; font-size: 11px; line-height: 1.6; color: var(--muted);
+  white-space: pre-wrap; max-height: 200px; overflow: auto;
+}
+.chacha-tools .office-preview-wrap { display: flex; flex-direction: column; }
+.chacha-tools .office-preview {
+  width: 100%; height: 360px; border: 1px solid var(--border);
+  border-radius: 8px; background: #fff;
+}
+.chacha-tools .office-preview-tall { min-height: 460px; }
+.chacha-tools .office-editor-box { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.chacha-tools .office-editor-box > summary { cursor: pointer; font-size: 11px; letter-spacing: .04em; color: var(--muted); }
+.chacha-tools .office-spec {
+  width: 100%; box-sizing: border-box; min-height: 200px; margin: 10px 0;
+  background: var(--bg); border: 1px solid var(--border); color: var(--text);
+  border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 11.5px;
+  line-height: 1.6; resize: vertical;
+}
+.chacha-tools .office-history { margin-top: 16px; }
+.chacha-tools .office-hist-row { display: flex; gap: 9px; align-items: baseline; font-size: 12px; padding: 5px 0; border-top: 1px dashed var(--border); }
+.chacha-tools .office-hist-tag { font-size: 10px; font-weight: 700; color: var(--accent); flex: none; min-width: 42px; }
+.chacha-tools .office-hist-req { color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chacha-tools .office-hist-btn { flex: none; background: none; border: none; cursor: pointer; color: var(--accent); font-size: 12px; padding: 0 4px; }
+.chacha-tools .office-hist-btn:disabled { opacity: .5; cursor: progress; }
+.chacha-tools .office-upload { margin-top: 18px; border-top: 1px dashed var(--border); padding-top: 14px; }
+.chacha-tools .office-upload input[type='file'] { font-size: 12px; color: var(--text); }
+.chacha-tools .office-excerpt {
+  font-size: 11px; line-height: 1.55; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+}
+.chacha-tools .office-code-pre {
+  white-space: pre-wrap; word-break: break-word; background: #1e1e1e; color: #e6e6e6;
+  padding: 12px; border-radius: 8px; overflow-x: auto; max-height: 480px; font-size: 12.5px;
+  font-family: var(--mono);
+}
+
+/* ── 번역 나란히 보기 ── */
+.chacha-tools .office-translate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 720px) { .chacha-tools .office-translate-grid { grid-template-columns: 1fr; } }
+.chacha-tools .office-translate-pane {
+  white-space: pre-wrap; word-break: break-word; background: var(--bg);
+  border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 13px; min-height: 60px;
+}
+
+/* ── 자동완성(컴포저) 체인 ── */
+.chacha-tools .office-compose-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 720px) { .chacha-tools .office-compose-grid { grid-template-columns: 1fr; } }
+.chacha-tools .office-chain { display: flex; flex-direction: column; gap: 8px; }
+.chacha-tools .office-step { border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; background: var(--surface); }
+.chacha-tools .office-step-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.chacha-tools .office-step-dot { font-size: 13px; width: 18px; text-align: center; flex: none; }
+.chacha-tools .office-step-run { border-color: var(--accent); }
+.chacha-tools .office-step-run .office-step-dot { animation: chacha-office-spin 1.1s linear infinite; display: inline-block; }
+.chacha-tools .office-step-ok { border-color: var(--ok-bd); }
+.chacha-tools .office-step-ok .office-step-dot { color: var(--green); }
+.chacha-tools .office-step-fail { border-color: var(--warn-bd); }
+.chacha-tools .office-step-fail .office-step-dot { color: var(--amber); }
+@keyframes chacha-office-spin { to { transform: rotate(360deg); } }
+
+/* ── 데이터 표·크리틱 ── */
+.chacha-tools .office-data-table { border-collapse: collapse; font-size: 12px; width: 100%; }
+.chacha-tools .office-data-table th,
+.chacha-tools .office-data-table td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+.chacha-tools .office-data-table th { background: var(--surface2); }
+.chacha-tools .office-critic-round { border-left: 2px solid var(--border); padding: 6px 0 6px 10px; margin-top: 6px; }
+
+/* ── 독일어 C1 튜터 채팅·첨삭 ── */
+.chacha-tools .german-suggestions { display: flex; gap: 8px; flex-wrap: wrap; flex-direction: row; margin-bottom: 12px; }
+.chacha-tools .german-suggestions .btn { text-align: left; font-weight: 500; background: var(--surface); }
+.chacha-tools .german-chat {
+  display: flex; flex-direction: column; gap: 10px;
+  max-height: 420px; overflow-y: auto; padding: 4px 2px; margin-bottom: 10px;
+}
+.chacha-tools .german-msg { max-width: 85%; padding: 9px 12px; border-radius: 12px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+.chacha-tools .german-msg.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+.chacha-tools .german-msg.chacha { align-self: flex-start; background: var(--surface2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.chacha-tools .german-provider { font-size: 10px; letter-spacing: .08em; color: var(--muted); margin-bottom: 4px; }
+.chacha-tools .german-provider.warn { color: var(--amber); }
+.chacha-tools .german-input-row { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.chacha-tools .german-input-row textarea { flex: 1; resize: vertical; min-height: 60px; }
+.chacha-tools .german-input-row .btn { flex: 0 0 auto; white-space: nowrap; }
+.chacha-tools .german-correction { white-space: pre-wrap; }

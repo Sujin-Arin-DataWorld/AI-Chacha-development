@@ -3,28 +3,24 @@
   margin: 0 auto;
 }
 
-.hackathon-hero {
+.hackathon-section .section-hero {
   background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
-}
-
-.section-hero {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
-  padding: 3rem;
-  border-radius: 1rem;
+  padding: 2.5rem 3rem;
+  border-radius: 1.5rem;
   margin-bottom: 2rem;
   position: relative;
   overflow: hidden;
 }
 
-.section-hero::before {
+.hackathon-section .section-hero::before {
   content: '';
   position: absolute;
   top: -50%;
   right: -10%;
-  width: 400px;
-  height: 400px;
-  background: rgba(255, 255, 255, 0.1);
+  width: 320px;
+  height: 320px;
+  background: rgba(255, 255, 255, 0.08);
   border-radius: 50%;
 }
 
@@ -261,6 +257,76 @@
 .resource-card p {
   font-size: 0.85rem;
   color: #6b7280;
+}
+
+/* README 모달 — 프로젝트 카드 클릭 시 projects/<name>/README.md 원문 표시 */
+.readme-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  z-index: 100;
+}
+
+.readme-modal {
+  background: white;
+  border-radius: 1rem;
+  width: min(860px, 100%);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.readme-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.readme-head h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1a202c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.readme-close {
+  border: none;
+  background: #f3f4f6;
+  color: #6b7280;
+  width: 32px;
+  height: 32px;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.readme-close:hover {
+  background: #e5e7eb;
+  color: #1f2937;
+}
+
+.readme-body {
+  overflow-y: auto;
+  padding: 1.25rem 1.5rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: #1f2937;
+  text-align: left;
 }
 
 /* Responsive */

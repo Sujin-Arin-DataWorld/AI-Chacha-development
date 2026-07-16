@@ -4,29 +4,25 @@
 }
 
 /* Section Hero */
-.section-hero {
+.german-section .section-hero {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
-  padding: 3rem;
-  border-radius: 1rem;
+  padding: 2.5rem 3rem;
+  border-radius: 1.5rem;
   margin-bottom: 2rem;
   position: relative;
   overflow: hidden;
 }
 
-.section-hero::before {
+.german-section .section-hero::before {
   content: '';
   position: absolute;
   top: -50%;
   right: -10%;
-  width: 400px;
-  height: 400px;
-  background: rgba(255, 255, 255, 0.1);
+  width: 320px;
+  height: 320px;
+  background: rgba(255, 255, 255, 0.08);
   border-radius: 50%;
-}
-
-.german-hero {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
 .hero-badge {
@@ -60,14 +56,14 @@
 }
 
 /* Tool Tabs */
-.tool-tabs {
+.german-tool-tabs {
   display: flex;
   gap: 1rem;
   margin-bottom: 2rem;
   border-bottom: 1px solid #e9ecef;
 }
 
-.tool-tab {
+.german-tool-tab {
   padding: 1rem 1.5rem;
   background: none;
   border: none;
@@ -79,17 +75,17 @@
   font-size: 0.95rem;
 }
 
-.tool-tab:hover {
+.german-tool-tab:hover {
   color: #3b82f6;
 }
 
-.tool-tab.active {
+.german-tool-tab.active {
   color: #3b82f6;
   border-bottom-color: #3b82f6;
 }
 
 /* Tool Content */
-.tool-content {
+.german-tool-panel {
   background: white;
   border: 1px solid #e9ecef;
   border-radius: 1rem;
@@ -134,10 +130,10 @@
   text-align: center;
   transition: all 0.3s ease;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  cursor: pointer;
 }
 
 .topic-card:hover {
-  transform: translateY(-4px);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
   border-color: #667eea;
 }
@@ -194,7 +190,6 @@
 
 .curriculum-card:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  transform: translateY(-2px);
 }
 
 .card-header {
@@ -231,6 +226,15 @@
   gap: 0.5rem;
 }
 
+/* Button Styles — 글씨 뭉개짐 방지 */
+button {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  line-height: 1.5;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
 .btn {
   flex: 1;
   padding: 0.75rem 1rem;
@@ -238,18 +242,73 @@
   border: none;
   font-weight: 600;
   font-size: 0.9rem;
+  line-height: 1.5;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: background 0.3s ease;
+  white-space: normal;
+  word-wrap: break-word;
 }
 
-.btn-primary {
+.btn:hover {
+  background-color: inherit;
+  box-shadow: inherit;
+}
+
+.btn.primary {
   background: linear-gradient(135deg, #667eea, #764ba2);
   color: white;
 }
 
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+/* Textarea & Input Styles */
+textarea, input[type="text"] {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  padding: 0.75rem;
+  border: 1px solid #e9ecef;
+  border-radius: 0.5rem;
+  transition: border 0.3s ease;
+}
+
+textarea:focus, input[type="text"]:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* German Section Specific */
+.german-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+}
+
+.german-suggestions .btn {
+  text-align: left;
+  padding: 1rem;
+  border: 1px solid #e9ecef;
+  background: white;
+  color: #1a202c;
+  font-weight: 500;
+}
+
+.german-input-row {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-end;
+  margin-top: 1rem;
+}
+
+.german-input-row textarea {
+  flex: 1;
+  resize: vertical;
+  min-height: 60px;
+}
+
+.german-input-row .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 /* Responsive */
@@ -262,7 +321,7 @@
     font-size: 1.75rem;
   }
 
-  .tool-tabs {
+  .german-tool-tabs {
     flex-wrap: wrap;
   }
 

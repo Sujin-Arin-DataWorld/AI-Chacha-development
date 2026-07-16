@@ -2683,6 +2683,27 @@ function mergeActivityMaps(base, incoming) {
   return out;
 }
 
+// 해커톤 탭 프로젝트 카드 → 로컬 projects/<name>/README.md 열람 (Hub 카드 클릭 무반응 수정, 2026-07-16).
+// name은 슬러그 문자만 허용 — 경로 탈출 차단. 마크다운 원문을 그대로 반환하고 렌더링은 클라이언트 몫.
+function serveProjectReadme(req, res) {
+  if (req.method !== 'GET') {
+    res.writeHead(405, { 'Content-Type': TYPES['.json'], Allow: 'GET' });
+    return res.end(JSON.stringify({ error: 'method not allowed' }));
+  }
+  const name = String(new URL(req.url, 'http://localhost').searchParams.get('name') || '');
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) {
+    return sendJson(res, 400, { error: 'invalid project name' });
+  }
+  const file = path.join(ROOT, 'projects', name, 'README.md');
+  let markdown;
+  try {
+    markdown = fs.readFileSync(file, 'utf-8');
+  } catch {
+    return sendJson(res, 404, { error: `projects/${name}/README.md not found` });
+  }
+  return sendJson(res, 200, { name, path: `projects/${name}/README.md`, markdown });
+}
+
 async function serveProgress(req, res) {
   if (req.method === 'GET') {
     const store = readProgressStore();
@@ -3443,6 +3464,10 @@ const server = http.createServer((req, res) => {
   }
   if (p === '/api/progress') {
     serveProgress(req, res);
+    return;
+  }
+  if (p === '/api/project-readme') {
+    serveProjectReadme(req, res);
     return;
   }
   if (p.startsWith('/api/')) {

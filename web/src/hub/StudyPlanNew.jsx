@@ -1,272 +1,146 @@
-import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useProgress } from '../shared/useProgress.js'
+import { useIndex } from '../trainer/hooks/useApi.js'
+import { stageProgress, ROADMAP_STAGES, buildTodaySessionKeys } from '../shared/meisterweg.js'
+import { Heatmap } from '../shared/Roadmap.jsx'
+import '../shared/roadmap-light.css'
 import './study-plan.css'
 
+async function fetchManifest() {
+  const r = await fetch('/api/manifest')
+  if (!r.ok) throw new Error(`manifest fetch failed: ${r.status}`)
+  return r.json()
+}
+
 export function StudyPlanNew({ lang = 'ko' }) {
-  const [expandedWeek, setExpandedWeek] = useState(null)
+  const progress = useProgress()
+  const { data: index } = useIndex()
+  const { data: manifest } = useQuery({
+    queryKey: ['manifest'],
+    queryFn: fetchManifest,
+    staleTime: 5 * 60 * 1000,
+  })
 
   const translations = {
     ko: {
       title: '📅 학습 계획',
-      overview: '전체 진도',
-      thisWeek: '이번 주',
-      nextWeek: '다음 주',
-      completed: '완료',
-      inProgress: '진행 중',
-      pending: '예정',
-      difficulty: '난이도',
-      estimatedTime: '예상 시간',
+      todayTasks: '오늘의 할 일',
+      thisWeek: '이번 주 통계',
+      attempted: '시도한 문제',
+      firstTry: '첫시도 통과율',
+      archived: '보관된 문제',
+      due: '예정된 문제',
+      progress: '진도',
+      noTasks: '오늘 할 일이 없습니다',
+      startSession: '🎯 오늘의 세션 시작',
     },
     de: {
       title: '📅 Lernplan',
-      overview: 'Gesamtfortschritt',
+      todayTasks: 'Heutige Aufgaben',
       thisWeek: 'Diese Woche',
-      nextWeek: 'Nächste Woche',
-      completed: 'Abgeschlossen',
-      inProgress: 'Im Gange',
-      pending: 'Anstehend',
-      difficulty: 'Schwierigkeit',
-      estimatedTime: 'Geschätzte Zeit',
+      attempted: 'Versucht',
+      firstTry: 'Beim 1. Versuch gelöst',
+      archived: 'Archiviert',
+      due: 'Geplant',
+      progress: 'Fortschritt',
+      noTasks: 'Heute keine Aufgaben',
+      startSession: '🎯 Sitzung starten',
     },
   }
 
   const t = translations[lang] || translations.ko
 
-  const weeklyPlan = [
-    {
-      week: 1,
-      title: t.thisWeek,
-      tasks: [
-        {
-          id: 1,
-          title: 'Python 기초',
-          status: 'completed',
-          difficulty: '기초',
-          time: '2h',
-          progress: 100,
-        },
-        {
-          id: 2,
-          title: 'SQL WHERE 절',
-          status: 'inProgress',
-          difficulty: '기초',
-          time: '1.5h',
-          progress: 60,
-        },
-        {
-          id: 3,
-          title: '독일어 Ausklammerung',
-          status: 'inProgress',
-          difficulty: '고급',
-          time: '2.5h',
-          progress: 40,
-        },
-      ],
-    },
-    {
-      week: 2,
-      title: t.nextWeek,
-      tasks: [
-        {
-          id: 4,
-          title: 'MapLibre 기초',
-          status: 'pending',
-          difficulty: '중급',
-          time: '3h',
-          progress: 0,
-        },
-        {
-          id: 5,
-          title: 'Pandas 데이터 처리',
-          status: 'pending',
-          difficulty: '중급',
-          time: '2h',
-          progress: 0,
-        },
-        {
-          id: 6,
-          title: '독일어 회화 연습',
-          status: 'pending',
-          difficulty: '중급',
-          time: '1.5h',
-          progress: 0,
-        },
-      ],
-    },
-  ]
-
-  const stats = {
-    weeklyGoal: 10,
-    weeklyCompleted: 2,
-    totalPlanned: 150,
-    totalCompleted: 45,
-  }
+  const todayKeys = index && progress ? buildTodaySessionKeys(index, progress).slice(0, 10) : []
+  const stats = progress.stats ? progress.stats() : {}
+  const streak = progress.streak ? progress.streak() : 0
+  const firstTryRate = stats.attempted && stats.attempted > 0 ? Math.round((stats.firstTryPass / stats.attempted) * 100) : 0
 
   return (
-    <div className="study-plan">
-      {/* Overview */}
-      <div className="plan-overview">
-        <h2>{t.overview}</h2>
-        <div className="overview-grid">
-          <OverviewCard label="주간 목표" value={`${stats.weeklyCompleted}/${stats.weeklyGoal}`} />
-          <OverviewCard label="총 계획" value={`${stats.totalCompleted}/${stats.totalPlanned}`} />
-          <OverviewCard label="완료율" value={`${Math.round((stats.totalCompleted / stats.totalPlanned) * 100)}%`} />
-          <OverviewCard label="연속 학습" value="12일" />
+    <div className="study-plan-container">
+      <div className="study-plan-header">
+        <div>
+          <h1>{t.title}</h1>
+          <p style={{ color: '#6b7280', marginTop: '0.5rem' }}>너의 학습 진도와 오늘의 목표를 한눈에 관리하세요.</p>
         </div>
+        <a href="/#mode=today" className="study-plan-cta">{t.startSession}</a>
       </div>
 
-      {/* Weekly Plan */}
-      <div className="weekly-plan">
-        <h2>학습 일정</h2>
-        {weeklyPlan.map((week) => (
-          <div key={week.week} className="week-block">
-            <div
-              className="week-header"
-              onClick={() => setExpandedWeek(expandedWeek === week.week ? null : week.week)}
-            >
-              <h3>{week.title}</h3>
-              <span className="week-toggle">{expandedWeek === week.week ? '▼' : '▶'}</span>
-            </div>
+      <div className="study-plan-grid">
+        <div className="study-plan-col-left">
+          <div className="stats-compact">
+            <StatCard label={t.attempted} value={stats.attempted || 0} size="sm" />
+            <StatCard label={t.firstTry} value={`${firstTryRate}%`} size="sm" />
+            <StatCard label={t.archived} value={stats.archived || 0} size="sm" />
+            <StatCard label={t.due} value={stats.due || 0} size="sm" />
+          </div>
 
-            {expandedWeek === week.week && (
-              <div className="week-tasks">
-                {week.tasks.map((task) => (
-                  <TaskItem key={task.id} task={task} t={t} />
-                ))}
+          <div className="heatmap-section">
+            <h3>{t.progress}</h3>
+            <Heatmap progress={progress} />
+          </div>
+        </div>
+
+        <div className="study-plan-col-right">
+          <div className="today-tasks-card">
+            <h3>{t.todayTasks}</h3>
+            {todayKeys.length === 0 ? (
+              <p style={{ color: '#6b7280', textAlign: 'center', padding: '2rem' }}>{t.noTasks}</p>
+            ) : (
+              <div className="today-tasks-list">
+                {todayKeys.map((key, i) => {
+                  const [setId] = key.split('::')
+                  const set = manifest?.sets?.find(s => s.id === setId)
+                  return (
+                    <div key={i} className="today-task-item" onClick={() => { location.href = '/#set=' + encodeURIComponent(setId) }}>
+                      <div className="task-icon">🎯</div>
+                      <div className="task-content">
+                        <div className="task-title">{set?.title || setId}</div>
+                      </div>
+                      <div className="task-arrow">→</div>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>
-        ))}
-      </div>
 
-      {/* Timeline */}
-      <div className="timeline-section">
-        <h2>진도 타임라인</h2>
-        <div className="timeline">
-          <TimelineItem
-            week="W1"
-            completed="2/5"
-            progress={40}
-            color="#10b981"
-          />
-          <TimelineItem
-            week="W2"
-            completed="0/6"
-            progress={0}
-            color="#f59e0b"
-          />
-          <TimelineItem
-            week="W3"
-            completed="0/5"
-            progress={0}
-            color="#e5e7eb"
-          />
-          <TimelineItem
-            week="W4"
-            completed="0/6"
-            progress={0}
-            color="#e5e7eb"
-          />
-        </div>
-      </div>
-
-      {/* Milestones */}
-      <div className="milestones-section">
-        <h2>주요 마일스톤</h2>
-        <div className="milestones-list">
-          <Milestone
-            date="2026-07-30"
-            title="Python 기초 완료"
-            status="completed"
-          />
-          <Milestone
-            date="2026-08-15"
-            title="SQL 중급 달성"
-            status="inProgress"
-          />
-          <Milestone
-            date="2026-09-01"
-            title="독일어 C1 마스터"
-            status="pending"
-          />
-          <Milestone
-            date="2026-10-01"
-            title="Hackathon 프로젝트"
-            status="pending"
-          />
+          <div className="milestone-section">
+            <h3>🏆 마일스톤</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
+              {ROADMAP_STAGES.map((st) => {
+                if (!manifest || !index) return null
+                const sp = stageProgress(manifest, index, progress, st.stage)
+                return (
+                  <div key={st.stage} className="milestone-card">
+                    <div className="milestone-label">{st.icon} {st.title}</div>
+                    <div className="milestone-stat">{sp.pct}%</div>
+                    <div className="milestone-bar">
+                      <div style={{ width: `${sp.pct}%`, height: '100%', background: '#3b82f6', transition: 'width 0.3s ease' }}></div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </div>
   )
 }
 
-function OverviewCard({ label, value }) {
-  return (
-    <div className="overview-card">
-      <span className="overview-label">{label}</span>
-      <span className="overview-value">{value}</span>
-    </div>
-  )
-}
-
-function TaskItem({ task, t }) {
-  const statusConfig = {
-    completed: { label: t.completed, color: '#10b981' },
-    inProgress: { label: t.inProgress, color: '#3b82f6' },
-    pending: { label: t.pending, color: '#9ca3af' },
+function StatCard({ label, value, size = 'md' }) {
+  if (size === 'sm') {
+    return (
+      <div style={{ padding: '1rem', background: '#f8f9fa', border: '1px solid #e9ecef', borderRadius: '0.75rem', textAlign: 'center' }}>
+        <div style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.25rem' }}>{label}</div>
+        <div style={{ fontSize: '1.5rem', fontWeight: '700', color: '#1a202c' }}>{value}</div>
+      </div>
+    )
   }
-
-  const config = statusConfig[task.status] || statusConfig.pending
-
   return (
-    <div className="task-item">
-      <div className="task-info">
-        <h4>{task.title}</h4>
-        <div className="task-meta">
-          <span className={`task-status status-${task.status}`}>{config.label}</span>
-          <span className="task-difficulty">{task.difficulty}</span>
-          <span className="task-time">{task.time}</span>
-        </div>
-      </div>
-
-      <div className="task-progress">
-        <div className="progress-bar">
-          <div
-            className="progress-fill"
-            style={{ width: `${task.progress}%`, backgroundColor: config.color }}
-          ></div>
-        </div>
-        <span className="progress-text">{task.progress}%</span>
-      </div>
-    </div>
-  )
-}
-
-function TimelineItem({ week, completed, progress, color }) {
-  return (
-    <div className="timeline-item">
-      <div className="timeline-week">{week}</div>
-      <div className="timeline-bar">
-        <div className="timeline-fill" style={{ width: `${progress}%`, backgroundColor: color }}></div>
-      </div>
-      <div className="timeline-info">{completed}</div>
-    </div>
-  )
-}
-
-function Milestone({ date, title, status }) {
-  const statusColor = {
-    completed: '#10b981',
-    inProgress: '#3b82f6',
-    pending: '#9ca3af',
-  }
-
-  return (
-    <div className="milestone-item">
-      <div className="milestone-dot" style={{ backgroundColor: statusColor[status] }}></div>
-      <div className="milestone-content">
-        <h4>{title}</h4>
-        <span className="milestone-date">{new Date(date).toLocaleDateString('ko-KR')}</span>
-      </div>
+    <div style={{ padding: '1.5rem', background: 'white', border: '1px solid #e9ecef', borderRadius: '1rem', textAlign: 'center' }}>
+      <div style={{ fontSize: '0.85rem', color: '#6b7280', marginBottom: '0.5rem' }}>{label}</div>
+      <div style={{ fontSize: '1.75rem', fontWeight: '700', color: '#1a202c' }}>{value}</div>
     </div>
   )
 }

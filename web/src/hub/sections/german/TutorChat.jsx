@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { streamNdjsonPost } from '../../../shared/ndjson.js'
 
 // 🇩🇪 C1 튜터 채팅 — /api/ai/help mode:'german' 스트리밍. 라우터가 원격 NIM 우선으로 보내고,
@@ -17,12 +17,14 @@ const SUGGESTIONS = [
   'obwohl과 trotzdem의 차이를 예문으로',
 ]
 
-export function TutorChat() {
+export function TutorChat({ seed = null }) {
   const [messages, setMessages] = useState([]) // { role: 'user'|'chacha', text, provider? }
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const listRef = useRef(null)
+  // 주제 카드에서 넘어온 질문 자동 전송 — seed는 클릭마다 새 객체, 같은 객체는 1회만 (StrictMode 이중 실행 가드)
+  const seedRef = useRef(null)
 
   async function send(question) {
     const q = String(question || input).trim()
@@ -53,6 +55,15 @@ export function TutorChat() {
       setBusy(false)
     }
   }
+
+  useEffect(() => {
+    if (seed && seed.question && seedRef.current !== seed) {
+      seedRef.current = seed
+      send(seed.question)
+    }
+    // send는 매 렌더 새 함수지만 seed 객체 동일성 가드로 1회만 실행된다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed])
 
   return (
     <>

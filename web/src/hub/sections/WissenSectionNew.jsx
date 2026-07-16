@@ -1,30 +1,33 @@
+import { useProgress } from '../../shared/useProgress.js'
+import { useAiStatus, useAiSkills } from '../hooks/useChachaData.js'
 import './wissen-section.css'
 
 export function WissenSectionNew({ lang = 'ko' }) {
+  const progress = useProgress()
+  const { data: status } = useAiStatus()
+  const { data: skills } = useAiSkills()
+
+  const stats = progress.stats ? progress.stats() : {}
+  const firstTryRate = stats.attempted && stats.attempted > 0 ? Math.round((stats.firstTryPass / stats.attempted) * 100) : 0
+
   const translations = {
     ko: {
       title: '🧠 Chacha 상태',
-      subtitle: 'AI 코치 성능 대시보드',
-      desc: 'Chacha의 학습 진도와 능력을 한눈에 확인하세요.',
-      stats: '통계',
-      capabilities: '능력',
-      knowledge: '지식',
-      learningRate: '학습률',
-      accuracy: '정확도',
-      responseTime: '응답 시간',
-      domains: '학습 영역',
+      subtitle: 'AI 코치 상태',
+      desc: 'Chacha 코치의 연결 상태와 능력을 확인하세요.',
+      status: '상태',
+      skills: '스킬',
+      model: '모델',
+      stats: '사용자 진도',
     },
     de: {
       title: '🧠 Chacha Status',
-      subtitle: 'AI-Trainer-Leistungs-Dashboard',
-      desc: 'Sehen Sie den Lernfortschritt und die Fähigkeiten von Chacha auf einen Blick.',
-      stats: 'Statistiken',
-      capabilities: 'Fähigkeiten',
-      knowledge: 'Wissen',
-      learningRate: 'Lernrate',
-      accuracy: 'Genauigkeit',
-      responseTime: 'Antwortzeit',
-      domains: 'Lernbereiche',
+      subtitle: 'AI-Trainer-Status',
+      desc: 'Überprüfen Sie den Status und die Fähigkeiten von Chacha.',
+      status: 'Status',
+      skills: 'Fähigkeiten',
+      model: 'Modell',
+      stats: 'Benutzerfortschritt',
     },
   }
 
@@ -32,154 +35,62 @@ export function WissenSectionNew({ lang = 'ko' }) {
 
   return (
     <div className="wissen-section">
-      {/* Hero */}
       <div className="section-hero wissen-hero">
-        <div className="hero-badge">AI Metrics</div>
+        <div className="hero-badge">AI Status</div>
         <h1>{t.title}</h1>
         <p className="hero-subtitle">{t.subtitle}</p>
         <p className="hero-desc">{t.desc}</p>
       </div>
 
-      {/* Stats Grid */}
       <div className="stats-grid">
-        <StatCard label={t.learningRate} value="94.2%" trend="↑ 2.3%" color="success" />
-        <StatCard label={t.accuracy} value="87.6%" trend="↑ 1.5%" color="primary" />
-        <StatCard label={t.responseTime} value="1.2s" trend="↓ 0.3s" color="warning" />
-        <StatCard label="학습 세션" value="127" trend="↑ 12" color="info" />
+        <StatCard label={t.status} value={status?.enabled ? '✓ 활성' : '✗ 비활성'} />
+        <StatCard label={t.model} value={status?.model || '-'} />
+        <StatCard label="제1시도통과" value={`${firstTryRate}%`} />
+        <StatCard label={t.stats} value={`${stats.attempted || 0}회`} />
       </div>
 
-      {/* Knowledge Areas */}
-      <div className="knowledge-section">
-        <h2>{t.domains}</h2>
-        <div className="knowledge-grid">
-          <KnowledgeArea
-            title="프로그래밍"
-            mastery={92}
-            skills={['Python', 'SQL', 'JavaScript']}
-          />
-          <KnowledgeArea
-            title="독일어"
-            mastery={88}
-            skills={['C1 문법', 'Ausklammerung', '회화']}
-          />
-          <KnowledgeArea
-            title="데이터"
-            mastery={85}
-            skills={['분석', '시각화', 'SQL']}
-          />
-          <KnowledgeArea
-            title="웹 개발"
-            mastery={80}
-            skills={['Frontend', 'Backend', 'Design']}
-          />
+      {skills?.skills && skills.skills.length > 0 && (
+        <div className="skills-section" style={{ marginTop: '3rem' }}>
+          <h2>{t.skills}</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem' }}>
+            {skills.skills.map((s, i) => (
+              <div key={i} style={{ padding: '1.5rem', background: 'white', border: '1px solid #e9ecef', borderRadius: '1rem' }}>
+                <h3 style={{ marginBottom: '0.5rem' }}>{s.name || 'Skill'}</h3>
+                <p style={{ fontSize: '0.9rem', color: '#6b7280' }}>{s.description || '-'}</p>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Capabilities */}
-      <div className="capabilities-section">
-        <h2>{t.capabilities}</h2>
-        <div className="capabilities-grid">
-          <CapabilityCard
-            icon="💬"
-            title="자연어 대화"
-            desc="질문에 정확하고 자세한 답변 제공"
-            level="Expert"
-          />
-          <CapabilityCard
-            icon="📝"
-            title="코드 리뷰"
-            desc="코드 품질 분석 및 개선 제안"
-            level="Advanced"
-          />
-          <CapabilityCard
-            icon="🎯"
-            title="맞춤형 피드백"
-            desc="학습자 수준에 맞는 개인화 지도"
-            level="Expert"
-          />
-          <CapabilityCard
-            icon="📊"
-            title="진도 추적"
-            desc="학습 진도 모니터링 및 분석"
-            level="Advanced"
-          />
-          <CapabilityCard
-            icon="🔍"
-            title="오류 진단"
-            desc="코드 오류 원인 파악 및 해결"
-            level="Expert"
-          />
-          <CapabilityCard
-            icon="📚"
-            title="개념 설명"
-            desc="복잡한 개념을 쉽게 설명"
-            level="Advanced"
-          />
+      {status && (
+        <div className="status-detail" style={{ marginTop: '3rem', padding: '2rem', background: 'white', border: '1px solid #e9ecef', borderRadius: '1rem' }}>
+          <h2>Ollama 연결</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginTop: '1rem' }}>
+            {status.model && <InfoRow label="모델" value={status.model} />}
+            {status.baseModel && <InfoRow label="기본모델" value={status.baseModel} />}
+            <InfoRow label="연결" value={status.enabled ? '활성' : '비활성'} />
+          </div>
         </div>
-      </div>
-
-      {/* Model Info */}
-      <div className="model-info">
-        <h2>모델 정보</h2>
-        <div className="info-cards">
-          <InfoCard label="기본 모델" value="Qwen3-8B + QLoRA FT" />
-          <InfoCard label="데이터셋" value="V9 (1,828 예제)" />
-          <InfoCard label="학습 완료" value="2026-07-15" />
-          <InfoCard label="평가 점수" value="4.8/5.0" />
-        </div>
-      </div>
+      )}
     </div>
   )
 }
 
-function StatCard({ label, value, trend, color }) {
-  const colorClass = `stat-${color}`
+function StatCard({ label, value }) {
   return (
-    <div className={`stat-card ${colorClass}`}>
-      <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
-      <div className="stat-trend">{trend}</div>
+    <div style={{ padding: '1.5rem', background: 'white', border: '1px solid #e9ecef', borderRadius: '1rem', textAlign: 'center' }}>
+      <div style={{ fontSize: '0.85rem', color: '#6b7280', marginBottom: '0.5rem' }}>{label}</div>
+      <div style={{ fontSize: '1.75rem', fontWeight: '700', color: '#1a202c' }}>{value}</div>
     </div>
   )
 }
 
-function KnowledgeArea({ title, mastery, skills }) {
+function InfoRow({ label, value }) {
   return (
-    <div className="knowledge-area">
-      <div className="area-header">
-        <h3>{title}</h3>
-        <span className="mastery-badge">{mastery}%</span>
-      </div>
-      <div className="mastery-bar">
-        <div className="mastery-fill" style={{ width: `${mastery}%` }}></div>
-      </div>
-      <div className="skills-list">
-        {skills.map((skill, i) => (
-          <span key={i} className="skill-tag">
-            {skill}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function CapabilityCard({ icon, title, desc, level }) {
-  return (
-    <div className="capability-card">
-      <div className="cap-icon">{icon}</div>
-      <h3>{title}</h3>
-      <p>{desc}</p>
-      <div className="cap-level">{level}</div>
-    </div>
-  )
-}
-
-function InfoCard({ label, value }) {
-  return (
-    <div className="info-card">
-      <span className="info-label">{label}</span>
-      <span className="info-value">{value}</span>
+    <div>
+      <div style={{ fontSize: '0.85rem', color: '#6b7280' }}>{label}</div>
+      <div style={{ fontSize: '1rem', fontWeight: '600', color: '#1a202c' }}>{value}</div>
     </div>
   )
 }

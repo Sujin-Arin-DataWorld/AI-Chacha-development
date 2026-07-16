@@ -1,36 +1,93 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useSyncExternalStore } from 'react'
+import { useProgress } from '../../shared/useProgress.js'
 import './office-section.css'
+import './chacha-tools.css'
 
-const CodeTool = lazy(() => import('./office/CodeTool.jsx').then((m) => ({ default: m.CodeTool })))
-const DataTool = lazy(() => import('./office/DataTool.jsx').then((m) => ({ default: m.DataTool })))
+const ComposeTool = lazy(async () => {
+  const m = await import('./office/ComposeTool.jsx')
+  return { default: m.ComposeTool }
+})
+const CodeTool = lazy(async () => {
+  const m = await import('./office/CodeTool.jsx')
+  return { default: m.CodeTool }
+})
+const DataTool = lazy(async () => {
+  const m = await import('./office/DataTool.jsx')
+  return { default: m.DataTool }
+})
+const DocTool = lazy(async () => {
+  const m = await import('./office/DocTool.jsx')
+  return { default: m.DocTool }
+})
+const FileLibrary = lazy(async () => {
+  const m = await import('./office/FileLibrary.jsx')
+  return { default: m.FileLibrary }
+})
+const ImageTool = lazy(async () => {
+  const m = await import('./office/ImageTool.jsx')
+  return { default: m.ImageTool }
+})
+const ResearchTool = lazy(async () => {
+  const m = await import('./office/ResearchTool.jsx')
+  return { default: m.ResearchTool }
+})
+const TranslateTool = lazy(async () => {
+  const m = await import('./office/TranslateTool.jsx')
+  return { default: m.TranslateTool }
+})
+
+const TOOLS = [
+  { key: 'doc', icon: '📄', label: '문서' },
+  { key: 'compose', icon: '🧩', label: '자동완성' },
+  { key: 'research', icon: '🔎', label: '리서치' },
+  { key: 'code', icon: '💻', label: '코딩' },
+  { key: 'translate', icon: '🌐', label: '번역' },
+  { key: 'data', icon: '🗄', label: '데이터' },
+  { key: 'files', icon: '📁', label: '보관함' },
+  { key: 'image', icon: '🎨', label: '이미지' },
+]
+
+async function fetchManifest() {
+  const r = await fetch('/api/manifest')
+  if (!r.ok) throw new Error(`manifest fetch failed: ${r.status}`)
+  return r.json()
+}
+
+function getOfficeToolFromHash() {
+  const m = location.hash.match(/tool=([^&]+)/)
+  return m ? decodeURIComponent(m[1]) : 'doc'
+}
 
 export function OfficeSectionNew({ lang = 'ko' }) {
-  const [tool, setTool] = useState('code')
+  const progress = useProgress()
+  const { data: manifest } = useQuery({
+    queryKey: ['manifest'],
+    queryFn: fetchManifest,
+    staleTime: 5 * 60 * 1000,
+  })
+
+  const subscribe = useCallback((onChange) => {
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+  const tool = useSyncExternalStore(subscribe, getOfficeToolFromHash, () => 'doc')
+
+  const selectTool = useCallback((key) => {
+    location.hash = 'tab=office&tool=' + encodeURIComponent(key)
+  }, [])
 
   const translations = {
     ko: {
-      title: '🖥️ 프로그래밍 & Office',
-      subtitle: '실무 기술 마스터',
-      desc: '파이썬, SQL, 데이터 분석을 직접 배우세요.',
-      tools: {
-        code: '💻 코드 에디터',
-        data: '📊 데이터 분석',
-        python: '🐍 Python',
-        sql: '🗄️ SQL',
-      },
-      tracks: '학습 트랙',
+      title: '🖥️ Chacha Office',
+      subtitle: '문서 · 코드 · 데이터 · 리서치 · 번역',
+      desc: '8가지 도구로 실무를 마스터하세요.',
     },
     de: {
-      title: '🖥️ Programmierung & Office',
-      subtitle: 'Praktische Fähigkeiten beherrschen',
-      desc: 'Lernen Sie Python, SQL und Datenanalyse.',
-      tools: {
-        code: '💻 Code-Editor',
-        data: '📊 Datenanalyse',
-        python: '🐍 Python',
-        sql: '🗄️ SQL',
-      },
-      tracks: 'Lernpfade',
+      title: '🖥️ Chacha Office',
+      subtitle: 'Dokumente · Code · Daten · Recherche · Übersetzung',
+      desc: 'Beherrschen Sie die Praxis mit 8 Tools.',
     },
   }
 
@@ -38,62 +95,41 @@ export function OfficeSectionNew({ lang = 'ko' }) {
 
   return (
     <div className="office-section">
-      {/* Hero */}
       <div className="section-hero office-hero">
-        <div className="hero-badge">Hands-on</div>
+        <div className="hero-badge">8 Tools</div>
         <h1>{t.title}</h1>
         <p className="hero-subtitle">{t.subtitle}</p>
         <p className="hero-desc">{t.desc}</p>
       </div>
 
-      {/* Tool Tabs */}
-      <div className="tool-tabs">
-        {[
-          { key: 'code', label: t.tools.code },
-          { key: 'data', label: t.tools.data },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            className={`tool-tab ${tool === tab.key ? 'active' : ''}`}
-            onClick={() => setTool(tab.key)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <div className="office-shell">
+        <aside className="office-rail">
+          {TOOLS.map((t) => (
+            <button
+              key={t.key}
+              className={`office-rail-item ${tool === t.key ? 'active' : ''}`}
+              onClick={() => selectTool(t.key)}
+            >
+              <span className="office-rail-icon">{t.icon}</span>
+              <span className="office-rail-label">{t.label}</span>
+            </button>
+          ))}
+        </aside>
 
-      {/* Tool Content */}
-      <div className="tool-content">
-        <Suspense fallback={<div className="loading">로딩 중…</div>}>
-          {tool === 'code' && <CodeTool />}
-          {tool === 'data' && <DataTool />}
-        </Suspense>
-      </div>
-
-      {/* Learning Tracks */}
-      <div className="tracks-section">
-        <h2>{t.tracks}</h2>
-        <div className="tracks-grid">
-          <TrackCard icon="🐍" title="Python" desc="기초부터 고급까지" level="모든 레벨" />
-          <TrackCard icon="🗄️" title="SQL" desc="데이터베이스 쿼리" level="중급" />
-          <TrackCard icon="📊" title="데이터 분석" desc="Pandas, NumPy" level="중급+" />
-          <TrackCard icon="📈" title="시각화" desc="Matplotlib, Plotly" level="중급" />
-          <TrackCard icon="🔧" title="자동화" desc="스크립트 작성" level="고급" />
-          <TrackCard icon="🧠" title="ML 기초" desc="머신러닝 개요" level="고급" />
+        <div className="office-tool-panel chacha-tools">
+          <Suspense fallback={<div className="loading">로딩 중…</div>}>
+            {tool === 'doc' && <DocTool />}
+            {tool === 'compose' && <ComposeTool />}
+            {tool === 'research' && <ResearchTool />}
+            {tool === 'code' && <CodeTool />}
+            {tool === 'translate' && <TranslateTool />}
+            {tool === 'data' && <DataTool />}
+            {tool === 'files' && <FileLibrary />}
+            {tool === 'image' && <ImageTool />}
+          </Suspense>
         </div>
       </div>
-    </div>
-  )
-}
 
-function TrackCard({ icon, title, desc, level }) {
-  return (
-    <div className="track-card">
-      <div className="track-icon">{icon}</div>
-      <h3>{title}</h3>
-      <p className="track-desc">{desc}</p>
-      <div className="track-level">{level}</div>
-      <button className="track-btn">시작하기 →</button>
     </div>
   )
 }

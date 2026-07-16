@@ -33,6 +33,7 @@ export function Heatmap({ progress }) {
 }
 
 export function Roadmap({ manifest, index, progress, onSelectSet }) {
+  if (!manifest || !index || !progress) return null
   const anyStaged = ((manifest && manifest.sets) || []).some((s) => s.stage != null)
   if (!anyStaged) return null
   let prevPct = 100

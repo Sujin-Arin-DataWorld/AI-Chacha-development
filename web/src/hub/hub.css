@@ -479,18 +479,40 @@ header.top {
 .chacha-pitch-bar { display: flex; height: 24px; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
 .chacha-pitch-seg { display: flex; align-items: center; justify-content: center; font-size: 10.5px; color: #07111f; font-weight: 700; }
 
-.chacha-office-form { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.chacha-office-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 680px;
+  margin: 0;
+}
 .chacha-office-form select,
+.chacha-office-form input,
 .chacha-office-form textarea {
   width: 100%;
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 7px;
-  padding: 8px 10px;
-  font: inherit;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: 14px 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+  line-height: 1.5;
+  transition: border-color 0.2s ease;
 }
-.chacha-office-form textarea { min-height: 120px; resize: vertical; }
+.chacha-office-form select:hover,
+.chacha-office-form input:hover,
+.chacha-office-form textarea:hover {
+  border-color: var(--accent);
+}
+.chacha-office-form select:focus,
+.chacha-office-form input:focus,
+.chacha-office-form textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.1);
+}
+.chacha-office-form textarea { min-height: 150px; resize: vertical; }
 
 button.btn {
   border: 1px solid var(--border);
