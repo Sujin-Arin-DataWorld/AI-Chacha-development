@@ -1996,3 +1996,42 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **해결·검증·코딩**:
   - git diff 요약: 17 files changed, 3121 insertions(+), 257 deletions(-)
 - **→Chacha 교육**: ⚠️수동 — 이 세션에서 Chacha에게 가르칠 것 1가지 이상
+
+## 세션 (윈도우, 2026-07-16 오전 2부) — v9 실사용 스모크 실패 → 원인 2겹 진단·수정
+
+- **상황**: 3축 GO 직후 사용자가 `ollama run chacha-qwen35-fable-ft-v9`로 DAX 3턴(영어) 스모크 —
+  턴2·3이 턴1 답을 그대로 반복(붕괴). "게이트≠실사용" 원칙이 세 번째로 입증됨(v6 메타드리프트,
+  v9 멀티턴 반복 — 서로 다른 붕괴 모드).
+- **진단(실측)**: ① 학습 데이터 100% 단일턴(1,821행 전부 3메시지, 빌더 :126 하드 제약) — 구조 원인.
+  ② API(/api/chat) 멀티턴 프로브는 한국어 정상(반복도 0.22/0.28)·영어 근사반복 — CLI 완전붕괴와
+  불일치 → ③ 등록 Modelfile이 v6 정적 파일의 **레거시 단일턴 TEMPLATE**(.Prompt/.Response,
+  .Messages 루프 없음)을 상속. SYSTEM판(buildModelfile)은 TEMPLATE 미정의 = GGUF 내장 멀티턴
+  템플릿 사용이라 CLI 정상 — 차이 지점 특정.
+- **수정**: Modelfile.qwen35-ft-v9에서 TEMPLATE 제거(내장 템플릿 사용) + num_ctx 6144·num_predict
+  1024(buildModelfile 정합) → 재등록 → 멀티턴 프로브 3턴 구분 답 확인. CLI 재검은 사용자 몫.
+- **잔여 과제(기록)**: (a) 게이트 픽스처 30개 전부 단일턴 — 멀티턴·영어입력 fixture 축 추가 필요
+  (게이트 사각지대). (b) v11 데이터에 멀티턴 행 편입(빌더 :126 제약 완화 + 합성 프롬프트 확장).
+  (c) 정적 Modelfile.qwen35-ft(v6용)도 같은 레거시 템플릿 — v6는 배포금지라 미수정, 주의 표기만.
+- **모델**: Claude Fable 5 (윈도우) — 사용자 실측 제보가 트리거
+- **해결·검증·코딩**: 진단 프로브 2종(한/영 멀티턴), Modelfile 수정·재등록·재검증. 수치 실측.
+- **→Chacha 교육**: 배포 판정엔 반드시 "사용자가 실제로 쓰는 인터페이스"(CLI 대화, 멀티턴)로
+  스모크하라 — 게이트가 단일턴이면 멀티턴 붕괴는 통과한다. 그리고 같은 모델이 API에선 되고
+  CLI에서 깨지면 모델이 아니라 템플릿/서빙 레이어부터 의심하라. · 타깃: coding
+
+## 2026-07-31 · 세션 "분기된 v9 브랜치 안전 병합" — 모델: Codex GPT-5 (Windows)
+
+### 다른 세션의 미커밋 변경을 보존하며 main 통합
+- **상황**: 사용자는 로컬 main이 뒤처지고 이동되지 않는다고 보고했다. 실측 결과 현재 작업트리는
+  이미 main이고 origin/main과 0/0이었지만, `claude/v9-notebook-guards`가 main 전용 3개와
+  브랜치 전용 9개로 분기되어 있었고 현재 작업트리에는 다른 세션의 미커밋 파일 2개가 있었다.
+- **사고**: 현재 작업트리에서 checkout·stash·merge를 실행하면 다른 세션의 변경을 방해할 수 있다.
+  `.worktrees/v9-merge-check`에 별도 worktree를 만들고 브랜치 자체와 병합 결과를 각각 검증해야 한다.
+- **행동**: fetch 후 ahead/behind·worktree·PR·원격 ref를 확인했다. 별도 worktree에서 라우터·RAG·
+  Office·누출·pytest·학습/데이터셋/독일어 dry-run을 실행했다. 병합 충돌 3개는 line/blob 비교로
+  `traces.md`는 브랜치의 추가 기록, `learning_pipeline.jsonl`은 main의 완전 추가본,
+  `Modelfile.qwen35-ft-v9`는 레거시 TEMPLATE를 제거한 브랜치 수정임을 확인한 뒤 보존형으로 해소했다.
+- **결과**: 브랜치 단독 검증은 router 27/27, RAG 11/11, leakage 0, pytest 16 passed·1 skipped,
+  Office 6종 성공, 3개 dry-run 성공. 원래 main 작업트리의 미커밋 변경은 수정하지 않았다.
+- **→Chacha 교육**: 사용자가 "main이 뒤처졌다"고 말해도 먼저 현재 branch와
+  `HEAD...origin/main`을 실측하라. 다른 세션의 미커밋 변경이 있으면 그 작업트리에서 merge하지 말고
+  별도 worktree에서 검증·충돌 해결·통합해 작업 소유권을 보존하라. · 타깃: coding

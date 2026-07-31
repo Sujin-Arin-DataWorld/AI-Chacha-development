@@ -4,18 +4,18 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-15T23:56:38.452Z · 브랜치 `main` · HEAD `6586f89 Use AppNew: Modern Modernize-style redesign`
-- 동기화: `## main...origin/main`
+- 생성: 2026-07-31T10:16:42.522Z · 브랜치 `Codex/merge-v9-notebook-guards` · HEAD `fecad67 ML 파이프라인 산출물 커밋 (v9/v10 · 페르소나 · 데이터셋 · eval)`
+- 동기화: `## Codex/merge-v9-notebook-guards...origin/main`
 
 ## 최근 커밋
 
 ```
+fecad67 ML 파이프라인 산출물 커밋 (v9/v10 · 페르소나 · 데이터셋 · eval)
+5c2223d 독일어 학습주제 전용 패널 + 트레이너 학습화면 탭 분리
+9a6a828 Fix Hub AppNew: office 무스타일·해커톤/독일어 카드 무반응 1차 수정
 6586f89 Use AppNew: Modern Modernize-style redesign
 9d9eaac Rollback: Use original App.jsx instead of AppNew
 f8a0589 Fix routing: disable manifest loading block + sidebar hash format
-1b4392d Complete full frontend integration: All sections redesigned + unified layout
-590bb1e Complete section redesign: German, Office, Hackathon with modern UI
-c143fab Complete website redesign: Modernize whitebox layout + white theme
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)
@@ -25,12 +25,12 @@ c143fab Complete website redesign: Modernize whitebox layout + white theme
 | Nemotron 550B (원격 NIM, 40RPM) | teacher·복잡 작업 | 요청 시 페르소나 주입 (server.js) — 키는 .env (저장소 밖) |
 | chacha-qwen-fable / llama-fable (3B) | 라운드1 완료판 | coach 페르소나 내장 (라운드1: 4.13 / 3.08점) |
 | chacha-qwen35-fable / llama8-fable (9B/8B) | 신세대 주력 | 노트북 Ollama에 존재 (traces 세션 D 실측) — 라운드2 페르소나 5/5 (아래 줄 실측) |
-| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | GGUF chacha-qwen35-fable-ft-v3.gguf, chacha-qwen35-fable-ft.gguf |
+| chacha-*-fable-**ft** (QLoRA판) | 진짜 파인튜닝 | 학습 실행 4건 기록됨 (finetune.md 실행기록) — GGUF는 로컬/레지스트리(git 제외). 배포 상태는 표의 '판정' 열 참조 |
 
 - 페르소나 파일 (라운드2 산출물): coach ✅ · coding ✅ · office ✅ · design ✅ · research ✅
-- 학습 파이프라인 마지막 런: fable-2026-07-15T23-18-48-701Z — 마지막 이벤트 2026-07-15T23:21:37.841Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
-- 최근 평가(fixture별 세부는 eval/results/): fable-2026-07-15T16-16-29-630Z: chacha-qwen35-fable 4.73(n=30) · chacha-llama8-fable 3.70(n=30) · judge=meta/llama-3.3-70b-instruct (eval/results/)
-- 증류 캐시: 132개 섹션 저장됨 (재실행 시 재사용)
+- 학습 파이프라인 마지막 런: fable-2026-07-16T08-02-38-615Z — 마지막 이벤트 2026-07-16T08:42:44.868Z [dashboard] 대시보드 생성: out\chacha\learning-dashboard.html
+- 최근 평가(fixture별 세부는 eval/results/): fable-2026-07-16T08-02-38-615Z: chacha-qwen35-fable 4.58(n=30) · judge=meta/llama-3.3-70b-instruct (eval/results/)
+- 증류 캐시: 없음 (이 머신에서 증류 실행 이력 없음)
 
 ## 자산 수치 (실측)
 
@@ -41,7 +41,7 @@ c143fab Complete website redesign: Modernize whitebox layout + white theme
 | 로컬 힌트 | 14개 · exemplar 497건 |
 | corpus 문서 | 10개 (공식 PDF 추출 4 + 시드 6 — 시드는 공식 URL 교체 대상) |
 | 설치 스킬 | 18개 (skills-lock.json) |
-| 파이프라인 로그 | 1956행 (logs/learning_pipeline.jsonl) |
+| 파이프라인 로그 | 2053행 (logs/learning_pipeline.jsonl) |
 
 ## 문서 지도 (필요할 때만 따라가기)
 
