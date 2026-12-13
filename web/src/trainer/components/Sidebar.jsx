@@ -5,7 +5,7 @@ import { LEVEL_ORDER, progressByLevel } from '../../shared/meisterweg.js'
 
 const LANG_LABEL = { sql: 'SQL', postgres: 'PG', python: 'PYTHON', r: 'R' }
 const LANG_GROUP_ORDER = ['python', 'postgres', 'sql', 'r']
-const STAGE_ICONS = ['⓪', '①', '②', '③', '④']
+const STAGE_ICONS = ['⓪', '①', '②', '③', '④', '⑤', '⑥']
 
 // Ported from app.js's renderMeisterwegMini() — level-aggregate mini dashboard, clicking it
 // returns to the Meisterweg home view.

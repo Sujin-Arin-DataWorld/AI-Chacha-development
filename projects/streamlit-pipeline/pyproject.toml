@@ -1,0 +1,22 @@
+# 도구 설정 — PyGate(quick-gate-python)·로컬 실행이 같은 규칙을 쓰도록 프로젝트에 고정한다.
+[project]
+name = "streamlit-pipeline"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 130
+extend-exclude = [".venv", ".pygate", "data", "out", "state"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF"]
+# 한국어·독일어 문서에 쓰는 ×·– 같은 기호는 의도된 문자다(모호 문자 경고 제외).
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+include = ["pipeline.py", "app.py", "split_source.py", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

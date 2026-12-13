@@ -21,15 +21,23 @@ const PyRunner = (() => {
   // 무거운 과학 패키지(scipy 등)는 필요한 문제에서만 지연 로드한다 — pandas는 위에서 항상,
   // scipy는 setup/유저코드가 실제로 import할 때만 (최초 1회 ~15MB, 이후 pyodide 내부 캐시).
   const loaded = new Set(['pandas']);
-  const LAZY_PACKAGES = ['scipy']; // numpy는 pandas/scipy 의존으로 자동 로드됨
+  const LAZY_PACKAGES = ['scipy', 'sqlite3']; // numpy는 pandas/scipy 의존으로 자동 로드됨 · sqlite3는 Pyodide에서 별도 패키지(py-07 SQL 문제)
   async function ensurePackages(pyodide, code, onStatus) {
     const src = String(code || '');
+    // import 문 기반 자동 로딩(matplotlib·scikit-learn(sklearn)·statsmodels 등, 개편 계획서 ML·시각화 단계).
+    // 문법 오류 코드면 파싱이 실패할 수 있으니 무시하고, 실제 오류는 실행이 알려준다.
+    try {
+      if (/^\s*(import|from)\s+(matplotlib|sklearn|statsmodels)\b/m.test(src)) {
+        if (onStatus) onStatus('패키지 로딩 중… (최초 1회, 수십 초 걸릴 수 있음)');
+        await pyodide.loadPackagesFromImports(src);
+      }
+    } catch (e) { /* 무시 */ }
     for (const pkg of LAZY_PACKAGES) {
       // 단어 경계로 import 여부 판단 (문자열·주석의 우연한 언급까지 잡되, 실패는 실행이 알려줌)
       if (loaded.has(pkg)) continue;
       const re = new RegExp('\\b' + pkg + '\\b');
       if (re.test(src)) {
-        if (onStatus) onStatus(pkg + ' 로딩 중… (최초 1회, 수 초~십수 초 — 통계 검정용)');
+        if (onStatus) onStatus(pkg + ' 로딩 중… (최초 1회, 수 초~십수 초)');
         await pyodide.loadPackage(pkg);
         loaded.add(pkg);
       }

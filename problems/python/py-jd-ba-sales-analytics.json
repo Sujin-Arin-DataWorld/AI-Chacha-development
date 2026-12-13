@@ -1,0 +1,420 @@
+{
+  "id": "py-jd-ba-sales-analytics",
+  "lang": "python",
+  "title": "Python ⑥-JD Business Analyst — 매출·수익·믹스·타깃",
+  "source": "JD 정렬 세트 — 'Business Analyst Assistant (m/w/d)', 독일 가전·생활가전 기업. 업무: KPI 상시 모니터링, 모델(SKU)·채널·월별 매출·수익 분석, 주간·월간 보고(매출·점유율·추세), 경쟁사 관찰, 팀 성과(MBO 목표 달성) 분석, 가격·모델 믹스·채널 믹스·수익성 분석에 근거한 월 목표 설정. 데이터는 가전 판매 거래 표 구조를 딴 연습용 값이며 실제 회사·시장 수치가 아니다.",
+  "schema_note": "거래 표(원본 열, 독일어, 구분자 ';', 소수점 ','): TransaktionsID, Datum(dd.mm.yyyy), Monat(YYYY-MM), SKU(P01–P20), Region(Nord/Ost/Süd/West), Kanal(Elektrofachhandel / Küchen-/Fachhandel / Online), BruttoAbsatz, Retouren, NettoAbsatz, ListenpreisEUR, NettoStückpreisEUR, StückkostenEUR, NettoumsatzEUR, WareneinsatzEUR, BruttogewinnEUR, Promotion(Ja/Nein).\n각 채점 케이스는 필요한 열만 골라 pd.DataFrame({...}) 로 넘긴다(q1 은 CSV 텍스트, q2 는 월→매출 dict). q6 의 markt(시장 규모), q7 의 soll(목표), q8 의 saison(계절 계수)은 연습용 보조 표다.\n채점 setup: import pandas as pd · import io · import datetime.\n반환은 순수 파이썬 값(list·dict·tuple·int·float·str·None)으로 바꿔라. 부동소수는 문제마다 지정한 자리수로 round 한다.",
+  "lessons": [
+    {
+      "id": "kpi-definitionen",
+      "title": "KPI 정의 — Umsatz, Bruttogewinn, Marge, Retourenquote, Marktanteil, Zielerreichung",
+      "body": "Umsatz(Nettoumsatz, 순매출) = NettoAbsatz × NettoStückpreis, 할인·반품을 뺀 실제 매출. Bruttogewinn(매출총이익, 이 데이터에서는 Deckungsbeitrag I 과 같은 뜻으로 씀) = Nettoumsatz − Wareneinsatz(매출원가). Marge(마진율) = Bruttogewinn ÷ Nettoumsatz × 100. Retourenquote(반품률) = Retouren ÷ BruttoAbsatz × 100. Marktanteil(시장점유율) = 자사 Umsatz ÷ Marktvolumen × 100. Zielerreichung(목표 달성률) = Ist ÷ Soll × 100. 그룹 단위 비율은 항상 '합 ÷ 합'으로 낸다. 행별 비율의 평균은 작은 거래와 큰 거래에 같은 무게를 준다. 두 비율의 차이는 %p(Prozentpunkte)로 말한다. 회사마다 정의(예: Deckungsbeitrag 에 물류비 포함 여부)가 다르므로, 보고서 첫 장이나 각주에 정의를 적고 Controlling 과 맞춘다."
+    },
+    {
+      "id": "pvm-bruecke",
+      "title": "Preis-Volumen-Mix — 매출 변화의 원인 분해",
+      "body": "두 기간(0=기준, 1=비교) 매출 차이 R1 − R0 를 세 조각으로 나눈다. SKU i 의 평균단가 p_i = 매출 ÷ 수량, 수량 q_i, 전체 수량 Q = Σq_i, 기준 평균단가 P̄0 = R0 ÷ Q0. Preiseffekt = Σ (p1_i − p0_i) × q1_i: 같은 수량을 팔았을 때 단가 변화가 만든 몫. Mengeneffekt(Volumen) = (Q1 − Q0) × P̄0: 구성은 그대로 두고 총 수량만 바뀐 몫. Mixeffekt = Σ p0_i × q1_i − Q1 × P̄0: 같은 총 수량 안에서 비싼 모델과 싼 모델의 비중이 바뀐 몫. 세 식을 더하면 R1 − Σp0q1 + Σp0q1 − Q1P̄0 + Q1P̄0 − R0 = R1 − R0 이므로 항상 정확히 맞는다. 이 검산이 깨지면 데이터(SKU 누락, 신제품)부터 의심한다. 결과는 Waterfall(브리지) 차트로 보여 주고, '가격 정책·판매 물량·모델 믹스 중 무엇이 움직였나'를 한 문장으로 요약한다."
+    },
+    {
+      "id": "wochen-vs-monatsbericht",
+      "title": "주간 보고 vs 월간 보고 — 목적이 다르면 내용도 다르다",
+      "body": "Wochenbericht(주간)는 조기 경보용이다. ISO 주(KW) 단위 Umsatz·Absatz, 전주 대비 Δ, 프로모션 효과, 재고·sell-out 이상만 짧게 담고 월요일 오전에 나간다. 숫자는 아직 마감 전이라 '잠정(vorläufig)'으로 표시한다. Monatsbericht(월간)는 마감된 숫자로 경영진·본사(HQ)·Controlling 에 보고한다. Umsatz·Bruttogewinn·Marge·Retourenquote 를 Kanal × SKU 로, MoM·YoY, Marktanteil, 팀별 Zielerreichung, PVM 브리지를 넣고 다음 달 목표 설정의 근거가 된다. 주간 숫자를 합쳐도 월 숫자와 정확히 같지 않다(주가 달 경계를 넘고, 월말 반품·정산이 늦게 들어온다). 두 보고의 기준 차이를 각주로 밝혀 두면 '숫자가 안 맞는다'는 질문을 미리 막을 수 있다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "심화",
+      "prompt": "월간 KPI 표: 판매 시스템에서 내려받은 원본 CSV 텍스트 text(구분자 ';', 소수점 ',', 열: TransaktionsID;Monat;Kanal;BruttoAbsatz;Retouren;NettoumsatzEUR;BruttogewinnEUR)를 읽어, Kanal × Monat 조합마다 (Kanal, Monat, Umsatz, Bruttogewinn, Marge_%, Retourenquote_%) 튜플을 만들어 리스트로 반환하는 solve(text) 를 작성하라. Umsatz·Bruttogewinn 은 합계(소수 2자리), Marge_% = Bruttogewinn 합 ÷ Umsatz 합 × 100, Retourenquote_% = Retouren 합 ÷ BruttoAbsatz 합 × 100(둘 다 소수 1자리). 분모가 0이면 그 비율은 None. 정렬: Kanal 오름차순, 그다음 Monat 오름차순. 비율은 행별 비율의 평균이 아니라 '합 ÷ 합'이다.",
+      "starter": "def solve(text):\n    ...",
+      "solution_code": "def solve(text):\n    df = pd.read_csv(io.StringIO(text), sep=';', decimal=',')\n    g = df.groupby(['Kanal', 'Monat'], as_index=False)[['NettoumsatzEUR', 'BruttogewinnEUR', 'Retouren', 'BruttoAbsatz']].sum()\n    out = []\n    for r in g.itertuples(index=False):\n        u = float(r.NettoumsatzEUR)\n        bg = float(r.BruttogewinnEUR)\n        marge = round(bg / u * 100, 1) if u else None\n        rq = round(int(r.Retouren) / int(r.BruttoAbsatz) * 100, 1) if r.BruttoAbsatz else None\n        out.append((r.Kanal, r.Monat, round(u, 2), round(bg, 2), marge, rq))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport io\nimport datetime",
+        "cases": [
+          {
+            "call": "solve('TransaktionsID;Monat;Kanal;BruttoAbsatz;Retouren;NettoumsatzEUR;BruttogewinnEUR\\nT000001;2026-01;Online;10;1;4491,00;1347,30\\nT000002;2026-01;Online;5;0;2495,00;748,50\\nT000003;2026-01;Elektrofachhandel;8;0;5992,00;1498,00\\nT000004;2026-02;Online;12;2;4990,00;1247,50\\nT000005;2026-02;Elektrofachhandel;6;1;3745,00;936,25\\nT000006;2026-02;Küchen-/Fachhandel;4;0;5196,00;1558,80\\n')",
+            "expected": "[('Elektrofachhandel', '2026-01', 5992.0, 1498.0, 25.0, 0.0), ('Elektrofachhandel', '2026-02', 3745.0, 936.25, 25.0, 16.7), ('Küchen-/Fachhandel', '2026-02', 5196.0, 1558.8, 30.0, 0.0), ('Online', '2026-01', 6986.0, 2095.8, 30.0, 6.7), ('Online', '2026-02', 4990.0, 1247.5, 25.0, 16.7)]"
+          },
+          {
+            "call": "solve('TransaktionsID;Monat;Kanal;BruttoAbsatz;Retouren;NettoumsatzEUR;BruttogewinnEUR\\nT000011;2026-03;Online;2;0;200,00;100,00\\nT000012;2026-03;Online;18;3;1800,00;180,00\\n')",
+            "expected": "[('Online', '2026-03', 2000.0, 280.0, 14.0, 15.0)]"
+          },
+          {
+            "call": "solve('TransaktionsID;Monat;Kanal;BruttoAbsatz;Retouren;NettoumsatzEUR;BruttogewinnEUR\\nT000021;2026-04;Küchen-/Fachhandel;3;3;0,00;0,00\\nT000022;2026-04;Online;4;1;1197,00;299,25\\n')",
+            "expected": "[('Küchen-/Fachhandel', '2026-04', 0.0, 0.0, None, 100.0), ('Online', '2026-04', 1197.0, 299.25, 25.0, 25.0)]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "비율 KPI 는 '합 ÷ 합' — 그룹 합계를 먼저, 비율은 나중에",
+        "summary": "마진율·반품률 같은 비율 KPI 를 그룹별로 낼 때는 행마다 비율을 구해 평균 내면 안 된다. 거래 규모가 다른 행이 같은 무게를 갖기 때문이다. 분자와 분모를 각각 그룹 합계로 만든 뒤 마지막에 나누면 규모가 자동으로 가중된다. 독일식 CSV 는 sep=';', decimal=',' 를 read_csv 에 알려줘야 숫자가 문자열로 남지 않는다.",
+        "example": "t = pd.DataFrame({'laden': ['A', 'A'], 'gewinn': [10.0, 90.0], 'umsatz': [20.0, 900.0]})\ns = t.groupby('laden')[['gewinn', 'umsatz']].sum()\n(s['gewinn'] / s['umsatz'] * 100).round(1)  # A → 10.5 (행별 평균 30.0 이 아님)"
+      },
+      "hints": [
+        "이 문제는 분자·분모를 그룹 단위로 먼저 합한 뒤 나누는 비율 집계 패턴이다."
+      ],
+      "explanation": "csv_b 케이스가 함정이다. 두 거래의 마진율은 50% 와 10% 라서 단순 평균은 30% 지만, 실제 채널 마진은 280 ÷ 2000 = 14.0% 다. 경영진 보고의 Marge 는 항상 금액 가중, 즉 합 ÷ 합이다. 분모 0(반품만 있고 매출 0인 달)은 0으로 나누기 에러나 inf 대신 None 으로 두어 표에서 '해당 없음'으로 보이게 한다.",
+      "faq": [
+        {
+          "q": "Retourenquote 분모는 BruttoAbsatz 인가 NettoAbsatz 인가?",
+          "a": "보통 출고(판매)된 수량, 즉 BruttoAbsatz 대비 반품 수량이다. 회사마다 매출액 기준 반품률을 쓰기도 하므로 보고서 각주에 정의를 적어 둔다."
+        },
+        {
+          "q": "decimal=',' 를 빼먹으면?",
+          "a": "'4491,00' 이 문자열로 읽혀 합계가 문자열 이어붙이기가 되거나 에러가 난다. 독일 ERP/BI 내보내기 파일은 대부분 ';' 와 ',' 조합이다."
+        }
+      ],
+      "de_terms": [
+        "die Marge — 마진율",
+        "die Retourenquote — 반품률",
+        "der Bruttogewinn — 매출총이익"
+      ],
+      "de_phrase": "Die Marge berechnen wir als Summe Gewinn durch Summe Umsatz."
+    },
+    {
+      "id": "q2",
+      "level": "심화",
+      "prompt": "MoM·YoY 변화율: 월 → 순매출 dict umsatz(키 'YYYY-MM', 순서 보장 없음)를 받아, 각 월에 대해 (MoM_%, YoY_%) 튜플을 값으로 갖는 dict 를 반환하는 solve(umsatz) 를 작성하라(키는 월 오름차순). MoM 은 '달력상 바로 전 달', YoY 는 '12개월 전 같은 달' 대비 변화율(%)이며 소수 1자리. 비교 월이 dict 에 없거나 그 값이 0이면 None. dict 에서 바로 앞에 있는 키가 아니라 달력상 전 달을 써야 한다.",
+      "starter": "def solve(umsatz):\n    ...",
+      "solution_code": "def solve(umsatz):\n    s = {pd.Period(k, freq='M'): float(v) for k, v in umsatz.items()}\n    def change(cur, base):\n        if base not in s or s[base] == 0:\n            return None\n        return round((s[cur] - s[base]) / s[base] * 100, 1)\n    out = {}\n    for p in sorted(s):\n        out[str(p)] = (change(p, p - 1), change(p, p - 12))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport io\nimport datetime",
+        "cases": [
+          {
+            "call": "solve({'2025-02': 40000, '2025-03': 44000, '2026-02': 50000, '2026-03': 45000})",
+            "expected": "{'2025-02': (None, None), '2025-03': (10.0, None), '2026-02': (None, 25.0), '2026-03': (-10.0, 2.3)}"
+          },
+          {
+            "call": "solve({'2026-01': 20000, '2026-03': 30000, '2026-04': 33000})",
+            "expected": "{'2026-01': (None, None), '2026-03': (None, None), '2026-04': (10.0, None)}"
+          },
+          {
+            "call": "solve({'2025-12': 0, '2026-01': 12000})",
+            "expected": "{'2025-12': (None, None), '2026-01': (None, None)}"
+          },
+          {
+            "call": "solve({'2026-05': 8000})",
+            "expected": "{'2026-05': (None, None)}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "기간 산술 — '전 달'은 목록의 앞 칸이 아니라 달력의 앞 달",
+        "summary": "월별 데이터에 빠진 달이 있으면 '앞 행과 비교'는 두 달 전과 비교하는 오류가 된다. pd.Period 는 월을 달력 단위로 다뤄 p - 1(전 달), p - 12(작년 같은 달)를 정확히 계산한다. 비교 기준이 없으면 0 이나 이전 행으로 메우지 말고 '없음'으로 둔다.",
+        "example": "p = pd.Period('2024-01', freq='M')\nstr(p - 1)   # '2023-12'\nstr(p - 12)  # '2023-01'"
+      },
+      "hints": [
+        "이 문제는 행 순서가 아니라 달력 기준으로 비교 기간을 찾는 기간 산술 패턴이다."
+      ],
+      "explanation": "두 번째 케이스에서 2026-02 가 없다. 앞 키와 비교하면 2026-03 의 MoM 이 +50% 로 나오지만 실제로는 전 달 실적이 없으므로 None 이 맞다. 보고서에서 잘못된 +50% 는 마케팅 성과로 오해된다. 기준값 0 도 None 으로 두는데, 0 대비 증가율은 정의되지 않기 때문이다.",
+      "faq": [
+        {
+          "q": "YoY 와 MoM 중 무엇을 더 봐야 하나?",
+          "a": "가전은 계절성(연말·Black Friday·여름 에어컨 등)이 강해 MoM 은 계절 효과가 섞인다. 추세 판단은 YoY, 단기 경보는 MoM 으로 같이 본다."
+        },
+        {
+          "q": "빠진 달을 0으로 채우면 안 되나?",
+          "a": "실제로 판매가 0이었다면 0이 맞다. 데이터가 없다는 뜻이면 0으로 채우는 순간 -100% 같은 가짜 급락이 생긴다. 원천 시스템에서 어느 쪽인지 확인한다."
+        }
+      ],
+      "de_terms": [
+        "die Veränderung zum Vormonat — 전월 대비 변화",
+        "die Veränderung zum Vorjahresmonat — 전년 동월 대비 변화"
+      ],
+      "de_phrase": "Im Vergleich zum Vorjahresmonat ist der Umsatz um zwölf Prozent gestiegen."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "주간 리포트: 거래 DataFrame df(열 Datum 'dd.mm.yyyy' 문자열, NettoumsatzEUR)를 ISO 주 단위로 합산해 [(주라벨, Umsatz, Δ전주), ...] 리스트를 반환하는 solve(df) 를 작성하라. 주라벨은 ISO 연도와 주차로 'YYYY-Www'(예 '2026-W03', 주차 두 자리). Umsatz 는 소수 2자리, Δ전주 = 이번 주 Umsatz − 바로 전 ISO 주 Umsatz(소수 2자리)이며, 바로 전 ISO 주가 데이터에 없으면 None. 주라벨 오름차순.",
+      "starter": "def solve(df):\n    ...",
+      "solution_code": "def solve(df):\n    d = pd.to_datetime(df['Datum'], format='%d.%m.%Y')\n    iso = d.dt.isocalendar()\n    keys = iso['year'].astype(int).astype(str) + '-W' + iso['week'].astype(int).astype(str).str.zfill(2)\n    wk = df['NettoumsatzEUR'].groupby(keys.values).sum().sort_index()\n    out = []\n    for k, v in wk.items():\n        y, w = int(k[:4]), int(k[6:])\n        prev = datetime.date.fromisocalendar(y, w, 1) - datetime.timedelta(days=7)\n        py, pw, _ = prev.isocalendar()\n        pk = f'{py}-W{pw:02d}'\n        delta = round(float(v - wk[pk]), 2) if pk in wk.index else None\n        out.append((k, round(float(v), 2), delta))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport io\nimport datetime",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Datum': ['05.01.2026', '06.01.2026', '12.01.2026', '16.01.2026', '19.01.2026'], 'NettoumsatzEUR': [1200.0, 800.0, 1500.0, 700.0, 1900.0]}))",
+            "expected": "[('2026-W02', 2000.0, None), ('2026-W03', 2200.0, 200.0), ('2026-W04', 1900.0, -300.0)]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Datum': ['29.12.2025', '02.01.2026', '22.12.2025'], 'NettoumsatzEUR': [900.0, 600.0, 1000.0]}))",
+            "expected": "[('2025-W52', 1000.0, None), ('2026-W01', 1500.0, 500.0)]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Datum': ['02.02.2026', '16.02.2026', '17.02.2026'], 'NettoumsatzEUR': [500.0, 450.0, 250.0]}))",
+            "expected": "[('2026-W06', 500.0, None), ('2026-W08', 700.0, None)]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "ISO 주(Kalenderwoche) — 연도 경계를 넘는 주 번호",
+        "summary": "독일 기업의 주간 보고는 ISO 8601 주(KW)를 쓴다. 주는 월요일에 시작하고, 그 해 첫 목요일이 들어 있는 주가 1주차다. 그래서 12월 말 날짜가 다음 해 1주차가 되기도 한다. 주 라벨에는 달력 연도가 아니라 ISO 연도를 써야 같은 주가 둘로 쪼개지지 않는다. pandas 의 .dt.isocalendar() 는 year·week·day 열을 돌려준다.",
+        "example": "s = pd.to_datetime(pd.Series(['2020-12-31', '2021-01-03']))\ns.dt.isocalendar()['week'].tolist()  # [53, 53] — 둘 다 2020년 53주\ns.dt.isocalendar()['year'].tolist()  # [2020, 2020]"
+      },
+      "hints": [
+        "이 문제는 날짜를 ISO 연도·주차로 바꿔 묶고, 달력상 바로 앞 주와 비교하는 주간 집계 패턴이다."
+      ],
+      "explanation": "두 번째 케이스의 29.12.2025(월)와 02.01.2026(금)은 같은 2026-W01 이다. 달력 연도로 라벨을 만들면 '2025-W01' 같은 잘못된 주가 생긴다. 세 번째 케이스는 2026-W07 이 비어 있어 W08 의 Δ전주가 None 이다. 이전 행과 빼면 2주 전과 비교하게 된다.",
+      "faq": [
+        {
+          "q": "주간 보고와 월간 보고는 무엇이 다른가?",
+          "a": "주간 보고는 빠른 경보(판매 급감, 프로모션 효과, 재고 부족)용이라 Umsatz·Absatz·Δ전주 정도로 짧다. 월간 보고는 마감된 숫자로 마진·믹스·목표 달성·시장점유율까지 넣고 경영진·본사 보고와 목표 설정에 쓴다. 레슨 ③을 보라."
+        },
+        {
+          "q": "주 번호 53은 언제 나오나?",
+          "a": "1월 1일이 목요일인 해(윤년이면 수요일이나 목요일)에 53주가 있다. 2020년과 2026년이 그런 해다."
+        }
+      ],
+      "de_terms": [
+        "die Kalenderwoche (KW) — 달력 주차",
+        "der Wochenbericht — 주간 보고"
+      ],
+      "de_phrase": "Im Wochenbericht vergleichen wir jede KW mit der Vorwoche."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "Preis-Volumen-Mix(PVM) 브리지: 데이터 df(열 Monat, SKU, NettoAbsatz, NettoumsatzEUR)와 기준월 m0, 비교월 m1 을 받아, 두 달 사이 순매출 변화를 가격·물량·믹스 효과로 분해한 dict {'preis': …, 'volumen': …, 'mix': …, 'gesamt': …} 을 반환하는 solve(df, m0, m1) 를 작성하라(모두 소수 2자리). 공식은 레슨 ②: SKU별 평균단가 p = 매출 ÷ 수량, q = 수량, Q = 전체 수량, P̄0 = m0 전체 매출 ÷ Q0. preis = Σ (p1 − p0) × q1, volumen = (Q1 − Q0) × P̄0, mix = Σ p0 × q1 − Q1 × P̄0, gesamt = 매출1 − 매출0. 세 효과의 합은 gesamt 와 같아야 한다. 모든 SKU 는 두 달 모두에 있다고 가정한다.",
+      "starter": "def solve(df, m0, m1):\n    ...",
+      "solution_code": "def solve(df, m0, m1):\n    g = df.groupby(['Monat', 'SKU'])[['NettoAbsatz', 'NettoumsatzEUR']].sum()\n    a = g.loc[m0]\n    b = g.loc[m1]\n    p0 = a['NettoumsatzEUR'] / a['NettoAbsatz']\n    p1 = b['NettoumsatzEUR'] / b['NettoAbsatz']\n    q0 = a['NettoAbsatz'].sum()\n    q1 = b['NettoAbsatz'].sum()\n    r0 = a['NettoumsatzEUR'].sum()\n    r1 = b['NettoumsatzEUR'].sum()\n    pbar0 = r0 / q0\n    preis = ((p1 - p0) * b['NettoAbsatz']).sum()\n    volumen = (q1 - q0) * pbar0\n    mix = (p0 * b['NettoAbsatz']).sum() - q1 * pbar0\n    return {'preis': round(float(preis), 2), 'volumen': round(float(volumen), 2), 'mix': round(float(mix), 2), 'gesamt': round(float(r1 - r0), 2)}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport io\nimport datetime",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-01', '2026-01', '2026-02', '2026-02'], 'SKU': ['P01', 'P02', 'P01', 'P02'], 'NettoAbsatz': [10, 10, 10, 10], 'NettoumsatzEUR': [5000.0, 2000.0, 5500.0, 2000.0]}), '2026-01', '2026-02')",
+            "expected": "{'preis': 500.0, 'volumen': 0.0, 'mix': 0.0, 'gesamt': 500.0}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-01', '2026-01', '2026-02', '2026-02'], 'SKU': ['P01', 'P02', 'P01', 'P02'], 'NettoAbsatz': [10, 10, 15, 5], 'NettoumsatzEUR': [5000.0, 2000.0, 7500.0, 1000.0]}), '2026-01', '2026-02')",
+            "expected": "{'preis': 0.0, 'volumen': 0.0, 'mix': 1500.0, 'gesamt': 1500.0}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-02', '2026-02', '2026-02', '2026-03', '2026-03', '2026-03'], 'SKU': ['P01', 'P02', 'P03', 'P01', 'P02', 'P03'], 'NettoAbsatz': [20, 40, 40, 30, 40, 50], 'NettoumsatzEUR': [10000.0, 8000.0, 4000.0, 14400.0, 8400.0, 5000.0]}), '2026-02', '2026-03')",
+            "expected": "{'preis': -200.0, 'volumen': 4400.0, 'mix': 1600.0, 'gesamt': 5800.0}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "변화 분해(브리지) — 합계 변화를 원인별 조각으로",
+        "summary": "'매출이 왜 늘었나?'에 답하려면 총 변화를 겹치지 않는 원인으로 쪼개야 한다. 단가가 변한 몫, 전체 수량이 변한 몫, 비싼/싼 제품 비중이 바뀐 몫이다. 각 효과를 정의할 때 '다른 요인은 고정'하는 기준(기준 단가, 비교월 수량)을 일관되게 잡으면 조각의 합이 총 변화와 정확히 같아진다. 이 검산이 브리지 차트(Waterfall)의 신뢰 근거다.",
+        "example": "# 과일 가게: 사과 단가 2→3, 수량 5 그대로 → 매출 10→15\n# 가격 효과 = (3 - 2) × 5 = 5, 수량·구성 효과 = 0\n# 검산: 5 + 0 + 0 = 15 - 10"
+      },
+      "hints": [
+        "이 문제는 총 변화를 단가·총수량·구성비 세 조각으로 나누고, 조각의 합으로 검산하는 브리지 분해 패턴이다."
+      ],
+      "explanation": "케이스①은 P01 단가만 500→550 이라 preis=500, 나머지 0. 케이스②는 단가와 총수량은 그대로인데 비싼 P01 비중이 50%→75% 로 올라 mix=+1500 이 전부다. 평균단가만 보면 '가격 인상'으로 오해하기 쉬운데, 실제로는 모델 믹스 개선이다. 케이스③은 세 효과가 다 섞여 있고 합이 gesamt 5800 과 일치한다. 경영진 보고에서 이 분해가 '가격 정책', '판매 물량', '모델 믹스' 중 어디에 손을 댈지를 정한다.",
+      "faq": [
+        {
+          "q": "왜 가격 효과에는 비교월 수량 q1 을 곱하나?",
+          "a": "분해 방식의 선택이다. 여기서는 가격 효과를 '지금 팔린 수량 기준'으로 재고, 물량·믹스를 기준월 단가로 잰다. 다른 순서로 잡아도 합은 맞지만 개별 효과 값이 달라지므로 보고서에 방식을 명시한다."
+        },
+        {
+          "q": "신제품처럼 m0 에 없는 SKU 는?",
+          "a": "p0 가 없어 이 공식으로는 계산이 안 된다. 실무에서는 신제품 매출을 별도 'Neuprodukt-Effekt' 막대로 떼어 낸다. 이 문제는 그 경우를 제외했다."
+        }
+      ],
+      "de_terms": [
+        "der Preiseffekt — 가격 효과",
+        "der Mengeneffekt — 물량 효과",
+        "der Mixeffekt — 믹스 효과"
+      ],
+      "de_phrase": "Der Umsatzanstieg kommt vor allem aus dem Mixeffekt, nicht aus dem Preis."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "채널 믹스·모델 믹스: 데이터 df(열 Monat, Kanal, SKU, NettoumsatzEUR), 기준월 m0, 비교월 m1, 축 이름 dim('Kanal' 또는 'SKU')을 받아, 그 축의 각 값에 대해 (m0 매출 비중 %, m1 매출 비중 %, 변화 %p) 튜플을 값으로 갖는 dict 를 반환하는 solve(df, m0, m1, dim) 를 작성하라. 키 오름차순. 비중은 그 달 전체 순매출 대비이며 한 달에만 나오는 값은 다른 달 비중을 0으로 본다. 세 숫자 모두 소수 1자리이고, 변화 %p 는 반올림 전 비중끼리 뺀 뒤 반올림한다.",
+      "starter": "def solve(df, m0, m1, dim):\n    ...",
+      "solution_code": "def solve(df, m0, m1, dim):\n    def shares(m):\n        t = df[df['Monat'] == m].groupby(dim)['NettoumsatzEUR'].sum()\n        return t / t.sum() * 100\n    s0 = shares(m0)\n    s1 = shares(m1)\n    out = {}\n    for k in sorted(set(s0.index) | set(s1.index)):\n        a = float(s0.get(k, 0.0))\n        b = float(s1.get(k, 0.0))\n        out[k] = (round(a, 1), round(b, 1), round(b - a, 1))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport io\nimport datetime",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-01', '2026-01', '2026-01', '2026-02', '2026-02', '2026-02'], 'Kanal': ['Online', 'Elektrofachhandel', 'Küchen-/Fachhandel', 'Online', 'Elektrofachhandel', 'Küchen-/Fachhandel'], 'SKU': ['P01', 'P02', 'P01', 'P01', 'P02', 'P03'], 'NettoumsatzEUR': [3000.0, 5000.0, 2000.0, 4500.0, 4000.0, 1500.0]}), '2026-01', '2026-02', 'Kanal')",
+            "expected": "{'Elektrofachhandel': (50.0, 40.0, -10.0), 'Küchen-/Fachhandel': (20.0, 15.0, -5.0), 'Online': (30.0, 45.0, 15.0)}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-01', '2026-01', '2026-01', '2026-02', '2026-02', '2026-02'], 'Kanal': ['Online', 'Elektrofachhandel', 'Küchen-/Fachhandel', 'Online', 'Elektrofachhandel', 'Küchen-/Fachhandel'], 'SKU': ['P01', 'P02', 'P01', 'P01', 'P02', 'P03'], 'NettoumsatzEUR': [3000.0, 5000.0, 2000.0, 4500.0, 4000.0, 1500.0]}), '2026-01', '2026-02', 'SKU')",
+            "expected": "{'P01': (50.0, 45.0, -5.0), 'P02': (50.0, 40.0, -10.0), 'P03': (0.0, 15.0, 15.0)}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-01', '2026-01', '2026-01', '2026-02', '2026-02', '2026-02'], 'Kanal': ['Online', 'Elektrofachhandel', 'Küchen-/Fachhandel', 'Online', 'Elektrofachhandel', 'Küchen-/Fachhandel'], 'SKU': ['P01', 'P02', 'P01', 'P01', 'P02', 'P03'], 'NettoumsatzEUR': [3000.0, 5000.0, 2000.0, 4500.0, 4000.0, 1500.0]}), '2026-02', '2026-02', 'Kanal')",
+            "expected": "{'Elektrofachhandel': (40.0, 40.0, 0.0), 'Küchen-/Fachhandel': (15.0, 15.0, 0.0), 'Online': (45.0, 45.0, 0.0)}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "구성비(Anteil)와 퍼센트포인트(%p)",
+        "summary": "구성비는 부분 ÷ 전체 × 100 이고, 두 시점의 구성비 차이는 '%'가 아니라 '%p(Prozentpunkte)'로 말한다. 30% → 45% 는 +15%p 이지 +50% 가 아니다. 한쪽 기간에만 있는 항목은 다른 기간 비중을 0 으로 두어야 합집합 기준으로 비교가 빠짐없이 된다.",
+        "example": "s = pd.Series({'Bus': 30.0, 'Bahn': 70.0})\n(s / s.sum() * 100).round(1).to_dict()  # {'Bus': 30.0, 'Bahn': 70.0}"
+      },
+      "hints": [
+        "이 문제는 각 기간 안에서 부분 ÷ 전체로 구성비를 내고, 두 기간의 차이를 %p 로 비교하는 패턴이다."
+      ],
+      "explanation": "Online 매출 비중이 30% → 45% 로 +15.0%p 다. 매출 금액만 보면 Elektrofachhandel 이 가장 크지만, 채널 믹스는 '어느 채널로 무게가 옮겨가는가'를 보여 준다. SKU 축의 P03 은 1월에 없어 0.0 에서 시작한다. 같은 함수를 dim 만 바꿔 채널 믹스와 모델 믹스에 모두 쓰는 것이 보고 자동화의 핵심이다.",
+      "faq": [
+        {
+          "q": "%p 와 % 를 섞어 쓰면 왜 문제인가?",
+          "a": "'Online 비중 15% 증가'는 30%→34.5% 로도 읽힌다. 경영진 보고에서는 'um 15 Prozentpunkte'처럼 단위를 정확히 말한다."
+        },
+        {
+          "q": "구성비 합이 반올림 때문에 100.0 이 안 되면?",
+          "a": "정상이다. 표에 '반올림 차이로 합계가 100과 다를 수 있음' 각주를 단다. 억지로 한 항목을 조정하지 않는다."
+        }
+      ],
+      "de_terms": [
+        "der Kanalmix — 채널 믹스",
+        "der Modellmix — 모델 믹스",
+        "der Prozentpunkt — 퍼센트포인트"
+      ],
+      "de_phrase": "Der Online-Anteil ist um fünfzehn Prozentpunkte gestiegen."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "시장점유율 + 추세 플래그: 자사 거래 df(열 Monat, NettoumsatzEUR)와 월별 시장 규모 dict markt(월 → 시장 전체 매출, 연습용 값)를 받아, markt 의 각 월(오름차순)에 대해 (Monat, Marktanteil_%, Trend) 튜플 리스트를 반환하는 solve(df, markt) 를 작성하라. Marktanteil_% = 그 달 자사 순매출 합 ÷ 시장 규모 × 100(소수 2자리, 자사 매출이 없으면 0). Trend 는 markt 에서 바로 앞 월의 점유율과 비교(반올림 전 값): 차이 ≥ +0.5%p 면 'steigend', ≤ −0.5%p 면 'fallend', 그 사이면 'stabil', 첫 월은 '—'. markt 에 없는 월의 자사 매출은 무시한다.",
+      "starter": "def solve(df, markt):\n    ...",
+      "solution_code": "def solve(df, markt):\n    u = df.groupby('Monat')['NettoumsatzEUR'].sum()\n    out = []\n    prev = None\n    for m in sorted(markt):\n        share = float(u.get(m, 0.0)) / markt[m] * 100\n        if prev is None:\n            trend = '—'\n        elif share - prev >= 0.5:\n            trend = 'steigend'\n        elif share - prev <= -0.5:\n            trend = 'fallend'\n        else:\n            trend = 'stabil'\n        out.append((m, round(share, 2), trend))\n        prev = share\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport io\nimport datetime",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-01', '2026-01', '2026-02', '2026-03', '2026-04'], 'NettoumsatzEUR': [6000.0, 4000.0, 12000.0, 12500.0, 9000.0]}), {'2026-01': 200000.0, '2026-02': 200000.0, '2026-03': 250000.0, '2026-04': 250000.0})",
+            "expected": "[('2026-01', 5.0, '—'), ('2026-02', 6.0, 'steigend'), ('2026-03', 5.0, 'fallend'), ('2026-04', 3.6, 'fallend')]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-05', '2026-06'], 'NettoumsatzEUR': [3000.0, 3000.0]}), {'2026-05': 100000.0, '2026-06': 120000.0, '2026-07': 120000.0})",
+            "expected": "[('2026-05', 3.0, '—'), ('2026-06', 2.5, 'fallend'), ('2026-07', 0.0, 'fallend')]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "점유율과 임계값 기반 추세 판정",
+        "summary": "자사 매출이 늘어도 시장이 더 크게 늘면 점유율은 떨어진다. 점유율 = 자사 ÷ 시장 × 100 이고, 월간 소폭 흔들림을 추세로 오인하지 않도록 '±몇 %p 이상일 때만 상승/하락'이라는 임계값을 둔다. 판정은 반올림 전 값으로 해야 표시 자리수에 결과가 흔들리지 않는다.",
+        "example": "werte = [10.0, 10.2, 11.0]\n# 10.0→10.2 (+0.2, 임계 0.5 미만) 'stabil', 10.2→11.0 (+0.8) 'steigend'"
+      },
+      "hints": [
+        "이 문제는 외부 기준표로 비율을 내고, 앞 기간과의 차이를 임계값으로 등급화하는 패턴이다."
+      ],
+      "explanation": "2026-03 에 자사 매출은 12000 → 12500 으로 늘었지만 시장이 200000 → 250000 으로 커져 점유율은 6.0% → 5.0% 로 'fallend' 다. '매출 증가 = 성과'로 보고하면 경쟁사에 밀리는 신호를 놓친다. 두 번째 케이스의 2026-07 은 자사 매출이 없어 0.0% 로 'fallend' 가 된다.",
+      "faq": [
+        {
+          "q": "시장 규모 데이터는 어디서 오나?",
+          "a": "실무에서는 시장조사기관 패널(소매 판매 추적)이나 업계 협회 자료를 산다. 집계 기준(부가세 포함 여부, 채널 범위)이 자사 매출과 다를 수 있어, 점유율은 절대값보다 추세로 읽는 편이 안전하다."
+        },
+        {
+          "q": "왜 임계값 0.5%p 인가?",
+          "a": "예시 값일 뿐이다. 시장 데이터의 측정 오차와 월간 변동 폭을 보고 팀이 정한다. 중요한 것은 기준을 문서화해 매달 같은 규칙으로 판정하는 것이다."
+        }
+      ],
+      "de_terms": [
+        "der Marktanteil — 시장점유율",
+        "das Marktvolumen — 시장 규모",
+        "die Wettbewerbsbeobachtung — 경쟁사 관찰"
+      ],
+      "de_phrase": "Trotz Umsatzplus haben wir Marktanteile verloren."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "MBO 목표 달성 평가: 지역 팀별 실적 df(열 Region, NettoumsatzEUR)와 목표 dict soll(Region → Soll-Umsatz)을 받아, soll 에 있는 각 Region 에 대해 (Region, Ist, Soll, Zielerreichung_%, Rang, Ampel) 튜플 리스트를 반환하는 solve(df, soll) 를 작성하라. Ist = 그 지역 순매출 합(없으면 0.0, 소수 2자리), Zielerreichung_% = Ist ÷ Soll × 100(소수 1자리). Ampel 은 반올림 전 달성률로 ≥ 100 → 'grün', 90 이상 100 미만 → 'gelb', 90 미만 → 'rot'. 정렬: 달성률 내림차순, 같으면 Region 이름 오름차순. Rang 은 그 정렬 순서의 1, 2, 3, …. soll 에 없는 지역의 실적은 무시한다.",
+      "starter": "def solve(df, soll):\n    ...",
+      "solution_code": "def solve(df, soll):\n    ist = df.groupby('Region')['NettoumsatzEUR'].sum()\n    rows = []\n    for region, ziel in soll.items():\n        i = float(ist.get(region, 0.0))\n        pct = i / ziel * 100\n        ampel = 'grün' if pct >= 100 else ('gelb' if pct >= 90 else 'rot')\n        rows.append((region, round(i, 2), float(ziel), pct, ampel))\n    rows.sort(key=lambda r: (-r[3], r[0]))\n    return [(r[0], r[1], r[2], round(r[3], 1), k + 1, r[4]) for k, r in enumerate(rows)]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport io\nimport datetime",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Region': ['Nord', 'Nord', 'Ost', 'Süd', 'West', 'West'], 'NettoumsatzEUR': [60000.0, 45000.0, 92000.0, 70000.0, 30000.0, 20000.0]}), {'Nord': 100000.0, 'Ost': 100000.0, 'Süd': 80000.0, 'West': 50000.0})",
+            "expected": "[('Nord', 105000.0, 100000.0, 105.0, 1, 'grün'), ('West', 50000.0, 50000.0, 100.0, 2, 'grün'), ('Ost', 92000.0, 100000.0, 92.0, 3, 'gelb'), ('Süd', 70000.0, 80000.0, 87.5, 4, 'rot')]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Region': ['Nord', 'Süd', 'West'], 'NettoumsatzEUR': [50000.0, 40000.0, 45000.0]}), {'Nord': 100000.0, 'Süd': 80000.0, 'Ost': 60000.0, 'West': 50000.0})",
+            "expected": "[('West', 45000.0, 50000.0, 90.0, 1, 'gelb'), ('Nord', 50000.0, 100000.0, 50.0, 2, 'rot'), ('Süd', 40000.0, 80000.0, 50.0, 3, 'rot'), ('Ost', 0.0, 60000.0, 0.0, 4, 'rot')]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "목표 대비 실적(Ist/Soll)과 신호등 등급",
+        "summary": "성과 관리(MBO)에서는 절대 매출이 아니라 목표 대비 달성률로 팀을 비교한다. 목표가 큰 팀과 작은 팀을 공정하게 놓기 위해서다. 달성률을 구간으로 나눠 grün/gelb/rot 신호등을 붙이면 경영진이 한눈에 조치가 필요한 팀을 본다. 실적이 아예 없는 팀도 목표가 있으면 표에서 빠지면 안 된다(0% → rot).",
+        "example": "plan = {'Team A': 50, 'Team B': 40}\nist = {'Team A': 55}\n{t: round(ist.get(t, 0) / z * 100, 1) for t, z in plan.items()}  # {'Team A': 110.0, 'Team B': 0.0}"
+      },
+      "hints": [
+        "이 문제는 목표표를 기준으로 실적을 붙이고, 달성률로 등급과 순위를 매기는 목표 관리 패턴이다."
+      ],
+      "explanation": "Süd 는 매출 70000 으로 Nord(105000)보다 작지만 목표 80000 대비 87.5% 이고, Nord 는 105.0% 로 1위다. West 는 100.0% 로 경계값 포함 'grün'. 두 번째 케이스에서 West 는 정확히 90.0% 로 'gelb'(경계 포함), Nord 와 Süd 는 둘 다 50.0% 라 이름순으로 순위가 갈린다. Ost 는 실적이 없지만 목표가 있으므로 0.0% · rot 으로 표에 남아야 한다. 실적 표 기준으로 묶으면 이 팀이 보고서에서 사라진다.",
+      "faq": [
+        {
+          "q": "왜 실적이 아니라 목표 dict 를 기준으로 도나?",
+          "a": "평가 대상은 '목표를 받은 팀'이다. 실적 기준으로 돌면 판매가 0인 팀이 누락되고, 목표 없는 실적(예: 본사 직판)이 잘못 끼어든다."
+        },
+        {
+          "q": "MBO 에서 매출 외 지표도 쓰나?",
+          "a": "보통 매출·Bruttogewinn·특정 신제품 판매량 등을 가중 합산한다. 이 문제는 매출 한 지표만 다뤘다."
+        }
+      ],
+      "de_terms": [
+        "die Zielerreichung — 목표 달성률",
+        "der Soll-Ist-Vergleich — 목표 대비 실적 비교",
+        "die Zielvereinbarung (MBO) — 목표 합의"
+      ],
+      "de_phrase": "Region Süd liegt mit 87,5 Prozent Zielerreichung im roten Bereich."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "다음 달 목표 설정: 채널별 월 실적 df(열 Kanal, Monat, NettoumsatzEUR), 목표월 ziel_monat('YYYY-MM'), 채널별 계절 계수 dict saison, 성장률 wachstum(예 0.05)을 받아 {Kanal: 목표매출} dict 를 반환하는 solve(df, ziel_monat, saison, wachstum) 를 작성하라. 목표 = (목표월 직전 달력상 3개월 순매출의 평균) × 계절계수 × (1 + wachstum), 100 EUR 단위로 반올림한 int. 3개월 중 실적이 없는 달은 0으로 보고 3으로 나눈다. saison 에 없는 채널의 계수는 1.0. 대상 채널은 df 에 나오는 모든 Kanal 이며, 키는 오름차순.",
+      "starter": "def solve(df, ziel_monat, saison, wachstum):\n    ...",
+      "solution_code": "def solve(df, ziel_monat, saison, wachstum):\n    p = pd.Period(ziel_monat, freq='M')\n    fenster = [str(p - k) for k in (3, 2, 1)]\n    g = df.groupby(['Kanal', 'Monat'])['NettoumsatzEUR'].sum()\n    out = {}\n    for kanal in sorted(df['Kanal'].unique()):\n        werte = [float(g.get((kanal, m), 0.0)) for m in fenster]\n        basis = sum(werte) / 3\n        ziel = basis * saison.get(kanal, 1.0) * (1 + wachstum)\n        out[str(kanal)] = int(round(ziel, -2))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport io\nimport datetime",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Kanal': ['Online', 'Online', 'Online', 'Online', 'Elektrofachhandel', 'Elektrofachhandel', 'Elektrofachhandel'], 'Monat': ['2025-12', '2026-01', '2026-02', '2026-03', '2026-01', '2026-02', '2026-03'], 'NettoumsatzEUR': [99999.0, 30000.0, 36000.0, 42000.0, 50000.0, 47000.0, 53000.0]}), '2026-04', {'Online': 0.9, 'Elektrofachhandel': 1.12}, 0.05)",
+            "expected": "{'Elektrofachhandel': 58800, 'Online': 34000}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Kanal': ['Online', 'Online', 'Küchen-/Fachhandel'], 'Monat': ['2026-04', '2026-06', '2026-05'], 'NettoumsatzEUR': [12000.0, 18000.0, 9000.0]}), '2026-07', {'Online': 1.2}, 0.0)",
+            "expected": "{'Küchen-/Fachhandel': 3000, 'Online': 12000}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Kanal': ['Online', 'Online', 'Online', 'Online', 'Elektrofachhandel', 'Elektrofachhandel', 'Elektrofachhandel'], 'Monat': ['2025-12', '2026-01', '2026-02', '2026-03', '2026-01', '2026-02', '2026-03'], 'NettoumsatzEUR': [99999.0, 30000.0, 36000.0, 42000.0, 50000.0, 47000.0, 53000.0]}), '2026-03', {}, 0.1)",
+            "expected": "{'Elektrofachhandel': 35600, 'Online': 60900}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "기준선 × 계수 방식의 목표 설정",
+        "summary": "월 목표는 보통 '최근 실적 기준선'에 계절성과 성장 기대를 곱해 만든다. 기준선은 한 달 실적보다 최근 몇 달 평균이 안정적이고, 계절 계수(예 연말 1.3, 여름 비수기 0.8)가 월별 패턴을, (1+성장률)이 경영 목표를 반영한다. 기준 기간은 반드시 달력으로 고정해야 데이터가 빠진 달 때문에 창이 밀리지 않는다.",
+        "example": "basis = (120 + 100 + 110) / 3   # 110.0\nziel = basis * 1.2 * (1 + 0.1)  # 145.2\nround(ziel, -1)  # 150.0 (10 단위 반올림)"
+      },
+      "hints": [
+        "이 문제는 달력으로 고정된 직전 기간 평균을 기준선으로 잡고 계수를 곱해 목표를 만드는 패턴이다."
+      ],
+      "explanation": "케이스①에서 Online 의 2025-12 값 99999 는 창(2026-01~03) 밖이라 무시돼야 한다. 기준선 36000 × 0.9 × 1.05 = 34020 → 34000. 케이스②의 Online 은 2026-05 실적이 없어 (12000 + 0 + 18000) ÷ 3 = 10000 이 기준선이다. 실적 있는 두 달만 평균 내면 15000 이 되어 목표가 부풀려진다. 0으로 볼지 제외할지는 '판매가 없었다'와 '데이터가 없다' 중 무엇인지로 정하며, 여기서는 판매 없음으로 정의했다.",
+      "faq": [
+        {
+          "q": "계절 계수는 어떻게 구하나?",
+          "a": "보통 과거 2~3년의 '해당 월 매출 ÷ 연평균 월매출'을 평균 낸다. 신규 카테고리처럼 이력이 짧으면 유사 카테고리 계수를 빌려 쓰고 그 사실을 표시한다."
+        },
+        {
+          "q": "가격·모델 믹스 계획은 어디에 들어가나?",
+          "a": "이 공식은 하향식 출발점이다. 실제 목표는 여기에 가격 인상 계획, 신모델 출시, 채널 프로모션 일정을 반영해 Sales·Marketing 과 조정한다(PVM 분석 q4 가 근거 자료)."
+        }
+      ],
+      "de_terms": [
+        "die Zielsetzung — 목표 설정",
+        "der Saisonfaktor — 계절 계수",
+        "der gleitende Durchschnitt — 이동 평균"
+      ],
+      "de_phrase": "Das Monatsziel basiert auf dem Dreimonatsdurchschnitt mal Saisonfaktor."
+    }
+  ]
+}

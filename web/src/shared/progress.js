@@ -2,6 +2,8 @@
 // logic (+1/+3/+7 day review intervals, archive after 3 review passes). Must stay byte-
 // compatible with public/hub.html's own reader and any not-yet-migrated legacy page during
 // the overlap window — do not rename keys or change the entry shape.
+import { STATIC_SITE } from './staticApi.js'
+
 export const KEY = 'pst-progress-v1'
 export const ACTIVITY_KEY = 'pst-activity-v1'
 const DAY_MS = 86400000
@@ -31,7 +33,9 @@ let knownSets = null
 const SYNC_URL = '/api/progress'
 let applyingRemote = false // 서버에서 받은 데이터를 반영 중 — 이때의 save는 push를 재트리거하지 않음
 let pushTimer = null
-let syncDisabled = false // fetch 없음(SSR·정적) — 조용히 localStorage-only로 폴백
+// 정적 사이트(서버 없음) 빌드면 처음부터 끈다 — 진도는 이 브라우저 localStorage에 저장되고,
+// 기기 이동은 백업 파일(exportData/importData)로 한다.
+let syncDisabled = STATIC_SITE // fetch 없음(SSR·정적) — 조용히 localStorage-only로 폴백
 
 const listeners = new Set()
 let version = 0
@@ -333,6 +337,18 @@ export function longestStreak() {
 }
 
 // 앱 로드 시 서버(호스트)에서 진도를 가져와 로컬과 병합한다. 브라우저 + fetch 있을 때만.
-if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+if (typeof window !== 'undefined' && typeof fetch !== 'undefined' && !syncDisabled) {
   pullFromServer()
+}
+
+// 브라우저가 저장공간 부족 시 localStorage를 임의로 지우지 않도록 영구 저장을 요청한다(지원 브라우저만).
+export function requestPersistentStorage() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
+      return navigator.storage.persisted().then((already) => already || navigator.storage.persist())
+    }
+  } catch (e) {
+    /* ignore */
+  }
+  return Promise.resolve(false)
 }

@@ -60,7 +60,7 @@ export const CATEGORY_FALLBACK = { sql: 'sql', postgres: 'sql', python: 'python'
 export function categoryOf(s) {
   return CATEGORY_OF[s.id] || CATEGORY_FALLBACK[s.lang] || 'python'
 }
-export const STAGE_ICONS = ['⓪', '①', '②', '③', '④']
+export const STAGE_ICONS = ['⓪', '①', '②', '③', '④', '⑤', '⑥']
 
 export const LANG_LABEL = { sql: 'SQL', postgres: 'PostgreSQL', python: 'Python', r: 'R', german: 'Deutsch' }
 export const LANG_COLOR = { sql: 'var(--sql)', postgres: 'var(--amt)', python: 'var(--python)', r: 'var(--stats)', german: 'var(--deutsch)' }

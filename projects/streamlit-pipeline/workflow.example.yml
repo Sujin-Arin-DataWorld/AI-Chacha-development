@@ -1,0 +1,27 @@
+# GitHub Actions 예시 — 매일 06:00 UTC 파이프라인 자동 실행.
+# 쓰려면 이 파일을 저장소 루트의 .github/workflows/streamlit-pipeline.yml 로 복사한다.
+# (이 예시는 일부러 .github/ 밖에 둔다 — 복사하기 전에는 아무 것도 실행되지 않는다.)
+name: streamlit-pipeline
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch: {}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/streamlit-pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - run: python make_sample_data.py --days 30   # 실제 운영에서는 여기를 API 인제스트로 바꾼다
+      - run: python pipeline.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-kpi
+          path: projects/streamlit-pipeline/out/

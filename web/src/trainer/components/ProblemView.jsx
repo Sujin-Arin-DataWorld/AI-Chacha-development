@@ -1,6 +1,6 @@
 import { Suspense, useRef, useState, useEffect } from 'react'
 import { useProblemRunner } from '../../shared/runners/runnerRegistry.js'
-import { isSqlLike, sqlErrorHelp, germanAssistFor } from '../data/aiCoach.js'
+import { isSqlLike, sqlErrorHelp, pythonErrorHelp, germanAssistFor } from '../data/aiCoach.js'
 import { CodeEditor } from './CodeEditor.jsx'
 import { SchemaPanel } from './SchemaPanel.jsx'
 import { HintArea } from './HintArea.jsx'
@@ -8,6 +8,7 @@ import { GatedHelp } from './GatedHelp.jsx'
 import { AiCoach } from './AiCoach.jsx'
 import { EngineLoadingSpinner } from './EngineLoadingSpinner.jsx'
 import { Banner, SqlTable, SqlErrorHelp, CaseRows } from './OutputParts.jsx'
+import { MiniMarkdown } from '../../shared/MiniMarkdown.jsx'
 
 const LANG_LABEL = { sql: 'SQL', postgres: 'PG', python: 'PYTHON', r: 'R', german: 'DE' }
 
@@ -104,6 +105,7 @@ function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChan
           setOutput(
             <>
               <Banner kind="err">⚠ 실행 오류</Banner>
+              <SqlErrorHelp title="💡 이 오류는 이런 뜻이에요" tips={pythonErrorHelp(r.error, code)} />
               <pre className="errbox">{r.error}</pre>
             </>,
           )
@@ -232,6 +234,7 @@ function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChan
           setOutput(
             <>
               <Banner kind="err">⚠ 코드 오류 — 함수 정의를 확인하세요</Banner>
+              <SqlErrorHelp title="💡 이 오류는 이런 뜻이에요" tips={pythonErrorHelp(r.error, code)} />
               <pre className="errbox">{r.error}</pre>
             </>,
           )
@@ -328,7 +331,9 @@ function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChan
 
       {!hideConcept && <ConceptCard p={p} />}
 
-      <div className="problem-prompt">{p.prompt}</div>
+      <MiniMarkdown className="problem-prompt" text={p.prompt} />
+
+      {s.lang === 'python' && (s.stage === 0 || /^py-0[0-2]/.test(s.id || '')) && <BeginnerGuide />}
 
       {(deAssist.terms.length > 0 || deAssist.phrase) && (
         <details className="de-assist">
@@ -414,6 +419,41 @@ function ProblemViewInner({ s, p, progressKey, initialCode, dayTheme, onCodeChan
         <HintArea p={p} revealedCount={hintsRevealed} onRevealNext={onRevealNext} />
         <GatedHelp p={p} progress={progress} progressKey={progressKey} solvedLocally={solvedLocally} />
       </div>
+    </div>
+  )
+}
+
+
+// 완전 초보용 "푸는 순서" 안내 — ⓪ 문법 단계 Python 세트에서만, 접어 둘 수 있게(localStorage 기억).
+function BeginnerGuide() {
+  const KEY = 'chacha.beginnerGuide.closed'
+  const [closed, setClosed] = useState(() => {
+    try { return localStorage.getItem(KEY) === '1' } catch { return false }
+  })
+  const toggle = (v) => {
+    setClosed(v)
+    try { localStorage.setItem(KEY, v ? '1' : '0') } catch { /* 저장 불가 환경 */ }
+  }
+  if (closed) {
+    return (
+      <button type="button" className="beginner-guide-reopen" onClick={() => toggle(false)}>
+        🧭 푸는 순서 다시 보기
+      </button>
+    )
+  }
+  return (
+    <div className="beginner-guide" role="note">
+      <div className="bg-head">
+        <span>🧭 처음이라면 이 순서로</span>
+        <button type="button" className="bg-close" onClick={() => toggle(true)} aria-label="안내 접기">접기</button>
+      </div>
+      <ol>
+        <li><b>문제 읽기</b> — 맨 앞 [① 예측] [② 빈칸] [③ 고치기] 표시가 할 일을 알려 줘요.</li>
+        <li><b>코드 칸 고치기</b> — <code>...</code> 나 <code>___</code> 자리만 바꾸면 돼요. <code>def solve</code> 줄은 그대로 두세요.</li>
+        <li><b>▶ 실행</b>으로 <code>print()</code> 결과를 먼저 확인 — 채점 횟수에 들어가지 않아요.</li>
+        <li><b>✓ 채점</b> — 틀리면 빨간 칸의 "내 결과 / 기대값"을 비교하고, 💡 풀이를 읽어 보세요.</li>
+      </ol>
+      <div className="bg-foot">막히면 아래 <b>힌트</b> → 2번 틀리면 <b>정답 보기</b>가 열려요. 오류 메시지는 맨 아래 줄부터 읽어요.</div>
     </div>
   )
 }

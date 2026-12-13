@@ -71,6 +71,7 @@
     "chacha:audit:leakage:dry": "node scripts/chacha-audit-leakage.js --dry-run",
     "web:dev": "vite",
     "web:build": "vite build",
+    "web:static": "node scripts/build-static.js",
     "web:preview": "vite preview",
     "test:router-metrics": "node --test scripts/tests/router-metrics.test.js",
     "test:mode-tokens": "node --test scripts/tests/ai-mode-tokens.test.js",

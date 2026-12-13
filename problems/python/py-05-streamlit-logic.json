@@ -1,0 +1,474 @@
+{
+  "id": "py-05-streamlit-logic",
+  "lang": "python",
+  "title": "Python ③-1 Streamlit 대시보드 로직 — 필터·KPI·캐시",
+  "source": "Python Meisterweg ③ 대시보드 — 가전 판매 데이터(연습용) 대시보드. 브라우저(Pyodide)에는 streamlit 패키지가 없으므로, Streamlit 앱이 화면 뒤에서 실제로 계산하는 '순수 로직'(필터→슬라이스→KPI Δ→Top-N→상태 전이→캐시 키→차트 사양→다운로드→작은 세그먼트 숨기기)만 채점한다. 화면은 로컬 캡스톤 projects/streamlit-pipeline/ 의 app.py 를 `streamlit run app.py` 로 진짜로 띄워 본다. 모든 수치는 연습용 값이며 실제 매출이 아니다.",
+  "schema_note": "테이블은 없다 — 데이터는 각 채점 케이스 안의 파이썬 리터럴(리스트·딕셔너리)이다.\n원천 형식(연습용 가전 판매 거래 CSV, sep ';', 소수점 ','): TransaktionsID, Datum(dd.mm.yyyy), Monat(YYYY-MM), SKU(P01–P20), Region(Nord/Ost/Süd/West), Kanal(Elektrofachhandel / Küchen-/Fachhandel / Online), BruttoAbsatz, Retouren, NettoAbsatz, ListenpreisEUR, NettoStückpreisEUR, StückkostenEUR, NettoumsatzEUR, WareneinsatzEUR, BruttogewinnEUR, Promotion(Ja/Nein).\n문제에서는 그중 필요한 열만 소문자 키 딕셔너리로 쓴다: 예 {'monat': '2025-03', 'region': 'Süd', 'kanal': 'Online', 'umsatz': 1200.0}. 모두 작은 연습용 값이다.\n각 문제는 def solve(...) 를 정의하고 list/dict/tuple/str/숫자 같은 순수 파이썬 값을 반환한다(Streamlit·pandas 객체 반환 금지).\nq7 만 setup 에 'import csv' 와 'import io' 가 들어 있다. 나머지 setup 은 비어 있다.\n부동소수는 문제마다 지정된 자리수로 round 해서 반환한다.",
+  "lessons": [
+    {
+      "id": "streamlit-rerun-model",
+      "title": "Streamlit 은 위젯을 건드릴 때마다 스크립트를 처음부터 끝까지 다시 돈다",
+      "body": "Streamlit 앱은 이벤트 핸들러가 아니라 '위에서 아래로 한 번 실행되는 파이썬 스크립트'다. 사용자가 Region multiselect 를 바꾸거나 버튼을 누르면 스크립트 전체가 맨 위부터 다시 실행(rerun)되고, 위젯 함수는 그 순간의 값을 돌려준다. 그래서 세 가지가 중요하다. ① 계산은 순수 함수로 분리한다 — '필터 값 → 결과'가 같은 입력이면 같은 출력이어야 rerun 이 안전하고, 브라우저 트레이너처럼 화면 없이 테스트할 수 있다(이 세트가 채점하는 부분). ② rerun 사이에 기억해야 하는 값(현재 페이지, 선택 목록)은 st.session_state 라는 딕셔너리에 둔다 — 이벤트를 받아 새 상태를 만드는 전이 함수를 순수하게 짜면 버그가 줄어든다(q4). ③ 느린 작업(월별 CSV 읽기, DB 쿼리)은 @st.cache_data 로 감싼다. Streamlit 은 함수 코드와 인자를 해시해 캐시 키로 쓰고, 같은 키면 함수를 다시 실행하지 않고 저장된 결과의 복사본을 돌려준다. 인자 순서·선택 순서가 달라도 의미가 같으면 같은 키가 되게 정규화하는 감각이 q5 다. 반대로 결과를 바꾸는 값(예: 파일 수정 시각)은 키에 넣어야 파일이 갱신됐을 때 낡은 결과가 나오지 않는다. ttl 옵션은 키가 같아도 일정 시간 뒤 다시 계산하게 한다."
+    },
+    {
+      "id": "viz-principles",
+      "title": "대시보드 시각화 원칙 — 막대는 0부터, 색은 7개 이하, 결론은 제목에",
+      "body": "① 막대 차트는 길이로 값을 비교하므로 y축은 반드시 0에서 시작한다. 축을 잘라 9,000 € 부터 그리면 9,500 과 10,500 의 차이가 세 배처럼 보인다. 선 차트는 '변화의 모양'을 보는 것이라 0을 강제하지 않아도 된다(q6 의 y_from_zero). ② 범주 색은 7개 이하로 — 사람이 범례와 색을 짝지을 수 있는 한계다. SKU 가 20개면 Top-N 만 보여 주고 나머지는 '기타'로 묶는다(q3). ③ 구성비(채널별 매출 비중 등)는 조각이 적을 때(대략 5개 이하)만 파이가 읽힌다. 많아지면 정렬된 막대가 훨씬 정확하다. ④ 제목에 결론을 쓴다: '채널별 매출' 보다 'Online 이 매출의 절반을 차지한다(연습용 데이터)'. ⑤ 기준 기간·단위(EUR, %, %p)·출처를 캡션에 남긴다. 마진 변화는 % 가 아니라 %p(퍼센트포인트)라는 점도 라벨에 분명히 한다. ⑥ 색에만 의미를 싣지 않는다(색약 접근성): 라벨이나 패턴을 같이 쓴다."
+    },
+    {
+      "id": "local-capstone",
+      "title": "로컬 캡스톤에서 진짜로 돌려 본다 — projects/streamlit-pipeline/",
+      "body": "브라우저에서 푼 로직이 실제 앱에서 어디에 쓰이는지 확인하자. 리포의 projects/streamlit-pipeline/ 폴더에서 requirements.txt 를 설치하고, 그 폴더의 안내대로 연습용 월별 판매 파일(data/raw/YYYY-MM.csv)을 만든 뒤 pipeline.py 로 적재하고 `streamlit run app.py` 로 대시보드를 띄운다. 대시보드 흐름은 이 세트 순서와 같다: 사이드바 필터(q1) → Umsatz·Bruttogewinn·Marge %·Retourenquote KPI 와 전월(Vormonat) 대비 Δ(q2) → 차트(q3·q6) → 다운로드(q7). 앱을 띄운 뒤 필터를 바꾸면서 터미널을 보면, 매번 스크립트가 다시 돈다는 레슨①이 눈으로 확인된다. 캡스톤의 정확한 파일 구성은 그 폴더의 README/코드를 기준으로 한다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "판매 대시보드 사이드바의 'Region 다중 선택 + 기간' 필터를 적용하라. records 는 {'monat','region','kanal','umsatz'} 딕셔너리 리스트(연습용 월별 판매 집계), regionen 은 선택된 Region 이름 리스트, von·bis 는 'YYYY-MM' 문자열(양 끝 포함)이다. regionen 이 빈 리스트이면 '아무것도 안 고름 = 전체'로 간주한다. 조건을 모두 만족하는 레코드만 남겨 (monat, region, kanal) 오름차순으로 정렬한 딕셔너리 리스트를 반환하는 solve(records, regionen, von, bis) 를 작성하라.",
+      "starter": "def solve(records, regionen, von, bis):\n    ...",
+      "solution_code": "def solve(records, regionen, von, bis):\n    auswahl = set(regionen) if regionen else None\n    treffer = [\n        r for r in records\n        if (auswahl is None or r['region'] in auswahl) and von <= r['monat'] <= bis\n    ]\n    return sorted(treffer, key=lambda r: (r['monat'], r['region'], r['kanal']))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([{'monat': '2025-02', 'region': 'Süd', 'kanal': 'Online', 'umsatz': 1800.0}, {'monat': '2025-01', 'region': 'Nord', 'kanal': 'Online', 'umsatz': 950.0}, {'monat': '2025-01', 'region': 'Süd', 'kanal': 'Elektrofachhandel', 'umsatz': 1200.0}, {'monat': '2025-03', 'region': 'West', 'kanal': 'Online', 'umsatz': 700.0}], ['Süd', 'Nord'], '2025-01', '2025-02')",
+            "expected": "[{'monat': '2025-01', 'region': 'Nord', 'kanal': 'Online', 'umsatz': 950.0}, {'monat': '2025-01', 'region': 'Süd', 'kanal': 'Elektrofachhandel', 'umsatz': 1200.0}, {'monat': '2025-02', 'region': 'Süd', 'kanal': 'Online', 'umsatz': 1800.0}]"
+          },
+          {
+            "call": "solve([{'monat': '2025-02', 'region': 'Süd', 'kanal': 'Online', 'umsatz': 1800.0}, {'monat': '2025-03', 'region': 'West', 'kanal': 'Online', 'umsatz': 700.0}, {'monat': '2025-01', 'region': 'Nord', 'kanal': 'Online', 'umsatz': 950.0}], [], '2025-02', '2025-03')",
+            "expected": "[{'monat': '2025-02', 'region': 'Süd', 'kanal': 'Online', 'umsatz': 1800.0}, {'monat': '2025-03', 'region': 'West', 'kanal': 'Online', 'umsatz': 700.0}]"
+          },
+          {
+            "call": "solve([{'monat': '2025-02', 'region': 'Süd', 'kanal': 'Online', 'umsatz': 1800.0}], ['Ost'], '2024-01', '2025-12')",
+            "expected": "[]"
+          },
+          {
+            "call": "solve([{'monat': '2024-12', 'region': 'Ost', 'kanal': 'Online', 'umsatz': 400.0}, {'monat': '2025-01', 'region': 'Ost', 'kanal': 'Küchen-/Fachhandel', 'umsatz': 640.0}, {'monat': '2025-01', 'region': 'Ost', 'kanal': 'Elektrofachhandel', 'umsatz': 510.0}], ['Ost'], '2025-01', '2025-01')",
+            "expected": "[{'monat': '2025-01', 'region': 'Ost', 'kanal': 'Elektrofachhandel', 'umsatz': 510.0}, {'monat': '2025-01', 'region': 'Ost', 'kanal': 'Küchen-/Fachhandel', 'umsatz': 640.0}]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "필터 조합 — 여러 조건을 AND 로 겹쳐 슬라이스 만들기",
+        "summary": "대시보드의 위젯 하나하나는 조건 하나다. 위젯 값이 모두 참인 행만 남기는 것이 '현재 슬라이스'이고, 그 뒤의 KPI·차트는 전부 이 슬라이스에서 계산된다. 'YYYY-MM' 처럼 큰 단위부터 고정 자릿수로 쓴 문자열은 사전순 비교가 곧 시간순 비교라서 문자열 그대로 범위 비교를 할 수 있다. '아무것도 선택 안 함'을 전체로 볼지 빈 결과로 볼지는 UX 결정이므로 명세에 맞춘다.",
+        "example": "books = [{'genre': 'Krimi', 'jahr': 2019}, {'genre': 'Roman', 'jahr': 2021}]\n[b for b in books if b['genre'] in {'Krimi'} and 2018 <= b['jahr'] <= 2020]  → [{'genre': 'Krimi', 'jahr': 2019}]"
+      },
+      "hints": [
+        "이 문제는 여러 위젯 조건을 동시에 만족하는 행만 남기는 '필터 조합 + 정렬' 패턴이다."
+      ],
+      "explanation": "Streamlit 은 위젯을 바꿀 때마다 스크립트를 다시 돌리므로, 필터는 '위젯 값 → 슬라이스'인 순수 함수로 두는 것이 좋다. Monat 를 문자열로 비교해도 되는 이유는 'YYYY-MM' 이 큰 단위부터 고정 자릿수이기 때문이다('2025-10' > '2025-09'). 반면 원천 파일의 Datum 은 'dd.mm.yyyy' 라 사전순이 날짜순이 아니다('01.02.2025' < '15.01.2025') — 비교 전에 ISO 로 바꾸거나 Monat 열을 쓴다. 빈 선택 = 전체 규칙은 multiselect 기본값을 '전체 선택'으로 두는 대시보드와 같은 의도다.",
+      "faq": [
+        {
+          "q": "pandas 로 풀어도 되나?",
+          "a": "된다. 다만 반환은 딕셔너리 리스트여야 하므로 마지막에 to_dict('records') 로 바꿔야 한다. 순수 파이썬 리스트 컴프리헨션이 이 크기에서는 더 단순하다."
+        },
+        {
+          "q": "왜 정렬까지 하나?",
+          "a": "rerun 마다 같은 순서로 보여야 표·차트가 깜빡이며 순서가 바뀌지 않는다. 결정적인 출력은 테스트 가능성의 전제이기도 하다."
+        }
+      ],
+      "de_terms": [
+        "der Vertriebskanal — 판매 채널",
+        "der Zeitraum — 기간",
+        "die Auswahl — 선택(항목)"
+      ],
+      "de_phrase": "Die Auswertung bezieht sich nur auf die gewählten Regionen und Monate."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "Marge %(마진율) KPI 타일을 계산하라. jetzt 는 이번 달 {'umsatz': 매출 EUR, 'bruttogewinn': 총이익 EUR} 딕셔너리(umsatz > 0), vorher 는 전월(Vormonat) 같은 형식의 딕셔너리 또는 None 이다. 마진율 = bruttogewinn ÷ umsatz × 100. 반환은 튜플 (값, 변화문자열): 값 = 이번 달 마진율을 소수 1자리로 반올림한 float. 변화문자열 = (이번 달 마진율 − 전월 마진율, 둘 다 반올림 전)을 소수 1자리로 반올림해 부호를 항상 붙인 문자열('+1.2', '-0.5', 단위 %p). 반올림 결과가 0이면 음수 쪽이라도 '+0.0' 으로 쓴다. vorher 가 None 이면 변화문자열 자리에 None. solve(jetzt, vorher) 를 작성하라.",
+      "starter": "def solve(jetzt, vorher):\n    ...",
+      "solution_code": "def solve(jetzt, vorher):\n    marge = jetzt['bruttogewinn'] / jetzt['umsatz'] * 100\n    wert = round(marge, 1)\n    if vorher is None:\n        return (wert, None)\n    diff = round(marge - vorher['bruttogewinn'] / vorher['umsatz'] * 100, 1)\n    if diff == 0:\n        diff = 0.0\n    return (wert, f\"{diff:+.1f}\")",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve({'umsatz': 10000.0, 'bruttogewinn': 3120.0}, {'umsatz': 9000.0, 'bruttogewinn': 2700.0})",
+            "expected": "(31.2, '+1.2')"
+          },
+          {
+            "call": "solve({'umsatz': 8000.0, 'bruttogewinn': 2000.0}, {'umsatz': 8000.0, 'bruttogewinn': 2120.0})",
+            "expected": "(25.0, '-1.5')"
+          },
+          {
+            "call": "solve({'umsatz': 5000.0, 'bruttogewinn': 1501.0}, {'umsatz': 5000.0, 'bruttogewinn': 1500.0})",
+            "expected": "(30.0, '+0.0')"
+          },
+          {
+            "call": "solve({'umsatz': 5000.0, 'bruttogewinn': 1499.0}, {'umsatz': 5000.0, 'bruttogewinn': 1500.0})",
+            "expected": "(30.0, '+0.0')"
+          },
+          {
+            "call": "solve({'umsatz': 4000.0, 'bruttogewinn': 1000.0}, None)",
+            "expected": "(25.0, None)"
+          }
+        ]
+      },
+      "concept": {
+        "name": "KPI 와 Δ(델타) — 숫자 하나에 방향을 붙이기",
+        "summary": "대시보드 헤더의 KPI 는 '지금 값'과 '비교 기준 대비 변화'를 함께 보여 줘야 해석된다(st.metric 의 value·delta). 비율 지표의 변화는 반올림 전 비율끼리 빼서 마지막에 한 번만 반올림해야 오차가 쌓이지 않는다. 비율끼리의 차이는 % 가 아니라 %p(퍼센트포인트)다. 형식 지정자 '+' 는 양수에도 부호를 붙인다. 주의: -0.02 를 1자리로 반올림하면 -0.0 이 되고, 부호 붙여 쓰면 '-0.0' 이라는 이상한 표시가 나온다.",
+        "example": "quote = 45 / 300 * 100  → 15.0\nf\"{3.14159:+.2f}\" → '+3.14' · f\"{-2:+.1f}\" → '-2.0' · round(-0.02, 1) → -0.0 (0.0 과 == 비교하면 True)"
+      },
+      "hints": [
+        "이 문제는 '현재 비율 + 전월 대비 부호 있는 %p 변화'를 만드는 KPI 타일 패턴이다."
+      ],
+      "explanation": "마진율 변화를 '반올림한 값끼리의 차'로 계산하면 경계에서 0.1 씩 틀어진다 — 원래 비율끼리 빼고 마지막에 반올림한다. 31.2% 에서 30.0% 로의 변화는 '+1.2 %p' 이지 '+4%' 가 아니다(그건 상대 변화). '-0.0' 처리는 사소해 보여도 현업 대시보드에서 실제로 자주 보이는 결함이다(사용자는 '조금 떨어졌다'로 읽는다). 전월 데이터가 없을 때 0 이 아니라 None 을 돌려야 '변화 없음'과 '비교 불가'가 구분되고, st.metric 에 delta=None 을 넘기면 화살표가 사라진다. Umsatz·Retourenquote KPI 도 같은 구조다.",
+      "faq": [
+        {
+          "q": "왜 -0.0 이 생기나?",
+          "a": "IEEE 754 부동소수에는 부호 있는 0 이 있다. round(-0.02, 1) 은 -0.0 이고, 값으로는 0.0 과 같지만(==) 문자열로 찍으면 부호가 남는다."
+        },
+        {
+          "q": "Umsatz 같은 금액 KPI 의 Δ 는 어떻게 보이나?",
+          "a": "금액은 절대 변화(+1.250 €)와 상대 변화(+4,2 %)를 함께 쓰는 경우가 많다. 마진율·Retourenquote 같은 비율 KPI 는 %p 절대 변화를 쓴다."
+        }
+      ],
+      "de_terms": [
+        "die Marge — 마진(율)",
+        "der Umsatz — 매출",
+        "der Prozentpunkt — 퍼센트포인트(%p)"
+      ],
+      "de_phrase": "Die Marge stieg gegenüber dem Vormonat um 1,2 Prozentpunkte."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "SKU 별 매출 막대 차트용 'Top-N + 기타' 데이터를 만들어라. umsatz 는 {SKU: 매출 EUR(정수)} 딕셔너리, n 은 따로 보여 줄 SKU 수다. 매출 내림차순(동률이면 SKU 오름차순)으로 앞의 n 개를 (SKU, 매출) 튜플로 두고, 남은 SKU 가 하나라도 있으면 그 합계를 ('기타', 합계) 로 맨 끝에 붙인 리스트를 반환하는 solve(umsatz, n) 를 작성하라. 남은 SKU 가 없으면 '기타'를 붙이지 않는다.",
+      "starter": "def solve(umsatz, n):\n    ...",
+      "solution_code": "def solve(umsatz, n):\n    geordnet = sorted(umsatz.items(), key=lambda kv: (-kv[1], kv[0]))\n    oben = geordnet[:n]\n    rest = geordnet[n:]\n    if rest:\n        oben.append(('기타', sum(v for _, v in rest)))\n    return oben",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve({'P01': 4000, 'P07': 2500, 'P03': 2500, 'P12': 500, 'P20': 1200}, 3)",
+            "expected": "[('P01', 4000), ('P03', 2500), ('P07', 2500), ('기타', 1700)]"
+          },
+          {
+            "call": "solve({'P05': 700, 'P09': 300}, 5)",
+            "expected": "[('P05', 700), ('P09', 300)]"
+          },
+          {
+            "call": "solve({'P01': 100, 'P02': 200, 'P03': 300}, 0)",
+            "expected": "[('기타', 600)]"
+          },
+          {
+            "call": "solve({}, 3)",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "Top-N + 나머지 묶기 — 범주가 많을 때의 막대 차트",
+        "summary": "범주가 수십 개면 막대가 읽히지 않고 색도 모자란다. 큰 순서로 N 개만 보여 주고 나머지는 하나의 '기타' 막대로 합치면 합계는 보존되면서 그림은 단순해진다. 정렬 키를 (−값, 이름) 튜플로 주면 '값 내림차순, 동률은 이름 오름차순'이 한 번에 결정적으로 정해진다.",
+        "example": "verkauf = {'Apfel': 9, 'Birne': 9, 'Kiwi': 2}\nsorted(verkauf.items(), key=lambda kv: (-kv[1], kv[0]))  → [('Apfel', 9), ('Birne', 9), ('Kiwi', 2)]"
+      },
+      "hints": [
+        "이 문제는 정렬 후 앞부분을 자르고 나머지를 하나로 합산하는 'Top-N + 기타' 패턴이다."
+      ],
+      "explanation": "동률 처리 규칙이 없으면 P03 과 P07 중 누가 3위 안에 먼저 올지가 딕셔너리 삽입 순서에 따라 달라진다 — 대시보드가 rerun 마다 다른 그림을 그릴 수 있다는 뜻이다. '기타'는 남은 SKU 가 있을 때만 붙여야 빈 막대(0) 가 생기지 않는다. SKU 20개(P01–P20)를 다 그리면 레슨② '색 7개 이하' 원칙이 깨지므로 이 데이터 모양이 가장 흔한 해법이다.",
+      "faq": [
+        {
+          "q": "'기타' 를 정렬에 포함해 크기순으로 넣어야 하나?",
+          "a": "아니다. '기타'는 성격이 다른 묶음이라 관례상 맨 끝(또는 맨 아래)에 둔다. 값이 커도 끝에 둬야 독자가 혼동하지 않는다."
+        },
+        {
+          "q": "n 을 몇으로 하나?",
+          "a": "보통 5~7. 색 구분과 라벨 가독성의 한계 때문이다. '기타'가 전체의 절반을 넘으면 N 을 늘리거나 상위 분류(제품군)로 묶는 것을 고려한다."
+        }
+      ],
+      "de_terms": [
+        "die Rangfolge — 순위",
+        "Sonstige — 기타",
+        "der Artikel (SKU) — 품목"
+      ],
+      "de_phrase": "Die übrigen Artikel fassen wir unter „Sonstige“ zusammen."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "st.session_state 같은 화면 상태를 순수 함수로 전이시켜라. state 는 {'regionen': [선택 Region 리스트], 'page': 현재 페이지, 'max_page': 최대 페이지} 딕셔너리, event 는 튜플이다. ('toggle', 이름): 그 Region 이 선택돼 있으면 빼고 없으면 넣은 뒤 리스트를 이름순으로 정렬하고 page 를 1로 되돌린다. ('next',): page 를 1 올리되 max_page 를 넘지 않는다. ('prev',): page 를 1 내리되 1 미만이 되지 않는다. ('reset',): regionen 을 빈 리스트, page 를 1로. 그 밖의 이벤트는 내용이 같은 상태를 돌려준다. 입력 state(와 그 안의 리스트)는 절대 변경하지 말고 새 딕셔너리를 반환하는 solve(state, event) 를 작성하라.",
+      "starter": "def solve(state, event):\n    ...",
+      "solution_code": "def solve(state, event):\n    neu = dict(state)\n    neu['regionen'] = list(state['regionen'])\n    art = event[0]\n    if art == 'toggle':\n        name = event[1]\n        if name in neu['regionen']:\n            neu['regionen'].remove(name)\n        else:\n            neu['regionen'].append(name)\n        neu['regionen'].sort()\n        neu['page'] = 1\n    elif art == 'next':\n        neu['page'] = min(neu['page'] + 1, neu['max_page'])\n    elif art == 'prev':\n        neu['page'] = max(neu['page'] - 1, 1)\n    elif art == 'reset':\n        neu['regionen'] = []\n        neu['page'] = 1\n    return neu",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "(lambda s: (solve(s, ('toggle', 'Süd')), s))({'regionen': ['Nord'], 'page': 2, 'max_page': 3})",
+            "expected": "({'regionen': ['Nord', 'Süd'], 'page': 1, 'max_page': 3}, {'regionen': ['Nord'], 'page': 2, 'max_page': 3})"
+          },
+          {
+            "call": "(lambda s: (solve(s, ('toggle', 'Nord')), s))({'regionen': ['Nord', 'West'], 'page': 3, 'max_page': 3})",
+            "expected": "({'regionen': ['West'], 'page': 1, 'max_page': 3}, {'regionen': ['Nord', 'West'], 'page': 3, 'max_page': 3})"
+          },
+          {
+            "call": "solve({'regionen': [], 'page': 3, 'max_page': 3}, ('next',))",
+            "expected": "{'regionen': [], 'page': 3, 'max_page': 3}"
+          },
+          {
+            "call": "solve({'regionen': ['Ost'], 'page': 1, 'max_page': 3}, ('prev',))",
+            "expected": "{'regionen': ['Ost'], 'page': 1, 'max_page': 3}"
+          },
+          {
+            "call": "solve({'regionen': ['Ost', 'West'], 'page': 2, 'max_page': 4}, ('reset',))",
+            "expected": "{'regionen': [], 'page': 1, 'max_page': 4}"
+          },
+          {
+            "call": "solve({'regionen': ['Ost'], 'page': 2, 'max_page': 4}, ('zoom', 3))",
+            "expected": "{'regionen': ['Ost'], 'page': 2, 'max_page': 4}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "상태 전이 함수 — (이전 상태, 이벤트) → 새 상태",
+        "summary": "rerun 사이에 남는 값은 session_state 에 저장되지만, 그 값을 여기저기서 직접 고치면 '어느 버튼이 무엇을 바꿨는지' 추적이 안 된다. 상태 변경을 '이전 상태와 이벤트를 받아 새 상태를 돌려주는 함수' 하나로 모으면 테스트할 수 있고, 같은 입력엔 항상 같은 결과가 나온다(리듀서 패턴). 핵심은 입력을 고치지 않는 것: 딕셔너리를 얕게 복사해도 안쪽 리스트는 같은 객체이므로 안쪽도 따로 복사해야 한다.",
+        "example": "korb = {'items': ['Brot'], 'n': 1}\nkopie = dict(korb); kopie['items'].append('Milch')\nkorb['items']  → ['Brot', 'Milch']   # 얕은 복사라 원본도 바뀜!"
+      },
+      "hints": [
+        "이 문제는 입력을 바꾸지 않고 새 상태를 만들어 돌려주는 '순수 상태 전이(리듀서)' 패턴이다."
+      ],
+      "explanation": "채점 케이스 일부는 (새 상태, 호출 뒤의 원래 state) 를 함께 비교한다 — 원본 리스트를 제자리에서 고치면 두 번째 값이 달라져 실패한다. 필터를 바꾸면 page 를 1로 되돌리는 이유는, 거래 목록 3페이지를 보던 중 결과가 1페이지 분량으로 줄면 빈 화면이 뜨기 때문이다. Streamlit 에서는 st.session_state['ui'] = solve(st.session_state['ui'], event) 처럼 한 줄로 연결한다.",
+      "faq": [
+        {
+          "q": "copy.deepcopy 를 써도 되나?",
+          "a": "된다. 이 상태는 작아서 성능 차이도 없다. 다만 '무엇이 공유되고 무엇이 복사되는지' 이해하고 쓰는 것이 이 문제의 목적이다."
+        },
+        {
+          "q": "Streamlit 에서 session_state 를 그냥 직접 고치면 안 되나?",
+          "a": "동작은 한다. 하지만 버튼 콜백이 여러 개가 되면 변경 지점이 흩어져 디버깅이 어렵다. 전이를 한 함수로 모으면 단위 테스트가 가능하다."
+        }
+      ],
+      "de_terms": [
+        "der Zustand — 상태",
+        "das Ereignis — 이벤트",
+        "zurücksetzen — 초기화하다"
+      ],
+      "de_phrase": "Bei jeder Filteränderung springt die Ansicht auf Seite 1 zurück."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "캐시 키를 만들어라. name 은 함수 이름 문자열, params 는 {인자 이름: 값} 딕셔너리다. 키는 튜플: 맨 앞에 name, 그 뒤에 인자 이름 오름차순으로 (인자 이름, 정규화된 값) 튜플들을 이어 붙인다. 값이 리스트·튜플·집합이면 원소를 오름차순 정렬한 튜플로 바꾸고, 그 밖의 값은 그대로 둔다. 이렇게 하면 인자 순서나 선택 순서만 다른 호출이 같은 키가 된다. solve(name, params) 를 작성하라.",
+      "starter": "def solve(name, params):\n    ...",
+      "solution_code": "def solve(name, params):\n    def norm(v):\n        if isinstance(v, (list, tuple, set)):\n            return tuple(sorted(v))\n        return v\n    return (name,) + tuple((k, norm(params[k])) for k in sorted(params))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve('lade_verkauf', {'monat': '2025-03', 'kanaele': ['Online', 'Elektrofachhandel']})",
+            "expected": "('lade_verkauf', ('kanaele', ('Elektrofachhandel', 'Online')), ('monat', '2025-03'))"
+          },
+          {
+            "call": "solve('lade_verkauf', {'kanaele': ['Online', 'Elektrofachhandel'], 'monat': '2025-03'}) == solve('lade_verkauf', {'monat': '2025-03', 'kanaele': ['Elektrofachhandel', 'Online']})",
+            "expected": "True"
+          },
+          {
+            "call": "solve('lade_verkauf', {'monat': '2025-03'}) == solve('lade_verkauf', {'monat': '2025-02'})",
+            "expected": "False"
+          },
+          {
+            "call": "solve('lade_verkauf', {})",
+            "expected": "('lade_verkauf',)"
+          },
+          {
+            "call": "hash(solve('kpi', {'regionen': {'West', 'Nord'}, 'top': 5})) == hash(solve('kpi', {'top': 5, 'regionen': ['Nord', 'West']}))",
+            "expected": "True"
+          }
+        ]
+      },
+      "concept": {
+        "name": "캐시 키 정규화 — 의미가 같으면 키도 같게",
+        "summary": "캐시(@st.cache_data, functools.lru_cache)는 인자로 키를 만들어 '전에 계산한 적 있나'를 찾는다. 딕셔너리·리스트는 해시할 수 없어 키로 못 쓰고, 순서가 다르면 의미가 같아도 다른 키가 되어 캐시가 헛돈다. 그래서 키는 ① 해시 가능한 튜플로 ② 순서를 정렬해 고정한다. 반대로 결과에 영향을 주는 값(파일 수정 시각 등)은 반드시 키에 넣어야 낡은 결과를 돌려주지 않는다.",
+        "example": "farben = {'rot', 'blau'}\ntuple(sorted(farben))  → ('blau', 'rot')   # 집합은 순서가 없으니 정렬해 고정\nhash(('blau', 'rot'))  # 튜플은 해시 가능"
+      },
+      "hints": [
+        "이 문제는 '순서만 다른 같은 요청'을 하나로 모으는 정렬 기반 키 정규화 패턴이다."
+      ],
+      "explanation": "Streamlit 의 @st.cache_data 는 함수 코드와 인자 값을 해시해 키를 만든다. multiselect 는 사용자가 클릭한 순서대로 리스트를 돌려주므로 ['Online','Elektrofachhandel'] 과 ['Elektrofachhandel','Online'] 이 다른 키가 되어 같은 데이터를 두 번 읽는다 — 정렬한 튜플로 바꿔 넘기면 해결된다. 반대 방향 함정도 기억하라: 파일 경로만 인자로 넘기면 새 월별 파일이 적재돼도 낡은 캐시가 나오므로, 파일 수정 시각 같은 '결과를 바꾸는 값'을 인자에 추가한다. 키에는 결과를 바꾸는 모든 것이 들어가고, 결과를 바꾸지 않는 차이는 빠져야 한다.",
+      "faq": [
+        {
+          "q": "st.cache_data 와 st.cache_resource 는 뭐가 다르나?",
+          "a": "cache_data 는 DataFrame 같은 '데이터 결과'를 저장하고 호출마다 복사본을 준다(호출자가 고쳐도 캐시 안전). cache_resource 는 DB 연결·모델처럼 복사하면 안 되는 '공유 객체'를 하나만 만들어 공유한다."
+        },
+        {
+          "q": "정렬하면 안 되는 리스트도 있지 않나?",
+          "a": "있다. 순서 자체가 의미인 인자(예: 정렬 기준 열 순서)는 정렬하면 다른 요청을 같은 키로 합쳐 버린다. 이 문제의 명세는 '선택 집합'처럼 순서가 의미 없는 인자를 가정한다."
+        }
+      ],
+      "de_terms": [
+        "der Zwischenspeicher (Cache) — 캐시",
+        "der Schlüssel — 키",
+        "veraltet — 낡은(stale)"
+      ],
+      "de_phrase": "Kommt eine neue Monatsdatei hinzu, muss sich der Cache-Schlüssel ändern."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "데이터 모양에 맞는 차트 사양 딕셔너리를 만들어라. daten 은 {라벨: 값}, art 는 'time'·'category'·'share' 중 하나다. 반환 딕셔너리 키는 'type','x','y','y_from_zero'. time: type 'line', x 는 라벨('YYYY-MM' 월) 오름차순, y 는 그 순서의 값. category: type 'bar', 값 내림차순(동률은 라벨 오름차순)으로 x·y. share: 정렬은 category 와 같고 y 는 전체 대비 백분율(소수 1자리 반올림), 라벨이 5개 이하면 type 'pie', 6개 이상이면 'bar'. y_from_zero 는 type 이 'bar' 일 때만 True, 나머지는 False. solve(daten, art) 를 작성하라.",
+      "starter": "def solve(daten, art):\n    ...",
+      "solution_code": "def solve(daten, art):\n    if art == 'time':\n        x = sorted(daten)\n        return {'type': 'line', 'x': x, 'y': [daten[k] for k in x], 'y_from_zero': False}\n    paare = sorted(daten.items(), key=lambda kv: (-kv[1], kv[0]))\n    x = [k for k, _ in paare]\n    if art == 'category':\n        return {'type': 'bar', 'x': x, 'y': [v for _, v in paare], 'y_from_zero': True}\n    gesamt = sum(daten.values())\n    y = [round(v / gesamt * 100, 1) for _, v in paare]\n    typ = 'pie' if len(paare) <= 5 else 'bar'\n    return {'type': typ, 'x': x, 'y': y, 'y_from_zero': typ == 'bar'}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve({'2025-03': 10400.0, '2025-01': 9800.0, '2025-02': 11250.0}, 'time')",
+            "expected": "{'type': 'line', 'x': ['2025-01', '2025-02', '2025-03'], 'y': [9800.0, 11250.0, 10400.0], 'y_from_zero': False}"
+          },
+          {
+            "call": "solve({'Nord': 12000, 'Ost': 7000, 'Süd': 12000, 'West': 9000}, 'category')",
+            "expected": "{'type': 'bar', 'x': ['Nord', 'Süd', 'West', 'Ost'], 'y': [12000, 12000, 9000, 7000], 'y_from_zero': True}"
+          },
+          {
+            "call": "solve({'Online': 5, 'Elektrofachhandel': 4, 'Küchen-/Fachhandel': 3}, 'share')",
+            "expected": "{'type': 'pie', 'x': ['Online', 'Elektrofachhandel', 'Küchen-/Fachhandel'], 'y': [41.7, 33.3, 25.0], 'y_from_zero': False}"
+          },
+          {
+            "call": "solve({'P01': 30, 'P02': 20, 'P03': 15, 'P04': 15, 'P05': 10, 'P06': 10}, 'share')",
+            "expected": "{'type': 'bar', 'x': ['P01', 'P02', 'P03', 'P04', 'P05', 'P06'], 'y': [30.0, 20.0, 15.0, 15.0, 10.0, 10.0], 'y_from_zero': True}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "데이터 모양 → 차트 종류 (차트 선택 규칙)",
+        "summary": "어떤 차트를 쓸지는 취향이 아니라 데이터 모양이 정한다. 시간 축이 있으면 순서가 의미이므로 선(line)을 시간순으로, 서로 독립적인 범주 비교는 막대(bar)를 크기순으로, 전체 중 비중은 조각이 적을 때만 파이(pie)를 쓴다. 막대는 길이로 읽히므로 축이 0에서 시작해야 하고, 선은 변화의 모양을 보므로 0이 필요 없다. 이런 규칙을 코드로 적어 두면 대시보드 전체가 일관된다.",
+        "example": "def waehle(n_punkte, zeitachse):\n    return 'line' if zeitachse else ('bar' if n_punkte > 5 else 'pie')\nwaehle(12, True) → 'line' · waehle(8, False) → 'bar'"
+      },
+      "hints": [
+        "이 문제는 데이터 성격(시간·범주·비중)에 따라 차트 종류와 정렬·축 규칙을 고르는 '차트 선택 규칙' 패턴이다."
+      ],
+      "explanation": "월별 매출을 값 크기순으로 정렬하면 선이 지그재그로 꺾여 추세가 사라지므로, time 만 라벨 순서로 정렬한다. Region 막대는 크기순으로 놓아야 순위가 한눈에 보인다. 비중이 6조각 이상(예: SKU 별 비중)이면 비슷한 각도를 사람 눈이 구분하지 못해 막대로 바꾼다. 채널 3개의 매출 비중은 파이로도 읽힌다. y_from_zero 는 레슨②의 '막대는 0부터' 원칙을 사양에 박아 둔 것이다 — Altair/Plotly 에 넘길 때 scale(zero=True) 같은 옵션으로 옮겨진다.",
+      "faq": [
+        {
+          "q": "백분율 합이 100.0 이 아니면?",
+          "a": "반올림 때문에 99.9·100.1 이 될 수 있다. 보고서 표에는 보통 '반올림으로 합계가 100과 다를 수 있음' 주석을 단다. 억지로 한 칸을 조정하지 않는 것이 원칙이다."
+        },
+        {
+          "q": "Streamlit 에선 이 사양을 어떻게 쓰나?",
+          "a": "type 이 'line' 이면 st.line_chart, 'bar' 면 st.bar_chart 처럼 분기하거나, Altair 차트를 만들 때 mark 종류·정렬·scale 옵션으로 옮긴다."
+        }
+      ],
+      "de_terms": [
+        "das Liniendiagramm — 선 차트",
+        "der Umsatzanteil — 매출 비중",
+        "der Vertriebskanal — 판매 채널"
+      ],
+      "de_phrase": "Für den Umsatzverlauf nutzen wir ein Liniendiagramm, für Regionen Balken."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "독일 Excel 에서 바로 열리는 다운로드용 CSV 문자열을 만들어라. rows 는 딕셔너리 리스트, spalten 은 내보낼 열 이름 리스트(순서 그대로)다. 첫 줄은 열 이름, 구분자는 세미콜론 ';', 줄 끝은 '\\n'(마지막 줄 뒤에도). 값 규칙: float 은 소수 2자리로 맞추고 소수점을 쉼표로('1234,50' — 천 단위 구분자는 쓰지 않음), int 와 문자열은 그대로, None 이나 없는 키는 빈 칸. 값 안에 ';' 나 큰따옴표가 있으면 표준 CSV 규칙대로 큰따옴표로 감싼다. setup 에 csv·io 가 import 돼 있다. solve(rows, spalten) 를 작성하라.",
+      "starter": "def solve(rows, spalten):\n    ...",
+      "solution_code": "def solve(rows, spalten):\n    puffer = io.StringIO()\n    schreiber = csv.writer(puffer, delimiter=';', lineterminator='\\n')\n    schreiber.writerow(spalten)\n    for r in rows:\n        zeile = []\n        for s in spalten:\n            v = r.get(s)\n            if v is None:\n                zeile.append('')\n            elif isinstance(v, float):\n                zeile.append(f\"{v:.2f}\".replace('.', ','))\n            else:\n                zeile.append(v)\n        schreiber.writerow(zeile)\n    return puffer.getvalue()",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import csv\nimport io",
+        "cases": [
+          {
+            "call": "solve([{'Monat': '2025-03', 'Region': 'Süd', 'NettoAbsatz': 12, 'NettoumsatzEUR': 5398.8}, {'Monat': '2025-03', 'Region': 'Nord', 'NettoAbsatz': 3, 'NettoumsatzEUR': 1349.7}], ['Monat', 'Region', 'NettoAbsatz', 'NettoumsatzEUR'])",
+            "expected": "'Monat;Region;NettoAbsatz;NettoumsatzEUR\\n2025-03;Süd;12;5398,80\\n2025-03;Nord;3;1349,70\\n'"
+          },
+          {
+            "call": "solve([{'SKU': 'P04', 'NettoumsatzEUR': None}, {'SKU': 'P11'}], ['SKU', 'NettoumsatzEUR'])",
+            "expected": "'SKU;NettoumsatzEUR\\nP04;\\nP11;\\n'"
+          },
+          {
+            "call": "solve([{'Kanal': 'Online', 'Kampagne': 'Frühjahr; Aktion', 'NettoumsatzEUR': 899.0}], ['NettoumsatzEUR', 'Kampagne', 'Kanal'])",
+            "expected": "'NettoumsatzEUR;Kampagne;Kanal\\n899,00;\"Frühjahr; Aktion\";Online\\n'"
+          },
+          {
+            "call": "solve([], ['Monat', 'NettoumsatzEUR'])",
+            "expected": "'Monat;NettoumsatzEUR\\n'"
+          }
+        ]
+      },
+      "concept": {
+        "name": "로캘에 맞는 CSV — 구분자와 소수점은 함께 움직인다",
+        "summary": "독일어 Excel 은 소수점이 쉼표라서 CSV 구분자로 쉼표를 쓰면 '899,00' 이 두 칸으로 쪼개진다. 그래서 독일에서 주고받는 CSV 는 관례적으로 세미콜론 구분 + 쉼표 소수점을 쓴다(이 데이터의 원천 파일도 같은 형식이다). 표준 라이브러리 csv.writer 는 구분자를 바꿀 수 있고, 값 안에 구분자가 섞이면 자동으로 따옴표로 감싸 준다. 메모리에서 문자열을 만들 땐 파일 대신 io.StringIO 를 쓴다.",
+        "example": "buf = io.StringIO()\ncsv.writer(buf, delimiter='|', lineterminator='\\n').writerow(['Tee', 'a|b', 3])\nbuf.getvalue()  → 'Tee|\"a|b\"|3\\n'"
+      },
+      "hints": [
+        "이 문제는 로캘(구분자·소수점) 규칙을 지켜 메모리 안에서 CSV 텍스트를 만드는 '내보내기 직렬화' 패턴이다."
+      ],
+      "explanation": "직접 ';'.join(...) 으로 이어 붙이면 값 안의 세미콜론('Frühjahr; Aktion')이 칸을 깨뜨린다 — 따옴표 규칙을 직접 구현하기보다 csv 모듈에 맡기는 이유다. 소수점 변환은 float 에만 적용해야 한다: 'YYYY-MM' 이나 SKU 같은 문자열까지 바꾸면 데이터가 망가진다. 금액은 2자리로 고정해야 '5398,8' 과 '5398,80' 이 섞이지 않는다. Streamlit 에서는 st.download_button(data=solve(...).encode('utf-8-sig'), file_name='auswahl.csv') 처럼 쓴다. BOM 이 있는 utf-8-sig 로 인코딩해야 Excel 이 'Süd' 의 움라우트를 깨뜨리지 않는다.",
+      "faq": [
+        {
+          "q": "pandas 의 to_csv(sep=';', decimal=',') 로 하면?",
+          "a": "실무에서는 그게 가장 간단하다. 다만 float_format='%.2f', None 처리, 줄 끝 문자를 명세와 정확히 맞춰야 한다. 이 문제는 그 규칙을 직접 이해하는 연습이다."
+        },
+        {
+          "q": "왜 utf-8-sig 인가?",
+          "a": "Windows Excel 은 BOM 이 없으면 CSV 를 지역 코드페이지(cp1252)로 읽어 'Küchen-/Fachhandel' 이 깨진다. 앞에 BOM 3바이트를 붙이면 UTF-8 로 인식한다."
+        }
+      ],
+      "de_terms": [
+        "das Semikolon — 세미콜론",
+        "das Dezimalkomma — 소수점 쉼표",
+        "der Nettoumsatz — 순매출"
+      ],
+      "de_phrase": "Die CSV-Datei ist semikolongetrennt und nutzt das Dezimalkomma."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "표시 전에 거래 수가 적은 세그먼트를 숨겨라. zeilen 은 {'segment','transaktionen','umsatz'} 딕셔너리 리스트(segment 예: 'Süd · Online · P07', 연습용), n_min 은 최소 거래 수다. transaktionen 이 n_min 이상인 행만 (segment, transaktionen, umsatz) 튜플로 입력 순서대로 남긴다. 반환 딕셔너리: 'zeilen'(남은 튜플 리스트), 'ausgeblendet'(숨긴 세그먼트 수), 'umsatz_ausgeblendet'(숨긴 세그먼트의 umsatz 합, 소수 2자리). 합계가 맞는지 확인할 수 있게 숨긴 매출도 따로 알려 주는 것이다. solve(zeilen, n_min) 를 작성하라.",
+      "starter": "def solve(zeilen, n_min):\n    ...",
+      "solution_code": "def solve(zeilen, n_min):\n    sichtbar = []\n    versteckt = 0\n    umsatz_versteckt = 0.0\n    for z in zeilen:\n        if z['transaktionen'] >= n_min:\n            sichtbar.append((z['segment'], z['transaktionen'], z['umsatz']))\n        else:\n            versteckt += 1\n            umsatz_versteckt += z['umsatz']\n    return {'zeilen': sichtbar, 'ausgeblendet': versteckt, 'umsatz_ausgeblendet': round(umsatz_versteckt, 2)}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([{'segment': 'Süd · Online · P07', 'transaktionen': 42, 'umsatz': 18900.0}, {'segment': 'Ost · Küchen-/Fachhandel · P15', 'transaktionen': 2, 'umsatz': 1798.0}, {'segment': 'Nord · Elektrofachhandel · P03', 'transaktionen': 5, 'umsatz': 2245.5}], 5)",
+            "expected": "{'zeilen': [('Süd · Online · P07', 42, 18900.0), ('Nord · Elektrofachhandel · P03', 5, 2245.5)], 'ausgeblendet': 1, 'umsatz_ausgeblendet': 1798.0}"
+          },
+          {
+            "call": "solve([{'segment': 'West · Online · P20', 'transaktionen': 1, 'umsatz': 349.9}, {'segment': 'West · Online · P19', 'transaktionen': 3, 'umsatz': 1049.7}], 5)",
+            "expected": "{'zeilen': [], 'ausgeblendet': 2, 'umsatz_ausgeblendet': 1399.6}"
+          },
+          {
+            "call": "solve([{'segment': 'Nord · Online · P01', 'transaktionen': 9, 'umsatz': 4050.0}], 1)",
+            "expected": "{'zeilen': [('Nord · Online · P01', 9, 4050.0)], 'ausgeblendet': 0, 'umsatz_ausgeblendet': 0.0}"
+          },
+          {
+            "call": "solve([], 5)",
+            "expected": "{'zeilen': [], 'ausgeblendet': 0, 'umsatz_ausgeblendet': 0.0}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "작은 세그먼트 숨기기 — 표본이 적은 칸은 보여 주지 않는다",
+        "summary": "필터를 겹칠수록 슬라이스는 작아지고, 거래가 1~2건뿐인 칸의 마진율·Retourenquote 는 우연에 크게 흔들린다(한 건 반품이면 Retourenquote 50%). 그래서 대시보드는 최소 건수 기준을 두고 그 미만 세그먼트를 숨기거나 따로 표시한다. 숨긴 만큼의 합계를 별도로 알려 주면 '전체 합계가 왜 안 맞지?' 라는 혼란을 막을 수 있다. 공공 통계의 비밀유지(작은 칸 가리기)도 같은 모양의 처리다.",
+        "example": "kurse = [('Yoga', 12), ('Tango', 2), ('Judo', 7)]\nsichtbar = [k for k in kurse if k[1] >= 5]  → [('Yoga', 12), ('Judo', 7)]\nversteckt = len(kurse) - len(sichtbar)  → 1"
+      },
+      "hints": [
+        "이 문제는 최소 건수 기준으로 행을 걸러 내면서 걸러 낸 몫을 따로 집계하는 '표시 전 세그먼트 숨기기' 패턴이다."
+      ],
+      "explanation": "경계는 '이상(≥)'이다 — 정확히 n_min 건인 세그먼트는 보인다(첫 케이스의 5건). 숨긴 행을 그냥 버리면 화면의 합계와 KPI 타일의 Umsatz 가 어긋나 신뢰를 잃으므로, 숨긴 매출을 따로 돌려줘 '그 외(숨김)' 줄이나 각주로 쓴다. 부동소수 합은 349.9 + 1049.7 같은 덧셈에서 꼬리가 생기므로 반올림해 돌려준다. 순서는 필터 → 집계 → 숨기기 → 표시다: 숨기기를 집계보다 먼저 하면 거래 단위 행이 사라져 세그먼트 합이 틀린다. 공공 통계에서는 같은 아이디어가 개인 식별 방지(Geheimhaltung) 목적으로 쓰이며, 그때는 가린 칸을 역산하지 못하게 추가로 더 가리는 규칙까지 필요하다.",
+      "faq": [
+        {
+          "q": "숨긴 행을 '기타' 한 줄로 합쳐 보여 주면 안 되나?",
+          "a": "된다. 그게 umsatz_ausgeblendet 를 따로 받는 이유다. 다만 합친 줄의 마진율도 해석이 어렵다는 점을 각주로 남긴다."
+        },
+        {
+          "q": "n_min 은 어떻게 정하나?",
+          "a": "지표의 변동성과 용도에 따라 다르다. 비율 지표라면 분모(거래 수)가 수십 건은 돼야 안정적이다. 팀 안에서 기준을 정하고 대시보드 캡션에 적는다."
+        }
+      ],
+      "de_terms": [
+        "die Retourenquote — 반품률",
+        "die Fallzahl — 건수",
+        "ausblenden — 숨기다"
+      ],
+      "de_phrase": "Segmente mit weniger als fünf Transaktionen werden ausgeblendet."
+    }
+  ]
+}

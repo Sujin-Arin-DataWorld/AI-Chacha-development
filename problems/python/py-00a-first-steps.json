@@ -1,0 +1,479 @@
+{
+  "id": "py-00a-first-steps",
+  "lang": "python",
+  "title": "Python ⓪-0 첫걸음 — 변수·조건문·리스트 (예측·빈칸·고치기)",
+  "source": "기초⓪ 사다리의 맨 앞 — 프로그래밍을 하나도 기억하지 못하는 학습자를 위한 첫 세트(py-00-syntax-strings 보다 먼저). 다루는 것: 변수(이름표)·사칙연산·문자열 기초, if/elif/else, 리스트·for·len/sum/range, 마지막 문제에서만 사전(dict). 다섯 가지 연습 유형 — ① 예측(코드를 읽고 결과 맞히기) ② 빈칸(한 줄 채우기) ③ 고치기(버그 한 곳) ④ 작성 ⑤ 업무 응용. 예제 도메인: 가상의 가전 판매사(SKU TV-55-QLED, WM-8KG 등, 연습용 값).",
+  "schema_note": "모든 문제는 def solve(...) 함수 하나를 완성하는 형태다. 함수는 '입력을 받아 결과를 돌려주는 작은 기계'이고, 괄호 안 이름이 입력(매개변수), return 뒤의 값이 결과(반환값)다. 채점기는 solve(...) 를 여러 입력으로 불러 결과를 기대값과 비교한다.\n문제 앞머리의 표시가 연습 유형이다. [① 예측]: 에디터 맨 위 주석의 코드를 읽고 결과를 예측해 return 에 적는다(실행 전에 먼저 예측해 볼 것). [② 빈칸]: ___ 가 있는 한 줄만 채운다. [③ 고치기]: 거의 완성된 코드에서 버그를 찾아 고친다. [④ 작성]·[⑤ 업무 응용]: ... 자리를 지우고 처음부터 작성한다.\n예제 데이터는 가상의 가전 판매사(SKU 예: TV-55-QLED, WM-8KG, KS-60, GS-45, 지역 Nord/Ost/Süd/West, 채널 Elektrofachhandel / Küchen-/Fachhandel / Online)이며 모든 값은 연습용으로 지어낸 작은 값이다. 표준 기능만 쓴다(import 없음).",
+  "lessons": [
+    {
+      "id": "variables",
+      "title": "변수 — 값에 이름표 붙이기",
+      "body": "## 업무 장면\n가전 판매팀에서 SKU `TV-55-QLED` 의 이번 달 매출을 계산한다. 단가와 판매 수량은 매달 바뀌지만, 매출을 구하는 공식(단가 × 수량)은 바뀌지 않는다. 그래서 숫자를 공식에 직접 박지 않고 **이름(변수)** 을 붙여 두면, 숫자만 바꿔 끼우면 된다.\n\n## 쉬운 설명\n변수는 값에 붙이는 **이름표**다. `=` 는 수학의 '같다'가 아니라 **\"왼쪽 이름표를 오른쪽 값에 붙여라\"** 라는 명령이다. 그래서 `stock = stock - 3` 처럼 같은 이름이 양쪽에 나와도 이상하지 않다. 오른쪽을 먼저 계산하고, 그 결과에 이름표를 다시 붙인다.\n\n| 코드 | 읽는 법 | 결과 |\n|---|---|---|\n| `qty = 30` | 30 에 qty 라는 이름표를 붙인다 | qty → 30 |\n| `qty = qty + 5` | qty(30) + 5 를 계산해 이름표를 옮긴다 | qty → 35 |\n| `name = 'WM-8KG'` | 따옴표 안은 글자(str) | name → 'WM-8KG' |\n| `'12' + '3'` | 글자끼리 + 는 이어 붙이기 | '123' |\n\n## 예제\n```\nunit_price = 12\nquantity = 30\nrevenue = unit_price * quantity\nprint(revenue)   # 360\n```\n다음 달 수량이 40 으로 바뀌면 `quantity = 40` 한 줄만 고치면 되고, 공식 줄은 그대로다.\n\n## 자주 하는 실수\n파이썬은 대문자와 소문자를 다른 글자로 본다. `quantity` 로 만들어 놓고 `Quantity` 로 부르면 없는 이름이 된다.\n```\nNameError: name 'Quantity' is not defined. Did you mean: 'quantity'?\n```\n고치는 법: 이름표를 만들 때 쓴 글자 그대로(소문자 `quantity`) 부른다. 에러 메시지의 `Did you mean` 이 힌트다.\n\n## 세 줄 요약\n1. 변수 = 값에 붙인 이름표. `=` 는 '붙여라'이지 '같다'가 아니다.\n2. 오른쪽을 먼저 계산하고, 그 결과에 왼쪽 이름을 붙인다(다시 붙이면 예전 값은 잊는다).\n3. 이름은 대소문자까지 똑같이 불러야 한다. 아니면 NameError."
+    },
+    {
+      "id": "conditions",
+      "title": "조건문 — 갈림길 표지판 if / elif / else",
+      "body": "## 업무 장면\n수요계획 담당자는 매일 아침 SKU 별 재고를 보고 '품절 / 발주 필요 / 충분' 을 표시한다. 재고 수치에 따라 다른 꼬리표를 붙이는 일, 이것이 조건문이다.\n\n## 쉬운 설명\n조건문은 **갈림길 표지판**이다. 위에서부터 차례로 조건을 물어보고, **처음으로 '예'가 나온 길 하나로만** 들어간다. 그 아래 조건은 아예 보지 않는다.\n- `if 조건:` 첫 번째 질문\n- `elif 조건:` 앞의 질문이 모두 '아니오'일 때만 묻는 다음 질문\n- `else:` 위가 전부 '아니오'일 때 가는 길\n- 각 줄 끝에 콜론 `:`, 그 아래 실행할 줄은 4칸 들여쓰기\n\n| 비교 | 뜻 | 예 (stock = 5) |\n|---|---|---|\n| `==` | 같다 | `stock == 5` → True |\n| `!=` | 다르다 | `stock != 5` → False |\n| `<` / `<=` | 작다 / 작거나 같다 | `stock < 5` → False, `stock <= 5` → True |\n| `>` / `>=` | 크다 / 크거나 같다 | `stock >= 5` → True |\n\n## 예제\n```\nstock = 3\nif stock == 0:\n    print('품절')\nelif stock < 5:\n    print('발주 필요')\nelse:\n    print('충분')\n# 결과: 발주 필요\n```\n\n## 자주 하는 실수\n비교에 `=` 를 하나만 쓰면 '이름표 붙이기'가 되어 버려 파이썬이 거부한다.\n```\nif stock = 0:\nSyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?\n```\n고치는 법: 비교는 `==` (등호 두 개). 줄 끝 `:` 를 빼먹으면 `SyntaxError: expected ':'` 가 나온다.\n\n## 세 줄 요약\n1. if → elif → else 를 위에서부터 묻고, 처음 참인 길 하나만 실행한다.\n2. 조건의 순서가 결과를 바꾼다. 좁은 조건을 위에 둔다.\n3. 비교는 `==`, 붙이기는 `=`. 줄 끝 `:` 와 4칸 들여쓰기를 잊지 말 것."
+    },
+    {
+      "id": "lists",
+      "title": "리스트와 for — 번호 붙은 진열대 한 칸씩",
+      "body": "## 업무 장면\nSCM 분석가는 한 SKU 의 월별 판매량(2026-01, 2026-02, 2026-03 …)을 한 줄로 늘어놓고 합계·최근 달·변화량을 본다. 값 여러 개를 순서대로 담는 상자가 리스트이고, 하나씩 꺼내 같은 일을 반복하는 것이 for 문이다.\n\n## 쉬운 설명\n리스트는 **번호 붙은 칸이 일렬로 놓인 진열대**다. 칸 번호(인덱스)는 **0 부터** 센다. 그래서 칸이 3 개면 번호는 0, 1, 2 이고, 3 번 칸은 없다. 뒤에서부터 셀 때는 -1 이 마지막 칸이다.\n\n| 코드 (sales = [120, 135, 150]) | 결과 | 설명 |\n|---|---|---|\n| `sales[0]` | 120 | 첫 칸 |\n| `sales[2]` | 150 | 세 번째 칸 = 마지막 |\n| `sales[-1]` | 150 | 뒤에서 첫 칸 |\n| `len(sales)` | 3 | 칸의 개수 |\n| `sum(sales)` | 405 | 모든 값의 합 |\n| `range(3)` | 0, 1, 2 | 0 부터 3 직전까지의 번호 |\n\n## 예제\n```\nsales = [120, 135, 150]\ntotal = 0\nfor s in sales:\n    total = total + s\nprint(total)             # 405\nprint(total / len(sales))  # 135.0\n```\n`for s in sales:` 는 \"진열대의 칸을 앞에서부터 하나씩 꺼내 s 라고 부르고, 아래 들여쓴 줄을 실행하라\"는 뜻이다.\n\n## 자주 하는 실수\n칸의 개수(len)를 그대로 번호로 쓰면 한 칸을 넘어간다.\n```\nsales[len(sales)]\nIndexError: list index out of range\n```\n고치는 법: 마지막 칸은 `len(sales) - 1` 번(또는 `-1`). 개수와 번호는 한 칸 차이다.\n\n## 세 줄 요약\n1. 리스트 = 순서 있는 칸들. 번호는 0 부터, 마지막은 len - 1.\n2. for 는 칸을 하나씩 꺼내 같은 일을 반복한다. 합계는 '0 에서 시작해 계속 더하기'.\n3. len 은 개수, sum 은 합, range(n) 은 0 ~ n-1 번호."
+    },
+    {
+      "id": "judgment",
+      "title": "판단 연습",
+      "body": "## 질문 1 — 최소 재고 기준을 모든 SKU 에 똑같이 5 대로 둘까?\n지금 코드는 재고가 5 대 미만이면 '발주 필요'를 띄운다. `TV-55-QLED` 는 주에 30 대씩 팔리고, `WM-8KG` 는 주에 3 대 팔린다(연습용 값). 같은 기준이 맞을까?\n\n체크리스트\n- **가정**: 납품까지 걸리는 기간(Lieferzeit)이 SKU 마다 같다고 보고 있지 않은가?\n- **지표**: 주간 판매량, 납품 기간, 품절 발생 횟수\n- **대안**: SKU 별 기준 = 주간 판매량 × 납품 주 수 + 여유분\n- **위험**: 기준이 너무 낮으면 품절, 너무 높으면 창고에 돈이 묶인다\n\n모범 답안\n- 하나의 숫자는 빨리 팔리는 TV 에는 너무 낮고, 느린 세탁기에는 너무 높다.\n- 판매 속도 × 납품 기간으로 SKU 마다 기준을 따로 잡는 것이 낫다.\n- 처음에는 같은 기준으로 시작하되, 품절이 난 SKU 부터 기준을 올려 본다.\n\n## 질문 2 — 주문 목록에 수량 0 인 줄이 섞여 있다. 그냥 두고 합칠까?\n품목별 매출을 합치는데, 취소된 주문이 수량 0 으로 남아 있다. 결과 표에 '매출 0' 인 SKU 로 보여야 할까, 아예 빠져야 할까?\n\n체크리스트\n- **가정**: 수량 0 은 정말 '취소'인가, 입력 실수인가?\n- **지표**: 품목 수, 매출 합계(0 은 합계를 바꾸지 않는다)\n- **대안**: 빼고 합치기 / 넣고 '0' 으로 표시 / 따로 '취소 목록'으로 보고\n- **위험**: 빼면 '팔린 적 없는 품목'과 '취소만 있는 품목'이 구별되지 않는다\n\n모범 답안\n- 매출 보고서에는 빼는 편이 읽기 쉽다(합계는 어느 쪽이든 같다).\n- 대신 취소 건수는 따로 세어 두고, 규칙을 보고서 각주에 적는다.\n- 어떤 규칙이든 팀과 먼저 합의하고 매달 같은 규칙을 쓴다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "[① 예측] 변수 따라가기: 에디터 맨 위 주석에 짧은 코드 세 개(코드 A·B·C)가 있다. 각 코드가 마지막에 print 로 보여 줄 값을 머리로 따라가 예측하라. 실행해 보기 전에 먼저 종이에 적어 보는 것이 이 연습의 핵심이다. 예측한 세 값을 A, B, C 순서로 쉼표로 묶어 돌려주는 solve() 를 완성하라(예: return 1, 2, 3 처럼). 숫자는 숫자로, 글자는 따옴표를 붙인 글자로 적는다. 채점기는 세 값을 하나씩 따로 확인하므로 어느 코드를 틀렸는지 알 수 있다.",
+      "starter": "# 코드 A\n#   stock = 20\n#   stock = stock - 5\n#   stock = stock + 8\n#   print(stock)\n#\n# 코드 B\n#   price = 400\n#   discount = 50\n#   price = price - discount\n#   discount = 100\n#   print(price)\n#\n# 코드 C\n#   a = '12'\n#   b = '3'\n#   print(a + b)\n\ndef solve():\n    # TODO: ... 세 자리를 예측한 값으로 바꾸세요 (A, B, C 순서)\n    return ..., ..., ...",
+      "solution_code": "def solve():\n    return 23, 350, '123'",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve()[0]",
+            "expected": "23"
+          },
+          {
+            "call": "solve()[1]",
+            "expected": "350"
+          },
+          {
+            "call": "solve()[2]",
+            "expected": "'123'"
+          },
+          {
+            "call": "len(solve())",
+            "expected": "3"
+          }
+        ]
+      },
+      "concept": {
+        "name": "변수 — 값에 붙이는 이름표, 위에서 아래로",
+        "summary": "코드는 위에서 아래로 한 줄씩 실행된다. `x = 식` 은 오른쪽 식을 지금 계산해서 그 결과에 x 라는 이름표를 붙인다. 나중에 다른 이름표를 옮겨 붙여도, 이미 계산이 끝난 값은 따라 바뀌지 않는다. 따옴표로 감싼 값은 글자(str)라서 + 가 덧셈이 아니라 이어 붙이기가 된다.",
+        "example": "kg = 10\nkg = kg * 2      # kg → 20\nbox = kg\nkg = 0           # box 는 여전히 20\nprint(box)       # 20\nprint('7' + '7') # '77' (글자 이어 붙이기)"
+      },
+      "hints": [
+        "이름표를 다시 붙이는 순간 그 이름이 가리키는 값만 바뀌고, 앞에서 이미 끝난 계산 결과는 그대로라는 점을 한 줄씩 표로 적으며 따라가 보라."
+      ],
+      "explanation": "초보자가 가장 많이 틀리는 것은 코드 B 다. `price = price - discount` 줄이 실행되는 순간 오른쪽(400 − 50)이 계산되어 끝나고, price 는 그 결과값에 붙는다. 그 뒤에 discount 이름표를 100 으로 옮겨 붙여도 price 는 다시 계산되지 않는다. 엑셀 셀 수식처럼 '자동으로 다시 계산'된다고 생각하면 틀린다. 코드 C 는 따옴표 때문에 둘 다 글자라서 덧셈이 아니라 이어 붙이기다. 표에 '줄 번호 / 각 변수의 현재 값'을 적어 가며 따라가는 습관이 디버깅의 기본기다.",
+      "faq": [
+        {
+          "q": "코드 B 에서 discount 를 100 으로 바꾸면 price 도 300 이 되지 않나?",
+          "a": "되지 않는다. 파이썬의 = 는 '지금 계산해서 붙여라'라는 한 번짜리 명령이다. 엑셀 수식처럼 다른 셀이 바뀔 때 다시 계산되지 않는다."
+        },
+        {
+          "q": "코드 C 의 답을 123 (따옴표 없이) 으로 적으면?",
+          "a": "틀린다. 숫자 123 과 글자 '123' 은 다른 값이다. print 화면에는 둘 다 123 으로 보이지만, 타입이 다르다."
+        }
+      ],
+      "de_terms": [
+        "die Variable — 변수",
+        "die Zuweisung — 대입(이름표 붙이기)",
+        "der Lagerbestand — 재고"
+      ],
+      "de_phrase": "Der Wert wird erst berechnet und dann der Variable zugewiesen."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "[② 빈칸] 순매출 계산: 한 SKU 의 단가 price(EUR), 주문 수량 ordered, 반품 수량 returned 를 받아 순매출(실제로 남은 수량 × 단가)을 돌려주는 solve(price, ordered, returned) 가 에디터에 거의 완성되어 있다. ___ 가 있는 한 줄만 채워라. 남은 수량 = 주문 수량에서 반품 수량을 뺀 것이다. 예: 단가 12, 주문 30, 반품 5 → 남은 수량 25 → 순매출 300. 다른 줄은 고치지 않는다.",
+      "starter": "def solve(price, ordered, returned):\n    # TODO: ___ 를 지우고 알맞은 식을 쓰세요\n    kept = ___\n    revenue = price * kept\n    return revenue",
+      "solution_code": "def solve(price, ordered, returned):\n    kept = ordered - returned\n    revenue = price * kept\n    return revenue",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(12, 30, 5)",
+            "expected": "300"
+          },
+          {
+            "call": "solve(12, 30, 0)",
+            "expected": "360"
+          },
+          {
+            "call": "solve(250, 4, 1)",
+            "expected": "750"
+          },
+          {
+            "call": "solve(99, 2, 2)",
+            "expected": "0"
+          }
+        ]
+      },
+      "concept": {
+        "name": "식에 이름 붙이기 — 중간 결과를 변수로",
+        "summary": "긴 계산을 한 줄에 몰아 쓰지 말고, 중간 결과에 이름을 붙여 두 단계로 나누면 읽기 쉽고 틀린 곳을 찾기도 쉽다. 오른쪽 식에는 이미 이름이 붙은 변수(매개변수 포함)를 쓸 수 있다.",
+        "example": "boxes = 7\nper_box = 6\nbroken = 4\ngood = boxes * per_box - broken   # 38\nprint(good)"
+      },
+      "hints": [
+        "'반품을 뺀 뒤의 수량'이라는 중간 값 하나를 만드는 문제다. 함수가 받은 입력 이름들로 그 값을 계산하는 식을 써 보라."
+      ],
+      "explanation": "순매출은 '판 만큼'이 아니라 '남은 만큼'에 단가를 곱한다. 중간 변수에 남은 수량을 먼저 담아 두면 다음 줄의 공식이 사람이 말로 하는 정의(단가 × 남은 수량)와 그대로 같아진다. 반품이 주문과 같으면 남은 수량이 0 이 되어 매출도 0 이 되는데, 이 경계 경우가 맞는지 꼭 확인한다.",
+      "faq": [
+        {
+          "q": "___ 를 그대로 두고 실행하면 왜 NameError 가 나나?",
+          "a": "파이썬은 ___ 를 아직 만들지 않은 변수 이름으로 읽는다. 이름표가 붙은 적 없는 이름을 부르면 NameError 다."
+        },
+        {
+          "q": "한 줄로 return price * (ordered - returned) 라고 써도 되나?",
+          "a": "결과는 같다. 다만 이 문제는 빈칸 한 줄만 채우는 연습이라, 나머지 줄은 그대로 두는 편이 의도에 맞다."
+        }
+      ],
+      "de_terms": [
+        "der Nettoumsatz — 순매출",
+        "die Retoure — 반품",
+        "der Stückpreis — 단가"
+      ],
+      "de_phrase": "Vom Bestellwert ziehen wir zuerst die Retouren ab."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "[③ 고치기] 재고 갱신: 시작 재고 stock 에서 판매 수량 sold 를 빼고, 새로 입고된 수량 received 를 더한 최종 재고를 돌려주는 solve(stock, sold, received) 가 있다. 그런데 결과가 이상하다. 예: solve(50, 20, 30) 은 60 이어야 하는데 30 이 나온다. 에러는 나지 않는다. 버그는 한 곳이다. 찾아서 고쳐라.",
+      "starter": "def solve(stock, sold, received):\n    # TODO: 버그 한 곳을 찾아 고치세요\n    stock = stock - sold\n    stock + received\n    return stock",
+      "solution_code": "def solve(stock, sold, received):\n    stock = stock - sold\n    stock = stock + received\n    return stock",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(50, 20, 30)",
+            "expected": "60"
+          },
+          {
+            "call": "solve(10, 10, 0)",
+            "expected": "0"
+          },
+          {
+            "call": "solve(0, 0, 12)",
+            "expected": "12"
+          },
+          {
+            "call": "solve(100, 35, 5)",
+            "expected": "70"
+          }
+        ]
+      },
+      "concept": {
+        "name": "계산과 대입은 다르다",
+        "summary": "`a + b` 는 값을 계산만 하고 버린다. 그 결과를 쓰려면 `=` 로 이름표를 붙여야 한다. 에러가 나지 않으니 더 위험하다. '이 줄의 결과가 어느 이름표에 붙었는가?'를 한 줄씩 확인하는 것이 고치는 요령이다.",
+        "example": "points = 10\npoints * 3          # 30 을 계산했지만 아무 데도 안 붙임\nprint(points)       # 10\npoints = points * 3\nprint(points)       # 30"
+      },
+      "hints": [
+        "각 줄이 끝났을 때 재고 이름표가 어떤 값을 가리키는지 적어 보라. 값이 바뀌지 않는 줄이 하나 있다."
+      ],
+      "explanation": "파이썬은 `stock + received` 줄도 실행은 한다. 하지만 결과를 어떤 이름에도 붙이지 않았으므로 바로 사라지고 stock 은 그대로다. 그래서 입고가 0 인 경우(10, 10, 0)는 우연히 맞고, 입고가 있는 경우만 틀린다. '일부 케이스만 틀린다'는 것 자체가 버그 위치를 알려 주는 단서다. 에러 없이 조용히 틀리는 버그는 예제를 여러 개 넣어 봐야 잡힌다.",
+      "faq": [
+        {
+          "q": "왜 에러가 나지 않나?",
+          "a": "값을 계산만 하고 버리는 것은 문법상 허용된다. 파이썬은 '쓸모없는 줄'을 실수로 보지 않는다."
+        },
+        {
+          "q": "stock 을 두 번 다시 붙여도 괜찮나?",
+          "a": "괜찮다. 이름표는 몇 번이든 옮겨 붙일 수 있고, 마지막에 붙은 값이 남는다."
+        }
+      ],
+      "de_terms": [
+        "der Wareneingang — 입고",
+        "der Abverkauf — 판매(출고)",
+        "der Endbestand — 기말 재고"
+      ],
+      "de_phrase": "Der Endbestand ist Anfangsbestand minus Abverkauf plus Wareneingang."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "[① 예측] 조건문 순서: 에디터 맨 위 주석에 재고 수에 따라 꼬리표를 붙이는 함수 label 이 있다. label(3), label(10), label(50), label(0), label(51) 이 각각 무엇을 돌려줄지 예측하라. 위에서부터 조건을 하나씩 물어보고, 처음으로 참이 되는 길 하나만 실행된다는 점에 주의한다. 예측한 다섯 꼬리표를 이 순서대로 쉼표로 묶어 돌려주는 solve() 를 완성하라. 꼬리표는 따옴표를 붙인 글자로 적는다(예: '품절').",
+      "starter": "# def label(stock):\n#     if stock == 0:\n#         return '품절'\n#     elif stock < 10:\n#         return '부족'\n#     elif stock < 5:\n#         return '위험'\n#     elif stock <= 50:\n#         return '적정'\n#     else:\n#         return '과잉'\n\ndef solve():\n    # TODO: label(3), label(10), label(50), label(0), label(51) 의 결과를 순서대로\n    return ..., ..., ..., ..., ...",
+      "solution_code": "def solve():\n    return '부족', '적정', '적정', '품절', '과잉'",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve()[0]",
+            "expected": "'부족'"
+          },
+          {
+            "call": "solve()[1]",
+            "expected": "'적정'"
+          },
+          {
+            "call": "solve()[2]",
+            "expected": "'적정'"
+          },
+          {
+            "call": "solve()[3]",
+            "expected": "'품절'"
+          },
+          {
+            "call": "solve()[4]",
+            "expected": "'과잉'"
+          }
+        ]
+      },
+      "concept": {
+        "name": "if / elif / else — 처음 참인 길 하나만",
+        "summary": "조건은 위에서부터 차례로 검사되고, 처음으로 참이 된 블록 하나만 실행된다. 그 아래 조건은 아무리 참이어도 검사조차 하지 않는다. 그래서 넓은 조건이 좁은 조건보다 위에 있으면 좁은 조건은 영영 실행되지 않는 '죽은 길'이 된다. 경계값(=, <, <=)은 한 칸씩 직접 대입해 본다.",
+        "example": "score = 95\nif score >= 60:\n    print('합격')\nelif score >= 90:\n    print('우수')   # 95 여도 여기는 절대 안 온다\n# 결과: 합격"
+      },
+      "hints": [
+        "각 입력값을 들고 위에서부터 조건을 하나씩 물어보라. 처음 '예'가 나오면 거기서 멈춘다. 경계 숫자에서는 < 와 <= 의 차이를 확인하라."
+      ],
+      "explanation": "label(3) 은 '위험'처럼 보이지만, 그 위의 `stock < 10` 이 먼저 참이 되어 '부족'으로 끝난다. `stock < 5` 칸은 어떤 숫자로도 도달할 수 없는 죽은 코드다. 실무에서 이런 순서 실수는 에러 없이 보고서에 잘못된 꼬리표를 찍는다. label(10) 은 10 < 10 이 거짓이라 다음 조건으로 넘어가 '적정', label(50) 은 50 <= 50 이 참이라 '적정', label(51) 은 모두 거짓이라 else 로 간다. 경계값 바로 위·아래를 꼭 넣어 시험해야 하는 이유다.",
+      "faq": [
+        {
+          "q": "label(3) 은 3 < 5 도 참인데 왜 '위험'이 아닌가?",
+          "a": "참인 조건이 여러 개여도 처음 만난 것 하나만 실행된다. 3 < 10 이 위에 있어 먼저 걸린다. 의도대로 하려면 좁은 조건(< 5)을 위로 올려야 한다."
+        },
+        {
+          "q": "label(0) 은 0 < 10 도 참인데?",
+          "a": "맨 위의 stock == 0 이 먼저 참이 되므로 '품절'에서 끝난다."
+        }
+      ],
+      "de_terms": [
+        "die Bedingung — 조건",
+        "der Meldebestand — 발주점(재주문 기준 재고)",
+        "ausverkauft — 품절"
+      ],
+      "de_phrase": "Die Reihenfolge der Bedingungen entscheidet über das Ergebnis."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "[② 빈칸] 주간 출고 합계: 한 창고에서 일별 출고 대수를 담은 리스트 shipped 를 받아 전체 출고 대수를 돌려주는 solve(shipped) 가 에디터에 있다. ___ 가 있는 한 줄만 채워라. 예: [3, 5, 2] → 10. 빈 리스트면 0 이다. 다른 줄은 고치지 않는다.",
+      "starter": "def solve(shipped):\n    # TODO: ___ 를 지우고 알맞은 한 줄을 쓰세요\n    total = 0\n    for units in shipped:\n        ___\n    return total",
+      "solution_code": "def solve(shipped):\n    total = 0\n    for units in shipped:\n        total = total + units\n    return total",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([3, 5, 2])",
+            "expected": "10"
+          },
+          {
+            "call": "solve([])",
+            "expected": "0"
+          },
+          {
+            "call": "solve([12])",
+            "expected": "12"
+          },
+          {
+            "call": "solve([40, 0, 15])",
+            "expected": "55"
+          },
+          {
+            "call": "solve([1, 1, 1, 1])",
+            "expected": "4"
+          }
+        ]
+      },
+      "concept": {
+        "name": "누적 패턴 — 0 에서 시작해 하나씩 더하기",
+        "summary": "for 문은 리스트의 값을 앞에서부터 하나씩 꺼내 같은 줄을 반복한다. 합계를 구할 때는 반복 전에 '지금까지의 합' 이름표를 0 으로 만들고, 반복 안에서 그 이름표를 '지금까지의 합 + 이번 값'에 다시 붙인다. 리스트가 비어 있으면 반복이 한 번도 돌지 않으므로 처음 값 0 이 그대로 남는다.",
+        "example": "minutes = [15, 20, 10]\nspent = 0\nfor m in minutes:\n    spent = spent + m\nprint(spent)   # 45"
+      },
+      "hints": [
+        "반복 안에서는 '지금까지의 합'이라는 이름표를 '지금까지의 합 + 이번에 꺼낸 값'으로 다시 붙여야 한다."
+      ],
+      "explanation": "누적(accumulator)은 합계·개수·최댓값을 구하는 모든 반복의 뼈대다. 반복 밖에서 0 으로 시작하는 것이 핵심이다. 반복 안에서 0 으로 시작하면 매번 초기화되어 마지막 값만 남는다. 들여쓰기 4칸 더(반복 블록 안)에 써야 매번 실행된다. 빈 리스트를 넣어 0 이 나오는지 확인하는 것이 좋은 시험이다.",
+      "faq": [
+        {
+          "q": "빈 리스트일 때 ___ 를 안 채워도 0 이 나오던데?",
+          "a": "빈 리스트면 반복이 한 번도 실행되지 않아 ___ 줄을 읽지 않는다. 그래서 그 경우만 우연히 통과한다. 값이 있는 리스트에서는 NameError 가 난다."
+        },
+        {
+          "q": "sum(shipped) 하나로 끝나지 않나?",
+          "a": "맞다. 실무에서는 sum 을 쓴다. 이 문제는 sum 이 안에서 하는 일(누적)을 손으로 익히는 연습이다."
+        }
+      ],
+      "de_terms": [
+        "der Warenausgang — 출고",
+        "die Schleife — 반복문",
+        "die Summe — 합계"
+      ],
+      "de_phrase": "In der Schleife addieren wir jeden Tageswert zur Summe."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "[③ 고치기] 최근 전월 대비 변화: 한 SKU 의 월별 판매량이 오래된 달부터 차례로 담긴 리스트 monthly(값은 2개 이상)를 받아, 가장 최근 달 판매량에서 바로 전 달 판매량을 뺀 값을 돌려주는 solve(monthly) 가 있다. 예: [120, 135, 150] → 150 − 135 = 15. 그런데 실행하면 IndexError: list index out of range 가 난다. 칸 번호를 고르는 부분이 한 칸씩 밀려 있다. 고쳐라.",
+      "starter": "def solve(monthly):\n    # TODO: 버그를 찾아 고치세요\n    last = monthly[len(monthly)]\n    before = monthly[len(monthly) - 1]\n    return last - before",
+      "solution_code": "def solve(monthly):\n    last = monthly[len(monthly) - 1]\n    before = monthly[len(monthly) - 2]\n    return last - before",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([120, 135, 150])",
+            "expected": "15"
+          },
+          {
+            "call": "solve([200, 180])",
+            "expected": "-20"
+          },
+          {
+            "call": "solve([90, 90])",
+            "expected": "0"
+          },
+          {
+            "call": "solve([100, 50, 80, 110])",
+            "expected": "30"
+          }
+        ]
+      },
+      "concept": {
+        "name": "인덱스는 0 부터 — 개수와 번호는 한 칸 차이",
+        "summary": "칸이 n 개인 리스트의 번호는 0 부터 n-1 까지다. len 은 '몇 칸인가'(개수)이고 번호가 아니다. 그래서 len 을 그대로 번호로 쓰면 없는 칸을 가리켜 IndexError 가 난다. 뒤에서부터 셀 때는 -1(마지막), -2(마지막 바로 앞)도 쓸 수 있다.",
+        "example": "days = ['Mo', 'Di', 'Mi', 'Do']\nlen(days)            # 4\ndays[len(days) - 1]  # 'Do' (마지막)\ndays[-2]             # 'Mi' (뒤에서 두 번째)\n# days[4] → IndexError"
+      },
+      "hints": [
+        "칸이 3 개인 리스트를 종이에 그리고 칸마다 번호를 적어 보라. 마지막 칸과 그 앞 칸의 번호를 개수와 비교해 보라."
+      ],
+      "explanation": "사람은 1 부터 세고 파이썬은 0 부터 센다. 이 한 칸 차이(off-by-one)는 경력자도 자주 내는 버그다. 다행히 이번에는 IndexError 로 바로 드러났지만, 번호가 한 칸만 앞당겨진 버그는 에러 없이 '엉뚱한 달'의 값을 계산한다. 그래서 고친 뒤에는 칸이 2 개뿐인 가장 짧은 입력으로 직접 손계산과 비교한다.",
+      "faq": [
+        {
+          "q": "last 줄만 고치면 되지 않나?",
+          "a": "last 만 고치면 before 가 마지막 칸을 가리켜 last − before 가 항상 0 이 된다. 두 줄 모두 같은 원인(한 칸 밀림)에서 나온 버그다."
+        },
+        {
+          "q": "음수 번호(-1, -2)로 고쳐도 되나?",
+          "a": "된다. 뒤에서 세는 번호는 리스트 길이가 바뀌어도 '마지막 달'을 정확히 가리켜 실무에서 자주 쓴다."
+        }
+      ],
+      "de_terms": [
+        "der Vormonat — 전월",
+        "die Veränderung — 변화량",
+        "der Index — 인덱스(칸 번호)"
+      ],
+      "de_phrase": "Im Vergleich zum Vormonat ist der Absatz um 15 Stück gestiegen."
+    },
+    {
+      "id": "q7",
+      "level": "심화",
+      "prompt": "[④ 작성] 발주 대상 SKU 찾기: 같은 길이의 두 리스트를 받는다. skus 에는 SKU 이름(예: 'TV-55-QLED'), stock 에는 같은 순서의 현재 재고 대수가 들어 있다. 즉 skus 의 0 번 칸 SKU 의 재고는 stock 의 0 번 칸이다. 재고가 기준값 minimum 보다 작은 SKU 이름만 원래 순서대로 모은 리스트를 돌려주는 solve(skus, stock, minimum) 를 작성하라. 재고가 기준값과 같으면 발주 대상이 아니다. 해당 SKU 가 없으면 빈 리스트 [] 를 돌려준다. 예: solve(['TV-55-QLED', 'WM-8KG', 'KS-60'], [3, 12, 5], 5) → ['TV-55-QLED'].",
+      "starter": "def solve(skus, stock, minimum):\n    ...",
+      "solution_code": "def solve(skus, stock, minimum):\n    result = []\n    for i in range(len(skus)):\n        if stock[i] < minimum:\n            result.append(skus[i])\n    return result",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve(['TV-55-QLED', 'WM-8KG', 'KS-60'], [3, 12, 5], 5)",
+            "expected": "['TV-55-QLED']"
+          },
+          {
+            "call": "solve(['TV-55-QLED', 'WM-8KG', 'KS-60', 'GS-45'], [0, 4, 9, 1], 5)",
+            "expected": "['TV-55-QLED', 'WM-8KG', 'GS-45']"
+          },
+          {
+            "call": "solve(['WM-8KG', 'TR-9KG'], [20, 15], 10)",
+            "expected": "[]"
+          },
+          {
+            "call": "solve([], [], 5)",
+            "expected": "[]"
+          },
+          {
+            "call": "solve(['GS-45'], [0], 1)",
+            "expected": "['GS-45']"
+          }
+        ]
+      },
+      "concept": {
+        "name": "번호로 두 리스트를 나란히 걷기 + 조건으로 골라 담기",
+        "summary": "같은 순서로 맞춰진 두 리스트는 같은 번호 i 로 함께 읽는다. range(len(리스트)) 는 0 부터 마지막 번호까지를 차례로 준다. 고를 값은 빈 리스트 [] 를 먼저 만들어 두고, 조건이 참일 때만 리스트.append(값) 으로 뒤에 붙인다.",
+        "example": "names = ['Anna', 'Ben', 'Cem']\nhours = [38, 20, 41]\nlong_week = []\nfor i in range(len(names)):\n    if hours[i] > 40:\n        long_week.append(names[i])\nprint(long_week)   # ['Cem']"
+      },
+      "hints": [
+        "빈 결과 리스트를 먼저 만들고, 칸 번호를 하나씩 돌면서 두 리스트의 같은 번호 칸을 함께 보라. '보다 작다'와 '같다'의 경계에 주의하라."
+      ],
+      "explanation": "실무 데이터는 이름과 수치가 따로 오는 경우가 많고, 같은 번호로 맞춰 읽는 것이 가장 기본적인 연결 방법이다. 조건은 '미만'이라서 기준값과 같은 재고(예: 5 대, 기준 5)는 빠진다. 경계값을 문제 문장과 정확히 맞추는 것이 보고서 숫자를 맞추는 일이다. 빈 리스트를 넣었을 때도 에러 없이 [] 가 나와야 한다.",
+      "faq": [
+        {
+          "q": "for s in skus: 로 돌면 재고는 어떻게 꺼내나?",
+          "a": "값으로 돌면 번호를 모른다. 두 리스트를 함께 볼 때는 번호(range(len(...)))로 도는 편이 간단하다."
+        },
+        {
+          "q": "결과 순서를 바꿔도 되나?",
+          "a": "안 된다. 리스트는 순서까지 비교한다. 원래 순서대로 담으면 자연히 맞는다."
+        }
+      ],
+      "de_terms": [
+        "die Nachbestellung — 재발주",
+        "der Mindestbestand — 최소 재고",
+        "die Artikelnummer (SKU) — 품목 번호"
+      ],
+      "de_phrase": "Drei Artikel liegen unter dem Mindestbestand und müssen nachbestellt werden."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "[⑤ 업무 응용] 주문 목록에서 품목별 매출 합계: 주문 한 줄은 (SKU, 수량, 단가) 세 칸짜리 묶음(튜플 — 리스트처럼 [0], [1], [2] 로 꺼낸다)이고, orders 는 그런 줄들의 리스트다. 예: [('TV-55-QLED', 2, 899), ('WM-8KG', 1, 549), ('TV-55-QLED', 1, 899)]. SKU 마다 매출(수량 × 단가)을 모두 더해 {SKU: 매출 합계} 사전(dict)으로 돌려주는 solve(orders) 를 작성하라. 위 예의 결과는 {'TV-55-QLED': 2697, 'WM-8KG': 549}. 수량이 0 인 줄은 취소된 주문이므로 건너뛴다. 그래서 취소 주문만 있는 SKU 는 결과에 나오지 않는다. 주문이 없으면 빈 사전 {} 를 돌려준다. 모든 값은 연습용이다.",
+      "starter": "def solve(orders):\n    ...",
+      "solution_code": "def solve(orders):\n    totals = {}\n    for order in orders:\n        sku = order[0]\n        qty = order[1]\n        price = order[2]\n        if qty > 0:\n            if sku in totals:\n                totals[sku] = totals[sku] + qty * price\n            else:\n                totals[sku] = qty * price\n    return totals",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([('TV-55-QLED', 2, 899), ('WM-8KG', 1, 549), ('TV-55-QLED', 1, 899)])",
+            "expected": "{'TV-55-QLED': 2697, 'WM-8KG': 549}"
+          },
+          {
+            "call": "solve([])",
+            "expected": "{}"
+          },
+          {
+            "call": "solve([('WM-8KG', 0, 549), ('KS-60', 3, 120)])",
+            "expected": "{'KS-60': 360}"
+          },
+          {
+            "call": "solve([('GS-45', 1, 450), ('GS-45', 2, 450), ('GS-45', 0, 450)])",
+            "expected": "{'GS-45': 1350}"
+          },
+          {
+            "call": "solve([('TV-55-QLED', 1, 899), ('WM-8KG', 2, 549), ('KS-60', 1, 120), ('WM-8KG', 1, 499)])",
+            "expected": "{'TV-55-QLED': 899, 'WM-8KG': 1597, 'KS-60': 120}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "사전(dict) — 이름으로 찾는 서랍장",
+        "summary": "리스트가 번호로 칸을 찾는다면, 사전(dict)은 **이름(키)** 으로 서랍을 찾는다. `{}` 는 빈 사전, `d[키] = 값` 은 서랍에 값을 넣거나 바꾸고, `d[키]` 는 꺼낸다. 없는 키를 꺼내면 KeyError 이므로, 먼저 `키 in d` 로 서랍이 있는지 확인한다. 그룹별 합계는 '서랍이 있으면 더하고, 없으면 새로 만든다'를 반복하는 패턴이다. 어떤 줄을 건너뛰려면 처리 전체를 if 조건 안에 넣으면 된다.",
+        "example": "visits = [('Mo', 3), ('Di', 5), ('Mo', 2)]\nby_day = {}\nfor v in visits:\n    day = v[0]\n    if day in by_day:\n        by_day[day] = by_day[day] + v[1]\n    else:\n        by_day[day] = v[1]\nprint(by_day)   # {'Mo': 5, 'Di': 5}"
+      },
+      "hints": [
+        "그룹별 합계 패턴이다. 빈 사전에서 시작해, 줄마다 '이 이름의 서랍이 이미 있는가?'를 먼저 묻고 더할지 새로 만들지 정하라. 건너뛸 줄은 그보다 먼저 걸러라."
+      ],
+      "explanation": "'품목별 합계'는 영업·SCM 보고서에서 가장 많이 만드는 표다. 핵심은 두 가지다. ① 같은 SKU 가 여러 줄에 흩어져 있으므로 서랍(키)에 계속 더해야 한다. 처음 만난 SKU 는 서랍이 없으므로 새로 만든다. 확인 없이 더하면 KeyError 가 난다. ② 취소(수량 0) 줄은 서랍을 만들기 전에 걸러야 한다. 순서를 반대로 하면 매출 0 짜리 서랍이 생겨 '취소만 있는 SKU'가 결과에 섞인다. 판단 연습 질문 2 에서 이 규칙을 왜 정하는지 생각해 보자.",
+      "faq": [
+        {
+          "q": "사전의 키 순서가 기대값과 달라도 되나?",
+          "a": "된다. 사전은 키와 값이 모두 같으면 같은 것으로 본다. 순서는 비교하지 않는다."
+        },
+        {
+          "q": "수량 0 줄을 건너뛰지 않아도 합계는 같지 않나?",
+          "a": "합계 숫자는 같다. 하지만 취소만 있는 SKU 가 매출 0 으로 결과에 남아 키 목록이 달라진다. 그래서 세 번째 예가 틀린다."
+        }
+      ],
+      "de_terms": [
+        "der Umsatz je Artikel — 품목별 매출",
+        "die Stornierung — 주문 취소",
+        "der Auftrag — 주문"
+      ],
+      "de_phrase": "Stornierte Aufträge werden bei der Umsatzsumme nicht berücksichtigt."
+    }
+  ]
+}

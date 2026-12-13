@@ -161,3 +161,52 @@ export function parseSeedTables(seedSql) {
   }
   return tables
 }
+
+// 초보자용 Python 오류 풀이 — 영어 Traceback 마지막 줄을 한국어 "무슨 뜻 · 어떻게 고치나"로 바꾼다.
+// (완전 초보가 가장 먼저 막히는 곳이 영어 오류 메시지라서, SQL의 sqlErrorHelp와 같은 자리에 붙인다.)
+export function pythonErrorHelp(error, code) {
+  const msg = String(error || '')
+  const src = String(code || '')
+  const tips = []
+  const line = (/line (\d+)/.exec(msg.split('\n').filter((l) => /line \d+/.test(l)).pop() || '') || [])[1]
+  const at = line ? ` (오류 위치: ${line}번째 줄 근처)` : ''
+  const nameErr = /NameError: name '([^']+)' is not defined/.exec(msg)
+  if (src.includes('___') || (nameErr && /^_+$/.test(nameErr[1])))
+    tips.push('`___` 빈칸이 아직 남아 있어요. 그 자리를 알맞은 코드로 바꾼 뒤 다시 채점하세요.')
+  else if (nameErr)
+    tips.push(`이름 \`${nameErr[1]}\`을(를) 찾을 수 없어요${at}. 오타나 대소문자(Quantity ≠ quantity)를 확인하고, 쓰기 전에 \`${nameErr[1]} = ...\`로 값을 넣었는지 보세요. 글자라면 따옴표로 감싸야 합니다.`)
+  if (/IndentationError|unexpected indent|expected an indented block/.test(msg))
+    tips.push(`들여쓰기(줄 앞 공백)가 맞지 않아요${at}. \`if\`·\`for\`·\`def\` 다음 줄은 스페이스 4칸 안쪽으로, 같은 묶음은 같은 칸에서 시작해야 합니다.`)
+  else if (/SyntaxError/.test(msg)) {
+    if (/'\(' was never closed|was never closed|unexpected EOF/.test(msg)) tips.push(`여는 괄호나 따옴표를 닫지 않았어요${at}. ( ) [ ] { } " " 짝을 세어 보세요.`)
+    else if (/expected ':'/.test(msg)) tips.push(`\`if\`·\`for\`·\`def\` 줄 끝에 콜론(:)이 빠졌어요${at}.`)
+    else if (/Maybe you meant '=='/.test(msg)) tips.push(`비교는 \`==\`, 값 넣기는 \`=\` 입니다${at}. \`if x = 3:\` → \`if x == 3:\``)
+    else tips.push(`파이썬 문법에 맞지 않는 줄이 있어요${at}. 콜론(:), 괄호 짝, 따옴표 짝을 먼저 확인하세요.`)
+  }
+  if (/TypeError: can only concatenate str|unsupported operand type\(s\) for \+: 'int' and 'str'/.test(msg))
+    tips.push('숫자와 글자를 바로 더할 수 없어요. 숫자로 계산하려면 `int(...)`, 글자로 이어 붙이려면 `str(...)`로 맞추세요.')
+  else if (/TypeError: .*NoneType/.test(msg))
+    tips.push('어떤 값이 `None`(아무것도 없음)이에요. 함수 끝에 `return`을 빠뜨렸는지 확인하세요.')
+  else if (/TypeError: .*missing \d+ required positional argument/.test(msg))
+    tips.push('함수에 넣어야 할 값(인자)이 모자라요. `def solve(...)` 괄호 안의 이름 개수를 문제와 맞추세요.')
+  else if (/TypeError/.test(msg)) tips.push(`값의 종류(숫자·글자·리스트)가 이 연산과 맞지 않아요${at}. \`type(값)\`을 print해 보세요.`)
+  if (/IndexError/.test(msg)) tips.push('리스트 번호가 범위를 벗어났어요. 번호는 0부터 시작하고, 마지막은 `len(리스트) - 1` 입니다.')
+  if (/KeyError: (.+)/.test(msg)) tips.push(`딕셔너리에 ${/KeyError: (.+)/.exec(msg)[1].trim()} 키가 없어요. 철자를 확인하거나 \`d.get(키, 기본값)\`을 쓰세요.`)
+  if (/ZeroDivisionError/.test(msg)) tips.push('0으로 나누었어요. 나누기 전에 `if 분모 == 0:`으로 따로 처리하세요(문제에 정해진 규칙이 있는지 확인).')
+  if (/AttributeError: '(\w+)' object has no attribute '(\w+)'/.test(msg)) {
+    const m = /AttributeError: '(\w+)' object has no attribute '(\w+)'/.exec(msg)
+    tips.push(`\`${m[1]}\` 값에는 \`.${m[2]}\` 기능이 없어요. 값의 종류가 생각한 것과 같은지 print로 확인하세요.`)
+  }
+  if (/ValueError: invalid literal for int/.test(msg)) tips.push('숫자가 아닌 글자를 `int()`로 바꾸려 했어요. 공백·쉼표(1.234,5 같은 독일식 숫자)를 먼저 정리하세요.')
+  if (/name 'solve' is not defined|solve.*not defined/.test(msg)) tips.push('`def solve(...)` 함수가 없어요. 스타터의 함수 이름을 바꾸지 마세요.')
+  if (!tips.length && msg) tips.push('오류 메시지는 **맨 아래 줄**부터 읽으세요: `오류종류: 설명` 형식입니다. 그 위의 `line N`이 문제 위치예요.')
+  return tips
+}
+
+// 채점 결과가 Ellipsis/None 이면 초보자가 흔히 빠뜨린 것을 짚어 준다.
+export function pythonResultHint(got) {
+  const g = String(got ?? '')
+  if (/^Ellipsis$|Ellipsis/.test(g)) return '결과에 `Ellipsis`가 보여요 — 스타터의 `...` 자리를 아직 바꾸지 않았어요.'
+  if (g === 'None') return '결과가 `None`이에요 — 함수 끝에서 `return 값`을 했는지 확인하세요 (print는 돌려주는 게 아닙니다).'
+  return ''
+}

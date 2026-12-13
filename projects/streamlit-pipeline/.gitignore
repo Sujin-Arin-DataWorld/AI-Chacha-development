@@ -1,0 +1,7 @@
+# 원본·분할 데이터와 산출물은 커밋하지 않는다(원본 CSV 는 사용자 로컬 파일).
+data/
+out/
+state/
+.venv/
+__pycache__/
+.pytest_cache/

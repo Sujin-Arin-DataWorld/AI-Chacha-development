@@ -1,0 +1,182 @@
+/* 2026 리프레시 — 읽기 편하고 눈이 덜 피로한 트레이너 (trainer.css 뒤에 로드되는 덮어쓰기 층).
+   원칙: ① 순백·순흑 대신 따뜻한 무채색(대비 AA 이상, 과대비 피함) ② 본문 15–16px·줄간격 1.65·한글 단어 단위 줄바꿈
+   ③ 읽기 폭 70자 안팎 ④ 넉넉한 여백·14px 라운드 카드·옅은 그림자 ⑤ 단색 강조(그라데이션 제거) ⑥ 포커스·터치 영역 확보.
+   토큰 이름은 theme.css 것을 그대로 쓴다(이름 변경 금지 규칙). 되돌리려면 App.jsx 의 import 한 줄만 지우면 된다. */
+
+:root {
+  --bg: #16191f;
+  --panel: #1c2027;
+  --panel-2: #232832;
+  --border: #2e3440;
+  --text: #d9dde3;
+  --muted: #a0a8b3;
+  --accent: #6aa5ee;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 6px 20px rgba(0, 0, 0, .18);
+  --font-sans: "Pretendard Variable", Pretendard, "SUIT Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+    "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", "D2Coding", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --code-bg: #1a1e25;
+  --focus: 0 0 0 3px rgba(106, 165, 238, .35);
+}
+html[data-theme="day"] {
+  --bg: #f5f3ee;
+  --panel: #fcfbf8;
+  --panel-2: #f0ede6;
+  --border: #e4dfd4;
+  --text: #2b2f36;
+  --muted: #626973;
+  --accent: #2f68c8;
+  --shadow: 0 1px 2px rgba(60, 50, 30, .05), 0 6px 18px rgba(60, 50, 30, .06);
+  --code-bg: #faf8f3;
+  --focus: 0 0 0 3px rgba(47, 104, 200, .22);
+}
+
+/* ── 글꼴·본문 리듬 ─────────────────────────────── */
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.65;
+  letter-spacing: -0.005em;
+  word-break: keep-all;            /* 한글을 단어 중간에서 끊지 않는다 */
+  overflow-wrap: break-word;       /* 정말 넘칠 때만 줄바꿈 (anywhere 는 태그까지 쪼갬) */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+code, pre, .CodeMirror { font-variant-ligatures: none; }
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
+
+/* ── 상단바 ─────────────────────────────────────── */
+#topbar { padding: 12px 22px; gap: 18px; }
+#topbar .tagline { font-size: 13px; }
+
+/* ── 사이드바: 숨 쉴 간격 ───────────────────────── */
+#layout { grid-template-columns: 300px 1fr; }
+#sidebar { padding: 18px 16px; }
+.sb-section-title { font-size: 11.5px; letter-spacing: .06em; margin: 14px 0 10px; }
+#set-search { border-radius: var(--radius-sm); padding: 9px 12px; font-size: 14px; }
+
+/* ── 본문 카드 ─────────────────────────────────── */
+.set-info-card, .problem-card {
+  border-radius: var(--radius);
+  padding: 22px 26px;
+  box-shadow: var(--shadow);
+  border-color: var(--border);
+}
+.set-info-card h2 { font-size: 19px; line-height: 1.4; margin-bottom: 12px; letter-spacing: -0.01em; }
+.problem-head { margin-bottom: 14px; }
+.problem-head .badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+.problem-head .qid { font-size: 12.5px; }
+
+/* 문제 본문: 가장 먼저 읽는 글 — 크게, 70자 폭 */
+.problem-prompt {
+  font-size: 16px;
+  line-height: 1.75;
+  max-width: 70ch;
+  margin: 4px 0 18px;
+  color: var(--text);
+}
+.problem-prompt p { margin: 0 0 10px; }
+
+/* 레슨·해설·개념 카드 */
+.lesson-body, .lesson-body .md { font-size: 15px; line-height: 1.75; max-width: 72ch; }
+.md p { margin: 0 0 12px; }
+.md ul, .md ol { margin: 0 0 12px 20px; }
+.md li { margin: 4px 0; }
+.md-h { font-size: 1.05em; margin: 20px 0 8px; letter-spacing: -0.01em; }
+.md-h1, .md-h2 { font-size: 1.15em; }
+.md code, .problem-prompt code, .case-body code, .sql-help code, .beginner-guide code {
+  font-family: var(--mono); font-size: .9em; padding: 1px 6px; border-radius: 6px;
+  background: var(--panel-2); border: 1px solid var(--border);
+}
+.md-table { font-size: 14px; border-radius: var(--radius-sm); overflow: hidden; }
+.md-table th, .md-table td { padding: 7px 12px; border-color: var(--border); }
+.md-table th { background: var(--panel-2); font-weight: 600; }
+details.lesson-card { border-radius: var(--radius-sm); padding: 4px 0; }
+details.lesson-card > summary { font-size: 15.5px; font-weight: 600; padding: 8px 0; cursor: pointer; }
+.concept-card { border-radius: var(--radius-sm); padding: 14px 16px; }
+.concept-name { font-size: 14.5px; }
+.concept-summary { font-size: 14.5px; line-height: 1.7; }
+pre.concept-example, .concept-example {
+  font-family: var(--mono); font-size: 13.5px; line-height: 1.65;
+  background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px;
+}
+
+/* 데이터 구조: 접어 두고, 펼치면 본문 글꼴로 */
+.schema-collapsible { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 14px; margin: 0 0 14px; background: var(--panel-2); }
+.schema-collapsible > summary { cursor: pointer; list-style: none; font-size: 14px; }
+.schema-collapsible > summary::-webkit-details-marker { display: none; }
+.schema-collapsible > summary::before { content: '▸ '; color: var(--muted); }
+.schema-collapsible[open] > summary::before { content: '▾ '; }
+.schema-panel-sub { color: var(--muted); font-size: 12.5px; font-weight: 400; margin-left: 6px; }
+.schema-note-line { font-size: 14px; line-height: 1.7; margin-top: 8px; white-space: pre-wrap; }
+.schema-box { font-family: var(--font-sans); font-size: 13.5px; line-height: 1.7; border-radius: var(--radius-sm); padding: 12px 14px; }
+
+/* ── 코드 편집기: 순백 제거, 큰 글자 ───────────────── */
+.editor-wrap { border-radius: var(--radius-sm); border-color: var(--border); }
+.CodeMirror { font-size: 14.5px; line-height: 1.65; min-height: 180px; }
+html[data-theme="day"] .CodeMirror { background: var(--code-bg); color: #2b2f36; }
+html[data-theme="day"] .CodeMirror-gutters { background: #f2efe8; border-right: 1px solid var(--border); }
+html[data-theme="day"] .CodeMirror-linenumber { color: #a19b8f; }
+.CodeMirror pre.CodeMirror-line { padding: 0 10px; }
+
+/* ── 버튼: 단색·큰 터치 영역 ───────────────────────── */
+.toolbar { gap: 10px; margin: 16px 0; }
+button.btn { padding: 9px 18px; border-radius: var(--radius-sm); font-size: 14px; min-height: 40px; transition: background .15s, border-color .15s; }
+button.btn.primary { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+html:not([data-theme="day"]) button.btn.primary { color: #0e1622; }
+button.btn.primary:hover { filter: brightness(1.06); }
+button.btn.tiny { min-height: 30px; padding: 4px 12px; font-size: 13px; }
+.key-hint { opacity: .7; font-size: 11.5px; margin-left: 6px; }
+
+/* ── 채점 결과·오류 ───────────────────────────────── */
+.case-row { border-radius: var(--radius-sm); padding: 10px 14px; margin: 8px 0; gap: 10px; }
+.case-body { font-size: 14px; line-height: 1.7; }
+.result-hint { margin-top: 6px; font-size: 13.5px; color: var(--amber); }
+pre.errbox, pre.stdout { font-family: var(--mono); font-size: 13px; line-height: 1.6; border-radius: var(--radius-sm); padding: 10px 12px; }
+.sql-help { border-radius: var(--radius-sm); padding: 10px 14px; margin: 10px 0; font-size: 14px; line-height: 1.7; }
+.sql-help-title { font-weight: 700; margin-bottom: 4px; }
+.sql-help ul { margin: 0; padding-left: 18px; }
+
+/* ── 초보자 안내 카드 ─────────────────────────────── */
+.beginner-guide {
+  border: 1px solid var(--border); border-left: 4px solid var(--accent);
+  background: var(--panel-2); border-radius: var(--radius-sm);
+  padding: 12px 16px; margin: 0 0 16px; font-size: 14px; line-height: 1.7; max-width: 76ch;
+}
+.beginner-guide .bg-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 4px; }
+.beginner-guide ol { margin: 4px 0 6px 20px; padding: 0; }
+.beginner-guide li { margin: 3px 0; }
+.beginner-guide .bg-foot { color: var(--muted); font-size: 13px; }
+.bg-close, .beginner-guide-reopen {
+  background: transparent; border: 1px solid var(--border); color: var(--muted);
+  border-radius: 999px; padding: 2px 12px; font-size: 12.5px; cursor: pointer;
+}
+.beginner-guide-reopen { margin: 0 0 14px; }
+.bg-close:hover, .beginner-guide-reopen:hover { color: var(--accent); border-color: var(--accent); }
+
+/* ── 움직임 줄이기 설정 존중 ──────────────────────── */
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* 언어·단계 태그는 한 줄 유지 */
+.lang-tag, .stage-tag, .badge { white-space: nowrap; overflow-wrap: normal; word-break: normal; flex-shrink: 0; }
+
+/* ── 학습 진도 저장 안내·백업 (Home) ── */
+.mw-savebox {
+  margin-top: 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  justify-content: space-between;
+}
+.mw-savebox-text { display: flex; flex-direction: column; gap: 4px; max-width: 60ch; line-height: 1.6; }
+.mw-savebox-text .muted { font-size: 13.5px; }
+.mw-savebox-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.mw-savebox-note { flex-basis: 100%; font-size: 13.5px; color: var(--accent); }
+.mw-savebox-note.err { color: #c0392b; }
