@@ -113,6 +113,27 @@ npm run chacha:eval -- --models nvidia/nemotron-3-ultra-550b-a55b,nvidia/nemotro
 - `chacha:eval`은 같은 테스트 프롬프트를 여러 모델에 던지고 `out/chacha/model-evals/`에 수동 점수표를 만든다. 점수표에는 KO+DE 간결성도 포함된다.
 - VS Code Continue 예시는 `.continue/config.yaml.example`, 운영 메모는 `docs/chacha-ops.md`.
 
+## ⑩ Python Meisterweg 캡스톤 — 판매 파이프라인 + Streamlit ⭐
+```powershell
+cd projects/streamlit-pipeline
+uv venv .venv; .venv\Scripts\activate; uv pip install -r requirements.txt
+python split_source.py --source "C:\경로\Sales.csv" --until 2025-06; python pipeline.py
+python split_source.py --source "C:\경로\Sales.csv"; python pipeline.py      # 증분
+pytest -q; streamlit run app.py
+```
+- 로드맵 전체(⓪ 문법 → ① NumPy·pandas → ② 통계 → ③ 시각화·Streamlit → ④ 파이프라인 → ⑤ 빅데이터 → ⑥ 시나리오 → 🏁 캡스톤): **[docs/python-roadmap.md](docs/python-roadmap.md)**. 트레이너 홈의 로드맵 카드에서 **Python** 탭.
+
+## ⑪ 서버 없이 쓰기 — 정적 트레이너 (GitHub Pages) ⭐
+
+localhost·`npm start` 없이 브라우저만으로 문제를 풀 수 있다. Python(Pyodide)·SQL(sql.js/PGlite)은
+브라우저에서 돌고, **공부한 기록은 채점할 때마다 그 브라우저(localStorage)에 자동 저장**된다.
+
+- 온라인: `main`에 머지되면 `.github/workflows/pages.yml`이 배포 → `https://sujin-arin-dataworld.github.io/AI-Chacha-development/`
+  (최초 1회 리포 Settings → Pages → Source = "GitHub Actions" 필요)
+- 직접 빌드: `npm run web:static` → `dist-static/` (아무 정적 호스트에 올려도 됨. `file://` 더블클릭은 브라우저가 막아 안 됨)
+- 기기 이동: 홈 하단 **💾 백업 받기 / 백업 불러오기** (JSON 파일, 기존보다 앞선 기록만 합쳐짐)
+- 서버 전용이라 정적판에서 빠지는 것: AI 코치(Chacha에게 묻기)·새 세트 생성·허브(오피스 도구)·기기 간 자동 동기화
+
 ## 읽는 것 (실행 아님)
 - **HACKATHON.md** — 해커톤(Civic Tech·Open Data) 12주 준비 · **ROADMAP.md** — 7월→12월 학습 시간축 · **THEMEN.md** — 15 테마 지도(우선순위)
 - **reference/** — 비채점 학습지 8종(EXPLAIN·PostGIS·pandera/dbt·통계·PL-300·Amt맥락·CI 등)

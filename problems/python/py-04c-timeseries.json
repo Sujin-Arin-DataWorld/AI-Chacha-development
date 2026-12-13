@@ -1,0 +1,458 @@
+{
+  "id": "py-04c-timeseries",
+  "lang": "python",
+  "title": "Python ①-4 시계열·지수 — resample·rolling·전년비",
+  "source": "Python Meisterweg ① 단계 — 가전·소형가전 판매 데이터(연습용, 기간 2024-01~2025-12)로 pandas 시계열을 익힌다: 독일식 날짜(dd.mm.yyyy) 파싱, 월 단위 재집계, 3개월 이동평균, 전월비·전년동월비, 기준월 = 100 지수, 판매 없는 날 찾기, 월별 계절 평균. 모든 값은 연습용으로 지어낸 소량 데이터이며 실제 판매 실적이 아니다. 결과는 문자열 날짜·반올림한 수로 돌려주어 결정적으로 채점된다.",
+  "schema_note": "데이터는 가전 판매 거래 표(원본 열: TransaktionsID, Datum(dd.mm.yyyy), Monat(YYYY-MM), SKU, Region, Kanal, BruttoAbsatz, Retouren, NettoAbsatz, ListenpreisEUR, NettoStückpreisEUR, StückkostenEUR, NettoumsatzEUR, WareneinsatzEUR, BruttogewinnEUR, Promotion)에서 시간 축만 뽑아 쓴다.\ndaten = Datum 열처럼 'dd.mm.yyyy' 문자열 리스트(예: '31.01.2024'), umsatz = 같은 길이의 NettoumsatzEUR 값 리스트(€), monate = 'YYYY-MM' 문자열 리스트, werte = 월별 매출 리스트(시간 순, 한 달에 하나). q5 의 start 는 첫 달 'YYYY-MM'. 값은 모두 연습용이다.\n채점 setup 은 'import pandas as pd' 뿐이다. 날짜는 결과에서 문자열('YYYY-MM-DD' 또는 'YYYY-MM')로, 수는 문제마다 지정한 자리수로 반올림해 돌려준다. 계산할 수 없는 자리(앞쪽 이동평균·첫 달 변화율 등)는 NaN 이 아니라 None 으로 돌려준다 — NaN 은 자기 자신과도 같지 않아 채점 비교가 깨진다.",
+  "lessons": [
+    {
+      "id": "datetime-index",
+      "title": "날짜는 문자열이 아니다 — 파싱과 DatetimeIndex",
+      "body": "'03.04.2024' 는 독일식으로 4월 3일이지만, 형식을 알려 주지 않으면 미국식(3월 4일)으로 읽힐 수 있다. 그래서 pd.to_datetime(…, format='%d.%m.%Y') 처럼 형식을 명시하는 것이 원칙이다 — 빠르고, 잘못된 값이 섞이면 조용히 넘어가지 않고 오류를 낸다. 날짜로 바꾼 열을 index 로 세우면(DatetimeIndex) 월 단위 재집계(resample), 빈 날짜 채우기(asfreq), 기간 슬라이스(s['2024-03']) 같은 시계열 도구를 쓸 수 있다. 보고서에 내보낼 때는 다시 strftime 으로 문자열을 만든다."
+    },
+    {
+      "id": "resample-rolling-shift",
+      "title": "resample · rolling · shift — 세 가지 시간 연산",
+      "body": "resample 은 시간 '칸'을 바꾼다: 일별 거래를 월별 합계로(행 수가 줄어든다). rolling 은 같은 칸 크기를 유지한 채 '최근 n칸'의 창(window)으로 평균 등을 낸다: 3개월 이동평균(행 수 유지, 앞쪽 n−1칸은 계산 불가). shift 는 값을 n칸 밀어서 '지난달 값', '작년 같은 달 값'을 현재 행 옆에 가져온다: 전월비·전년비의 재료다. 세 가지를 섞을 때는 먼저 resample 로 칸을 고르게(월 하나에 한 행) 만든 뒤 rolling·shift 를 한다 — 칸이 빠져 있으면 shift(12) 가 12개월 전이 아니라 '12행 전'을 가리킨다."
+    },
+    {
+      "id": "mom-yoy-index",
+      "title": "전월비 vs 전년동월비 vs 지수 — 계절성 다루기",
+      "body": "가전 판매는 계절을 탄다: 11~12월(Black Friday·성탄)에 치솟고 1월에 꺼진다. 그래서 '1월 매출이 12월보다 40% 줄었다'(전월비, MoM)는 거의 정보가 없다 — 매년 그렇기 때문이다. 실적 판단에는 같은 달끼리 비교하는 전년동월비(Vorjahresvergleich, YoY)를 쓴다. 지수(Index)는 기준 시점을 100 으로 놓고 나머지를 비율로 표시한 것으로, 크기가 다른 지역·품목의 '변화'를 한 그래프에 겹쳐 보기 좋다. 모든 변화율은 반올림을 마지막에 한 번만 하고, 기준(전월/전년/기준월)을 표 제목에 명시한다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "독일식 날짜 읽기: 'dd.mm.yyyy' 형식(일.월.연)의 날짜 문자열 리스트 daten 을 날짜로 해석해, 같은 순서의 'YYYY-MM-DD' 문자열 리스트로 반환하는 solve(daten) 를 작성하라. '03.04.2024' 는 4월 3일이다. 빈 리스트면 빈 리스트를 반환한다.",
+      "starter": "def solve(daten):\n    ...",
+      "solution_code": "def solve(daten):\n    d = pd.to_datetime(daten, format='%d.%m.%Y')\n    return [x.strftime('%Y-%m-%d') for x in d]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(['03.01.2024', '31.01.2024', '01.02.2024'])",
+            "expected": "['2024-01-03', '2024-01-31', '2024-02-01']"
+          },
+          {
+            "call": "solve(['03.04.2024', '04.03.2024'])",
+            "expected": "['2024-04-03', '2024-03-04']"
+          },
+          {
+            "call": "solve(['29.02.2024', '31.12.2025'])",
+            "expected": "['2024-02-29', '2025-12-31']"
+          },
+          {
+            "call": "solve([])",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "to_datetime 와 format — 형식을 명시해 날짜로",
+        "summary": "pd.to_datetime 은 문자열을 날짜(Timestamp)로 바꾼다. format 에 '%d'(일), '%m'(월), '%Y'(네 자리 연도)와 구분 기호를 그대로 적으면, 일·월 순서를 추측하지 않고 정확히 그 형식으로 읽는다. 날짜를 다시 원하는 모양의 문자열로 만들 때는 strftime 에 같은 방식의 형식 문자열을 준다.",
+        "example": "d = pd.to_datetime(['2024/07/15'], format='%Y/%m/%d')\n[x.strftime('%d.%m.%Y') for x in d]  # ['15.07.2024']"
+      },
+      "hints": [
+        "이 문제는 날짜 문자열의 일·월·연 위치를 형식 문자열로 알려 주어 해석한 뒤, 표준 표기로 다시 써 내는 패턴이다."
+      ],
+      "explanation": "두 번째 케이스가 함정이다: '03.04.2024' 와 '04.03.2024' 는 형식을 모르면 일·월이 뒤바뀌어 읽힐 수 있다. 미국식 기본 추측은 첫 숫자를 월로 보기 때문이다. format 을 명시하면 추측 없이 일.월.연으로 읽고, '31.02.2024' 같은 불가능한 날짜는 오류로 드러난다. 'YYYY-MM-DD'(ISO 8601)는 문자열 정렬이 곧 시간 순서라 시스템 간 교환의 표준이다. 2024-02-29(윤년)도 올바르게 처리되는지 세 번째 케이스가 확인한다.",
+      "faq": [
+        {
+          "q": "dayfirst=True 를 쓰면 안 되나?",
+          "a": "대체로 동작하지만 '추측을 일 우선으로 기울이는' 옵션이라 형식이 섞인 데이터에서는 행마다 다르게 해석될 수 있다. 형식이 확실하면 format 이 더 안전하고 빠르다."
+        },
+        {
+          "q": "잘못된 날짜가 섞여 있으면?",
+          "a": "기본은 오류(ValueError)다. errors='coerce' 를 주면 해석 못 한 값을 NaT(날짜 결측)로 바꾼다 — 그 경우 NaT 건수를 반드시 세어 품질 로그에 남긴다."
+        }
+      ],
+      "de_terms": [
+        "das Datum — 날짜",
+        "das Datumsformat — 날짜 형식",
+        "das Schaltjahr — 윤년"
+      ],
+      "de_phrase": "Das Datum liegt im deutschen Format Tag, Monat, Jahr vor."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "월별 매출 합계: 거래 날짜 리스트 daten('dd.mm.yyyy')과 같은 길이의 매출 리스트 umsatz(€)를 받아, 달마다 매출 합계를 {'YYYY-MM': 합계(소수 2자리)} dict 로 반환하는 solve(daten, umsatz) 를 작성하라. 첫 달과 마지막 달 사이에 거래가 없는 달이 있으면 그 달도 0.0 으로 포함한다. 입력 날짜는 정렬되어 있지 않을 수 있다.",
+      "starter": "def solve(daten, umsatz):\n    ...",
+      "solution_code": "def solve(daten, umsatz):\n    s = pd.Series(umsatz, index=pd.to_datetime(daten, format='%d.%m.%Y')).sort_index()\n    m = s.resample('MS').sum()\n    return {k.strftime('%Y-%m'): round(float(v), 2) for k, v in m.items()}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(['03.01.2024', '17.01.2024', '05.02.2024'], [499.0, 89.9, 1299.0])",
+            "expected": "{'2024-01': 588.9, '2024-02': 1299.0}"
+          },
+          {
+            "call": "solve(['15.03.2025', '02.01.2025'], [250.5, 100.0])",
+            "expected": "{'2025-01': 100.0, '2025-02': 0.0, '2025-03': 250.5}"
+          },
+          {
+            "call": "solve(['31.12.2024', '01.01.2025', '31.01.2025'], [10.0, 20.0, 30.25])",
+            "expected": "{'2024-12': 10.0, '2025-01': 50.25}"
+          },
+          {
+            "call": "solve(['10.06.2024'], [59.99])",
+            "expected": "{'2024-06': 59.99}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "DatetimeIndex 와 resample — 시간 칸 바꾸기",
+        "summary": "날짜를 index 로 가진 Series 는 resample('MS') 로 '월(월초 라벨)' 단위 칸으로 다시 묶을 수 있다. groupby 와 비슷하지만 시간 칸을 달력 기준으로 만들기 때문에, 데이터가 없는 칸도 결과에 나타난다(합계는 0). 'MS' 는 월초, 'W' 는 주, 'QS' 는 분기초 칸이다.",
+        "example": "besuch = pd.Series([3, 4, 6], index=pd.to_datetime(['2023-05-02', '2023-05-20', '2023-07-01']))\nbesuch.resample('MS').sum().tolist()  # [7, 0, 6]  (5월, 6월, 7월)"
+      },
+      "hints": [
+        "이 문제는 날짜를 시간 축(index)으로 세운 뒤, 달력의 월 칸 단위로 다시 묶어 합계를 내는 재집계 패턴이다."
+      ],
+      "explanation": "일별·거래별 데이터를 월별로 올리는 것은 판매 보고의 기본이다. 두 번째 케이스에서 2025-02 는 거래가 하나도 없지만 결과에 0.0 으로 나온다 — 그래프에서 2월이 '빠져' 1월과 3월이 이어 붙는 왜곡을 막아 준다. 세 번째 케이스는 연도 경계(12월→1월)를 넘는다. 이 Monat 키는 원본 데이터의 Monat 열('YYYY-MM')과 같은 모양이라 이후 다른 표와 결합하기 쉽다.",
+      "faq": [
+        {
+          "q": "이미 Monat 열이 있는데 groupby 하면 안 되나?",
+          "a": "된다 — groupby('Monat') 도 같은 합계를 준다. 차이는 빈 달이다: groupby 는 거래가 있는 달만 주고, resample 은 달력상 모든 달을 준다. 추세 분석에는 빈 달이 0 으로 있어야 한다."
+        },
+        {
+          "q": "'M' 과 'MS' 는 무엇이 다른가?",
+          "a": "라벨 위치다. 'MS' 는 칸을 그달 1일로, 'M'(새 버전은 'ME')은 그달 말일로 표시한다. 합계는 같다. pandas 2.2 부터 'M' 은 'ME' 로 바뀌는 중이라 버전 차이가 없는 'MS' 를 쓰면 안전하다."
+        }
+      ],
+      "de_terms": [
+        "der Umsatz — 매출",
+        "der Monat — 월",
+        "die Zeitreihe — 시계열"
+      ],
+      "de_phrase": "Die Umsätze werden je Kalendermonat summiert."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "3개월 이동평균: 월별 매출 리스트 werte(시간 순)를 받아, 각 달에서 그 달을 포함한 최근 3개월의 평균(소수 2자리)을 같은 길이의 리스트로 반환하는 solve(werte) 를 작성하라. 3개월이 다 차지 않은 앞쪽 자리는 None 이다.",
+      "starter": "def solve(werte):\n    ...",
+      "solution_code": "def solve(werte):\n    r = pd.Series(werte, dtype='float64').rolling(window=3).mean()\n    return [None if pd.isna(v) else round(float(v), 2) for v in r]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve([100, 200, 300, 400])",
+            "expected": "[None, None, 200.0, 300.0]"
+          },
+          {
+            "call": "solve([10.5, 11, 12, 15, 9])",
+            "expected": "[None, None, 11.17, 12.67, 12.0]"
+          },
+          {
+            "call": "solve([5, 6])",
+            "expected": "[None, None]"
+          },
+          {
+            "call": "solve([1200, 900, 600, 600, 900, 1500])",
+            "expected": "[None, None, 900.0, 700.0, 700.0, 1000.0]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "rolling — 움직이는 창으로 평균",
+        "summary": "rolling(window=n) 은 각 위치에서 '자기 자신을 포함한 최근 n개' 창을 만들고, 거기에 mean() 같은 계산을 한다. 결과 길이는 원래와 같고, 창이 다 차지 않은 앞쪽 n−1 자리는 NaN 이 된다(min_periods 로 바꿀 수 있다). 들쭉날쭉한 값에서 추세를 보기 위한 가장 흔한 평활(smoothing) 방법이다.",
+        "example": "temp = pd.Series([4, 8, 6, 10])\ntemp.rolling(window=2).mean().tolist()  # [nan, 6.0, 7.0, 8.0]"
+      },
+      "hints": [
+        "이 문제는 최근 몇 칸만 담는 창을 한 칸씩 밀면서 평균을 내고, 창이 덜 찬 자리는 '값 없음'으로 표시하는 평활 패턴이다."
+      ],
+      "explanation": "월 매출은 프로모션·휴일 때문에 들쭉날쭉해서, 한 달 값만 보면 추세를 오판한다. 3개월 이동평균은 그 잡음을 깎아 '방향'을 보여 준다. 앞쪽 두 달은 3개월 창이 차지 않아 계산할 수 없으므로 None 이다 — 0 으로 채우면 평균이 거짓으로 낮아진다. pandas 의 NaN 을 None 으로 바꾸는 이유는 NaN == NaN 이 False 라서 결과 비교·JSON 저장에서 문제가 되기 때문이다. 네 번째 케이스처럼 이동평균은 실제 바닥(600)보다 늦게, 덜 깊게 반응한다 — 평활의 대가인 '지연'이다.",
+      "faq": [
+        {
+          "q": "중앙 이동평균은?",
+          "a": "rolling(3, center=True) 를 쓰면 창을 앞뒤로 펼쳐 지연이 사라진다. 다만 마지막 달은 미래 값이 없어 계산할 수 없어서, 최신 추세 보고에는 보통 뒤쪽 창(기본값)을 쓴다."
+        },
+        {
+          "q": "앞쪽도 값이 있었으면 좋겠다면?",
+          "a": "min_periods=1 을 주면 1~2개만으로도 평균을 낸다. 하지만 그 값은 3개월 평균이 아니므로, 쓴다면 표에 '창 미충족'을 표시한다."
+        }
+      ],
+      "de_terms": [
+        "der gleitende Durchschnitt — 이동평균",
+        "die Glättung — 평활",
+        "der Trend — 추세"
+      ],
+      "de_phrase": "Der gleitende Dreimonatsdurchschnitt glättet die monatlichen Schwankungen."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "전월 대비 변화율: 월별 매출 리스트 werte(시간 순)를 받아, 각 달의 전월 대비 변화율(%) = (이번 달 ÷ 지난달 − 1) × 100 을 소수 1자리로 계산한 같은 길이의 리스트를 반환하는 solve(werte) 를 작성하라. 첫 달은 비교할 지난달이 없으므로 None 이다.",
+      "starter": "def solve(werte):\n    ...",
+      "solution_code": "def solve(werte):\n    s = pd.Series(werte, dtype='float64')\n    r = (s / s.shift(1) - 1) * 100\n    return [None if pd.isna(v) else round(float(v), 1) for v in r]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve([100, 110, 99, 99])",
+            "expected": "[None, 10.0, -10.0, 0.0]"
+          },
+          {
+            "call": "solve([200, 250, 200])",
+            "expected": "[None, 25.0, -20.0]"
+          },
+          {
+            "call": "solve([80])",
+            "expected": "[None]"
+          },
+          {
+            "call": "solve([1500, 1200, 1800, 900])",
+            "expected": "[None, -20.0, 50.0, -50.0]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "shift — 값을 한 칸 밀어 '지난 값' 옆에 두기",
+        "summary": "shift(1) 은 값을 한 칸 아래로 밀어, 각 행 옆에 바로 앞 행의 값을 놓는다(맨 앞은 NaN). 원래 Series 와 나란히 놓고 나누거나 빼면 '직전 대비' 지표가 행마다 계산된다. shift(n) 은 n칸 전, 음수는 다음 값이다.",
+        "example": "kurs = pd.Series([50.0, 55.0, 44.0])\n(kurs - kurs.shift(1)).tolist()  # [nan, 5.0, -11.0]"
+      },
+      "hints": [
+        "이 문제는 값을 한 칸 뒤로 밀어 '직전 달'을 현재 달 옆에 세운 뒤, 둘의 비율로 변화율을 만드는 시차 비교 패턴이다."
+      ],
+      "explanation": "전월비(MoM)는 가장 빠른 경보 지표다 — 이번 달이 갑자기 꺾였는지 바로 보인다. 첫 케이스에서 110 → 99 는 −10.0% 인데, 100 → 110 은 +10.0% 다: 같은 크기의 오르내림이라도 기준이 달라 원래 값으로 돌아오지 않는다(비율의 비대칭). 다만 가전 판매처럼 계절성이 강하면 12월→1월의 큰 하락은 매년 반복되는 '정상'이라, 실적 판단은 q5 의 전년동월비로 한다.",
+      "faq": [
+        {
+          "q": "pct_change() 를 써도 되나?",
+          "a": "된다 — s.pct_change() 는 (s / s.shift(1) − 1) 과 같은 비율을 준다(×100 은 따로). 여기서는 원리를 보기 위해 시차 이동으로 직접 만든다."
+        },
+        {
+          "q": "지난달 매출이 0 이면?",
+          "a": "0 으로 나누면 inf 가 된다. 변화율은 '기준이 0' 일 때 의미가 없으므로 결측으로 두고 '신규 판매' 같은 주석을 단다."
+        }
+      ],
+      "de_terms": [
+        "die Veränderung zum Vormonat — 전월 대비 변화",
+        "die Veränderungsrate — 변화율",
+        "die Saisonalität — 계절성"
+      ],
+      "de_phrase": "Gegenüber dem Vormonat ist der Umsatz um zehn Prozent gesunken."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "전년 동월 대비: 첫 달 start('YYYY-MM')부터 빠짐없이 이어지는 월별 매출 리스트 werte 가 주어진다. 각 달에 대해 12개월 전 같은 달 대비 변화율(%) = (이번 달 ÷ 작년 같은 달 − 1) × 100 을 소수 1자리로 계산하고, 작년 같은 달이 있는 달만 {'YYYY-MM': 변화율} dict 로 반환하는 solve(start, werte) 를 작성하라. 비교 가능한 달이 없으면 빈 dict 다.",
+      "starter": "def solve(start, werte):\n    ...",
+      "solution_code": "def solve(start, werte):\n    idx = pd.date_range(start=start, periods=len(werte), freq='MS')\n    s = pd.Series(werte, index=idx, dtype='float64')\n    yoy = ((s / s.shift(12) - 1) * 100).dropna()\n    return {k.strftime('%Y-%m'): round(float(v), 1) for k, v in yoy.items()}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve('2024-01', [100] * 12 + [110])",
+            "expected": "{'2025-01': 10.0}"
+          },
+          {
+            "call": "solve('2024-11', [3000, 5000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 3300, 4500])",
+            "expected": "{'2025-11': 10.0, '2025-12': -10.0}"
+          },
+          {
+            "call": "solve('2024-07', [50] * 12)",
+            "expected": "{}"
+          },
+          {
+            "call": "solve('2024-01', [1000 + 10 * i for i in range(15)])",
+            "expected": "{'2025-01': 12.0, '2025-02': 11.9, '2025-03': 11.8}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "shift(12) — 작년 같은 달과 나란히",
+        "summary": "월 칸이 빠짐없이 고른 Series 에서 shift(12) 는 각 달 옆에 정확히 12개월 전 값을 놓는다. 이번 값 ÷ 12칸 전 값으로 전년동월비가 행마다 계산되고, 처음 12개월은 비교 대상이 없어 NaN 이 된다. pd.date_range(start, periods=n, freq='MS') 는 시작 월부터 n개의 월초 날짜를 만들어 index 로 쓰기 좋다.",
+        "example": "gaeste = pd.Series([8, 9, 10, 12, 10], index=pd.date_range('2022-01', periods=5, freq='QS'))\n(gaeste / gaeste.shift(4)).tolist()  # 분기 데이터면 4칸 전이 작년 같은 분기 → [nan, nan, nan, nan, 1.25]"
+      },
+      "hints": [
+        "이 문제는 고르게 이어진 월 축에서 1년 길이만큼 값을 밀어, 계절이 같은 달끼리 비교하는 시차 비교 패턴이다."
+      ],
+      "explanation": "전년동월비(Vorjahresvergleich)는 계절성을 자연스럽게 지운다: 12월은 12월끼리, 1월은 1월끼리 비교하기 때문이다. 두 번째 케이스에서 2025-12 매출 4500 은 직전 달(3300)보다 높지만 작년 12월(5000)보다는 −10.0% 다 — 전월비만 보면 '성장', 전년비로 보면 '부진'이다. shift(12) 가 '12개월 전'을 뜻하려면 월 칸이 빠짐없이 있어야 한다. 그래서 이 문제는 시작 월과 연속 리스트로 월 축을 직접 만들고, 실제 데이터라면 먼저 q2 처럼 월 단위로 재집계해 빈 달을 채운다.",
+      "faq": [
+        {
+          "q": "달이 하나 빠진 데이터에 shift(12) 를 쓰면?",
+          "a": "12행 전이 11개월 전이나 13개월 전이 되어 엉뚱한 달과 비교한다. 오류도 나지 않아 가장 위험하다. resample·asfreq 로 월 축을 먼저 고르게 만든다(q7)."
+        },
+        {
+          "q": "연 단위 합계로 전년비를 내도 되나?",
+          "a": "된다 — 연 합계끼리 비교하면 계절이 섞일 걱정이 없다. 다만 진행 중인 해(예: 1~10월만 있음)를 작년 전체와 비교하면 안 되고, 같은 기간(1~10월)끼리 비교해야 한다(YTD 비교)."
+        }
+      ],
+      "de_terms": [
+        "der Vorjahresvergleich — 전년 대비 비교",
+        "der Vorjahresmonat — 전년 동월",
+        "die Saisonbereinigung — 계절 조정"
+      ],
+      "de_phrase": "Im Vorjahresvergleich liegt der Dezemberumsatz zehn Prozent unter dem Vorjahr."
+    },
+    {
+      "id": "q6",
+      "level": "기초",
+      "prompt": "지수 만들기: 월 리스트 monate('YYYY-MM')와 같은 길이의 매출 리스트 werte, 기준월 basis 를 받아, 기준월 값을 100 으로 놓은 지수 = 값 ÷ 기준월 값 × 100 (소수 1자리)을 {월: 지수} dict 로 반환하는 solve(monate, werte, basis) 를 작성하라.",
+      "starter": "def solve(monate, werte, basis):\n    ...",
+      "solution_code": "def solve(monate, werte, basis):\n    s = pd.Series(werte, index=monate, dtype='float64')\n    idx = s / s[basis] * 100\n    return {m: round(float(v), 1) for m, v in idx.items()}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(['2024-01', '2024-02', '2024-03'], [2000, 2100, 1900], '2024-01')",
+            "expected": "{'2024-01': 100.0, '2024-02': 105.0, '2024-03': 95.0}"
+          },
+          {
+            "call": "solve(['2024-01', '2024-02', '2024-03'], [800, 1000, 1200], '2024-02')",
+            "expected": "{'2024-01': 80.0, '2024-02': 100.0, '2024-03': 120.0}"
+          },
+          {
+            "call": "solve(['2024-01', '2025-01'], [1500, 1650], '2024-01')",
+            "expected": "{'2024-01': 100.0, '2025-01': 110.0}"
+          },
+          {
+            "call": "solve(['2024-01', '2024-02', '2024-03'], [300, 310, 290], '2024-01')",
+            "expected": "{'2024-01': 100.0, '2024-02': 103.3, '2024-03': 96.7}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "지수 — 기준 시점 = 100",
+        "summary": "지수는 모든 값을 기준 시점의 값으로 나누고 100 을 곱한 것이다. 기준 시점은 정확히 100 이 되고, 다른 시점은 '기준 대비 몇 %인가'를 바로 읽을 수 있다(105 = 5% 높음). Series 전체를 기준값(스칼라) 하나로 나누면 행마다 계산된다.",
+        "example": "preis = pd.Series([2.0, 2.2, 2.5], index=['2020', '2021', '2022'])\n(preis / preis['2020'] * 100).round(1).to_dict()  # {'2020': 100.0, '2021': 110.0, '2022': 125.0}"
+      },
+      "hints": [
+        "이 문제는 시계열 전체를 한 시점의 값으로 나눠 '기준 = 100' 척도로 바꾸는 정규화 패턴이다."
+      ],
+      "explanation": "지수는 크기가 전혀 다른 계열 — 예컨대 월 수십만 € 의 대형가전과 수천 € 의 소형가전 — 의 '변화'를 한 그래프에 겹쳐 보게 해 준다. 소비자물가지수(VPI)·생산지수 같은 공식 통계도 같은 원리다(기준연도 = 100). 기준을 바꾸면 모든 지수가 바뀌므로(두 번째 케이스, 기준 2024-02) 표 제목에 'Index 2024-01 = 100' 처럼 기준을 반드시 적는다. 지수 두 시점의 차이(103.3 − 96.7)는 '%포인트'지 '%'가 아니다.",
+      "faq": [
+        {
+          "q": "지수 변화와 % 변화는 같은가?",
+          "a": "기준 시점에서 잴 때만 같다. 지수가 110 에서 121 로 오르면 11포인트 상승이지만 변화율은 10% 다. 변화율은 언제나 두 지수의 비율로 계산한다."
+        },
+        {
+          "q": "기준을 한 달이 아니라 한 해 평균으로 잡으려면?",
+          "a": "기준값을 그 해 월별 값의 평균으로 바꾸면 된다(s / s['2024-01':'2024-12'].mean() * 100 처럼). 공식 통계는 단월 우연 변동을 피하려고 보통 연평균 = 100 을 쓴다."
+        }
+      ],
+      "de_terms": [
+        "der Index — 지수",
+        "das Basisjahr — 기준연도",
+        "der Prozentpunkt — 퍼센트포인트"
+      ],
+      "de_phrase": "Der Index setzt den Umsatz im Januar 2024 gleich hundert."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "판매 없는 날 찾기: 판매가 기록된 날짜 리스트 daten('dd.mm.yyyy', 날짜마다 최대 한 번, 정렬 안 됐을 수 있음)과 같은 길이의 일 매출 umsatz 가 주어진다. 가장 이른 날부터 가장 늦은 날까지 하루 단위로 빈틈없는 달력을 만들고 {'tage': 달력의 총 일수, 'luecken': 기록이 없는 날 수, 'fehlende_tage': 기록이 없는 날의 'YYYY-MM-DD' 리스트(시간 순)} 를 반환하는 solve(daten, umsatz) 를 작성하라.",
+      "starter": "def solve(daten, umsatz):\n    ...",
+      "solution_code": "def solve(daten, umsatz):\n    s = pd.Series(umsatz, index=pd.to_datetime(daten, format='%d.%m.%Y'), dtype='float64').sort_index()\n    voll = s.asfreq('D')\n    fehl = voll[voll.isna()].index\n    return {'tage': int(len(voll)), 'luecken': int(len(fehl)), 'fehlende_tage': [d.strftime('%Y-%m-%d') for d in fehl]}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(['01.03.2024', '02.03.2024', '05.03.2024'], [499.0, 89.9, 1299.0])",
+            "expected": "{'tage': 5, 'luecken': 2, 'fehlende_tage': ['2024-03-03', '2024-03-04']}"
+          },
+          {
+            "call": "solve(['01.03.2025', '27.02.2025'], [100.0, 200.0])",
+            "expected": "{'tage': 3, 'luecken': 1, 'fehlende_tage': ['2025-02-28']}"
+          },
+          {
+            "call": "solve(['30.12.2024', '31.12.2024', '01.01.2025'], [10.0, 20.0, 30.0])",
+            "expected": "{'tage': 3, 'luecken': 0, 'fehlende_tage': []}"
+          },
+          {
+            "call": "solve(['15.06.2024'], [59.0])",
+            "expected": "{'tage': 1, 'luecken': 0, 'fehlende_tage': []}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "asfreq — 빠진 날짜를 결측으로 드러내기",
+        "summary": "날짜 index 가 정렬된 Series 에 asfreq('D') 를 하면 첫 날부터 마지막 날까지 하루 간격의 빈틈없는 index 로 다시 맞추고, 원래 없던 날은 NaN 으로 채운다. 그 뒤 isna() 로 빠진 날을 찾을 수 있다. reindex(pd.date_range(시작, 끝, freq='D')) 도 같은 일을 한다.",
+        "example": "messung = pd.Series([1.0, 3.0], index=pd.to_datetime(['2023-08-01', '2023-08-04']))\nvoll = messung.asfreq('D')\n[d.strftime('%m-%d') for d in voll[voll.isna()].index]  # ['08-02', '08-03']"
+      },
+      "hints": [
+        "이 문제는 관측된 날짜만 있는 시계열을 빈틈없는 달력 축에 다시 맞춰, 비어 있는 칸을 결측으로 드러낸 뒤 세는 패턴이다."
+      ],
+      "explanation": "판매가 없는 날은 원본 거래 데이터에 '행이 없음'으로만 존재한다 — 행이 없으니 결측 점검(isna)으로도 안 잡힌다. 달력 축에 맞춰야 비로소 빈칸이 보인다. 그 빈칸이 일요일·공휴일(정상)인지, 매장 시스템 장애로 데이터가 안 들어온 날(품질 문제)인지는 그다음 판단이다. 두 번째 케이스는 2025 년이 윤년이 아니라 2월 28일 하나만 빠진다는 것, 세 번째는 연도 경계를 넘어도 빈틈이 없다는 것을 확인한다. 입력이 정렬되어 있지 않으면 asfreq 전에 정렬해야 한다.",
+      "faq": [
+        {
+          "q": "빈 날을 0 으로 채우려면?",
+          "a": "asfreq('D', fill_value=0) 이나 결과에 fillna(0) 를 쓴다. 다만 '판매 0' 이 확실한 날(휴무일)과 '데이터 없음'(장애)은 구분해서, 장애일은 0 이 아니라 결측으로 두는 것이 정직하다."
+        },
+        {
+          "q": "같은 날짜가 두 번 있으면?",
+          "a": "asfreq 는 index 가 중복되면 오류를 낸다. 거래 단위 데이터라면 먼저 날짜별로 합계(q2 처럼 재집계)를 내서 하루 한 행으로 만든 뒤 달력에 맞춘다."
+        }
+      ],
+      "de_terms": [
+        "die Datenlücke — 데이터 공백",
+        "der Verkaufstag — 판매일",
+        "der Kalender — 달력"
+      ],
+      "de_phrase": "An zwei Tagen fehlen Verkaufsdaten, das prüfen wir mit dem Filialsystem."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "월별 계절 평균: 거래 날짜 리스트 daten('dd.mm.yyyy')과 매출 리스트 umsatz 가 2024~2025 년에 걸쳐 주어진다. 먼저 (연, 월)마다 매출 합계를 내고 — 거래가 있는 (연, 월)만 — 그다음 같은 달력 월(1월, 2월 …)끼리 연도 간 평균을 내어 {월 번호(int): 평균(소수 1자리)} dict 로 반환하는 solve(daten, umsatz) 를 작성하라.",
+      "starter": "def solve(daten, umsatz):\n    ...",
+      "solution_code": "def solve(daten, umsatz):\n    s = pd.Series(umsatz, index=pd.to_datetime(daten, format='%d.%m.%Y'), dtype='float64')\n    monat_summe = s.groupby([s.index.year, s.index.month]).sum()\n    saison = monat_summe.groupby(level=1).mean()\n    return {int(m): round(float(v), 1) for m, v in saison.items()}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(['15.01.2024', '20.01.2024', '10.02.2024', '12.01.2025', '03.02.2025'], [100.0, 200.0, 300.0, 500.0, 100.0])",
+            "expected": "{1: 400.0, 2: 200.0}"
+          },
+          {
+            "call": "solve(['01.12.2024', '15.12.2024', '05.06.2024', '10.12.2025', '20.06.2025'], [1000.0, 500.0, 300.0, 2000.0, 250.0])",
+            "expected": "{6: 275.0, 12: 1750.0}"
+          },
+          {
+            "call": "solve(['02.03.2025', '03.03.2025'], [10.5, 20.3])",
+            "expected": "{3: 30.8}"
+          },
+          {
+            "call": "solve(['10.01.2024', '10.01.2025', '10.07.2025'], [100.0, 300.0, 50.0])",
+            "expected": "{1: 200.0, 7: 50.0}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "두 단계 집계 — (연, 월) 합계 → 월별 평균",
+        "summary": "groupby 에 키를 리스트로 여러 개 주면 그 조합마다 묶는다. 날짜 index 에서 .year, .month 를 꺼내 키로 쓰면 '(연, 월)별 합계'가 되고, 결과의 index 는 두 단계(MultiIndex)다. 이어서 groupby(level=1) 로 두 번째 단계(월)만 기준으로 다시 묶으면 연도를 넘어 같은 달끼리 평균을 낼 수 있다.",
+        "example": "regen = pd.Series([2.0, 4.0, 6.0], index=pd.to_datetime(['2021-04-03', '2021-04-20', '2022-04-11']))\nproj = regen.groupby([regen.index.year, regen.index.month]).sum()  # (2021,4) 6.0, (2022,4) 6.0\nproj.groupby(level=1).mean().to_dict()  # {4: 6.0}"
+      },
+      "hints": [
+        "이 문제는 먼저 작은 시간 단위(연·월 조합)로 합계를 낸 뒤, 그 결과를 다시 달력 월 기준으로 묶어 평균 내는 두 단계 집계 패턴이다."
+      ],
+      "explanation": "계절 평균(Saisonprofil)은 '매년 몇 월이 강한가'를 보여 준다 — 재고·인력 계획의 출발점이다. 순서가 중요하다: 거래를 바로 월 번호로 묶어 평균 내면 '거래 한 건의 평균 금액'이 나오지, '월 매출의 평균'이 아니다. 그래서 (연, 월) 합계를 먼저 만들고, 그 월 합계들을 평균 낸다. 첫 케이스에서 1월은 2024 년 300 과 2025 년 500 의 평균 400.0 이다. 네 번째 케이스처럼 7월이 한 해에만 있으면 평균은 그 한 해 값이다 — 관측 연수가 다르면 보고서에 n 을 함께 적는다.",
+      "faq": [
+        {
+          "q": "거래가 없는 달은 왜 빼나?",
+          "a": "이 문제는 '거래가 있는 (연, 월)'만 쓰기로 정했다. 실제로는 판매가 0 인 달도 0 으로 넣어야 하는 경우가 있다(q2 처럼 달력 기준 재집계 후 평균). 어느 쪽인지는 '그 달에 판매가 없었다'와 '데이터가 없다'를 구분해 정한다."
+        },
+        {
+          "q": "계절 조정은 이것과 무엇이 다른가?",
+          "a": "계절 평균은 월별 패턴을 '보여 주는' 기술통계이고, 계절 조정(Saisonbereinigung, 예: X-13ARIMA-SEATS)은 그 패턴을 계열에서 '빼서' 추세를 드러내는 모형이다. 공식 통계의 '계절조정치'는 후자다."
+        }
+      ],
+      "de_terms": [
+        "das Saisonprofil — 계절 패턴",
+        "der Monatsdurchschnitt — 월평균",
+        "die Absatzplanung — 판매 계획"
+      ],
+      "de_phrase": "Im Dezember ist der Umsatz im Durchschnitt am höchsten."
+    }
+  ]
+}

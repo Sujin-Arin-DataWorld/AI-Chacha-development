@@ -1,0 +1,451 @@
+{
+  "id": "py-02b-files-regex-datetime",
+  "lang": "python",
+  "title": "Python ⓪-4 파일·CSV·JSON·정규식·날짜",
+  "source": "기초⓪ 사다리 — 표준 라이브러리(csv·io·json·re·datetime)만으로 독일식 CSV(세미콜론·소수점 쉼표) 읽기/쓰기, 중첩 JSON 다루기, 정규식으로 거래 ID·날짜 추출/검증, ISO 주차(KW)와 고정 UTC 오프셋 변환. pandas 없이 원리를 손으로 익힌다. 예제 도메인은 가전제품 판매 거래 데이터(TransaktionsID, Datum, Monat, SKU, Region, Kanal, BruttoAbsatz, Retouren, NettoAbsatz, 가격·원가·Umsatz 열, Promotion)다. 브라우저 pyodide 와 로컬에서 동일하게 동작.",
+  "schema_note": "이 세트에는 실제 파일이 없다 — 파일 내용은 채점 케이스 안의 문자열(text) 또는 바이트(rohdaten)로 들어오고, io.StringIO/io.BytesIO 로 '메모리 속 파일'처럼 다룬다.\n판매 파일의 형식: UTF-8(BOM 포함 가능), 구분자 ';', 소수점 ',', 날짜 dd.mm.yyyy, 열 예: TransaktionsID(T000001)·Datum·Monat(YYYY-MM)·SKU(P01–P20)·Region(Nord/Ost/Süd/West)·Kanal(Elektrofachhandel / Küchen-/Fachhandel / Online)·BruttoAbsatz·Retouren·NettoAbsatz·ListenpreisEUR·NettoStückpreisEUR·StückkostenEUR·NettoumsatzEUR·WareneinsatzEUR·BruttogewinnEUR·Promotion(Ja/Nein).\nrohdaten = 파일 바이트, text = CSV/JSON 원문 문자열 또는 자유 텍스트, records = dict 리스트, texte/daten = 날짜 문자열 리스트, eintraege = (현지 시각 문자열, 시간대 라벨) 튜플 리스트.\n모든 값(수량·가격·ID 등)은 작은 연습용 값이며 실제 판매 실적이 아니다.\nsetup 은 csv·io·json·re 와 datetime 의 date, datetime, timedelta, timezone 을 미리 import 한다.\n각 문제는 def solve(...) 를 정의하고 list/dict/str 같은 순수 파이썬 값을 반환한다.",
+  "lessons": [
+    {
+      "id": "files-encoding-pathlib",
+      "title": "파일 경로와 인코딩 — pathlib, utf-8-sig, cp1252",
+      "body": "실무에서는 문자열이 아니라 파일에서 읽는다. 경로는 문자열 이어붙이기 대신 pathlib.Path 를 쓴다: Path('daten') / 'verkaeufe_2024.csv' 는 윈도우·리눅스 어디서나 맞는 경로가 되고, p.exists(), p.suffix, p.stem 으로 확인·분해한다. 파일을 열 때는 항상 encoding 을 명시한다. 독일 ERP·POS 시스템이 내보낸 CSV 는 세 가지 인코딩이 흔하다: (1) utf-8 — 표준. (2) utf-8-sig — 엑셀이 저장한 UTF-8 로 맨 앞에 BOM(\\ufeff)이 붙는다. utf-8 로 읽으면 첫 컬럼 이름이 '\\ufeffTransaktionsID' 처럼 깨지므로 utf-8-sig 로 읽는다. (3) cp1252(또는 latin-1) — 오래된 윈도우 시스템 내보내기. 'Ã¼' 처럼 움라우트가 두 글자로 깨져 보이면 utf-8 파일을 cp1252 로 잘못 읽은 것이고, UnicodeDecodeError 가 나면 cp1252 파일을 utf-8 로 읽은 것이다. csv 모듈로 열 때는 open(p, encoding='utf-8-sig', newline='') 처럼 newline='' 도 함께 준다 — 따옴표 안 줄바꿈을 csv 모듈이 직접 처리하게 하기 위해서다. 이 세트는 브라우저에서 돌기 때문에 실제 파일 대신 io.StringIO(문자열)를 파일처럼 쓴다 — 읽는 코드는 똑같다."
+    },
+    {
+      "id": "german-csv-conventions",
+      "title": "독일식 CSV — 세미콜론과 소수점 쉼표",
+      "body": "독일어권에서는 소수점이 쉼표(10,5)라서 쉼표를 열 구분자로 쓰면 숫자가 쪼개진다. 그래서 독일 ERP·판매 시스템 내보내기와 독일어 엑셀은 세미콜론(;)을 구분자로 쓴다. 두 가지를 기억하자. (1) 읽을 때: 줄을 split(';') 하지 말고 csv 모듈에 delimiter=';' 를 준다 — 값 안에 ';' 가 들어 있으면 따옴표로 감싸져 오는데(\"A;B\"), split 은 이를 깨뜨리고 csv 모듈은 올바르게 처리한다. 읽은 값은 모두 문자열이므로 '10,5' 는 replace(',', '.') 후 float 로 바꾼다. (2) 쓸 때: csv.writer 의 기본 줄끝은 '\\r\\n' 이다. 리눅스·웹 파이프라인과 맞추려면 lineterminator='\\n' 을 명시한다. 날짜도 독일식 dd.mm.yyyy 로 오므로, 저장·비교 전에 ISO 8601(yyyy-mm-dd)로 정규화하는 것이 데이터 엔지니어링의 기본이다 — ISO 형식은 문자열 정렬이 곧 날짜 정렬이 된다."
+    },
+    {
+      "id": "time-offsets",
+      "title": "시간대 — 고정 오프셋과 UTC 저장 원칙",
+      "body": "독일은 겨울에 MEZ(UTC+1), 여름에 MESZ(UTC+2)를 쓴다. 타임스탬프를 현지 시각 그대로 저장하면 서머타임 전환 날 한 시간이 겹치거나 비어 집계가 틀어진다. 원칙: 저장은 UTC, 표시는 현지 시각. 파이썬에서는 datetime.timezone(timedelta(hours=1)) 처럼 고정 오프셋 시간대를 만들고, 현지 시각에 tzinfo 를 붙인 뒤 astimezone(timezone.utc) 로 바꾼다. 실무에서는 zoneinfo.ZoneInfo('Europe/Berlin') 이 날짜에 따라 MEZ/MESZ 를 자동으로 고르지만, 이 세트는 결정적 채점을 위해 원천 데이터에 붙어 온 시간대 라벨(MEZ/MESZ)을 고정 오프셋으로 해석한다. ISO 주차(Kalenderwoche, KW)도 주의: 주는 월요일에 시작하고, 그 해의 첫 목요일이 든 주가 KW 1 이다 — 그래서 12월 30일이 다음 해 KW 1 일 수도 있다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "BOM 이 붙은 세미콜론 CSV 읽기: 판매 거래 파일을 바이트 그대로 읽은 값 rohdaten(bytes) 을 받는다. 파일은 UTF-8 이고 엑셀 저장본처럼 맨 앞에 BOM 이 붙어 있을 수도 없을 수도 있으며, 첫 줄은 헤더(TransaktionsID;Datum;SKU;Region;… 같은 열 이름), 열 구분자는 세미콜론(;)이다. 각 데이터 행을 {헤더: 값} dict 로 만든 리스트를 반환하는 solve(rohdaten) 를 작성하라. 첫 열 이름에 BOM 문자가 섞이면 안 되고, 값은 문자열 그대로 두며, 따옴표로 감싼 값 안의 세미콜론은 값의 일부다. 데이터 행이 없으면 빈 리스트.",
+      "starter": "def solve(rohdaten):\n    ...",
+      "solution_code": "def solve(rohdaten):\n    text = io.TextIOWrapper(io.BytesIO(rohdaten), encoding='utf-8-sig', newline='')\n    reader = csv.DictReader(text, delimiter=';')\n    return [dict(row) for row in reader]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import csv\nimport io\nimport json\nimport re\nfrom datetime import date, datetime, timedelta, timezone",
+        "cases": [
+          {
+            "call": "solve('\\ufeffTransaktionsID;Datum;SKU;Region\\nT000001;03.01.2024;P01;Süd\\nT000002;03.01.2024;P07;Nord\\n'.encode('utf-8'))",
+            "expected": "[{'TransaktionsID': 'T000001', 'Datum': '03.01.2024', 'SKU': 'P01', 'Region': 'Süd'}, {'TransaktionsID': 'T000002', 'Datum': '03.01.2024', 'SKU': 'P07', 'Region': 'Nord'}]"
+          },
+          {
+            "call": "solve('TransaktionsID;NettoAbsatz\\nT000003;4\\n'.encode('utf-8'))",
+            "expected": "[{'TransaktionsID': 'T000003', 'NettoAbsatz': '4'}]"
+          },
+          {
+            "call": "solve('\\ufeffSKU;Kanal\\n'.encode('utf-8'))",
+            "expected": "[]"
+          },
+          {
+            "call": "solve('\\ufeffSKU;Kanal;NettoStückpreisEUR\\nP12;\"Online; Marktplatz\";449,10\\nP03;Küchen-/Fachhandel;89,90\\n'.encode('utf-8'))",
+            "expected": "[{'SKU': 'P12', 'Kanal': 'Online; Marktplatz', 'NettoStückpreisEUR': '449,10'}, {'SKU': 'P03', 'Kanal': 'Küchen-/Fachhandel', 'NettoStückpreisEUR': '89,90'}]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "바이트 → 텍스트(인코딩) → csv 모듈",
+        "summary": "파일은 원래 바이트다. 텍스트로 바꿀 때 인코딩을 정해야 하는데, 엑셀이 저장한 UTF-8 은 맨 앞에 BOM(\\ufeff)을 붙인다. 'utf-8-sig' 로 디코딩하면 BOM 이 있으면 떼고 없으면 그냥 읽는다. io.BytesIO 는 바이트를, io.TextIOWrapper 는 그것을 지정한 인코딩의 텍스트 파일처럼 감싼다. 그 다음 csv 모듈에 구분자를 알려 주면 따옴표·구분자 규칙을 대신 처리하고, DictReader 는 첫 줄을 헤더로 써서 각 행을 dict 로 준다.",
+        "example": "b = '\\ufeffobst|preis\\nApfel|2\\n'.encode('utf-8'); list(csv.DictReader(io.TextIOWrapper(io.BytesIO(b), encoding='utf-8-sig'), delimiter='|')) → [{'obst': 'Apfel', 'preis': '2'}]"
+      },
+      "hints": [
+        "이 문제는 바이트를 알맞은 인코딩의 텍스트로 감싼 뒤, 구분자를 지정해 헤더 기반으로 행을 읽는 패턴이다."
+      ],
+      "explanation": "BOM 을 모르는 채 utf-8 로 읽으면 첫 열 이름이 '\\ufeffTransaktionsID' 가 되어 row['TransaktionsID'] 가 KeyError 를 낸다 — 화면에는 보이지 않는 글자라 찾기 어려운 버그다(레슨①). utf-8-sig 는 BOM 이 없는 파일도 똑같이 읽으므로 엑셀 출처가 섞인 환경의 안전한 기본값이다. 구분자는 소수점 쉼표 때문에 세미콜론이다(레슨②). split(';') 으로 직접 쪼개면 \"Online; Marktplatz\" 같은 따옴표 값이 두 칸으로 깨진다. 읽은 값은 모두 문자열이라 '449,10' 은 아직 숫자가 아니다 — 타입 변환은 다음 단계에서 명시적으로 한다.",
+      "faq": [
+        {
+          "q": "실제 파일이면 어떻게 여나?",
+          "a": "open(Path('verkaeufe.csv'), encoding='utf-8-sig', newline='') 로 연 파일 객체를 TextIOWrapper(...) 자리에 넣으면 된다. 바이트를 직접 감쌀 필요가 없다."
+        },
+        {
+          "q": "인코딩을 모르면?",
+          "a": "먼저 utf-8-sig 로 시도하고 UnicodeDecodeError 가 나면 cp1252 를 의심한다. 'Ã¼' 처럼 움라우트가 깨져 보이면 반대로 utf-8 파일을 cp1252 로 읽은 것이다. 추측한 인코딩은 처리 기록에 남긴다."
+        }
+      ],
+      "de_terms": [
+        "das Trennzeichen — 구분자",
+        "die Kopfzeile — 헤더 행",
+        "die Zeichenkodierung — 문자 인코딩"
+      ],
+      "de_phrase": "Die Exportdatei ist UTF-8 mit BOM und semikolongetrennt."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "중첩 JSON 에서 필드 목록 꺼내기: 판매 데이터 내보내기의 메타데이터 JSON 원문 문자열 text 는 {\"datensatz\": {\"titel\": ..., \"felder\": [{\"name\": ..., \"typ\": ...}, ...]}} 모양이다. 필드들의 name 값을 순서대로 담은 리스트를 반환하는 solve(text) 를 작성하라. \"felder\" 키가 없거나 비어 있으면 빈 리스트를 반환한다.",
+      "starter": "def solve(text):\n    ...",
+      "solution_code": "def solve(text):\n    meta = json.loads(text)\n    felder = meta['datensatz'].get('felder', [])\n    return [f['name'] for f in felder]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import csv\nimport io\nimport json\nimport re\nfrom datetime import date, datetime, timedelta, timezone",
+        "cases": [
+          {
+            "call": "solve('{\"datensatz\": {\"titel\": \"Verkäufe\", \"felder\": [{\"name\": \"TransaktionsID\", \"typ\": \"str\"}, {\"name\": \"Datum\", \"typ\": \"date\"}, {\"name\": \"NettoAbsatz\", \"typ\": \"int\"}]}}')",
+            "expected": "['TransaktionsID', 'Datum', 'NettoAbsatz']"
+          },
+          {
+            "call": "solve('{\"datensatz\": {\"titel\": \"leer\", \"felder\": []}}')",
+            "expected": "[]"
+          },
+          {
+            "call": "solve('{\"datensatz\": {\"titel\": \"ohne Felder\"}}')",
+            "expected": "[]"
+          },
+          {
+            "call": "solve('{\"datensatz\": {\"felder\": [{\"typ\": \"float\", \"name\": \"NettoumsatzEUR\"}]}}')",
+            "expected": "['NettoumsatzEUR']"
+          }
+        ]
+      },
+      "concept": {
+        "name": "JSON 문자열 → 파이썬 dict/list",
+        "summary": "API 응답·메타데이터 파일은 JSON 텍스트로 온다. json 모듈로 파싱하면 객체는 dict, 배열은 list, 숫자·문자열·true/false/null 은 int/float·str·True/False·None 이 된다. 그 다음은 평범한 dict 인덱싱과 리스트 순회다. 없을 수도 있는 키는 [] 대신 .get(키, 기본값) 으로 안전하게 꺼낸다.",
+        "example": "d = json.loads('{\"zoo\": {\"tiere\": [{\"art\": \"Löwe\"}]}}') → [t['art'] for t in d['zoo']['tiere']] → ['Löwe']"
+      },
+      "hints": [
+        "이 문제는 텍스트를 파싱한 뒤 바깥 키에서 안쪽 리스트로 한 단계씩 내려가는 패턴이다."
+      ],
+      "explanation": "JSON 은 '파싱 → 경로 따라 내려가기 → 필요한 값만 모으기' 3단계로 다룬다. ERP 내보내기·API 메타데이터처럼 선택 필드가 많은 문서에서는 키가 빠진 경우가 흔하므로, 선택 키는 .get 으로 기본값을 주는 습관이 KeyError 로 파이프라인이 멈추는 것을 막는다. 객체 안 키 순서는 의미가 없으므로 name 을 위치가 아니라 키로 꺼내야 한다(4번째 케이스).",
+      "faq": [
+        {
+          "q": "json.load 와 json.loads 의 차이는?",
+          "a": "load 는 열린 파일 객체에서, loads 는 문자열에서 읽는다(s = string). 쓰기도 dump(파일)/dumps(문자열)로 짝을 이룬다."
+        },
+        {
+          "q": "필수 키(datensatz)까지 .get 으로 감싸야 하나?",
+          "a": "아니다. 필수 키가 없다면 데이터가 계약을 어긴 것이므로 오류로 드러나는 편이 낫다. .get 은 '없어도 정상'인 선택 키에만 쓴다."
+        }
+      ],
+      "de_terms": [
+        "die Metadaten — 메타데이터",
+        "das Feld — 필드"
+      ],
+      "de_phrase": "Die Metadaten beschreiben jedes Feld mit Namen und Datentyp."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "중첩 레코드 평탄화: dict 리스트 records 의 각 레코드에서 값이 dict 인 항목을 재귀적으로 펼쳐, 키를 점(.)으로 이은 한 단계짜리 dict 로 바꾼 리스트를 반환하는 solve(records) 를 작성하라. 예: {'produkt': {'sku': 'X'}} → {'produkt.sku': 'X'}. (주문 API 응답을 판매 테이블 열로 옮기는 단계다.) 리스트·숫자·문자열·None 값은 그대로 둔다. pandas 없이 직접 구현한다.",
+      "starter": "def solve(records):\n    ...",
+      "solution_code": "def flach(d, prefix=''):\n    out = {}\n    for k, v in d.items():\n        key = f'{prefix}.{k}' if prefix else k\n        if isinstance(v, dict):\n            out.update(flach(v, key))\n        else:\n            out[key] = v\n    return out\n\ndef solve(records):\n    return [flach(r) for r in records]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import csv\nimport io\nimport json\nimport re\nfrom datetime import date, datetime, timedelta, timezone",
+        "cases": [
+          {
+            "call": "solve([{'id': 'T000001', 'produkt': {'sku': 'P01', 'preis': {'liste': 499.0, 'netto': 449.1}}, 'kanal': 'Online'}])",
+            "expected": "[{'id': 'T000001', 'produkt.sku': 'P01', 'produkt.preis.liste': 499.0, 'produkt.preis.netto': 449.1, 'kanal': 'Online'}]"
+          },
+          {
+            "call": "solve([{'a': 1}, {'a': 2, 'b': {'c': None}}])",
+            "expected": "[{'a': 1}, {'a': 2, 'b.c': None}]"
+          },
+          {
+            "call": "solve([{'tags': ['Promotion', 'Sommer'], 'retoure': {'gruende': ['defekt']}}])",
+            "expected": "[{'tags': ['Promotion', 'Sommer'], 'retoure.gruende': ['defekt']}]"
+          },
+          {
+            "call": "solve([])",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "재귀로 중첩 구조 펼치기",
+        "summary": "API 응답은 깊이가 제각각인 중첩 dict 로 오지만, 표(CSV·DataFrame·DB 테이블)는 한 단계 컬럼만 담는다. 재귀 함수는 '값이 또 dict 면 자기 자신을 다시 부르고, 아니면 결과에 담는다'는 규칙 하나로 임의의 깊이를 처리한다. 지나온 키 경로를 인자로 넘겨 붙여 나가면 새 컬럼 이름이 된다. pandas 의 json_normalize 가 내부에서 하는 일이 이것이다.",
+        "example": "def tiefe(x): return 1 + max((tiefe(v) for v in x.values()), default=0) if isinstance(x, dict) else 0  →  tiefe({'p': {'q': {}}}) → 2"
+      },
+      "hints": [
+        "이 문제는 값의 타입을 보고 dict 면 같은 함수를 다시 호출하며 경로를 이어 붙이는 재귀 패턴이다."
+      ],
+      "explanation": "평탄화는 JSON(트리)을 표(행·열)로 옮기는 관문이다. 재귀 없이 2단계까지만 펼치는 코드를 쓰면 3단계 데이터가 오는 날 조용히 dict 가 셀에 박힌다. 리스트는 펼치지 않는 이유: 리스트는 '행이 여러 개'라는 뜻이라 컬럼이 아니라 행 분리(explode) 문제가 된다 — 섞으면 행 수가 바뀌어 집계가 틀어진다.",
+      "faq": [
+        {
+          "q": "pandas.json_normalize 를 쓰면 되지 않나?",
+          "a": "실무에서는 쓴다(sep='.' 가 기본). 다만 리스트·빈 dict·키 충돌을 어떻게 처리하는지 알아야 결과를 믿을 수 있다. 직접 구현해 보면 그 규칙이 보인다."
+        },
+        {
+          "q": "키에 이미 점이 들어 있으면?",
+          "a": "{'a.b': 1} 과 {'a': {'b': 2}} 가 같은 키로 충돌한다. 실무에서는 '__' 같은 드문 구분자를 쓰거나 충돌을 검사한다."
+        }
+      ],
+      "de_terms": [
+        "verschachtelt — 중첩된",
+        "die Rekursion — 재귀"
+      ],
+      "de_phrase": "Verschachtelte JSON-Daten werden vor dem Laden in Spalten abgeflacht."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "독일식 CSV 쓰기: SKU 별 집계 결과를 엑셀용으로 내보낸다. 헤더 리스트 header 와 행 리스트 rows 를 받아 세미콜론 구분 CSV 문자열을 반환하는 solve(header, rows) 를 작성하라. 규칙: float 값은 소수 2자리로 맞추고 소수점을 쉼표로 쓴다(449.1 → '449,10'). int·문자열은 그대로 쓴다. 줄끝은 '\\n' 이고 마지막 줄 뒤에도 '\\n' 이 붙는다. 세미콜론이 든 문자열은 큰따옴표로 감싸야 한다(CSV 규칙).",
+      "starter": "def solve(header, rows):\n    ...",
+      "solution_code": "def zelle(v):\n    if isinstance(v, float):\n        return f'{v:.2f}'.replace('.', ',')\n    return v\n\ndef solve(header, rows):\n    buf = io.StringIO()\n    w = csv.writer(buf, delimiter=';', lineterminator='\\n')\n    w.writerow(header)\n    for row in rows:\n        w.writerow([zelle(v) for v in row])\n    return buf.getvalue()",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import csv\nimport io\nimport json\nimport re\nfrom datetime import date, datetime, timedelta, timezone",
+        "cases": [
+          {
+            "call": "solve(['SKU', 'NettoumsatzEUR'], [['P01', 1796.4], ['P07', 89.95]])",
+            "expected": "'SKU;NettoumsatzEUR\\nP01;1796,40\\nP07;89,95\\n'"
+          },
+          {
+            "call": "solve(['Kanal', 'Marge'], [['Online; Marktplatz', 0.126]])",
+            "expected": "'Kanal;Marge\\n\"Online; Marktplatz\";0,13\\n'"
+          },
+          {
+            "call": "solve(['Monat', 'NettoAbsatz'], [['2024-01', 7], ['2024-02', 12]])",
+            "expected": "'Monat;NettoAbsatz\\n2024-01;7\\n2024-02;12\\n'"
+          },
+          {
+            "call": "solve(['SKU'], [])",
+            "expected": "'SKU\\n'"
+          }
+        ]
+      },
+      "concept": {
+        "name": "csv.writer + 메모리 버퍼로 문자열 만들기",
+        "summary": "CSV 를 문자열 이어붙이기로 만들면 구분자가 든 값의 따옴표 처리를 빠뜨리기 쉽다. csv.writer 는 필요한 경우에만 값을 따옴표로 감싸 주고(QUOTE_MINIMAL), delimiter·lineterminator 로 형식을 정한다. io.StringIO 버퍼에 쓴 뒤 getvalue() 로 전체 문자열을 얻는다. 숫자 형식(자리수·소수점 기호)은 writer 가 정하지 않으므로 쓰기 전에 문자열로 만들어 둔다.",
+        "example": "b = io.StringIO(); csv.writer(b, delimiter='|', lineterminator='\\n').writerow(['Kiwi', 3]); b.getvalue() → 'Kiwi|3\\n' · f'{2.5:.3f}' → '2.500'"
+      },
+      "hints": [
+        "이 문제는 값의 표기를 먼저 지역 형식으로 바꾼 다음, 구분자와 줄끝을 지정한 CSV 작성기에 맡기는 패턴이다."
+      ],
+      "explanation": "독일 사용자가 엑셀로 바로 여는 파일은 '세미콜론 + 소수점 쉼표'여야 숫자로 인식된다. 소수점이 쉼표여도 구분자가 세미콜론이라 충돌이 없다 — 이것이 독일식 조합의 이유다. 줄끝을 지정하지 않으면 csv.writer 는 '\\r\\n' 을 써서 다른 시스템과 비교할 때 차이가 난다. 따옴표 규칙은 직접 구현하지 말고 writer 에 맡긴다.",
+      "faq": [
+        {
+          "q": "왜 f-string 으로 직접 ';'.join 하면 안 되나?",
+          "a": "값 안에 ';' 나 따옴표, 줄바꿈이 들어오는 순간 열이 밀린다. writer 는 그런 값만 골라 따옴표로 감싸고 내부 따옴표를 두 번 써서(\"\") 이스케이프한다."
+        },
+        {
+          "q": "locale 모듈로 소수점을 바꾸면?",
+          "a": "locale 은 실행 환경 전체 설정에 의존해 서버·브라우저마다 결과가 달라질 수 있다. 값 단위로 명시적으로 바꾸는 쪽이 재현 가능하다."
+        }
+      ],
+      "de_terms": [
+        "das Dezimalkomma — 소수점 쉼표",
+        "der Export — 내보내기"
+      ],
+      "de_phrase": "Für Excel exportieren wir mit Semikolon und Dezimalkomma."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "거래 ID 추출: 반품 처리 메모 같은 자유 텍스트 text 에서 거래 ID, 즉 대문자 'T' 뒤에 숫자가 정확히 6자리 붙고 앞뒤가 다른 글자·숫자와 붙어 있지 않은 조각을 등장 순서대로 모두 찾아 문자열 리스트로 반환하는 solve(text) 를 작성하라. 숫자가 5자리나 7자리인 것은 ID 가 아니다. 앞자리 0 은 보존한다. 없으면 빈 리스트.",
+      "starter": "def solve(text):\n    ...",
+      "solution_code": "def solve(text):\n    return re.findall(r'\\bT\\d{6}\\b', text)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import csv\nimport io\nimport json\nimport re\nfrom datetime import date, datetime, timedelta, timezone",
+        "cases": [
+          {
+            "call": "solve('Retoure zu T000123 und T000045 erfasst.')",
+            "expected": "['T000123', 'T000045']"
+          },
+          {
+            "call": "solve('Tippfehler: T00012 und T0001234, korrekt ist T001234')",
+            "expected": "['T001234']"
+          },
+          {
+            "call": "solve('Gutschrift für T000007;T000008 (Online)')",
+            "expected": "['T000007', 'T000008']"
+          },
+          {
+            "call": "solve('keine Vorgangsnummer angegeben')",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "정규식 — 패턴으로 모두 찾기",
+        "summary": "정해진 모양(접두어 + 숫자 몇 자리 등)의 조각을 텍스트에서 골라낼 때는 정규식이 표준 도구다. \\d 는 숫자 한 글자, {n} 은 정확히 n번 반복, \\b 는 단어 경계(글자·숫자가 끝나는 지점)를 뜻한다. re 모듈의 '모두 찾기' 함수는 겹치지 않는 일치를 왼쪽부터 리스트로 돌려준다. 패턴은 r'...' raw 문자열로 써야 역슬래시가 그대로 전달된다.",
+        "example": "re.findall(r'\\b[A-Z]{2}\\d{3}\\b', 'Flug LH123 und AB45, XY999') → ['LH123', 'XY999']"
+      },
+      "hints": [
+        "이 문제는 접두어와 고정 길이 숫자로 된 조각을 경계 조건과 함께 텍스트 전체에서 찾는 정규식 패턴이다."
+      ],
+      "explanation": "경계(\\b)가 핵심이다. 경계 없이 'T + 숫자 6개'만 찾으면 T0001234 안에서 'T000123' 을 잘못 뽑는다. 세미콜론·괄호 같은 구두점은 경계로 인정되므로 'T000007;T000008' 은 둘 다 잡힌다. 결과를 문자열로 두는 이유는 ID 이기 때문이다 — 숫자 부분을 int 로 바꾸면 000007 의 앞자리 0 이 사라져 원본과 대조할 수 없다. TransaktionsID·SKU·우편번호처럼 숫자가 섞여도 '식별자'인 값은 문자열로 다룬다.",
+      "faq": [
+        {
+          "q": "형식이 맞으면 실제 존재하는 거래인가?",
+          "a": "아니다. 형식 검사일 뿐이다. 실제 존재 여부는 거래 테이블과 대조(조인)해야 한다 — 형식 검증과 참조 검증은 별개 단계다."
+        },
+        {
+          "q": "r 접두어를 빼면?",
+          "a": "'\\b' 가 파이썬 문자열에서 백스페이스 문자로 해석돼 패턴이 조용히 달라진다. 정규식은 항상 raw 문자열로 쓴다."
+        }
+      ],
+      "de_terms": [
+        "die Vorgangsnummer — 거래(처리) 번호",
+        "der reguläre Ausdruck — 정규식"
+      ],
+      "de_phrase": "Wir prüfen zuerst das Format der Transaktions-ID."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "독일식 날짜 검증·정규화: 판매 파일 Datum 열에서 읽은 문자열 리스트 texte 의 각 값을 앞뒤 공백을 제거한 뒤 'd.m.yyyy' 형식(일·월은 1~2자리, 연도는 4자리, 점으로 구분)인지 정규식으로 검사하고, 형식이 맞고 달력상 실제 존재하는 날짜면 ISO 'yyyy-mm-dd' 문자열로, 아니면 None 으로 바꾼 리스트를 반환하는 solve(texte) 를 작성하라.",
+      "starter": "def solve(texte):\n    ...",
+      "solution_code": "MUSTER = re.compile(r'(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})')\n\ndef solve(texte):\n    out = []\n    for t in texte:\n        m = MUSTER.fullmatch(t.strip())\n        if not m:\n            out.append(None)\n            continue\n        tag, monat, jahr = (int(g) for g in m.groups())\n        try:\n            out.append(date(jahr, monat, tag).isoformat())\n        except ValueError:\n            out.append(None)\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import csv\nimport io\nimport json\nimport re\nfrom datetime import date, datetime, timedelta, timezone",
+        "cases": [
+          {
+            "call": "solve(['03.10.2024', '1.2.2023'])",
+            "expected": "['2024-10-03', '2023-02-01']"
+          },
+          {
+            "call": "solve(['31.02.2024', '2024-01-05', '29.02.2024'])",
+            "expected": "[None, None, '2024-02-29']"
+          },
+          {
+            "call": "solve([' 05.06.2024 ', '5.6.24', '12.13.2024'])",
+            "expected": "['2024-06-05', None, None]"
+          },
+          {
+            "call": "solve([])",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "형식 검사(정규식) + 의미 검사(달력)",
+        "summary": "날짜 검증은 두 층이다. 정규식은 '모양'만 본다 — 숫자 자리수와 구분자. 31.02. 처럼 모양은 맞아도 존재하지 않는 날짜는 datetime.date 생성자가 ValueError 로 거른다. 정규식의 괄호 그룹으로 일·월·연을 따로 꺼내고, 전체 문자열이 패턴과 일치하는지(부분 일치가 아니라) 확인해야 앞뒤 쓰레기 문자가 통과하지 않는다.",
+        "example": "m = re.fullmatch(r'(\\d{2}):(\\d{2})', '07:45'); m.groups() → ('07', '45') · re.fullmatch(r'(\\d{2}):(\\d{2})', '07:45 Uhr') → None"
+      },
+      "hints": [
+        "이 문제는 모양 검사로 부품을 꺼낸 뒤, 날짜 객체 생성의 성공 여부로 실제 존재를 판정하는 2단계 검증 패턴이다."
+      ],
+      "explanation": "정규식만으로 '2월 29일은 윤년에만' 같은 규칙을 표현하려 들면 읽을 수 없는 패턴이 된다. 모양은 정규식, 의미는 달력 라이브러리에 맡기는 분업이 정석이다. 실패를 None 으로 남기고 행을 지우지 않는 이유: 몇 번째 값이 왜 실패했는지 품질 보고에 남겨야 하기 때문이다. ISO 형식으로 통일하면 문자열 정렬이 곧 시간순 정렬이 된다.",
+      "faq": [
+        {
+          "q": "datetime.strptime(t, '%d.%m.%Y') 하나로 끝나지 않나?",
+          "a": "대부분 된다. 다만 strptime 은 '5.6.24' 의 연도 처리나 공백 허용이 직관과 다를 수 있고, 형식 실패와 날짜 실패를 구분하지 못한다. 여기서는 두 층을 분리해 연습한다."
+        },
+        {
+          "q": "'24' 같은 2자리 연도는?",
+          "a": "1924 인지 2024 인지 모호하다. 데이터 정제에서는 추측 변환하지 말고 실패로 표시한 뒤 원천에 확인하는 것이 원칙이다."
+        }
+      ],
+      "de_terms": [
+        "das Datumsformat — 날짜 형식",
+        "die Plausibilitätsprüfung — 타당성 검사"
+      ],
+      "de_phrase": "Ungültige Datumsangaben werden markiert, nicht gelöscht."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "주차(KW)·요일·기간: 판매 거래의 ISO 날짜 문자열 리스트 daten(1개 이상, 정렬 안 됨)을 받아 dict {'kw': [...], 'tag': [...], 'spanne': n} 을 반환하는 solve(daten) 를 작성하라. 'kw' 는 각 날짜의 ISO 주차 번호(int), 'tag' 는 각 날짜의 요일 약어('Mo','Di','Mi','Do','Fr','Sa','So' 중 하나)로 입력 순서를 유지한다. 'spanne' 는 가장 이른 날짜와 가장 늦은 날짜 사이의 일수(int)다.",
+      "starter": "def solve(daten):\n    ...",
+      "solution_code": "TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']\n\ndef solve(daten):\n    ds = [date.fromisoformat(s) for s in daten]\n    return {\n        'kw': [d.isocalendar()[1] for d in ds],\n        'tag': [TAGE[d.weekday()] for d in ds],\n        'spanne': (max(ds) - min(ds)).days,\n    }",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import csv\nimport io\nimport json\nimport re\nfrom datetime import date, datetime, timedelta, timezone",
+        "cases": [
+          {
+            "call": "solve(['2024-12-30', '2025-01-01'])",
+            "expected": "{'kw': [1, 1], 'tag': ['Mo', 'Mi'], 'spanne': 2}"
+          },
+          {
+            "call": "solve(['2023-01-01'])",
+            "expected": "{'kw': [52], 'tag': ['So'], 'spanne': 0}"
+          },
+          {
+            "call": "solve(['2024-03-04', '2024-02-26', '2024-02-29'])",
+            "expected": "{'kw': [10, 9, 9], 'tag': ['Mo', 'Mo', 'Do'], 'spanne': 7}"
+          },
+          {
+            "call": "solve(['2025-06-02', '2025-06-08'])",
+            "expected": "{'kw': [23, 23], 'tag': ['Mo', 'So'], 'spanne': 6}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "date 객체 — ISO 달력과 날짜 빼기",
+        "summary": "날짜를 문자열로 계산하면 월말·윤년에서 틀린다. date 객체로 바꾸면 isocalendar() 가 (ISO 연도, 주차, 요일 1~7)을, weekday() 가 월요일=0 … 일요일=6 을 준다. 두 date 를 빼면 timedelta 가 나오고 .days 가 일수다. ISO 주차는 월요일 시작이고 '그 해 첫 목요일이 든 주'가 1주차라서 연말·연초 날짜는 이웃 해의 주차에 속할 수 있다.",
+        "example": "d = date(2021, 1, 3); d.isocalendar() → (2020, 53, 7) · (date(2021, 3, 1) - date(2021, 2, 1)).days → 28"
+      },
+      "hints": [
+        "이 문제는 문자열을 날짜 객체로 바꾼 뒤 달력 정보와 날짜 간 차이를 객체의 기능으로 꺼내는 패턴이다."
+      ],
+      "explanation": "독일 소매·유통의 주간 판매 보고(Wochenreport)는 거의 항상 ISO 주차(KW)로 집계한다. 2024-12-30 이 2025년 KW 1 이라는 점을 놓치면 연말 주간 집계가 두 해로 쪼개진다 — 그래서 주차로 묶을 때는 주차 번호만이 아니라 ISO 연도까지 함께 키로 써야 한다. 요일 약어를 직접 리스트로 매핑하는 이유는 locale 설정에 결과가 흔들리지 않게 하기 위해서다.",
+      "faq": [
+        {
+          "q": "strftime('%W') 와 ISO 주차는 같은가?",
+          "a": "아니다. %W 는 '첫 월요일 기준' 주차로 0주차가 있다. ISO 주차는 %V(연도는 %G)다. 독일 KW 는 ISO 8601 이므로 isocalendar() 또는 %V 를 쓴다."
+        },
+        {
+          "q": "요일 이름을 strftime('%a') 로 받으면?",
+          "a": "실행 환경의 locale 에 따라 'Mon' 이 되기도 'Mo' 가 되기도 한다. 결과가 환경에 따라 바뀌면 재현성이 깨지므로 고정 매핑을 쓴다."
+        }
+      ],
+      "de_terms": [
+        "die Kalenderwoche (KW) — 주차",
+        "der Wochentag — 요일"
+      ],
+      "de_phrase": "Die Auswertung erfolgt nach ISO-Kalenderwochen."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "고정 오프셋 → UTC 변환: 온라인 채널 주문 기록의 (현지 시각 문자열 'dd.mm.yyyy HH:MM', 시간대 라벨) 튜플 리스트 eintraege 를 받아 각 시각을 UTC 로 바꾼 'yyyy-mm-ddTHH:MMZ' 문자열 리스트를 반환하는 solve(eintraege) 를 작성하라. 라벨 의미: 'UTC' = UTC+0, 'MEZ' = UTC+1, 'MESZ' = UTC+2. 그 밖의 라벨이면 그 자리에 None 을 넣는다. 날짜가 바뀌는 경우(자정·연말)도 올바르게 처리해야 한다.",
+      "starter": "def solve(eintraege):\n    ...",
+      "solution_code": "OFFSET = {'UTC': 0, 'MEZ': 1, 'MESZ': 2}\n\ndef solve(eintraege):\n    out = []\n    for text, zone in eintraege:\n        if zone not in OFFSET:\n            out.append(None)\n            continue\n        tz = timezone(timedelta(hours=OFFSET[zone]))\n        lokal = datetime.strptime(text, '%d.%m.%Y %H:%M').replace(tzinfo=tz)\n        out.append(lokal.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%MZ'))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import csv\nimport io\nimport json\nimport re\nfrom datetime import date, datetime, timedelta, timezone",
+        "cases": [
+          {
+            "call": "solve([('30.03.2024 23:30', 'MEZ')])",
+            "expected": "['2024-03-30T22:30Z']"
+          },
+          {
+            "call": "solve([('01.01.2025 00:30', 'MEZ'), ('15.07.2024 01:15', 'MESZ')])",
+            "expected": "['2024-12-31T23:30Z', '2024-07-14T23:15Z']"
+          },
+          {
+            "call": "solve([('05.05.2024 08:00', 'UTC'), ('10.10.2024 12:00', 'OEZ')])",
+            "expected": "['2024-05-05T08:00Z', None]"
+          },
+          {
+            "call": "solve([])",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "aware datetime — 시간대를 붙이고 UTC 로 옮기기",
+        "summary": "시간대 정보가 없는 datetime(naive)은 '어느 나라의 몇 시'인지 모른다. timezone(timedelta(hours=h)) 로 고정 오프셋 시간대를 만들어 replace(tzinfo=...) 로 붙이면 aware datetime 이 되고, astimezone(timezone.utc) 가 같은 순간을 UTC 시각으로 다시 표현한다. 날짜 넘김은 datetime 이 알아서 처리한다. 출력 형식은 strftime 으로 정한다.",
+        "example": "t = datetime(2020, 6, 1, 3, 0, tzinfo=timezone(timedelta(hours=9))); t.astimezone(timezone.utc) → 2020-05-31 18:00:00+00:00"
+      },
+      "hints": [
+        "이 문제는 라벨을 오프셋으로 바꿔 시각에 시간대를 붙인 뒤, 같은 순간을 기준 시간대로 다시 표현하는 패턴이다."
+      ],
+      "explanation": "온라인 샵·POS·ERP 시스템마다 현지 시각과 UTC 가 섞여 들어온다. 비교·정렬·집계 전에 전부 UTC 로 통일하지 않으면 서머타임 전환일에 순서가 뒤바뀐다(레슨③). 순서는 반드시 '현지 시각에 원래 시간대를 붙인다 → UTC 로 변환한다'이다. 거꾸로 UTC 를 바로 붙여 버리면(replace(tzinfo=utc)) 숫자는 그대로인 채 1~2시간 틀린 순간이 된다. 모르는 라벨을 추측하지 않고 None 으로 남기는 것도 품질 규칙이다.",
+      "faq": [
+        {
+          "q": "replace(tzinfo=...) 와 astimezone(...) 의 차이는?",
+          "a": "replace 는 시계 숫자는 그대로 두고 '이건 이 시간대 시각이다'라는 꼬리표만 붙인다. astimezone 은 같은 순간을 다른 시간대의 시계 숫자로 환산한다. 붙일 때는 replace, 옮길 때는 astimezone."
+        },
+        {
+          "q": "실무에서도 MEZ/MESZ 라벨을 직접 매핑하나?",
+          "a": "라벨이 원천에 있으면 그렇게 한다. 라벨 없이 'Europe/Berlin 현지 시각'만 있으면 zoneinfo.ZoneInfo('Europe/Berlin') 이 날짜별로 오프셋을 골라 준다. 이 세트는 결정적 채점을 위해 고정 오프셋만 쓴다."
+        }
+      ],
+      "de_terms": [
+        "die Zeitzone — 시간대",
+        "die Sommerzeit (MESZ) — 서머타임"
+      ],
+      "de_phrase": "Alle Zeitstempel werden in UTC gespeichert."
+    }
+  ]
+}

@@ -216,3 +216,11 @@
     height: 16px;
   }
 }
+
+/* Track switcher (PostgreSQL / Python Meisterweg) */
+.rm-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.rm-tab {
+  border: 1px solid var(--border, #d0d7de); background: transparent; color: inherit;
+  padding: 4px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
+}
+.rm-tab.active { background: var(--python, #3b82f6); border-color: transparent; color: #fff; font-weight: 600; }

@@ -1,3 +1,5 @@
+import { MiniMarkdown } from '../../shared/MiniMarkdown.jsx'
+
 const LANG_LABEL = { sql: 'SQL', postgres: 'PG', python: 'PYTHON', r: 'R' }
 
 // Ported from app.js's renderSetInfo() — set title/schema-note/lessons/JD-source card.
@@ -15,7 +17,7 @@ export function SetInfo({ s }) {
             <details className="lesson-card" open={i === 0} key={i}>
               <summary>📚 {l.title || `수업 ${i + 1}`}</summary>
               <div className="lesson-body">
-                {l.body || ''}
+                <MiniMarkdown text={l.body || ''} />
                 {l.example && <pre className="concept-example">{l.example}</pre>}
               </div>
             </details>

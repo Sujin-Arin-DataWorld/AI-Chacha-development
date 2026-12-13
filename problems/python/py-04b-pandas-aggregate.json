@@ -1,0 +1,442 @@
+{
+  "id": "py-04b-pandas-aggregate",
+  "lang": "python",
+  "title": "Python ①-3 pandas 집계·결합 — groupby·merge·pivot",
+  "source": "Python Meisterweg ① 단계 — 가전·소형가전 판매 거래 데이터(연습용)로 pandas 의 묶기(groupby·named aggregation·value_counts), 붙이기(merge how·validate), 돌리기(pivot_table margins·melt), 그룹 안 구성비(transform)를 익힌다. 지역×채널 매출·반품률·프로모션 마진 비교·SKU 마스터 결합처럼 판매 분석가가 매주 만드는 표가 소재다. 모든 값은 연습용으로 지어낸 소량 데이터이며 실제 판매 실적이 아니다.",
+  "schema_note": "데이터는 가전 판매 거래 표(한 행 = 거래 한 건)의 축소판이다. 원본 열 구성: TransaktionsID, Datum(dd.mm.yyyy), Monat(YYYY-MM), SKU(P01–P20), Region(Nord/Ost/Süd/West), Kanal(Elektrofachhandel / Küchen-/Fachhandel / Online), BruttoAbsatz(판매 수량), Retouren(반품 수량), NettoAbsatz(순판매 수량), ListenpreisEUR, NettoStückpreisEUR, StückkostenEUR, NettoumsatzEUR(순매출), WareneinsatzEUR(매출원가), BruttogewinnEUR(매출총이익), Promotion(Ja/Nein).\n각 채점 케이스는 필요한 열만 골라 pd.DataFrame({...}) 로 직접 만들어 넘긴다. q4·q5 에는 SKU → Kategorie 같은 작은 마스터 표(stamm, preise)가 함께 온다. q7 의 df 는 월('2024-01' …)이 열 이름인 넓은(wide) 표다. 값은 모두 연습용이다.\n채점 setup 은 'import pandas as pd' 뿐이다. 반환은 순수 파이썬 값(dict·list·tuple·int·float·str)으로 바꿔라 — Series/DataFrame 을 그대로 돌려주면 채점에서 틀린다. 부동소수는 문제마다 지정한 자리수로 round 한다.",
+  "lessons": [
+    {
+      "id": "split-apply-combine",
+      "title": "나누고-계산하고-합치기 (split-apply-combine)",
+      "body": "집계는 세 단계다. ① 키(예: Region)가 같은 행끼리 나눈다 ② 그룹마다 계산한다(합계·평균·개수) ③ 결과를 키 하나당 한 행인 표로 합친다. SQL 의 GROUP BY 와 같은 생각이다. pandas 에서 결과가 '그룹당 한 행'으로 줄어들면 집계(agg), 원래 행 수를 그대로 유지하면서 그룹 값을 각 행에 돌려주면 변환(transform)이다. 비율 지표는 특히 조심한다: 반품률·마진율은 '거래별 비율의 평균'이 아니라 '합계 ÷ 합계'로 계산해야 큰 거래와 작은 거래가 올바른 무게를 갖는다."
+    },
+    {
+      "id": "join-integrity",
+      "title": "결합과 참조무결성 — 행이 늘거나 사라지는 이유",
+      "body": "두 표를 키로 결합할 때 how 가 결과 행을 정한다. inner 는 양쪽에 모두 있는 키만, left 는 왼쪽 표의 행을 전부 남기고 짝이 없으면 결측으로 채운다. 거래(사실) 표를 왼쪽, SKU 마스터(차원) 표를 오른쪽에 두고 left 결합하면 '마스터에 등록되지 않은 SKU'가 결측으로 드러난다 — 참조무결성 점검이다. 또 키가 한쪽에서 중복되면(예: 마스터에 같은 SKU 가 두 번) 결합 결과 행 수가 조용히 불어나 매출이 이중 집계된다. 그래서 '이 결합은 1:1 이어야 한다'는 가정을 validate 로 코드에 적어 두면, 가정이 깨지는 순간 예외로 멈춘다."
+    },
+    {
+      "id": "long-wide",
+      "title": "넓은 표 vs 긴 표 — 사람용과 기계용",
+      "body": "경영 보고용 Excel 은 보통 월이 열로 펼쳐진 넓은(wide) 표다 — 사람이 읽기 좋다. 집계·필터·시각화 도구는 '한 행 = 관측 하나(SKU, 월, 매출)'인 긴(long, tidy) 표를 원한다. 넓은 표 → 긴 표가 melt, 긴 표 → 넓은 표(+합계 행·열)가 pivot_table 이다. 원본 거래 데이터는 이미 긴 표이므로, 분석은 긴 표로 하고 마지막 보고 단계에서만 넓게 펼치는 것이 기본 흐름이다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "지역별 반품률: 거래 표 df(열 Region, BruttoAbsatz, Retouren)에서 Region 마다 반품률(%) = Retouren 합계 ÷ BruttoAbsatz 합계 × 100 을 소수 1자리로 계산해 {Region: 반품률} dict 로 반환하는 solve(df) 를 작성하라.",
+      "starter": "def solve(df):\n    ...",
+      "solution_code": "def solve(df):\n    s = df.groupby('Region')[['Retouren', 'BruttoAbsatz']].sum()\n    quote = s['Retouren'] / s['BruttoAbsatz'] * 100\n    return {r: round(float(q), 1) for r, q in quote.items()}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Region': ['Nord', 'Nord', 'Süd', 'Süd', 'Süd'], 'BruttoAbsatz': [10, 30, 8, 12, 20], 'Retouren': [1, 1, 0, 2, 2]}))",
+            "expected": "{'Nord': 5.0, 'Süd': 10.0}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Region': ['West'], 'BruttoAbsatz': [16], 'Retouren': [0]}))",
+            "expected": "{'West': 0.0}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Region': ['Ost', 'Nord', 'Ost'], 'BruttoAbsatz': [3, 7, 9], 'Retouren': [1, 1, 0]}))",
+            "expected": "{'Nord': 14.3, 'Ost': 8.3}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "groupby — 키별로 묶어 합계 내기",
+        "summary": "groupby('키') 는 키 값이 같은 행끼리 묶음을 만든다. 묶음에서 열을 골라 sum() 같은 집계를 하면 키가 index 인 결과가 나온다. 열을 리스트로 여러 개 고르면 열마다 합계를 낸 작은 표가 되고, 그 열끼리 나누면 그룹별 비율이 된다. SQL 의 SELECT 키, SUM(a), SUM(b) … GROUP BY 키 와 같은 계산이다.",
+        "example": "schule = pd.DataFrame({'klasse': ['A', 'A', 'B'], 'fehltage': [2, 4, 1], 'schultage': [20, 20, 20]})\ns = schule.groupby('klasse')[['fehltage', 'schultage']].sum()\n(s['fehltage'] / s['schultage'] * 100).to_dict()  # {'A': 15.0, 'B': 5.0}"
+      },
+      "hints": [
+        "이 문제는 같은 키를 가진 행들을 한 묶음으로 모아 묶음마다 두 수량의 합계를 낸 뒤, 그 합계끼리 나누는 그룹 비율 패턴이다."
+      ],
+      "explanation": "반품률(Retourenquote)은 거래별 반품률의 평균이 아니라 '반품 합계 ÷ 판매 합계'다. 첫 케이스의 Süd 는 거래별 비율이 0%, 16.7%, 10% 라 단순평균은 8.9% 지만, 합계 기준은 4/40 = 10.0% 다 — 판매량이 큰 거래가 더 큰 무게를 가져야 하기 때문이다. 결과는 numpy 실수라 float 로 바꾸고 반올림해 순수 dict 로 돌려준다. 키는 자동 정렬되지만 dict 비교에는 순서가 상관없다.",
+      "faq": [
+        {
+          "q": "거래마다 비율을 계산한 뒤 평균 내면 왜 틀리나?",
+          "a": "판매 1개에 반품 1개인 거래(100%)와 판매 100개에 반품 0개인 거래(0%)를 같은 무게로 평균 내면 50% 가 된다. 실제 반품률은 1/101 ≈ 1% 다. 비율은 언제나 분자 합계 ÷ 분모 합계."
+        },
+        {
+          "q": "결과에서 Region 을 다시 열로 쓰고 싶다면?",
+          "a": "groupby(…, as_index=False) 로 묶거나 결과에 reset_index() 를 하면 키가 index 에서 일반 열로 돌아온다."
+        }
+      ],
+      "de_terms": [
+        "die Retourenquote — 반품률",
+        "die Summe — 합계",
+        "die Region — 지역"
+      ],
+      "de_phrase": "Die Retourenquote berechnen wir aus der Summe der Retouren geteilt durch den Bruttoabsatz."
+    },
+    {
+      "id": "q2",
+      "level": "심화",
+      "prompt": "프로모션 vs 비프로모션: 거래 표 df(열 Promotion('Ja'/'Nein'), NettoumsatzEUR, BruttogewinnEUR)에서 Promotion 값마다 거래 수 n(int), 매출 합계 umsatz(소수 2자리), 매출총이익 합계 gewinn(소수 2자리)을 한 번의 묶음 집계로 구하고, 마진율 marge_pct = gewinn ÷ umsatz × 100(소수 1자리)을 더해 {Promotion값: {'n': …, 'umsatz': …, 'gewinn': …, 'marge_pct': …}} 로 반환하는 solve(df) 를 작성하라. 결과 지표 이름을 집계 단계에서 직접 붙이는 방식으로 풀어 보라.",
+      "starter": "def solve(df):\n    ...",
+      "solution_code": "def solve(df):\n    t = df.groupby('Promotion').agg(n=('NettoumsatzEUR', 'count'), umsatz=('NettoumsatzEUR', 'sum'), gewinn=('BruttogewinnEUR', 'sum'))\n    out = {}\n    for p, r in t.iterrows():\n        out[p] = {'n': int(r['n']), 'umsatz': round(float(r['umsatz']), 2), 'gewinn': round(float(r['gewinn']), 2), 'marge_pct': round(float(r['gewinn'] / r['umsatz'] * 100), 1)}\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Promotion': ['Ja', 'Nein', 'Ja', 'Nein', 'Nein'], 'NettoumsatzEUR': [400.0, 500.0, 600.0, 300.0, 200.0], 'BruttogewinnEUR': [60.0, 150.0, 90.0, 96.0, 64.0]}))",
+            "expected": "{'Ja': {'n': 2, 'umsatz': 1000.0, 'gewinn': 150.0, 'marge_pct': 15.0}, 'Nein': {'n': 3, 'umsatz': 1000.0, 'gewinn': 310.0, 'marge_pct': 31.0}}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Promotion': ['Nein'], 'NettoumsatzEUR': [249.9], 'BruttogewinnEUR': [74.97]}))",
+            "expected": "{'Nein': {'n': 1, 'umsatz': 249.9, 'gewinn': 74.97, 'marge_pct': 30.0}}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Promotion': ['Ja', 'Ja', 'Nein'], 'NettoumsatzEUR': [99.5, 100.5, 80.0], 'BruttogewinnEUR': [-5.0, 15.0, 20.0]}))",
+            "expected": "{'Ja': {'n': 2, 'umsatz': 200.0, 'gewinn': 10.0, 'marge_pct': 5.0}, 'Nein': {'n': 1, 'umsatz': 80.0, 'gewinn': 20.0, 'marge_pct': 25.0}}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "named aggregation — 결과 열 이름을 붙여 여러 집계",
+        "summary": "groupby 결과에 agg(새이름=('열', '함수'), …) 를 쓰면 여러 열에 대한 여러 집계를 한 번에 하면서 결과 열 이름까지 정할 수 있다. 결과는 키가 index, 새 이름들이 열인 표다. 이름 없이 agg(['sum', 'max']) 로 쓰면 열이 두 단계(MultiIndex)가 되어 다루기 번거롭다.",
+        "example": "verkauf = pd.DataFrame({'obst': ['Apfel', 'Apfel', 'Kiwi'], 'kg': [2, 4, 1], 'euro': [3.0, 6.0, 2.5]})\nverkauf.groupby('obst').agg(kg_summe=('kg', 'sum'), erloes=('euro', 'sum'))\n# Apfel: kg_summe 6, erloes 9.0 / Kiwi: kg_summe 1, erloes 2.5"
+      },
+      "hints": [
+        "이 문제는 한 번 묶은 그룹에서 서로 다른 열의 요약값을 동시에 계산하고 이름을 붙인 뒤, 그 요약값끼리 다시 비율 지표를 만드는 패턴이다."
+      ],
+      "explanation": "'프로모션은 매출을 올리지만 마진을 깎는가?'는 판매 분석의 단골 질문이다. 첫 케이스에서 Ja 는 매출 1000€ 에 마진율 15.0%, Nein 은 매출 1000€ 에 31.0% 다 — 같은 매출이라도 이익 구조가 전혀 다르다. 마진율은 거래별 마진율의 평균이 아니라 이익 합계 ÷ 매출 합계로 구한다(q1 과 같은 원리). 거래 수 n 을 같이 보고해야 '마진율 높음, 그런데 n=1' 같은 불안정한 비교를 걸러낼 수 있다.",
+      "faq": [
+        {
+          "q": "count 와 size 는 무엇이 다른가?",
+          "a": "count 는 결측이 아닌 값의 개수, size 는 결측 포함 행 수다. 매출 값이 빠진 거래가 있으면 둘이 달라지고, 그 차이가 곧 결측 건수다."
+        },
+        {
+          "q": "프로모션의 효과를 이 표만으로 판단해도 되나?",
+          "a": "아니다. 프로모션은 보통 특정 SKU·시즌에 몰려 있어 품목 구성이 다르다. 같은 SKU·같은 기간끼리 비교하거나(층화) 프로모션 전후를 비교해야 공정하다 — 이 표는 첫 진단용이다."
+        }
+      ],
+      "de_terms": [
+        "die Marge — 마진(이익률)",
+        "die Promotion — 판촉 행사",
+        "die Kennzahl — 지표"
+      ],
+      "de_phrase": "Mit Promotion steigt der Umsatz, aber die Marge sinkt deutlich."
+    },
+    {
+      "id": "q3",
+      "level": "기초",
+      "prompt": "채널 비중: 거래 표 df(열 Kanal)에서 각 판매 채널이 전체 거래 건수에서 차지하는 비율(0~1, 소수 3자리)을 {채널: 비율} dict 로 반환하는 solve(df) 를 작성하라. Kanal 이 결측(None)인 거래는 비율의 분모와 분자에서 모두 제외한다.",
+      "starter": "def solve(df):\n    ...",
+      "solution_code": "def solve(df):\n    s = df['Kanal'].value_counts(normalize=True)\n    return {k: round(float(v), 3) for k, v in s.items()}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Kanal': ['Online', 'Elektrofachhandel', 'Online', 'Online']}))",
+            "expected": "{'Online': 0.75, 'Elektrofachhandel': 0.25}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Kanal': ['Online', 'Elektrofachhandel', 'Küchen-/Fachhandel']}))",
+            "expected": "{'Online': 0.333, 'Elektrofachhandel': 0.333, 'Küchen-/Fachhandel': 0.333}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Kanal': ['Online', None, 'Elektrofachhandel', None, 'Online']}))",
+            "expected": "{'Online': 0.667, 'Elektrofachhandel': 0.333}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Kanal': ['Küchen-/Fachhandel', 'Online', 'Online', 'Elektrofachhandel', 'Online', 'Küchen-/Fachhandel', 'Online', 'Elektrofachhandel']}))",
+            "expected": "{'Online': 0.5, 'Küchen-/Fachhandel': 0.25, 'Elektrofachhandel': 0.25}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "빈도표와 상대도수",
+        "summary": "범주형 열에서 값마다 몇 번 나왔는지 센 표가 빈도표다. value_counts() 가 그 표를 Series 로 주고(많은 순), normalize=True 를 주면 개수 대신 전체 대비 비율(상대도수)을 준다. 기본으로 결측은 세지 않는다 — 결측도 하나의 범주로 보고 싶으면 dropna=False.",
+        "example": "farben = pd.Series(['rot', 'blau', 'rot', 'rot', 'grün'])\nfarben.value_counts(normalize=True).to_dict()  # {'rot': 0.6, 'blau': 0.2, 'grün': 0.2}"
+      },
+      "hints": [
+        "이 문제는 범주마다 등장 횟수를 센 뒤 전체 유효 건수로 나눠 상대적인 몫으로 바꾸는 빈도 패턴이다."
+      ],
+      "explanation": "채널 믹스(Kanalmix)는 판매 보고의 첫 표 중 하나다. 결측 채널을 분모에 넣느냐 빼느냐로 수치가 달라지므로 기준을 명시해야 한다 — 이 문제는 '유효 값 기준'(결측 제외)이다. 세 번째 케이스에서 5건 중 유효한 것은 3건이라 Online 은 2/3 ≈ 0.667 이다. 이 비율은 '거래 건수' 비중이다 — '매출' 비중은 금액 합계로 따로 계산해야 하고 보통 값이 다르다(주방 전문점 거래는 건수는 적어도 금액이 크다). 반올림한 비율의 합이 정확히 1 이 아닐 수 있는 것은 정상이다.",
+      "faq": [
+        {
+          "q": "매출 기준 채널 비중은 어떻게 구하나?",
+          "a": "채널별 NettoumsatzEUR 합계를 전체 합계로 나눈다(q1 처럼 묶어서 합계). 건수 비중과 매출 비중을 나란히 보면 '건수는 많지만 객단가가 낮은 채널'이 드러난다."
+        },
+        {
+          "q": "결측 채널을 포함한 분포가 필요하면?",
+          "a": "dropna=False 로 결측을 별도 범주로 센다. 결측 비율 자체가 데이터 품질 지표이므로 함께 보고하는 경우가 많다."
+        }
+      ],
+      "de_terms": [
+        "der Vertriebskanal — 판매 채널",
+        "die relative Häufigkeit — 상대도수",
+        "der Kanalmix — 채널 구성"
+      ],
+      "de_phrase": "Der Onlinekanal hat den größten Anteil an den Transaktionen."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "SKU 마스터 결합과 짝 없는 행: 거래 표 fakten(열 SKU, NettoumsatzEUR)과 SKU 마스터 stamm(열 SKU, Kategorie — SKU 중복 없음)이 주어진다. fakten 의 모든 행을 남기는 왼쪽 기준 결합을 하고, {'zeilen': 결합 결과 행 수, 'ohne_treffer': 마스터에서 짝을 찾지 못한 행 수, 'unbekannt': 짝 없는 SKU 의 정렬된 중복 제거 리스트} 를 반환하는 solve(fakten, stamm) 를 작성하라.",
+      "starter": "def solve(fakten, stamm):\n    ...",
+      "solution_code": "def solve(fakten, stamm):\n    m = fakten.merge(stamm, on='SKU', how='left', indicator=True)\n    ohne = m[m['_merge'] == 'left_only']\n    return {'zeilen': int(len(m)), 'ohne_treffer': int(len(ohne)), 'unbekannt': sorted(set(ohne['SKU']))}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P01', 'P02', 'P02', 'P99'], 'NettoumsatzEUR': [499.0, 89.9, 89.9, 30.0]}), pd.DataFrame({'SKU': ['P01', 'P02', 'P03'], 'Kategorie': ['Großgerät', 'Kleingerät', 'Kleingerät']}))",
+            "expected": "{'zeilen': 4, 'ohne_treffer': 1, 'unbekannt': ['P99']}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P01', 'P03'], 'NettoumsatzEUR': [499.0, 59.0]}), pd.DataFrame({'SKU': ['P01', 'P02', 'P03'], 'Kategorie': ['Großgerät', 'Kleingerät', 'Kleingerät']}))",
+            "expected": "{'zeilen': 2, 'ohne_treffer': 0, 'unbekannt': []}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P21', 'P22', 'P21'], 'NettoumsatzEUR': [10.0, 20.0, 30.0]}), pd.DataFrame({'SKU': ['P01'], 'Kategorie': ['Großgerät']}))",
+            "expected": "{'zeilen': 3, 'ohne_treffer': 3, 'unbekannt': ['P21', 'P22']}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "left 결합 — 왼쪽은 전부 남기고 짝 없음을 드러내기",
+        "summary": "merge(오른쪽, on='키', how='left') 는 왼쪽 표의 모든 행을 남기고, 오른쪽에서 짝을 못 찾은 행의 오른쪽 열은 결측(NaN)으로 채운다. indicator=True 를 주면 각 행이 양쪽 다(both)인지, 왼쪽에만(left_only) 있었는지 알려 주는 _merge 열이 붙는다.",
+        "example": "bestellung = pd.DataFrame({'buch': ['B1', 'B9'], 'menge': [2, 1]})\nkatalog = pd.DataFrame({'buch': ['B1', 'B2'], 'autor': ['Mann', 'Kafka']})\nbestellung.merge(katalog, on='buch', how='left', indicator=True)['_merge'].tolist()\n# ['both', 'left_only']"
+      },
+      "hints": [
+        "이 문제는 거래 표를 기준으로 마스터 정보를 붙인 뒤, 짝을 못 찾은 행을 골라 참조무결성 위반을 세는 패턴이다."
+      ],
+      "explanation": "inner 결합을 쓰면 마스터에 없는 'P99' 거래가 결과에서 조용히 사라져 카테고리별 매출 합계가 줄어든다 — 가장 위험한 실수다. left 결합 + 짝 없음 표시는 그 행을 살려 두고 문제를 드러낸다. 마스터의 SKU 가 중복 없음이 보장되므로 결합 결과 행 수는 fakten 의 행 수와 같아야 한다 — 다르면 마스터 키에 중복이 있다는 뜻이고 그것이 q5 의 주제다. 짝 없는 SKU 는 신규 품목이 마스터에 아직 등록되지 않았거나, 입력 오타인 경우가 대부분이다.",
+      "faq": [
+        {
+          "q": "indicator 없이 짝 없음을 찾을 수 있나?",
+          "a": "된다. 오른쪽에만 있는 열(예: Kategorie)이 결측인 행을 고르면 된다. 다만 마스터의 Kategorie 값 자체가 비어 있을 수도 있어서, indicator 가 의도를 더 정확히 드러낸다."
+        },
+        {
+          "q": "짝 없는 행은 지워야 하나?",
+          "a": "아니다 — 먼저 보고한다. 마스터 관리 부서에 미등록 SKU 목록을 넘기고, 그동안 보고서에는 'Kategorie unbekannt' 로 따로 집계해 합계가 맞게 유지한다."
+        }
+      ],
+      "de_terms": [
+        "die Stammdaten — 마스터 데이터",
+        "die referenzielle Integrität — 참조무결성",
+        "die Warengruppe — 상품군"
+      ],
+      "de_phrase": "Zwei Artikelnummern fehlen in den Stammdaten und müssen nachgepflegt werden."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "1:1 결합 가정 검증: SKU 마스터 stamm(열 SKU, Kategorie)과 가격표 preise(열 SKU, ListenpreisEUR)를 열 SKU 로 안쪽 결합(inner)하되, 'SKU 가 양쪽 모두에서 유일하다(1:1)'는 가정을 pandas 가 결합 단계에서 직접 검사하도록 하라. 가정이 깨져 pandas 가 결합 관련 예외를 내면 그 예외를 잡아 {'status': 'fehler'} 를, 정상이면 {'status': 'ok', 'zeilen': 결합 결과 행 수} 를 반환하는 solve(stamm, preise) 를 작성하라.",
+      "starter": "def solve(stamm, preise):\n    ...",
+      "solution_code": "def solve(stamm, preise):\n    try:\n        m = stamm.merge(preise, on='SKU', how='inner', validate='one_to_one')\n    except pd.errors.MergeError:\n        return {'status': 'fehler'}\n    return {'status': 'ok', 'zeilen': int(len(m))}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P01', 'P02', 'P03'], 'Kategorie': ['Großgerät', 'Kleingerät', 'Kleingerät']}), pd.DataFrame({'SKU': ['P01', 'P02', 'P04'], 'ListenpreisEUR': [599.0, 99.0, 49.0]}))",
+            "expected": "{'status': 'ok', 'zeilen': 2}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P01', 'P02'], 'Kategorie': ['Großgerät', 'Kleingerät']}), pd.DataFrame({'SKU': ['P01', 'P01', 'P02'], 'ListenpreisEUR': [599.0, 579.0, 99.0]}))",
+            "expected": "{'status': 'fehler'}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P05', 'P05'], 'Kategorie': ['Großgerät', 'Einbaugerät']}), pd.DataFrame({'SKU': ['P05'], 'ListenpreisEUR': [899.0]}))",
+            "expected": "{'status': 'fehler'}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P07'], 'Kategorie': ['Kleingerät']}), pd.DataFrame({'SKU': ['P08'], 'ListenpreisEUR': [39.0]}))",
+            "expected": "{'status': 'ok', 'zeilen': 0}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "결합 가정을 코드로 — validate",
+        "summary": "merge 의 validate 인자는 결합 관계에 대한 가정을 적는 자리다: 'one_to_one'(양쪽 키 유일), 'one_to_many'(왼쪽만 유일), 'many_to_one'(오른쪽만 유일). 가정이 깨지면 pandas 가 결합 대신 pandas.errors.MergeError 예외를 낸다. try/except 로 그 예외만 골라 잡으면 파이프라인이 '조용히 행이 불어난 결과' 대신 명확한 신호를 낸다.",
+        "example": "kunden = pd.DataFrame({'kid': [1, 2]})\nkonten = pd.DataFrame({'kid': [1, 1, 2]})\ntry:\n    kunden.merge(konten, on='kid', validate='one_to_many')  # 통과: 왼쪽만 유일하면 됨\nexcept pd.errors.MergeError:\n    print('Annahme verletzt')"
+      },
+      "hints": [
+        "이 문제는 결합 관계에 대한 가정을 결합 명령 자체에 적어 두고, 가정 위반 신호(특정 예외)만 골라 받아 상태 값으로 바꾸는 방어적 결합 패턴이다."
+      ],
+      "explanation": "가격표에 같은 SKU 가 두 번(옛 가격·새 가격) 남아 있으면 결합 결과가 곱절로 불어나고, 그 표로 매출을 계산하면 이중 집계가 된다 — 결과만 보고는 알아채기 어렵다. validate 는 '이 결합은 1:1 이어야 한다'는 머릿속 가정을 실행 가능한 검사로 바꾼다. except 는 반드시 그 예외 타입만 좁혀 잡는다: 모든 예외(except Exception)를 잡으면 열 이름 오타 같은 전혀 다른 버그까지 'fehler' 로 숨겨진다. 네 번째 케이스처럼 공통 SKU 가 없어도 가정 자체는 깨지지 않으므로 결과는 ok, 0행이다.",
+      "faq": [
+        {
+          "q": "validate 없이 중복을 미리 검사하면 안 되나?",
+          "a": "된다 — preise['SKU'].is_unique 처럼 결합 전에 확인할 수 있다. validate 는 그 검사를 결합 명령과 한 자리에 묶어 두어 빠뜨릴 수 없게 만든다는 장점이 있다."
+        },
+        {
+          "q": "가격이 기간별로 바뀌어 SKU 가 여러 번 나오는 게 정상이라면?",
+          "a": "그때는 '유효 시작일·종료일'이 있는 이력 표(SCD Type 2)다. 거래일이 속한 기간의 가격 한 줄만 고른 뒤 결합해야 1:1 이 된다 — 키는 SKU 가 아니라 (SKU, 기간)이다."
+        },
+        {
+          "q": "예외 메시지를 그대로 반환하면?",
+          "a": "pandas 버전마다 메시지 문구가 달라 채점·로그 비교가 깨진다. 상태 코드('fehler')처럼 고정된 값을 반환하고, 상세 메시지는 로그에 따로 남기는 것이 운영에서 안정적이다."
+        }
+      ],
+      "de_terms": [
+        "die Annahme — 가정",
+        "eindeutig — 유일한",
+        "die Doppelzählung — 이중 집계"
+      ],
+      "de_phrase": "Der Join prüft automatisch, ob jede Artikelnummer nur einmal vorkommt."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "월×지역 교차표와 합계: 거래 표 df(열 Monat, Region, NettoAbsatz)를 행 = Monat, 열 = Region, 칸 = NettoAbsatz 합계인 교차표로 바꾸고, 빈 칸은 0, 맨 아래 행과 맨 오른쪽 열에 'Gesamt'(합계)를 붙여라. 결과를 {행: {열: 값(int)}} dict 로 반환하는 solve(df) 를 작성하라.",
+      "starter": "def solve(df):\n    ...",
+      "solution_code": "def solve(df):\n    t = pd.pivot_table(df, index='Monat', columns='Region', values='NettoAbsatz', aggfunc='sum', fill_value=0, margins=True, margins_name='Gesamt')\n    return {str(r): {str(c): int(v) for c, v in row.items()} for r, row in t.iterrows()}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2024-01', '2024-01', '2024-02', '2024-02'], 'Region': ['Nord', 'Süd', 'Nord', 'Süd'], 'NettoAbsatz': [10, 12, 7, 9]}))",
+            "expected": "{'2024-01': {'Nord': 10, 'Süd': 12, 'Gesamt': 22}, '2024-02': {'Nord': 7, 'Süd': 9, 'Gesamt': 16}, 'Gesamt': {'Nord': 17, 'Süd': 21, 'Gesamt': 38}}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2025-11', '2025-11', '2025-12'], 'Region': ['Ost', 'Ost', 'West'], 'NettoAbsatz': [4, 6, 5]}))",
+            "expected": "{'2025-11': {'Ost': 10, 'West': 0, 'Gesamt': 10}, '2025-12': {'Ost': 0, 'West': 5, 'Gesamt': 5}, 'Gesamt': {'Ost': 10, 'West': 5, 'Gesamt': 15}}"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2024-06'], 'Region': ['West'], 'NettoAbsatz': [3]}))",
+            "expected": "{'2024-06': {'West': 3, 'Gesamt': 3}, 'Gesamt': {'West': 3, 'Gesamt': 3}}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "pivot_table — 긴 표를 교차표로, 합계 행·열까지",
+        "summary": "pd.pivot_table(df, index=행으로 쓸 열, columns=열로 펼칠 열, values=칸에 넣을 값, aggfunc=집계) 는 긴 표를 엑셀식 교차표로 만든다. 같은 칸에 값이 여러 개면 aggfunc 로 줄이고, 빈 칸은 fill_value 로 채운다. margins=True 는 행 합계·열 합계(전체 합계 포함)를 덧붙이고, margins_name 이 그 라벨이다.",
+        "example": "kurs = pd.DataFrame({'tag': ['Mo', 'Mo', 'Di'], 'raum': ['A', 'B', 'A'], 'leute': [3, 4, 5]})\npd.pivot_table(kurs, index='tag', columns='raum', values='leute', aggfunc='sum', fill_value=0, margins=True, margins_name='Summe')\n# Di: A 5, B 0, Summe 5 / Mo: A 3, B 4, Summe 7 / Summe 행: 8, 4, 12"
+      },
+      "hints": [
+        "이 문제는 '행 범주 × 열 범주' 격자에 값을 모아 넣고, 가장자리에 합계 줄을 덧붙이는 교차표 패턴이다."
+      ],
+      "explanation": "월×지역 판매 수량표는 영업 회의의 기본 자료다. 두 번째 케이스처럼 2025-11 Ost 에 거래가 두 건이면 합산되고(4+6), 2025-11 West 처럼 거래가 없는 칸은 0 으로 채워진다 — fill_value 가 없으면 NaN 이 남고 열 전체가 실수가 된다. 합계 행·열을 손으로 더하지 않고 margins 로 만들면 교차표와 합계가 항상 일치한다. 결과 키는 str 로 맞춰 순수 파이썬 dict 로 돌려준다.",
+      "faq": [
+        {
+          "q": "pivot 과 pivot_table 의 차이는?",
+          "a": "pivot 은 모양만 바꾸고 집계를 못 한다 — (행, 열) 조합이 중복되면 오류가 난다. 거래 데이터는 같은 월·지역에 거래가 여러 건이므로 거의 항상 pivot_table 이다."
+        },
+        {
+          "q": "0 과 '거래 없음'은 같은가?",
+          "a": "판매 수량표에서는 '거래가 없으면 판매 0'이 맞으므로 0 으로 채워도 된다. 하지만 가격·마진율처럼 '평균'을 담는 표라면 거래 없는 칸은 0 이 아니라 빈칸(결측)이어야 한다 — fill_value 는 값의 의미를 보고 정한다."
+        }
+      ],
+      "de_terms": [
+        "die Kreuztabelle — 교차표",
+        "die Randsumme — 행·열 합계",
+        "der Absatz — 판매 수량"
+      ],
+      "de_phrase": "Die Kreuztabelle zeigt den Absatz je Monat und Region mit Randsummen."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "넓은 표를 긴 표로: 표 df 는 SKU 열과 월 열들('2024-01', '2024-02' … — 열 이름이 문자열)로 된 넓은 매출표(€)다. 이를 '한 행 = (SKU, Monat, umsatz)' 인 긴 표로 바꾸고, 값이 결측인 관측은 버린 뒤, (SKU, Monat, umsatz(float)) 튜플 리스트를 SKU 오름차순·Monat 오름차순으로 반환하는 solve(df) 를 작성하라.",
+      "starter": "def solve(df):\n    ...",
+      "solution_code": "def solve(df):\n    lang = df.melt(id_vars='SKU', var_name='Monat', value_name='umsatz')\n    lang = lang[lang['umsatz'].notna()].sort_values(['SKU', 'Monat'])\n    return [(s, m, float(u)) for s, m, u in zip(lang['SKU'], lang['Monat'], lang['umsatz'])]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P02', 'P01'], '2024-01': [1500.0, 3700.0], '2024-02': [1620.5, 3800.0]}))",
+            "expected": "[('P01', '2024-01', 3700.0), ('P01', '2024-02', 3800.0), ('P02', '2024-01', 1500.0), ('P02', '2024-02', 1620.5)]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P01', 'P02'], '2025-10': [100.0, None], '2025-11': [None, 250.0], '2025-12': [300.0, 400.0]}))",
+            "expected": "[('P01', '2025-10', 100.0), ('P01', '2025-12', 300.0), ('P02', '2025-11', 250.0), ('P02', '2025-12', 400.0)]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P20'], '2024-12': [5]}))",
+            "expected": "[('P20', '2024-12', 5.0)]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'SKU': ['P09'], '2024-01': [None], '2024-02': [None]}))",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "melt — 열로 펼쳐진 값을 행으로 내리기",
+        "summary": "melt(id_vars=그대로 둘 열, var_name=열 이름이 들어갈 새 열, value_name=값이 들어갈 새 열) 은 넓은 표의 여러 열을 '열 이름, 값' 두 열로 접어 행을 늘린다. 월·연도처럼 열 이름에 정보가 담긴 표를 분석 가능한 긴 표로 바꾸는 표준 방법이다.",
+        "example": "noten = pd.DataFrame({'name': ['Ana'], 'mathe': [2], 'kunst': [1]})\nnoten.melt(id_vars='name', var_name='fach', value_name='note')\n# (Ana, mathe, 2), (Ana, kunst, 1)"
+      },
+      "hints": [
+        "이 문제는 열 머리글에 숨어 있는 변수(월)를 꺼내 행으로 내리고, 빈 관측을 걸러 정렬된 관측 목록으로 만드는 표 재구성 패턴이다."
+      ],
+      "explanation": "경영 보고용 Excel 은 월이 열로 펼쳐진 넓은 표라서, 다른 시스템의 데이터와 합치거나 월별 추세를 계산하려면 먼저 긴 표로 바꿔야 한다. 'YYYY-MM' 형식의 월 이름은 문자열 정렬이 곧 시간 순서라 따로 날짜로 바꾸지 않아도 정렬이 맞는다. 결측 관측(그 달에 아직 출시 전이거나 집계 누락)은 '매출 0' 이 아니라 '관측 없음'이므로 버리고, 몇 건을 버렸는지는 품질 로그에 남긴다. 첫 케이스는 입력 SKU 순서(P02, P01)와 상관없이 정렬되는지를 본다.",
+      "faq": [
+        {
+          "q": "긴 표를 다시 넓은 표로 돌리려면?",
+          "a": "pivot(index='SKU', columns='Monat', values='umsatz') 이다. 같은 (SKU, 월) 조합이 여러 번 있을 수 있으면 q6 의 pivot_table 을 쓴다."
+        },
+        {
+          "q": "결측을 버리지 않고 0 으로 두면?",
+          "a": "0 은 '그 달 매출이 0이었다'는 주장이 된다. 출시 전 달을 0 으로 넣으면 월평균 매출이 낮아지고 성장률이 부풀려진다 — 결측과 0 은 의미가 다르다."
+        }
+      ],
+      "de_terms": [
+        "das Langformat — 긴 형식",
+        "das Breitformat — 넓은 형식",
+        "der Monatsumsatz — 월 매출"
+      ],
+      "de_phrase": "Für die Analyse überführe ich die Monatsspalten ins Langformat."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "지역 안 SKU 매출 구성비: 거래 표 df(열 Region, SKU, NettoumsatzEUR — 지역·SKU 조합당 한 행)에서 각 행의 매출이 자기 Region 매출 합계에서 차지하는 비율(%)을 소수 1자리로 계산하라. 행 수를 줄이지 않고 원래 행 순서 그대로 (Region, SKU, 비율) 튜플 리스트를 반환하는 solve(df) 를 작성하라.",
+      "starter": "def solve(df):\n    ...",
+      "solution_code": "def solve(df):\n    gesamt = df.groupby('Region')['NettoumsatzEUR'].transform('sum')\n    anteil = (df['NettoumsatzEUR'] / gesamt * 100).round(1)\n    return [(r, s, float(a)) for r, s, a in zip(df['Region'], df['SKU'], anteil)]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Region': ['Nord', 'Süd', 'Nord', 'Süd'], 'SKU': ['P01', 'P01', 'P02', 'P02'], 'NettoumsatzEUR': [1500.0, 3000.0, 500.0, 1000.0]}))",
+            "expected": "[('Nord', 'P01', 75.0), ('Süd', 'P01', 75.0), ('Nord', 'P02', 25.0), ('Süd', 'P02', 25.0)]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Region': ['West'], 'SKU': ['P05'], 'NettoumsatzEUR': [1200.0]}))",
+            "expected": "[('West', 'P05', 100.0)]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Region': ['Ost', 'Ost', 'Ost'], 'SKU': ['P01', 'P02', 'P03'], 'NettoumsatzEUR': [100.0, 100.0, 100.0]}))",
+            "expected": "[('Ost', 'P01', 33.3), ('Ost', 'P02', 33.3), ('Ost', 'P03', 33.3)]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "transform — 그룹 값을 원래 행마다 돌려주기",
+        "summary": "groupby 뒤에 agg/sum 은 그룹당 한 행으로 줄이지만, transform('sum') 은 그룹 합계를 계산해 그 그룹에 속한 모든 행에 같은 값을 돌려준다. 그래서 결과 길이가 원래 표와 같고 index 도 맞아서, 원래 열과 바로 나눗셈할 수 있다. '행 ÷ 그룹 합계' 같은 구성비나 그룹 평균 대비 편차를 만들 때 쓴다.",
+        "example": "punkte = pd.DataFrame({'team': ['R', 'R', 'B'], 'pkt': [3, 1, 4]})\npunkte.groupby('team')['pkt'].transform('max').tolist()  # [3, 3, 4]"
+      },
+      "hints": [
+        "이 문제는 그룹 합계를 행 수를 줄이지 않은 채 각 행 옆에 펼쳐 놓고, 행 값과 나눠 그룹 안의 몫을 구하는 패턴이다."
+      ],
+      "explanation": "'지역마다 어떤 SKU 가 매출을 이끄는가'는 품목 구성(Sortiment) 결정의 출발점이다. 그룹 합계를 따로 집계한 뒤 결합(merge)으로 다시 붙여도 되지만, transform 은 한 줄로 같은 일을 하고 원래 행 순서·index 를 그대로 유지한다. 세 번째 케이스처럼 1/3 은 33.3 으로 반올림되어 합이 99.9 가 된다 — 반올림 차이로 100 이 안 되는 것은 정상이며 보고서에 각주로 밝힌다.",
+      "faq": [
+        {
+          "q": "agg 로 합계를 구해서 나누면 왜 안 되나?",
+          "a": "agg 결과는 Region 이 index 인 짧은 Series 라 원래 행과 길이·index 가 달라 바로 나눌 수 없다. map 이나 merge 로 다시 펼쳐야 한다 — transform 은 그 펼치기를 대신해 준다."
+        },
+        {
+          "q": "반품이 많아 지역 매출 합계가 0 이면?",
+          "a": "0 으로 나누면 NaN 이나 inf 가 된다. 실제 데이터에서는 합계 0 인 그룹을 먼저 확인하고 비율을 결측으로 두는 규칙을 정한다(이 문제의 케이스에는 없다)."
+        }
+      ],
+      "de_terms": [
+        "der Umsatzanteil — 매출 구성비",
+        "das Sortiment — 품목 구성",
+        "die Rundungsdifferenz — 반올림 차이"
+      ],
+      "de_phrase": "Rundungsdifferenzen können dazu führen, dass die Summe nicht genau 100 Prozent ergibt."
+    }
+  ]
+}

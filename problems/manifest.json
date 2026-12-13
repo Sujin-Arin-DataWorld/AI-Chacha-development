@@ -12,7 +12,10 @@
       "lang": "python",
       "title": "Wiesbaden 통계청 Datenanalyst — Python",
       "file": "python/wiesbaden-statistik.json",
-      "count": 7
+      "count": 7,
+      "track": "python",
+      "stage": 1,
+      "order": 8
     },
     {
       "id": "wiesbaden-geo",
@@ -26,7 +29,10 @@
       "lang": "python",
       "title": "Wiesbaden 통계청 — 시각화 / 대시보드",
       "file": "python/wiesbaden-viz.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 3,
+      "order": 2
     },
     {
       "id": "wiesbaden-r",
@@ -139,91 +145,130 @@
       "lang": "python",
       "title": "Python 데이터 정제 — 결측·로캘·임퓨테이션",
       "file": "python/python-data-cleaning.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 1,
+      "order": 6
     },
     {
       "id": "python-data-quality-detection",
       "lang": "python",
       "title": "Python 데이터품질 탐지 — 범위·이상치·정합성",
       "file": "python/python-data-quality-detection.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 4,
+      "order": 2
     },
     {
       "id": "python-de-standards",
       "lang": "python",
       "title": "Python — 독일 오픈데이터 표준·숫자 파싱 (엔지니어)",
       "file": "python/python-de-standards.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 1,
+      "order": 7
     },
     {
       "id": "wiesbaden-ortsbezirke-referenz",
       "lang": "python",
       "title": "Wiesbaden 통계청 — Ortsbezirke 참조·정규화 (엔지니어)",
       "file": "python/wiesbaden-ortsbezirke-referenz.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 4,
+      "order": 4
     },
     {
       "id": "python-api-ingest",
       "lang": "python",
       "title": "Python — API 인제스트 견고성 (엔지니어)",
       "file": "python/python-api-ingest.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 4,
+      "order": 1
     },
     {
       "id": "python-validation-gate",
       "lang": "python",
       "title": "Python — 검증 게이트 · 10 Prüfroutinen (엔지니어)",
       "file": "python/python-validation-gate.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 4,
+      "order": 3
     },
     {
       "id": "python-statistik",
       "lang": "python",
       "title": "Python — 통계 리터러시 · 추계·회귀 (분석)",
       "file": "python/python-statistik.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 2,
+      "order": 8
     },
     {
       "id": "python-geheimhaltung",
       "lang": "python",
       "title": "Python — 통계 비밀보호 · Geheimhaltung (거버넌스)",
       "file": "python/python-geheimhaltung.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 4,
+      "order": 8
     },
     {
       "id": "python-lineage",
       "lang": "python",
       "title": "Python — 재현성·출처추적 · Lineage (거버넌스)",
       "file": "python/python-lineage.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 4,
+      "order": 6
     },
     {
       "id": "python-grossdaten",
       "lang": "python",
       "title": "Python — 대용량 처리 · 청크·dtype·스트리밍 (엔지니어)",
       "file": "python/python-grossdaten.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 5,
+      "order": 1
     },
     {
       "id": "python-statistik-advanced",
       "lang": "python",
       "title": "Python — 고급 통계 · 표준오차·신뢰구간·가중 (분석)",
       "file": "python/python-statistik-advanced.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 2,
+      "order": 9
     },
     {
       "id": "python-dcat-metadata",
       "lang": "python",
       "title": "Python — DCAT-AP 메타데이터·Open Data 발행 (엔지니어)",
       "file": "python/python-dcat-metadata.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 4,
+      "order": 7
     },
     {
       "id": "python-geodaten-integration",
       "lang": "python",
       "title": "Python — Geodaten 통합 실전 (GDI-DE / hack4GDI_DE 주제)",
       "file": "python/python-geodaten-integration.json",
-      "count": 7
+      "count": 7,
+      "track": "python",
+      "stage": 3,
+      "order": 6
     },
     {
       "id": "wiesbaden-r-statistik",
@@ -237,7 +282,10 @@
       "lang": "python",
       "title": "시나리오 · Open-Data 검증 파이프라인 (Write→Audit→Publish)",
       "file": "python/wiesbaden-szenario-validierung.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 6,
+      "order": 4
     },
     {
       "id": "wiesbaden-szenario-waerme",
@@ -262,14 +310,20 @@
       "lang": "python",
       "title": "시나리오 · Bevölkerungsvorausberechnung 2040",
       "file": "python/wiesbaden-szenario-bevoelkerung.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 6,
+      "order": 5
     },
     {
       "id": "wiesbaden-szenario-hitze",
       "lang": "python",
       "title": "시나리오 · Smart City: Hitzeinseln & Sensorik",
       "file": "python/wiesbaden-szenario-hitze.json",
-      "count": 6
+      "count": 6,
+      "track": "python",
+      "stage": 6,
+      "order": 6
     },
     {
       "id": "wiesbaden-szenario-sozialindex",
@@ -297,7 +351,10 @@
       "lang": "python",
       "title": "파이썬 데이터 분석 기초",
       "file": "python/python-data-basics.json",
-      "count": 7
+      "count": 7,
+      "track": "python",
+      "stage": 1,
+      "order": 4
     },
     {
       "id": "wiesbaden-sql-practice-001",
@@ -311,21 +368,30 @@
       "lang": "python",
       "title": "Python 통계 ⓪-1 기술통계 — 평균부터 IQR까지",
       "file": "python/py-stats-01-descriptive.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 2,
+      "order": 1
     },
     {
       "id": "py-stats-02-distributions",
       "lang": "python",
       "title": "Python 통계 ⓪-2 분포와 확률 — 도수에서 z-점수까지",
       "file": "python/py-stats-02-distributions.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 2,
+      "order": 2
     },
     {
       "id": "py-viz-geo-01-geojson",
       "lang": "python",
       "title": "시각화·Geodaten ⓪-1 GeoJSON 데이터 준비 — 지도에 올리기 전 단계",
       "file": "python/py-viz-geo-01-geojson.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 3,
+      "order": 3
     },
     {
       "id": "r-basics-01",
@@ -393,28 +459,40 @@
       "lang": "python",
       "title": "Python 통계 ⓪-3 표본과 신뢰구간 — 얼마나 믿을 수 있나",
       "file": "python/py-stats-03-sampling-ci.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 2,
+      "order": 3
     },
     {
       "id": "py-stats-04-correlation-regression",
       "lang": "python",
       "title": "Python 통계 ⓪-4 상관과 회귀 — 두 변수의 관계",
       "file": "python/py-stats-04-correlation-regression.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 2,
+      "order": 4
     },
     {
       "id": "py-stats-05-hypothesis-z",
       "lang": "python",
       "title": "Python 통계 ⓪-5 가설검정 입문 — 우연인가 신호인가",
       "file": "python/py-stats-05-hypothesis-z.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 2,
+      "order": 5
     },
     {
       "id": "py-stats-06-effect-size",
       "lang": "python",
       "title": "Python 통계 ⓪-6 표준화와 효과크기 — 얼마나 큰 차이인가",
       "file": "python/py-stats-06-effect-size.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 2,
+      "order": 6
     },
     {
       "id": "r-stats-01-correlation-regression",
@@ -428,14 +506,20 @@
       "lang": "python",
       "title": "Python 통계 ⓪-7 가설검정 실전 — t검정·카이제곱·ANOVA (scipy)",
       "file": "python/py-stats-07-hypothesis-tests.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 2,
+      "order": 7
     },
     {
       "id": "py-viz-geo-02-choropleth",
       "lang": "python",
       "title": "시각화·Geodaten ⓪-2 코로플레스 — 색 스케일과 정규화",
       "file": "python/py-viz-geo-02-choropleth.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 3,
+      "order": 4
     },
     {
       "id": "pg-mid-02-cte-views",
@@ -478,7 +562,10 @@
       "lang": "python",
       "title": "시각화·Geodaten ⓪-3 GeoJSON 병합·공간 집계",
       "file": "python/py-viz-geo-03-spatial-agg.json",
-      "count": 8
+      "count": 8,
+      "track": "python",
+      "stage": 3,
+      "order": 5
     },
     {
       "id": "wiesbaden-pg-desc-stats",
@@ -527,6 +614,175 @@
       "title": "독일어 C1 · Nomen-Verb-Verbindungen & Konnektoren",
       "file": "german/german-c1-nvv-konnektoren.json",
       "count": 8
+    },
+    {
+      "id": "py-00-syntax-strings",
+      "lang": "python",
+      "title": "Python ⓪-1 변수·연산·문자열 — 기초 다지기",
+      "file": "python/py-00-syntax-strings.json",
+      "count": 8,
+      "track": "python",
+      "stage": 0,
+      "order": 2
+    },
+    {
+      "id": "py-01-collections-control",
+      "lang": "python",
+      "title": "Python ⓪-2 리스트·딕셔너리·조건·반복",
+      "file": "python/py-01-collections-control.json",
+      "count": 8,
+      "track": "python",
+      "stage": 0,
+      "order": 3
+    },
+    {
+      "id": "py-02b-files-regex-datetime",
+      "lang": "python",
+      "title": "Python ⓪-4 파일·CSV·JSON·정규식·날짜",
+      "file": "python/py-02b-files-regex-datetime.json",
+      "count": 8,
+      "track": "python",
+      "stage": 0,
+      "order": 5
+    },
+    {
+      "id": "py-02c-exceptions-classes",
+      "lang": "python",
+      "title": "Python ⓪-5 예외·클래스·타입힌트",
+      "file": "python/py-02c-exceptions-classes.json",
+      "count": 8,
+      "track": "python",
+      "stage": 0,
+      "order": 6
+    },
+    {
+      "id": "py-05-streamlit-logic",
+      "lang": "python",
+      "title": "Python ③-1 Streamlit 대시보드 로직 — 필터·KPI·캐시",
+      "file": "python/py-05-streamlit-logic.json",
+      "count": 8,
+      "track": "python",
+      "stage": 3,
+      "order": 1
+    },
+    {
+      "id": "py-02a-functions",
+      "lang": "python",
+      "title": "Python ⓪-3 함수·컴프리헨션·람다",
+      "file": "python/py-02a-functions.json",
+      "count": 8,
+      "track": "python",
+      "stage": 0,
+      "order": 4
+    },
+    {
+      "id": "py-03-numpy",
+      "lang": "python",
+      "title": "Python ①-1 NumPy — 배열·벡터화",
+      "file": "python/py-03-numpy.json",
+      "count": 8,
+      "track": "python",
+      "stage": 1,
+      "order": 1
+    },
+    {
+      "id": "py-04a-pandas-basics",
+      "lang": "python",
+      "title": "Python ①-2 pandas 기초 — Series·DataFrame·선택",
+      "file": "python/py-04a-pandas-basics.json",
+      "count": 8,
+      "track": "python",
+      "stage": 1,
+      "order": 2
+    },
+    {
+      "id": "py-04b-pandas-aggregate",
+      "lang": "python",
+      "title": "Python ①-3 pandas 집계·결합 — groupby·merge·pivot",
+      "file": "python/py-04b-pandas-aggregate.json",
+      "count": 8,
+      "track": "python",
+      "stage": 1,
+      "order": 3
+    },
+    {
+      "id": "py-04c-timeseries",
+      "lang": "python",
+      "title": "Python ①-4 시계열·지수 — resample·rolling·전년비",
+      "file": "python/py-04c-timeseries.json",
+      "count": 8,
+      "track": "python",
+      "stage": 1,
+      "order": 5
+    },
+    {
+      "id": "py-06-pipeline-automation",
+      "lang": "python",
+      "title": "Python ④-1 자동화 파이프라인 — DAG·멱등·증분·재시도",
+      "file": "python/py-06-pipeline-automation.json",
+      "count": 8,
+      "track": "python",
+      "stage": 4,
+      "order": 5
+    },
+    {
+      "id": "py-07-bigdata-patterns",
+      "lang": "python",
+      "title": "Python ⑤-1 빅데이터 패턴 — 제너레이터·맵리듀스·파티션·SQL",
+      "file": "python/py-07-bigdata-patterns.json",
+      "count": 8,
+      "track": "python",
+      "stage": 5,
+      "order": 2
+    },
+    {
+      "id": "py-jd-ba-sales-analytics",
+      "lang": "python",
+      "title": "Python ⑥-JD Business Analyst — 매출·수익·믹스·타깃",
+      "file": "python/py-jd-ba-sales-analytics.json",
+      "count": 8,
+      "track": "python",
+      "stage": 6,
+      "order": 1
+    },
+    {
+      "id": "pg-jd-ba-sales-reporting",
+      "lang": "postgres",
+      "title": "PostgreSQL 고급 ⑧ JD Business Analyst — 매출·수익 리포팅 SQL",
+      "file": "postgres/pg-jd-ba-sales-reporting.json",
+      "count": 8,
+      "stage": 3,
+      "order": 5
+    },
+    {
+      "id": "py-00a-first-steps",
+      "lang": "python",
+      "title": "Python ⓪-0 첫걸음 — 변수·조건문·리스트 (예측·빈칸·고치기)",
+      "file": "python/py-00a-first-steps.json",
+      "count": 8,
+      "track": "python",
+      "stage": 0,
+      "order": 1
+    },
+    {
+      "id": "py-08-sales-scm-analytics",
+      "lang": "python",
+      "title": "Python ⑥-1 세일즈·SCM 분석 — 마진 분해·ABC-XYZ·재고·OTIF",
+      "file": "python/py-08-sales-scm-analytics.json",
+      "count": 8,
+      "track": "python",
+      "stage": 6,
+      "order": 2
+    },
+    {
+      "id": "py-09-demand-planning",
+      "lang": "python",
+      "title": "Python ⑥-2 디맨드 플래닝 — 기준 예측·지수평활·WMAPE·백테스트",
+      "file": "python/py-09-demand-planning.json",
+      "count": 8,
+      "track": "python",
+      "stage": 6,
+      "order": 3
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { STATIC_SITE } from '../shared/staticApi.js'
 import { useQueryClient } from '@tanstack/react-query'
 import { useProgress } from '../shared/useProgress.js'
 import { TrainerProvider, useTrainerState, useTrainerDispatch } from './state/TrainerContext.jsx'
@@ -14,6 +15,7 @@ import { GenerateSetPanel } from './components/GenerateSetPanel.jsx'
 import { QueueList } from './components/QueueList.jsx'
 import '../shared/theme.css'
 import './trainer.css'
+import './refresh-2026.css'
 
 const THEME_KEY = 'pst-theme'
 function initialTheme() {
@@ -164,7 +166,7 @@ function AppInner() {
       </button>
       <span className="tagline">SQL · Python · R · PostgreSQL 트레이너</span>
       <div className="spacer" />
-      <a href="/hub">허브</a>
+      {!STATIC_SITE && <a href="/hub">허브</a>}
       <button id="theme-toggle" onClick={() => setTheme((t) => (t === 'day' ? 'night' : 'day'))}>
         {theme === 'day' ? '☾ 야간' : '☀ 주간'}
       </button>

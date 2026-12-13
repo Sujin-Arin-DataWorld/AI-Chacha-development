@@ -1,0 +1,311 @@
+{
+  "id": "pg-jd-ba-sales-reporting",
+  "lang": "postgres",
+  "dialect": "postgres",
+  "title": "PostgreSQL 고급 ⑧ JD Business Analyst — 매출·수익 리포팅 SQL",
+  "source": "JD 정렬 세트 — 'Business Analyst Assistant (m/w/d)', 독일 가전·생활가전 기업. 주간·월간 보고(매출·점유율·추세), 모델·채널·월별 매출·수익 분석, 팀 목표 달성(MBO) 분석, 신규 카테고리 사업 개발 지원, 경영진 보고용 리포트 뷰를 SQL 로 만든다. 데이터는 가전 판매 거래 표 구조를 딴 연습용 값이며 실제 회사·시장 수치가 아니다. 엔진 PGlite.",
+  "seed_sql": "CREATE TABLE verkauf (transaktions_id text PRIMARY KEY, datum date, monat text, sku text, region text, kanal text, brutto_absatz int, retouren int, netto_absatz int, listenpreis_eur numeric(12,2), netto_stueckpreis_eur numeric(12,2), stueckkosten_eur numeric(12,2), nettoumsatz_eur numeric(12,2), wareneinsatz_eur numeric(12,2), bruttogewinn_eur numeric(12,2), promotion text); CREATE TABLE markt (monat text PRIMARY KEY, markt_umsatz_eur numeric(12,2)); CREATE TABLE ziel (region text, monat text, soll_umsatz_eur numeric(12,2)); CREATE TABLE produkt (sku text PRIMARY KEY, kategorie text, launch_monat text); INSERT INTO verkauf VALUES ('T000001','2025-01-03','2025-01','P01','Nord','Elektrofachhandel',14,1,13,699.00,699.00,420.00,9087.00,5460.00,3627.00,'Nein'),('T000002','2025-01-10','2025-01','P02','Süd','Online',11,1,10,899.00,899.00,560.00,8990.00,5600.00,3390.00,'Nein'),('T000003','2025-01-17','2025-01','P03','Nord','Küchen-/Fachhandel',22,2,20,549.00,549.00,310.00,10980.00,6200.00,4780.00,'Nein'),('T000004','2025-02-03','2025-02','P02','Nord','Elektrofachhandel',12,1,11,899.00,899.00,560.00,9889.00,6160.00,3729.00,'Nein'),('T000005','2025-02-10','2025-02','P03','Süd','Online',23,2,21,549.00,549.00,310.00,11529.00,6510.00,5019.00,'Nein'),('T000006','2025-02-17','2025-02','P01','Süd','Küchen-/Fachhandel',14,1,13,699.00,699.00,420.00,9087.00,5460.00,3627.00,'Nein'),('T000007','2025-03-03','2025-03','P03','Nord','Elektrofachhandel',24,3,21,549.00,549.00,310.00,11529.00,6510.00,5019.00,'Nein'),('T000008','2025-03-10','2025-03','P02','Süd','Online',10,1,9,899.00,899.00,560.00,8091.00,5040.00,3051.00,'Nein'),('T000009','2025-03-17','2025-03','P03','Nord','Küchen-/Fachhandel',21,2,19,549.00,549.00,310.00,10431.00,5890.00,4541.00,'Nein'),('T000010','2025-04-03','2025-04','P01','Nord','Elektrofachhandel',16,2,14,699.00,699.00,420.00,9786.00,5880.00,3906.00,'Nein'),('T000011','2025-04-10','2025-04','P03','Süd','Online',22,2,20,549.00,549.00,310.00,10980.00,6200.00,4780.00,'Nein'),('T000012','2025-04-17','2025-04','P01','Süd','Küchen-/Fachhandel',20,2,18,699.00,699.00,420.00,12582.00,7560.00,5022.00,'Nein'),('T000013','2025-05-03','2025-05','P02','Nord','Elektrofachhandel',14,1,13,899.00,899.00,560.00,11687.00,7280.00,4407.00,'Nein'),('T000014','2025-05-10','2025-05','P02','Süd','Online',9,2,7,899.00,899.00,560.00,6293.00,3920.00,2373.00,'Nein'),('T000015','2025-05-17','2025-05','P03','Nord','Küchen-/Fachhandel',20,2,18,549.00,549.00,310.00,9882.00,5580.00,4302.00,'Nein'),('T000016','2025-06-03','2025-06','P03','Nord','Elektrofachhandel',19,2,17,549.00,549.00,310.00,9333.00,5270.00,4063.00,'Nein'),('T000017','2025-06-10','2025-06','P03','Süd','Online',21,3,18,549.00,549.00,310.00,9882.00,5580.00,4302.00,'Nein'),('T000018','2025-06-17','2025-06','P01','Süd','Küchen-/Fachhandel',19,2,17,699.00,699.00,420.00,11883.00,7140.00,4743.00,'Nein'),('T000019','2025-07-03','2025-07','P01','Nord','Elektrofachhandel',18,2,16,699.00,699.00,420.00,11184.00,6720.00,4464.00,'Nein'),('T000020','2025-07-10','2025-07','P02','Süd','Online',15,2,13,899.00,899.00,560.00,11687.00,7280.00,4407.00,'Nein'),('T000021','2025-07-17','2025-07','P03','Nord','Küchen-/Fachhandel',19,2,17,549.00,549.00,310.00,9333.00,5270.00,4063.00,'Nein'),('T000022','2025-08-03','2025-08','P02','Nord','Elektrofachhandel',9,1,8,899.00,899.00,560.00,7192.00,4480.00,2712.00,'Nein'),('T000023','2025-08-10','2025-08','P03','Süd','Online',20,2,18,549.00,549.00,310.00,9882.00,5580.00,4302.00,'Nein'),('T000024','2025-08-17','2025-08','P01','Süd','Küchen-/Fachhandel',18,2,16,699.00,699.00,420.00,11184.00,6720.00,4464.00,'Nein'),('T000025','2025-09-03','2025-09','P03','Nord','Elektrofachhandel',21,2,19,549.00,549.00,310.00,10431.00,5890.00,4541.00,'Nein'),('T000026','2025-09-10','2025-09','P02','Süd','Online',14,1,13,899.00,899.00,560.00,11687.00,7280.00,4407.00,'Nein'),('T000027','2025-09-17','2025-09','P03','Nord','Küchen-/Fachhandel',18,2,16,549.00,549.00,310.00,8784.00,4960.00,3824.00,'Nein'),('T000028','2025-09-24','2025-09','P07','Süd','Küchen-/Fachhandel',8,1,7,499.00,499.00,300.00,3493.00,2100.00,1393.00,'Nein'),('T000029','2025-10-03','2025-10','P01','Nord','Elektrofachhandel',20,2,18,699.00,699.00,420.00,12582.00,7560.00,5022.00,'Nein'),('T000030','2025-10-10','2025-10','P03','Süd','Online',19,2,17,549.00,549.00,310.00,9333.00,5270.00,4063.00,'Nein'),('T000031','2025-10-17','2025-10','P01','Süd','Küchen-/Fachhandel',17,2,15,699.00,699.00,420.00,10485.00,6300.00,4185.00,'Nein'),('T000032','2025-10-24','2025-10','P07','Nord','Elektrofachhandel',12,1,11,499.00,499.00,300.00,5489.00,3300.00,2189.00,'Nein'),('T000033','2025-11-03','2025-11','P02','Nord','Elektrofachhandel',15,1,14,899.00,809.10,560.00,11327.40,7840.00,3487.40,'Ja'),('T000034','2025-11-10','2025-11','P02','Süd','Online',17,2,15,899.00,809.10,560.00,12136.50,8400.00,3736.50,'Ja'),('T000035','2025-11-17','2025-11','P03','Nord','Küchen-/Fachhandel',28,3,25,549.00,494.10,310.00,12352.50,7750.00,4602.50,'Ja'),('T000036','2025-11-24','2025-11','P07','Süd','Online',13,1,12,499.00,449.10,300.00,5389.20,3600.00,1789.20,'Ja'),('T000037','2025-12-03','2025-12','P03','Nord','Elektrofachhandel',23,2,21,549.00,549.00,310.00,11529.00,6510.00,5019.00,'Nein'),('T000038','2025-12-10','2025-12','P03','Süd','Online',18,3,15,549.00,549.00,310.00,8235.00,4650.00,3585.00,'Nein'),('T000039','2025-12-17','2025-12','P01','Süd','Küchen-/Fachhandel',16,2,14,699.00,699.00,420.00,9786.00,5880.00,3906.00,'Nein'),('T000040','2025-12-24','2025-12','P07','Nord','Küchen-/Fachhandel',13,1,12,499.00,499.00,300.00,5988.00,3600.00,2388.00,'Nein'),('T000041','2026-01-03','2026-01','P01','Nord','Elektrofachhandel',19,2,17,699.00,629.10,420.00,10694.70,7140.00,3554.70,'Ja'),('T000042','2026-01-10','2026-01','P02','Süd','Online',16,2,14,899.00,809.10,560.00,11327.40,7840.00,3487.40,'Ja'),('T000043','2026-01-17','2026-01','P03','Nord','Küchen-/Fachhandel',27,3,24,549.00,494.10,310.00,11858.40,7440.00,4418.40,'Ja'),('T000044','2026-01-24','2026-01','P07','Süd','Elektrofachhandel',14,1,13,499.00,449.10,300.00,5838.30,3900.00,1938.30,'Ja'),('T000045','2026-02-03','2026-02','P02','Nord','Elektrofachhandel',13,1,12,899.00,899.00,560.00,10788.00,6720.00,4068.00,'Nein'),('T000046','2026-02-10','2026-02','P03','Süd','Online',24,4,20,549.00,549.00,310.00,10980.00,6200.00,4780.00,'Nein'),('T000047','2026-02-17','2026-02','P01','Süd','Küchen-/Fachhandel',15,1,14,699.00,699.00,420.00,9786.00,5880.00,3906.00,'Nein'),('T000048','2026-02-24','2026-02','P07','Nord','Online',14,1,13,499.00,499.00,300.00,6487.00,3900.00,2587.00,'Nein'); INSERT INTO markt VALUES ('2025-01',900000),('2025-02',915000),('2025-03',930000),('2025-04',945000),('2025-05',960000),('2025-06',975000),('2025-07',990000),('2025-08',1005000),('2025-09',1020000),('2025-10',1035000),('2025-11',1110000),('2025-12',1065000),('2026-01',1140000),('2026-02',1095000); INSERT INTO ziel VALUES ('Nord','2026-01',26533),('Süd','2026-01',16505),('Ost','2026-01',15000),('Nord','2026-02',15995),('Süd','2026-02',22091),('Ost','2026-02',15000); INSERT INTO produkt VALUES ('P01','Waschen','2019-03'),('P02','Kühlen','2020-05'),('P03','Kochen','2018-09'),('P07','Kaffeevollautomaten','2025-09');",
+  "schema_note": "verkauf(transaktions_id, datum DATE, monat TEXT 'YYYY-MM', sku, region, kanal, brutto_absatz, retouren, netto_absatz, listenpreis_eur, netto_stueckpreis_eur, stueckkosten_eur, nettoumsatz_eur, wareneinsatz_eur, bruttogewinn_eur, promotion 'Ja'/'Nein')\n  — 판매 거래 48행, 2025-01 ~ 2026-02(14개월), region Nord/Süd, kanal Elektrofachhandel / Küchen-/Fachhandel / Online, sku P01·P02·P03·P07. 금액은 numeric(12,2). 2025-11·2026-01 은 프로모션 달(단가 −10%).\nmarkt(monat, markt_umsatz_eur) — 월별 시장 규모(연습용 값)\nziel(region, monat, soll_umsatz_eur) — 2026-01·2026-02 지역 목표. Ost 는 목표만 있고 판매 기록이 없다\nprodukt(sku, kategorie, launch_monat) — P07 Kaffeevollautomaten 은 2025-09 출시 신규 카테고리\n엔진: PostgreSQL(PGlite). numeric 결과는 문자열로 비교되므로 지정한 소수 자리수를 지켜라.",
+  "lessons": [
+    {
+      "title": "가전 Business Analyst 의 KPI 정의 — Umsatz부터 Zielerreichung까지",
+      "body": "Nettoumsatz(순매출) = 순판매수량 × 실판매 단가(할인 반영). Bruttogewinn(매출총이익, 이 연습 데이터에서는 Deckungsbeitrag I 과 같은 뜻으로 씀) = Nettoumsatz − Wareneinsatz. Marge = Bruttogewinn ÷ Nettoumsatz × 100. Retourenquote = Retouren ÷ BruttoAbsatz × 100. Marktanteil = 자사 Umsatz ÷ Marktvolumen × 100. Zielerreichung = Ist ÷ Soll × 100. SQL 에서 그룹 비율은 항상 SUM(분자) ÷ NULLIF(SUM(분모), 0) 이고, 정수 나눗셈을 피하려고 100.0 을 곱한다. 정의는 회사마다 조금씩 다르므로(예: 물류비를 Deckungsbeitrag 에 넣는지) Controlling 과 맞춘 정의를 리포트 각주에 둔다.",
+      "example": "SELECT ROUND(100.0 * SUM(gewinn) / NULLIF(SUM(umsatz), 0), 1) AS marge_pct FROM beispiel;"
+    },
+    {
+      "title": "리포팅 SQL 의 세 가지 함정 — fan-out, 사라지는 행, 밀리는 기간",
+      "body": "① fan-out: 거래 표(행 많음)를 월 단위 표(시장·목표)에 바로 조인한 뒤 SUM 하면 월 값이 거래 수만큼 복제된다. 거래를 먼저 같은 단위로 집계하고 조인한다. ② 사라지는 행: 실적 표에서 출발하면 실적 0인 팀·채널이 보고서에서 사라진다. 반드시 나와야 하는 목록(목표표, 제품 마스터)을 왼쪽에 두고 LEFT JOIN + COALESCE. 오른쪽 표 조건은 WHERE 가 아니라 ON 에 둔다. ③ 밀리는 기간: '앞 행'과 비교하는 윈도우는 빠진 달이 있으면 엉뚱한 달과 비교한다. 데이터가 완전한지 확인하거나 달력 기준 조인(to_date − INTERVAL)을 쓴다.",
+      "example": "-- 집계 후 조인\nWITH m AS (SELECT monat, SUM(betrag) AS s FROM buchungen GROUP BY monat)\nSELECT m.monat, m.s, p.plan FROM m LEFT JOIN plan p ON p.monat = m.monat;"
+    },
+    {
+      "title": "VIEW 로 굳히는 월간 리포트 — 매달 같은 정의",
+      "body": "월간 보고 쿼리는 한 번 맞추고 나면 매달 같은 정의로 돌아야 한다. CTE 파이프라인을 CREATE VIEW 로 저장하면 BI 도구(Power BI, Excel 연결)와 다른 분석가가 같은 정의를 읽는다. 무거운 집계는 MATERIALIZED VIEW 로 저장하고 월 마감 후 REFRESH 한다(동시 조회 중이면 고유 인덱스를 두고 REFRESH ... CONCURRENTLY). 최신 월은 MAX(monat) 로 쿼리 안에서 찾아 하드코딩을 없앤다. 리포트 숫자를 본사(HQ)·Controlling 에 보낼 때는 데이터 기준일과 정의 버전을 함께 적는다.",
+      "example": "CREATE VIEW v_umsatz_monat AS\nSELECT monat, SUM(betrag) AS umsatz FROM buchungen GROUP BY monat;"
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "심화",
+      "prompt": "월간 KPI 표: kanal × monat 조합마다 순매출 합(umsatz), 매출총이익 합(gewinn), 마진율 marge_pct(= gewinn 합 ÷ umsatz 합 × 100, 소수 1자리, 매출 합이 0이면 NULL)을 구하라. 컬럼: kanal, monat, umsatz, gewinn, marge_pct. 정렬: kanal, monat 오름차순.",
+      "concept": {
+        "name": "GROUP BY 두 축 + 0 나누기 방지",
+        "summary": "GROUP BY 에 컬럼 두 개를 쓰면 그 조합마다 한 행이 된다. 비율은 SUM(분자) ÷ SUM(분모)로 그룹 단위에서 계산하고, 분모가 0일 수 있으면 NULLIF(분모, 0)으로 감싸 0 나누기 에러 대신 NULL 을 얻는다. 정수끼리 나누면 소수점이 잘리므로 100.0 처럼 소수 리터럴을 곱해 numeric 계산으로 만든다.",
+        "example": "SELECT laden, jahr, ROUND(100.0 * SUM(rabatt) / NULLIF(SUM(preis), 0), 1) AS rabatt_pct FROM bons GROUP BY laden, jahr ORDER BY laden, jahr;"
+      },
+      "starter": "-- 여기에 채널×월별 매출·이익·마진율 표를 만드는 쿼리를 작성하세요",
+      "solution_sql": "SELECT kanal, monat, SUM(nettoumsatz_eur) AS umsatz, SUM(bruttogewinn_eur) AS gewinn, ROUND(100.0 * SUM(bruttogewinn_eur) / NULLIF(SUM(nettoumsatz_eur), 0), 1) AS marge_pct FROM verkauf GROUP BY kanal, monat ORDER BY kanal, monat;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 두 축으로 묶은 뒤 그룹 합계끼리 나누는 비율 집계 패턴이다."
+      ],
+      "explanation": "경영진 월간 보고의 첫 표다. 마진율은 행별 마진의 평균이 아니라 '이익 합 ÷ 매출 합'이어야 큰 거래가 큰 무게를 갖는다. 2025-11·2026-01 은 프로모션(Promotion=Ja) 달이라 단가가 10% 낮아 마진이 눈에 띄게 떨어진다. 이 표에서 그 패턴을 찾아 Marketing 과 프로모션 효과를 논의한다.",
+      "faq": [
+        {
+          "q": "AVG(bruttogewinn_eur / nettoumsatz_eur) 로 하면 안 되나?",
+          "a": "행별 비율의 평균이라 1개짜리 거래와 20개짜리 거래가 같은 무게가 된다. 보고 KPI 는 항상 합 ÷ 합이다."
+        },
+        {
+          "q": "NULLIF 가 없으면?",
+          "a": "매출 0인 그룹에서 'division by zero' 에러로 쿼리 전체가 실패한다. 리포트 배치가 한 그룹 때문에 멈추지 않게 습관적으로 넣는다."
+        }
+      ],
+      "de_terms": [
+        "der Nettoumsatz — 순매출",
+        "die Bruttomarge — 매출총이익률"
+      ],
+      "de_phrase": "Die Marge sinkt in den Aktionsmonaten deutlich."
+    },
+    {
+      "id": "q2",
+      "level": "심화",
+      "prompt": "전월 대비(MoM): 월별 전체 순매출 umsatz 와 바로 앞 행 월(데이터에 있는 직전 월)의 매출 vormonat, 변화율 mom_pct(= (umsatz − vormonat) ÷ vormonat × 100, 소수 1자리)를 구하라. 첫 월의 vormonat·mom_pct 는 NULL. 컬럼: monat, umsatz, vormonat, mom_pct. monat 오름차순.",
+      "concept": {
+        "name": "앞 행 값 가져오기 — 오프셋 윈도우 함수",
+        "summary": "LAG(값) OVER (ORDER BY 기준)은 정렬 순서상 바로 앞 행의 값을 현재 행 옆에 붙인다. 첫 행에는 앞 행이 없어 NULL 이 된다. 먼저 월별로 집계한 결과(CTE)에 윈도우를 씌우는 2단계 구조가 깔끔하다. 앞 행이 '달력상 전 달'인지는 데이터에 빠진 달이 없을 때만 보장된다.",
+        "example": "WITH t AS (SELECT tag, SUM(besucher) AS n FROM museum GROUP BY tag) SELECT tag, n, LAG(n) OVER (ORDER BY tag) AS vortag FROM t ORDER BY tag;"
+      },
+      "starter": "-- 여기에 월별 매출과 전월 대비 변화율을 구하는 쿼리를 작성하세요",
+      "solution_sql": "WITH m AS (SELECT monat, SUM(nettoumsatz_eur) AS umsatz FROM verkauf GROUP BY monat), l AS (SELECT monat, umsatz, LAG(umsatz) OVER (ORDER BY monat) AS vormonat FROM m) SELECT monat, umsatz, vormonat, ROUND(100.0 * (umsatz - vormonat) / NULLIF(vormonat, 0), 1) AS mom_pct FROM l ORDER BY monat;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 먼저 기간별로 집계한 뒤, 정렬된 결과에서 바로 앞 행의 값을 옆에 붙여 비교하는 패턴이다."
+      ],
+      "explanation": "월간 보고의 추세 줄이다. 윈도우 함수는 WHERE·GROUP BY 이후에 계산되므로 월별 합계를 CTE 로 먼저 만들고 그 위에서 앞 행을 가져온다. 이 데이터는 14개월이 빠짐없이 있어 '앞 행 = 전 달'이 성립한다. 빠진 달이 있을 수 있는 실무 데이터라면 q3 처럼 달력 기준 조인이 더 안전하다.",
+      "faq": [
+        {
+          "q": "윈도우 결과를 같은 SELECT 의 계산에 다시 쓸 수 있나?",
+          "a": "같은 SELECT 안에서 별칭을 재사용할 수는 없다. 식을 반복하거나, 이 정답처럼 한 단계 더 CTE 로 감싼 뒤 바깥에서 계산한다."
+        },
+        {
+          "q": "Postgres 에 QUALIFY 가 있나?",
+          "a": "없다(Snowflake·BigQuery·DuckDB 에는 있음). 윈도우 결과로 거르려면 서브쿼리나 CTE 로 감싼다."
+        }
+      ],
+      "de_terms": [
+        "der Vormonat — 전월",
+        "die Fensterfunktion — 윈도우 함수"
+      ],
+      "de_phrase": "Gegenüber dem Vormonat ging der Umsatz um 4,2 Prozent zurück."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "전년 동월 대비(YoY): 월별 전체 순매출 umsatz 를 12개월 전 같은 달 매출 vorjahr 와 비교해 yoy_pct(= (umsatz − vorjahr) ÷ vorjahr × 100, 소수 1자리)를 구하라. 12개월 전 달이 데이터에 있는 월만 반환한다. 비교 월은 행 위치가 아니라 달력으로 찾는다(monat 는 'YYYY-MM' 텍스트). 컬럼: monat, umsatz, vorjahr, yoy_pct. monat 오름차순.",
+      "concept": {
+        "name": "날짜 산술로 짝 찾기 — self-join on 기간",
+        "summary": "같은 집계 결과를 두 번(a, b) 쓰고, b 의 기간이 a 의 기간에서 일정 간격을 뺀 값과 같도록 조인하면 '1년 전', '4주 전' 같은 비교 짝을 달력 기준으로 찾는다. 텍스트 월은 to_date 로 날짜로 바꾸고 INTERVAL 을 뺀 뒤 to_char 로 다시 텍스트로 만든다. 짝이 없는 행은 내부 조인에서 자연히 빠진다.",
+        "example": "WITH t AS (SELECT quartal, SUM(gaeste) AS n FROM hotel GROUP BY quartal) SELECT a.quartal, a.n, b.n AS vorquartal FROM t a JOIN t b ON b.quartal = to_char(to_date(a.quartal, 'YYYY-MM') - INTERVAL '3 months', 'YYYY-MM');"
+      },
+      "starter": "-- 여기에 월별 매출을 전년 같은 달과 비교하는 쿼리를 작성하세요",
+      "solution_sql": "WITH m AS (SELECT monat, SUM(nettoumsatz_eur) AS umsatz FROM verkauf GROUP BY monat) SELECT a.monat, a.umsatz, b.umsatz AS vorjahr, ROUND(100.0 * (a.umsatz - b.umsatz) / NULLIF(b.umsatz, 0), 1) AS yoy_pct FROM m a JOIN m b ON b.monat = to_char(to_date(a.monat, 'YYYY-MM') - INTERVAL '1 year', 'YYYY-MM') ORDER BY a.monat;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 같은 집계표를 두 번 쓰고, 한쪽 기간을 일정 간격만큼 옮긴 값으로 짝을 맞추는 자기 조인 패턴이다."
+      ],
+      "explanation": "가전은 계절성이 강해 YoY 가 '진짜 성장'을 본다. 2026-01 은 +36.7% 인데 이 달은 프로모션 달이고 2025-01 은 아니었다. 보고서에는 '프로모션 효과 포함'이라고 함께 적어야 한다. 12칸 앞 행을 가져오는 오프셋 윈도우로도 풀 수 있지만, 빠진 달이 하나라도 있으면 엉뚱한 달과 비교한다. 달력 조인은 그 위험이 없다.",
+      "faq": [
+        {
+          "q": "LAG(umsatz, 12) 로 풀면 틀리나?",
+          "a": "이 데이터에서는 같은 값이 나오지만 결과 행 수가 다르다(앞 12개월이 NULL 로 남음). 그리고 빠진 달이 생기면 조용히 틀린다. 달력 조인이 의도를 더 정확히 표현한다."
+        },
+        {
+          "q": "monat 를 DATE 로 저장하면?",
+          "a": "date_trunc('month', datum) 같은 DATE 키로 두면 to_date 변환이 필요 없고 인덱스도 잘 탄다. 이 연습 표는 원본 CSV 의 'YYYY-MM' 텍스트를 그대로 옮겼다."
+        }
+      ],
+      "de_terms": [
+        "der Vorjahresmonat — 전년 동월",
+        "die Saisonalität — 계절성"
+      ],
+      "de_phrase": "Im Vorjahresvergleich liegt der Januar bei plus 36,7 Prozent."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "채널별 Top-3 모델: kanal 마다 sku 별 매출총이익 합(gewinn)을 구하고, 같은 kanal 안에서 gewinn 내림차순 순위 rang(동점은 같은 순위, 다음 순위는 건너뜀)을 매겨 rang ≤ 3 인 행만 반환하라. 컬럼: kanal, sku, gewinn, rang. 정렬: kanal, rang, sku 오름차순.",
+      "concept": {
+        "name": "그룹 안 순위 — 윈도우를 그룹별로 나눠 다시 세기",
+        "summary": "RANK() OVER (PARTITION BY 그룹 ORDER BY 값 DESC)는 그룹마다 1등부터 다시 센다. 동점이면 같은 순위, 다음 순위는 건너뛴다(1,1,3). 순위로 거르려면 WHERE 가 윈도우보다 먼저 실행되므로 한 번 CTE 로 감싸고 바깥에서 거른다. ROW_NUMBER 는 동점에도 1,2,3 을 강제로 매긴다.",
+        "example": "WITH r AS (SELECT liga, team, punkte, RANK() OVER (PARTITION BY liga ORDER BY punkte DESC) AS platz FROM tabelle) SELECT * FROM r WHERE platz <= 2;"
+      },
+      "starter": "-- 여기에 채널마다 이익 상위 3개 모델을 뽑는 쿼리를 작성하세요",
+      "solution_sql": "WITH s AS (SELECT kanal, sku, SUM(bruttogewinn_eur) AS gewinn FROM verkauf GROUP BY kanal, sku), r AS (SELECT kanal, sku, gewinn, RANK() OVER (PARTITION BY kanal ORDER BY gewinn DESC) AS rang FROM s) SELECT kanal, sku, gewinn, rang FROM r WHERE rang <= 3 ORDER BY kanal, rang, sku;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 그룹마다 따로 순위를 매긴 뒤, 그 순위로 상위 몇 개만 남기는 그룹별 Top-N 패턴이다."
+      ],
+      "explanation": "'어느 채널에서 어떤 모델이 돈을 버는가'는 채널별 판촉 예산 배분의 출발점이다. Elektrofachhandel 에서는 P07 이 4위로 빠지고, Küchen-/Fachhandel·Online 에서는 신제품 P07 이 3위로 들어온다. 이익 기준으로 보면 매출 기준과 순위가 바뀔 수 있으니 보고서에 기준을 명시한다.",
+      "faq": [
+        {
+          "q": "RANK, DENSE_RANK, ROW_NUMBER 중 무엇을 쓰나?",
+          "a": "동점 처리 규칙이 다르다. 'Top-3 에 동점이 걸리면 둘 다 보여준다'면 RANK, '정확히 3행'이면 ROW_NUMBER + 동점 깨는 보조 정렬. 이 문제는 RANK 규칙(건너뜀)을 요구한다."
+        },
+        {
+          "q": "DISTINCT ON 으로는 안 되나?",
+          "a": "DISTINCT ON (kanal) 은 그룹당 1행(Top-1)만 뽑는 Postgres 전용 지름길이다. Top-3 에는 순위 윈도우가 필요하다."
+        }
+      ],
+      "de_terms": [
+        "das Ranking — 순위",
+        "der Deckungsbeitrag — 공헌이익"
+      ],
+      "de_phrase": "Im Online-Kanal ist P03 das profitabelste Modell."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "시장점유율: 월별 자사 순매출 합(umsatz)을 markt 표의 같은 월 시장 규모(markt_umsatz_eur, 연습용 값)와 붙여 점유율 anteil_pct(= umsatz ÷ markt_umsatz_eur × 100, 소수 2자리)를 구하라. 컬럼: monat, umsatz, markt_umsatz_eur, anteil_pct. monat 오름차순.",
+      "concept": {
+        "name": "집계 후 조인 — 단위를 맞춘 뒤 붙이기",
+        "summary": "거래 단위 표와 월 단위 표를 바로 조인하면 월 값이 거래 수만큼 복제돼 합계가 부풀려진다. 먼저 거래를 월 단위로 집계(CTE)해 두 표의 단위를 맞춘 뒤 조인한다. 그다음에 비율을 계산한다.",
+        "example": "WITH b AS (SELECT jahr, SUM(stimmen) AS s FROM wahlzettel GROUP BY jahr) SELECT b.jahr, ROUND(100.0 * b.s / w.berechtigte, 2) AS beteiligung FROM b JOIN wahlberechtigte w ON w.jahr = b.jahr;"
+      },
+      "starter": "-- 여기에 월별 매출과 시장 규모로 점유율을 구하는 쿼리를 작성하세요",
+      "solution_sql": "WITH u AS (SELECT monat, SUM(nettoumsatz_eur) AS umsatz FROM verkauf GROUP BY monat) SELECT u.monat, u.umsatz, m.markt_umsatz_eur, ROUND(100.0 * u.umsatz / m.markt_umsatz_eur, 2) AS anteil_pct FROM u JOIN markt m ON m.monat = u.monat ORDER BY u.monat;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 거래 표를 기준표와 같은 단위로 먼저 집계한 뒤 조인해서 비율을 내는 패턴이다."
+      ],
+      "explanation": "점유율은 경쟁사 관찰과 함께 보는 핵심 KPI 다. 2026-01 자사 매출은 전년보다 크게 늘었지만 시장도 커져 점유율은 3.48% 수준이다. '매출 성장'과 '점유율 성장'은 다른 이야기다. 거래 표를 먼저 조인하고 SUM 하면 시장 규모가 거래 수만큼 더해지는 전형적 실수(fan-out)를 피하려고 집계 후 조인한다.",
+      "faq": [
+        {
+          "q": "markt 에 없는 월은?",
+          "a": "내부 조인이라 빠진다. 시장 데이터가 늦게 들어오는 실무에서는 LEFT JOIN 으로 매출은 보이고 점유율만 NULL 로 두는 편이 보고서에 더 친절하다."
+        },
+        {
+          "q": "시장 규모 기준이 자사 매출과 다르면?",
+          "a": "시장조사 패널은 소비자가(부가세 포함) 기준인 경우가 많다. 자사 순매출과 기준이 다르면 절대값보다 추세로만 해석하고 각주를 단다."
+        }
+      ],
+      "de_terms": [
+        "der Marktanteil — 시장점유율",
+        "das Marktvolumen — 시장 규모"
+      ],
+      "de_phrase": "Unser Marktanteil lag im Februar bei knapp 3,5 Prozent."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "지역 팀 목표 달성(신호등): ziel 표의 각 (region, monat)에 대해 실적 ist(그 지역·월 순매출 합, 실적이 없으면 0, 소수 2자리), 목표 soll(soll_umsatz_eur), 달성률 erreichung_pct(= ist ÷ soll × 100, 소수 1자리), 신호등 ampel 을 구하라. ampel: 반올림 전 달성률 ≥ 100 이면 'grün', 90 이상 100 미만 'gelb', 90 미만 'rot'. 실적이 없는 지역도 목표가 있으면 반드시 나와야 한다. 컬럼: region, monat, ist, soll, erreichung_pct, ampel. 정렬: monat 오름차순, 달성률 내림차순, region 오름차순.",
+      "concept": {
+        "name": "기준표를 왼쪽에 — 외부 조인 + 조건 분기",
+        "summary": "목표처럼 '반드시 모두 나와야 하는 목록'을 왼쪽에 두고 실적을 LEFT JOIN 하면, 실적이 없는 행도 NULL 로 남는다. COALESCE(값, 0)으로 NULL 을 0 으로 바꾼 뒤 비율을 낸다. CASE WHEN 은 위에서부터 처음 맞는 조건 하나만 적용하므로 큰 구간부터 차례로 쓴다.",
+        "example": "SELECT k.klasse, COALESCE(COUNT(a.id), 0) AS abgaben, CASE WHEN COUNT(a.id) >= 20 THEN 'voll' WHEN COUNT(a.id) >= 10 THEN 'halb' ELSE 'wenig' END AS stufe FROM klassen k LEFT JOIN abgaben a ON a.klasse = k.klasse GROUP BY k.klasse;"
+      },
+      "starter": "-- 여기에 지역·월별 목표 대비 실적과 신호등을 구하는 쿼리를 작성하세요",
+      "solution_sql": "WITH z AS (SELECT z.region, z.monat, z.soll_umsatz_eur AS soll, ROUND(COALESCE(SUM(v.nettoumsatz_eur), 0), 2) AS ist FROM ziel z LEFT JOIN verkauf v ON v.region = z.region AND v.monat = z.monat GROUP BY z.region, z.monat, z.soll_umsatz_eur) SELECT region, monat, ist, soll, ROUND(100.0 * ist / soll, 1) AS erreichung_pct, CASE WHEN ist >= soll THEN 'grün' WHEN ist >= 0.9 * soll THEN 'gelb' ELSE 'rot' END AS ampel FROM z ORDER BY monat, ist / soll DESC, region;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 반드시 모두 나와야 하는 목록을 기준으로 실적을 붙이고, 구간별 등급을 매기는 패턴이다."
+      ],
+      "explanation": "MBO 평가표다. Ost 팀은 판매 기록이 없지만 목표가 있으므로 0% · rot 으로 보여야 한다. 거래 표에서 출발해 조인하면 이 팀이 표에서 사라진다. 경영진이 가장 먼저 물어볼 팀이 빠지는 셈이다. 신호등 판정은 반올림 전 값으로 한다. 99.96% 가 100.0 으로 표시되더라도 'gelb' 이어야 한다.",
+      "faq": [
+        {
+          "q": "조인 조건을 WHERE 에 쓰면 왜 안 되나?",
+          "a": "LEFT JOIN 후 WHERE v.monat = ... 로 거르면 오른쪽이 NULL 인 행(실적 없는 팀)이 조건에서 탈락해 내부 조인과 같아진다. 오른쪽 표 조건은 ON 절에 둔다."
+        },
+        {
+          "q": "목표가 0 이면?",
+          "a": "0 나누기가 된다. 실무에서는 목표 0 을 '평가 제외'로 정의하고 NULLIF(soll, 0)으로 NULL 처리한다."
+        }
+      ],
+      "de_terms": [
+        "der Soll-Ist-Vergleich — 목표 대비 실적 비교",
+        "die Ampel — 신호등(상태 표시)",
+        "die Zielerreichung — 목표 달성률"
+      ],
+      "de_phrase": "Das Team Ost hat im Februar noch keinen Umsatz gemeldet."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "신규 카테고리 성과 추적: produkt 표에서 launch_monat 이 '2025-01' 이상인 신규 카테고리에 대해, 출시 월부터의 월별 순매출을 구하라. 컬럼: kategorie, monat, monate_seit_launch(출시 월 = 0, 그다음 달 = 1 … 정수), umsatz(그 월 순매출 합), kum_umsatz(출시 이후 그 월까지 누적 매출). 출시 월 이전 매출은 제외. 정렬: kategorie, monat 오름차순.",
+      "concept": {
+        "name": "기간 차이 계산 + 누적 합계",
+        "summary": "두 월 사이 개월 수는 (연도 차 × 12) + 월 차이로 구한다(EXTRACT(YEAR/MONTH FROM …)). 누적 합계는 SUM(값) OVER (PARTITION BY 그룹 ORDER BY 기간)으로, 정렬 순서상 처음부터 현재 행까지 더한 값을 각 행에 붙인다. 신제품은 달력 월보다 '출시 후 n개월'로 정렬해야 서로 다른 시기에 나온 제품끼리 비교할 수 있다.",
+        "example": "SELECT kurs, woche, (EXTRACT(YEAR FROM woche) - 2020)::int AS jahre, SUM(anmeldungen) OVER (PARTITION BY kurs ORDER BY woche) AS kumuliert FROM kurse;"
+      },
+      "starter": "-- 여기에 신규 카테고리의 출시 후 월별 매출과 누적 매출을 구하는 쿼리를 작성하세요",
+      "solution_sql": "WITH n AS (SELECT p.kategorie, p.launch_monat, v.monat, SUM(v.nettoumsatz_eur) AS umsatz FROM verkauf v JOIN produkt p ON p.sku = v.sku WHERE p.launch_monat >= '2025-01' AND v.monat >= p.launch_monat GROUP BY p.kategorie, p.launch_monat, v.monat) SELECT kategorie, monat, ((EXTRACT(YEAR FROM to_date(monat, 'YYYY-MM')) - EXTRACT(YEAR FROM to_date(launch_monat, 'YYYY-MM'))) * 12 + EXTRACT(MONTH FROM to_date(monat, 'YYYY-MM')) - EXTRACT(MONTH FROM to_date(launch_monat, 'YYYY-MM')))::int AS monate_seit_launch, umsatz, SUM(umsatz) OVER (PARTITION BY kategorie ORDER BY monat) AS kum_umsatz FROM n ORDER BY kategorie, monat;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 기준 시점부터 경과 기간을 세고, 그 순서로 값을 차곡차곡 누적하는 출시 후 추적 패턴이다."
+      ],
+      "explanation": "신규 카테고리 사업 개발 지원 업무의 기본 표다. Kaffeevollautomaten(P07)은 2025-09 출시 후 첫 달 약 3.5천, 이후 매달 5천~6.5천 유로 매출로 6개월 누적 3만 유로를 넘었다. monate_seit_launch 로 맞추면 다음 신제품을 같은 축(출시 후 n개월)에 겹쳐 그려 '이번 출시가 지난번보다 빠른가'를 비교할 수 있다. 출시 월 이전 거래(사전 판매·데이터 오류)는 조건으로 제외한다.",
+      "faq": [
+        {
+          "q": "개월 차이를 age() 로 구하면?",
+          "a": "age(날짜2, 날짜1) 은 interval 을 돌려주므로 EXTRACT(YEAR …)*12 + EXTRACT(MONTH …) 로 다시 풀어야 한다. 결과는 같다."
+        },
+        {
+          "q": "누적 합계에 ROWS BETWEEN 을 써야 하나?",
+          "a": "ORDER BY 가 있는 SUM OVER 의 기본 프레임은 RANGE UNBOUNDED PRECEDING ~ CURRENT ROW 라 이 경우 그대로 누적이 된다. 같은 월이 여러 행이면 RANGE 는 동점을 한꺼번에 더하므로, 월 단위로 먼저 집계해 두는 것이 안전하다."
+        }
+      ],
+      "de_terms": [
+        "die Markteinführung — 출시",
+        "der kumulierte Umsatz — 누적 매출",
+        "die Neukategorie — 신규 카테고리"
+      ],
+      "de_phrase": "Sechs Monate nach Markteinführung liegt der kumulierte Umsatz über 30.000 Euro."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "경영진용 최신 월 리포트: verkauf 에 있는 가장 최근 monat 하나(쿼리 안에서 찾을 것, 하드코딩 금지)에 대해 region 별로 umsatz(순매출 합), marge_pct(이익 합 ÷ 매출 합 × 100, 소수 1자리), retourenquote_pct(반품 합 ÷ brutto_absatz 합 × 100, 소수 1자리), marktanteil_pct(그 지역 매출 ÷ 그 월 시장 규모 × 100, 소수 2자리), zielerreichung_pct(그 지역 매출 ÷ 그 월 목표 × 100, 소수 1자리, 목표가 없으면 NULL)를 한 표로 만들어라. verkauf 에 매출이 있는 region 만. 컬럼: region, umsatz, marge_pct, retourenquote_pct, marktanteil_pct, zielerreichung_pct. 정렬: umsatz 내림차순, region 오름차순.",
+      "concept": {
+        "name": "CTE 파이프라인 — 단계별로 쌓아 한 장의 리포트로",
+        "summary": "여러 표의 KPI 를 한 행에 모을 때는 WITH 로 단계를 나눈다: ① 기준 기간 찾기 ② 거래를 그 기간·그룹 단위로 집계 ③ 같은 단위의 기준표(시장, 목표)를 조인 ④ 비율 계산. 각 CTE 가 한 가지 일만 하므로 검증하기 쉽고, 그대로 CREATE VIEW 로 감싸면 BI 도구가 매달 같은 쿼리를 쓴다. 기준표 중 없을 수 있는 것은 LEFT JOIN 으로 붙인다.",
+        "example": "WITH letzte AS (SELECT MAX(tag) AS tag FROM messungen), agg AS (SELECT station, AVG(temp) AS t FROM messungen m JOIN letzte l ON m.tag = l.tag GROUP BY station) SELECT a.station, ROUND(a.t, 1), s.hoehe FROM agg a LEFT JOIN stationen s ON s.station = a.station ORDER BY a.t DESC;"
+      },
+      "starter": "-- 여기에 최신 월의 지역별 KPI 리포트를 만드는 쿼리를 작성하세요",
+      "solution_sql": "WITH lm AS (SELECT MAX(monat) AS monat FROM verkauf), r AS (SELECT v.region, SUM(v.nettoumsatz_eur) AS umsatz, SUM(v.bruttogewinn_eur) AS gewinn, SUM(v.retouren) AS ret, SUM(v.brutto_absatz) AS ba FROM verkauf v JOIN lm ON v.monat = lm.monat GROUP BY v.region) SELECT r.region, r.umsatz, ROUND(100.0 * r.gewinn / NULLIF(r.umsatz, 0), 1) AS marge_pct, ROUND(100.0 * r.ret / NULLIF(r.ba, 0), 1) AS retourenquote_pct, ROUND(100.0 * r.umsatz / m.markt_umsatz_eur, 2) AS marktanteil_pct, ROUND(100.0 * r.umsatz / z.soll_umsatz_eur, 1) AS zielerreichung_pct FROM r CROSS JOIN lm JOIN markt m ON m.monat = lm.monat LEFT JOIN ziel z ON z.region = r.region AND z.monat = lm.monat ORDER BY r.umsatz DESC, r.region;",
+      "grader": {
+        "type": "result_set",
+        "order_matters": true
+      },
+      "hints": [
+        "이 문제는 기준 기간을 먼저 정하고, 그 기간으로 집계한 결과에 여러 기준표를 차례로 붙이는 단계형 리포트 패턴이다."
+      ],
+      "explanation": "월간 경영 보고 첫 장의 '지역 요약' 표다. 최신 월을 MAX 로 찾으면 다음 달 데이터가 들어와도 쿼리를 고치지 않는다. 이 데이터의 최신 월 2026-02 에서 Süd 는 매출이 더 크지만 목표 달성 94.0%(gelb), Nord 는 108.0% 다. 반품률은 Süd 가 12.8% 로 높아 Online 채널 반품 원인을 Supply Chain·Sales 와 확인할 거리가 생긴다. 거래를 먼저 집계하고 시장·목표 표를 붙여야 값이 복제되지 않는다.",
+      "faq": [
+        {
+          "q": "실무에서는 이걸 VIEW 로 만드나?",
+          "a": "그렇다. CREATE VIEW v_monatsbericht_region AS WITH ... SELECT ... ; 로 저장해 두면 Power BI·Excel 이 매달 같은 정의를 읽는다. 무거우면 CREATE MATERIALIZED VIEW 후 월 마감 때 REFRESH MATERIALIZED VIEW 한다. 채점은 SELECT 결과로만 하므로 여기서는 본체 쿼리를 작성한다."
+        },
+        {
+          "q": "region 별 marktanteil 을 더하면 전체 점유율이 되나?",
+          "a": "분모(그 월 시장 규모)가 같으므로 더하면 전체 점유율이 된다. 지역 시장 규모 데이터가 따로 있다면 지역 점유율은 지역 시장으로 나누는 것이 맞고, 이 표의 값은 '전체 시장 점유율에 대한 지역 기여분'이다."
+        }
+      ],
+      "de_terms": [
+        "der Monatsbericht — 월간 보고",
+        "die Kennzahl (KPI) — 핵심 지표",
+        "das Controlling — 관리회계 부서"
+      ],
+      "de_phrase": "Der Monatsbericht zeigt Umsatz, Marge und Zielerreichung je Region."
+    }
+  ]
+}

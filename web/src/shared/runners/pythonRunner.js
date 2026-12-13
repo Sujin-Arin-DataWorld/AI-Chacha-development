@@ -22,14 +22,22 @@ function init(onStatus) {
 }
 
 const loaded = new Set(['pandas'])
-const LAZY_PACKAGES = ['scipy']
+const LAZY_PACKAGES = ['scipy', 'sqlite3'] // sqlite3: Pyodide 에선 표준 라이브러리 밖 별도 패키지(py-07 SQL 문제)
 async function ensurePackages(pyodide, code, onStatus) {
   const src = String(code || '')
+  // import 문 기반 자동 로딩(matplotlib·scikit-learn(sklearn)·statsmodels 등, 개편 계획서 ML·시각화 단계).
+  // 문법 오류 코드면 파싱이 실패할 수 있으니 무시하고, 실제 오류는 실행이 알려준다.
+  try {
+    if (/^\s*(import|from)\s+(matplotlib|sklearn|statsmodels)\b/m.test(src)) {
+      if (onStatus) onStatus('패키지 로딩 중… (최초 1회, 수십 초 걸릴 수 있음)')
+      await pyodide.loadPackagesFromImports(src)
+    }
+  } catch (e) { /* 무시 */ }
   for (const pkg of LAZY_PACKAGES) {
     if (loaded.has(pkg)) continue
     const re = new RegExp('\\b' + pkg + '\\b')
     if (re.test(src)) {
-      if (onStatus) onStatus(pkg + ' 로딩 중… (최초 1회, 수 초~십수 초 — 통계 검정용)')
+      if (onStatus) onStatus(pkg + ' 로딩 중… (최초 1회, 수 초~십수 초)')
       await pyodide.loadPackage(pkg)
       loaded.add(pkg)
     }

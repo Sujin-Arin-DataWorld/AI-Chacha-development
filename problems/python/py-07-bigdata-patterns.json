@@ -1,0 +1,466 @@
+{
+  "id": "py-07-bigdata-patterns",
+  "lang": "python",
+  "title": "Python ⑤-1 빅데이터 패턴 — 제너레이터·맵리듀스·파티션·SQL",
+  "source": "Python Meisterweg ⑤ 큰 데이터 다루기 — 가전 판매 거래 데이터(연습용)가 메모리보다 커졌다고 가정하고, 표준 라이브러리만으로 '전부 올리지 않고' 처리하는 패턴을 익힌다: 제너레이터 파이프라인·청크 맵리듀스·안정 해시 파티셔닝·정렬 청크 병합·저수지 표본추출·열 투영·SQLite GROUP BY+윈도 함수·파라미터 쿼리. 같은 사고방식이 DuckDB/Polars/Spark(Databricks)로 그대로 이어진다. 데이터는 작은 연습용 값이며 실제 매출이 아니다.",
+  "schema_note": "테이블은 없다(q7·q8 은 solve 안에서 in-memory SQLite 테이블을 직접 만든다) — 데이터는 각 채점 케이스 안의 파이썬 리터럴이다.\n원천 형식(연습용 가전 판매 거래 CSV, sep ';', 소수점 ','): TransaktionsID(T000001), Datum(dd.mm.yyyy), Monat(YYYY-MM), SKU(P01–P20), Region(Nord/Ost/Süd/West), Kanal(Elektrofachhandel / Küchen-/Fachhandel / Online), BruttoAbsatz, Retouren, NettoAbsatz, ListenpreisEUR, NettoStückpreisEUR, StückkostenEUR, NettoumsatzEUR, WareneinsatzEUR, BruttogewinnEUR, Promotion(Ja/Nein).\nq1·q4 setup 에는 zaehl_quelle(zeilen, erlaubt) 가 정의돼 있다: 리스트를 하나씩 내주는 제너레이터인데, erlaubt 개를 넘게 꺼내려 하면 RuntimeError 를 낸다(정답이 정말 필요한 만큼만 읽는지 검사).\nsetup import: q3 zlib, q5 random, q7·q8 sqlite3. 나머지는 비어 있거나 zaehl_quelle 정의뿐이다.\n각 문제는 def solve(...) 를 정의하고 순수 파이썬 값(list/dict/tuple/숫자)을 반환한다.",
+  "lessons": [
+    {
+      "id": "streaming-chunks-partitions",
+      "title": "메모리보다 큰 데이터 — 흘려보내고(stream), 쪼개고(chunk), 나눈다(partition)",
+      "body": "2년치 거래 파일이 노트북 메모리(예: 16 GB)보다 크면 pd.read_csv 한 번으로는 못 연다. 해법은 세 가지 사고방식이다. ① 스트리밍: 한 줄씩 읽어 걸러 내고 변환해 다음 단계로 흘려보낸다. 파이썬 제너레이터는 '요청받을 때 한 개씩' 만들기 때문에 메모리에 한 줄만 있다(q1). ② 청크 + 맵리듀스: 데이터를 덩어리로 나눠 각각 부분 결과(예: Kanal 별 건수)를 만들고(map), 부분 결과들을 합친다(reduce). 덩어리끼리 독립이라 병렬화도 쉽다(q2). pandas 의 read_csv(chunksize=...) 가 이 방식이다. ③ 파티셔닝: 키(SKU, Region, Monat)로 데이터를 미리 나눠 저장하면 같은 키는 항상 같은 조각에 모여 조인·집계를 조각별로 할 수 있다. 이때 해시는 실행마다 바뀌는 내장 hash() 가 아니라 CRC-32 처럼 결정적인 함수여야 한다(q3). 정렬된 조각을 합치는 k-way 병합(q4), 전체를 모르고도 공정하게 뽑는 저수지 표본추출(q5), 필요한 열만 읽는 열 투영(q6)도 같은 계열이다."
+    },
+    {
+      "id": "when-to-switch-tools",
+      "title": "언제 DuckDB·Polars·Spark(Databricks)로 넘어가나",
+      "body": "기준은 '데이터 크기 대비 한 대의 메모리'와 '협업·운영 요구'다(아래는 경험칙이지 절대 기준이 아니다). ① 메모리에 편히 들어가면(수백 MB~수 GB) pandas 로 충분하다. ② 메모리에 빠듯하거나 넘치지만 한 대의 디스크에 들어가면 DuckDB 나 Polars 가 좋다. 둘 다 열 지향(columnar) 엔진이라 필요한 열만 읽고(q6 의 아이디어), 여러 코어를 쓰며, 메모리보다 큰 데이터도 디스크로 흘려 가며 처리한다. DuckDB 는 CSV/Parquet 파일에 바로 SQL(GROUP BY, 윈도 함수 — q7 과 같은 문법)을 날릴 수 있고, Polars 는 lazy API 로 '필요한 만큼만 계산'한다(q1 의 아이디어). ③ 한 대로는 디스크·시간이 모자라거나, 여러 팀이 같은 테이블을 매일 갱신·공유해야 하면 Spark(관리형으로 Databricks 등)로 간다. Spark 는 파티션(q3)을 여러 기계에 나눠 맵리듀스(q2)하고, 정렬된 파티션을 병합(q4)한다 — 이 세트의 패턴이 그대로 분산 버전이 된 것이다. 이 트레이너에서는 모두 로컬·개념 수준으로만 다루며, 실제 도입 판단은 데이터 크기를 실측한 뒤에 한다. 형식도 함께 바꾸면 효과가 크다: CSV → Parquet(열 지향·압축·타입 보존)."
+    },
+    {
+      "id": "sql-safety",
+      "title": "SQL 은 문자열로 이어 붙이지 않는다 — 파라미터 바인딩",
+      "body": "사용자가 대시보드에서 고른 Kanal 이름을 f\"... WHERE kanal = '{eingabe}'\" 처럼 SQL 문자열에 끼워 넣으면, 입력에 따옴표가 들어오는 순간 SQL 문법의 일부가 되어 조건을 무력화하거나(OR '1'='1') 다른 문장을 실행할 수 있다(SQL Injection). 해결은 단 하나, 플레이스홀더(sqlite3 는 ?, psycopg 는 %s)로 쿼리 구조와 값을 분리해 넘기는 것이다. 그러면 DB 드라이버가 값을 '데이터'로만 취급해, 어떤 문자열이 와도 그 문자열과 정확히 같은 행만 찾는다(q8). 테이블·열 이름은 플레이스홀더로 넘길 수 없으므로 허용 목록(allowlist)에서 고른다. 이 규칙은 SQLite·PostgreSQL·DuckDB·Spark SQL 모두 같다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "판매 CSV 줄을 한 줄씩 흘려보내는 파이프라인을 만들어라. zeilen 은 'SKU;NettoumsatzEUR' 형식 문자열을 하나씩 내주는 반복 가능 객체(리스트 또는 제너레이터)다. 칸이 정확히 2개이고 두 번째 칸이 독일식 숫자(천 단위 '.', 소수점 ',')로 해석되는 줄만 (SKU, float 금액) 튜플로 바꾼다 — 헤더·빈 줄·'-'·칸 수가 틀린 줄은 건너뛴다. 이렇게 만든 결과의 앞 n 개를 리스트로 반환하는 solve(zeilen, n) 를 작성하라. n 개를 채우면 그 뒤 줄은 읽지 않아야 한다(채점은 zaehl_quelle 로 몇 줄 읽었는지 검사한다).",
+      "starter": "def solve(zeilen, n):\n    ...",
+      "solution_code": "def solve(zeilen, n):\n    def geteilt(quelle):\n        for z in quelle:\n            teile = z.split(';')\n            if len(teile) == 2:\n                yield teile\n    def geparst(paare):\n        for sku, betrag in paare:\n            try:\n                yield (sku, float(betrag.replace('.', '').replace(',', '.')))\n            except ValueError:\n                continue\n    ergebnis = []\n    if n <= 0:\n        return ergebnis\n    for item in geparst(geteilt(zeilen)):\n        ergebnis.append(item)\n        if len(ergebnis) == n:\n            break\n    return ergebnis",
+      "grader": {
+        "type": "io_cases",
+        "setup": "def zaehl_quelle(zeilen, erlaubt):\n    for i, z in enumerate(zeilen):\n        if i >= erlaubt:\n            raise RuntimeError('필요보다 많이 읽었다 — 지연 평가가 아니다')\n        yield z",
+        "cases": [
+          {
+            "call": "solve(zaehl_quelle(['SKU;NettoumsatzEUR', 'P01;899,90', 'P02;-', 'P07;1.349,70', 'kaputt', 'P11;499,00'], 4), 2)",
+            "expected": "[('P01', 899.9), ('P07', 1349.7)]"
+          },
+          {
+            "call": "solve(['SKU;NettoumsatzEUR', 'P01;899,90', '', 'P03;2.699,70;x', 'P05;349,90'], 10)",
+            "expected": "[('P01', 899.9), ('P05', 349.9)]"
+          },
+          {
+            "call": "solve(zaehl_quelle(['P01;899,90', 'P02;199,00'], 0), 0)",
+            "expected": "[]"
+          },
+          {
+            "call": "solve(zaehl_quelle(['SKU;NettoumsatzEUR', 'P09;1.199,00', 'P10;99,99', 'P12;10,00'], 3), 2)",
+            "expected": "[('P09', 1199.0), ('P10', 99.99)]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "제너레이터 파이프라인 — 필요할 때 한 개씩",
+        "summary": "제너레이터(yield 를 쓰는 함수, 또는 괄호로 감싼 컴프리헨션)는 값을 미리 다 만들지 않고, 다음 값을 요청받을 때 하나씩 만든다. 제너레이터를 '거르기 → 바꾸기' 단계로 이어 붙이면 데이터가 한 줄씩 파이프를 통과하므로 파일이 아무리 커도 메모리에는 한 줄만 있다. 앞의 몇 개만 필요하면 그만큼만 꺼내고 멈추면 된다 — 뒤 줄은 아예 읽히지 않는다.",
+        "example": "def gerade(zahlen):\n    for z in zahlen:\n        if z % 2 == 0:\n            yield z\nquadrate = (g * g for g in gerade(range(10**12)))\nnext(quadrate), next(quadrate)  → (0, 4)   # 1조 개를 만들지 않는다"
+      },
+      "hints": [
+        "이 문제는 '거르기 → 바꾸기' 단계를 지연 평가로 이어 붙이고 필요한 개수만 꺼내는 제너레이터 파이프라인 패턴이다."
+      ],
+      "explanation": "리스트로 먼저 다 바꾸고 앞 n 개를 자르면 결과는 같아 보여도, 10 GB 파일이라면 전부 메모리에 올라간다 — 채점의 zaehl_quelle 가 바로 그걸 잡는다. 흔한 함정은 'n 개를 채웠는지'를 다음 값을 꺼낸 뒤에 확인하는 것이다: 그러면 한 줄을 더 읽는다. 추가한 직후에 확인하고 멈춰야 한다. 독일식 금액은 천 단위 점을 먼저 지우고 쉼표를 점으로 바꾼다 — 순서를 바꾸면 '1.349,70' 이 1.34970 같은 엉뚱한 값이 된다. 실무에서는 open() 파일 객체 자체가 줄 단위 제너레이터라서 같은 패턴으로 수 GB 파일을 처리한다.",
+      "faq": [
+        {
+          "q": "itertools.islice 를 써도 되나?",
+          "a": "된다. '앞 n 개만 꺼내기'를 지연 방식으로 해 주는 표준 도구라 실무에서 흔히 쓴다. 직접 반복문으로 써도 같은 동작이다."
+        },
+        {
+          "q": "왜 try/except 로 숫자 변환 실패를 거르나?",
+          "a": "헤더('NettoumsatzEUR')나 '-' 같은 결측 표시는 숫자가 아니라 변환이 실패한다. 실패하면 그 줄만 건너뛰는 것이 스트리밍 정제의 기본이다. 실무에서는 건너뛴 줄 수를 세어 로그로 남긴다."
+        }
+      ],
+      "de_terms": [
+        "der Nettoumsatz — 순매출",
+        "die verzögerte Auswertung — 지연 평가",
+        "der Datenstrom — 데이터 스트림"
+      ],
+      "de_phrase": "Die Datei wird zeilenweise gelesen, nicht komplett in den Speicher geladen."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "청크로 나뉜 거래 데이터에서 판매 채널(Kanal)별 거래 건수를 세어라. chunks 는 청크 리스트이고, 각 청크는 거래 한 건당 Kanal 이름 문자열 하나가 든 리스트다. 각 청크에서 부분 건수를 따로 만든 뒤 합쳐 전체 건수를 구하고, (Kanal, 건수) 튜플을 건수 내림차순(동률이면 Kanal 이름 오름차순)으로 정렬한 리스트를 반환하는 solve(chunks) 를 작성하라.",
+      "starter": "def solve(chunks):\n    ...",
+      "solution_code": "def solve(chunks):\n    def zaehle(chunk):\n        teil = {}\n        for kanal in chunk:\n            teil[kanal] = teil.get(kanal, 0) + 1\n        return teil\n    gesamt = {}\n    for teil in map(zaehle, chunks):\n        for kanal, anzahl in teil.items():\n            gesamt[kanal] = gesamt.get(kanal, 0) + anzahl\n    return sorted(gesamt.items(), key=lambda kv: (-kv[1], kv[0]))",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([['Online', 'Elektrofachhandel', 'Online'], ['Küchen-/Fachhandel', 'Online'], ['Elektrofachhandel']])",
+            "expected": "[('Online', 3), ('Elektrofachhandel', 2), ('Küchen-/Fachhandel', 1)]"
+          },
+          {
+            "call": "solve([['Online'], ['Elektrofachhandel'], ['Küchen-/Fachhandel']])",
+            "expected": "[('Elektrofachhandel', 1), ('Küchen-/Fachhandel', 1), ('Online', 1)]"
+          },
+          {
+            "call": "solve([[], ['Online', 'Online'], []])",
+            "expected": "[('Online', 2)]"
+          },
+          {
+            "call": "solve([])",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "맵리듀스 — 조각마다 부분 결과, 마지막에 합치기",
+        "summary": "전체를 한 번에 셀 수 없으면, 조각(청크)마다 독립적으로 부분 결과를 만들고(map) 그것들을 하나로 합친다(reduce). 건수·합계·최솟값처럼 '부분 결과를 합쳐도 전체 결과와 같은' 집계는 이 방식이 정확하다. 조각끼리 서로를 몰라도 되므로 여러 코어·여러 기계에 나눠 돌릴 수 있다 — Hadoop·Spark 의 기본 원리다.",
+        "example": "teile = [[3, 1], [4], [1, 5]]\nteilsummen = [sum(t) for t in teile]  → [4, 4, 6]   # map\nsum(teilsummen)  → 14                         # reduce"
+      },
+      "hints": [
+        "이 문제는 청크마다 부분 집계를 만들고 마지막에 합치는 맵리듀스 패턴이다."
+      ],
+      "explanation": "부분 결과를 합칠 수 있는 집계(건수·합계)는 맵리듀스로 정확히 계산되지만, 중앙값처럼 부분 중앙값을 합쳐도 전체 중앙값이 안 되는 집계는 다른 방법(근사 알고리즘, 전체 정렬)이 필요하다 — 면접 단골 질문이다. 평균도 부분 평균을 그대로 평균 내면 틀리고, (합계, 건수) 쌍을 합친 뒤 나눠야 한다. 빈 청크와 청크가 하나도 없는 경우가 자연스럽게 처리되는지 확인하라. pandas 라면 read_csv(chunksize=...) 로 읽어 청크마다 건수를 세고 더하는 것이 같은 구조다.",
+      "faq": [
+        {
+          "q": "collections.Counter 를 써도 되나?",
+          "a": "된다. Counter 끼리 + 로 합칠 수 있어 맵리듀스에 잘 맞는다. 다만 정렬 규칙(동률은 이름순)은 직접 지정해야 한다 — most_common() 의 동률 순서는 이 명세와 다를 수 있다."
+        },
+        {
+          "q": "실제 분산 환경에서는 무엇이 다른가?",
+          "a": "map 결과를 키별로 같은 기계에 모으는 셔플(shuffle) 단계가 추가된다. 이때 키를 어느 기계로 보낼지 정하는 것이 q3 의 해시 파티셔닝이다."
+        }
+      ],
+      "de_terms": [
+        "der Vertriebskanal — 판매 채널",
+        "der Teilbestand (Chunk) — 청크",
+        "zusammenführen — 합치다"
+      ],
+      "de_phrase": "Jeder Chunk wird separat gezählt, danach werden die Teilergebnisse addiert."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "SKU 로 데이터를 파티션에 나눠라. keys 는 SKU 문자열 리스트, n 은 파티션 수다. 각 SKU 의 파티션 번호는 그 문자열을 UTF-8 로 인코딩한 바이트의 CRC-32 체크섬(setup 에 zlib 가 import 돼 있다)을 n 으로 나눈 나머지다. 0 부터 n−1 까지 모든 파티션 번호를 키로 하고(비어 있어도 포함), 각 파티션에 들어간 SKU 를 입력 순서대로(중복 포함) 담은 리스트를 값으로 하는 딕셔너리를 반환하는 solve(keys, n) 를 작성하라.",
+      "starter": "def solve(keys, n):\n    ...",
+      "solution_code": "def solve(keys, n):\n    teile = {i: [] for i in range(n)}\n    for k in keys:\n        teile[zlib.crc32(k.encode('utf-8')) % n].append(k)\n    return teile",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import zlib",
+        "cases": [
+          {
+            "call": "solve(['P01', 'P02', 'P03', 'P04', 'P05', 'P06'], 3)",
+            "expected": "{0: ['P04', 'P05'], 1: ['P01'], 2: ['P02', 'P03', 'P06']}"
+          },
+          {
+            "call": "solve(['P07', 'P11', 'P07', 'P20'], 2)",
+            "expected": "{0: ['P07', 'P11', 'P07'], 1: ['P20']}"
+          },
+          {
+            "call": "solve(['Süd', 'Nord', 'Ost', 'West'], 4)",
+            "expected": "{0: ['Süd', 'West'], 1: [], 2: ['Nord'], 3: ['Ost']}"
+          },
+          {
+            "call": "solve([], 2)",
+            "expected": "{0: [], 1: []}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "해시 파티셔닝 — 같은 키는 언제나 같은 조각으로",
+        "summary": "키를 해시 함수에 넣고 조각 수로 나눈 나머지를 조각 번호로 쓰면, 같은 키는 몇 번을 돌려도 같은 조각에 들어간다. 그래서 키별 집계·조인을 조각 안에서만 하면 된다. 중요한 조건은 해시가 '결정적'이어야 한다는 것이다: 파이썬 내장 hash() 는 문자열에 대해 프로세스마다 무작위 시드를 쓰므로(PYTHONHASHSEED) 다음 실행·다른 기계에서 다른 조각으로 보낸다. CRC-32·MD5 처럼 입력만으로 값이 정해지는 함수를 쓴다.",
+        "example": "zlib.crc32('Kaffee'.encode('utf-8')) % 4   # 어떤 기계에서 몇 번을 돌려도 같은 0~3 값\nhash('Kaffee') % 4                          # 실행할 때마다 달라질 수 있음"
+      },
+      "hints": [
+        "이 문제는 결정적 해시의 나머지로 조각 번호를 정하는 해시 파티셔닝 패턴이다."
+      ],
+      "explanation": "빈 파티션도 키로 넣는 이유는 '조각 수 = n' 이 하위 단계의 계약이기 때문이다 — 작업자 n 명이 각자 자기 번호의 조각을 받는데, 키가 없으면 KeyError 가 난다. 두 번째 케이스처럼 같은 SKU(P07)가 반복돼도 같은 조각에 모인다. 내장 hash() 로 바꾸면 이 PC 에서는 우연히 통과해도 다른 실행에서 결과가 바뀐다 — 저장된 파티션 파일과 새 데이터가 어긋나는 실무 사고의 원인이다. Spark 의 repartition(키)·Hive 버킷팅이 같은 원리이고, 조각 수를 바꾸면 거의 모든 키가 이동한다는 한계는 일관 해싱(consistent hashing)이 완화한다.",
+      "faq": [
+        {
+          "q": "Monat 로 나누는 것과 무엇이 다른가?",
+          "a": "Monat 별 폴더(data/raw/2025-03/)처럼 값 그대로 나누는 것은 범위/값 파티셔닝이다. 특정 달만 읽기에 좋다. 해시 파티셔닝은 SKU 처럼 값이 많고 고르게 나누고 싶을 때 쓴다. 둘을 겹쳐 쓰기도 한다."
+        },
+        {
+          "q": "특정 키에 데이터가 몰리면?",
+          "a": "인기 SKU 하나가 거래의 절반이면 그 조각만 커진다(데이터 스큐). 키에 무작위 접미사를 붙여 더 잘게 나눈 뒤 다시 합치는 'salting' 으로 완화한다."
+        }
+      ],
+      "de_terms": [
+        "die Partitionierung — 파티셔닝",
+        "die Prüfsumme — 체크섬",
+        "der Artikel (SKU) — 품목"
+      ],
+      "de_phrase": "Gleiche Artikelnummern landen immer in derselben Partition."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "각각 정렬된 여러 거래 청크를 하나의 정렬된 흐름으로 합쳐 앞 k 개를 꺼내라. chunks 는 반복 가능 객체(리스트 또는 제너레이터)들의 리스트이고, 각 청크는 (Monat, TransaktionsID) 튜플을 튜플 오름차순으로 이미 정렬해 내준다. 모든 청크를 합친 전체 오름차순에서 앞 k 개를 리스트로 반환하는 solve(chunks, k) 를 작성하라. 전체를 다 읽어 정렬하면 안 된다 — 채점은 zaehl_quelle 로 각 청크에서 꺼낸 개수를 제한한다.",
+      "starter": "def solve(chunks, k):\n    ...",
+      "solution_code": "import heapq\n\ndef solve(chunks, k):\n    ergebnis = []\n    if k <= 0:\n        return ergebnis\n    for item in heapq.merge(*chunks):\n        ergebnis.append(item)\n        if len(ergebnis) == k:\n            break\n    return ergebnis",
+      "grader": {
+        "type": "io_cases",
+        "setup": "def zaehl_quelle(zeilen, erlaubt):\n    for i, z in enumerate(zeilen):\n        if i >= erlaubt:\n            raise RuntimeError('필요보다 많이 읽었다 — 지연 평가가 아니다')\n        yield z",
+        "cases": [
+          {
+            "call": "solve([zaehl_quelle([('2025-01', 'T000003'), ('2025-02', 'T000010'), ('2025-03', 'T000021'), ('2025-04', 'T000030'), ('2025-05', 'T000041'), ('2025-06', 'T000050')], 3), zaehl_quelle([('2025-01', 'T000001'), ('2025-01', 'T000007'), ('2025-02', 'T000012'), ('2025-05', 'T000040'), ('2025-07', 'T000060'), ('2025-08', 'T000070')], 4)], 4)",
+            "expected": "[('2025-01', 'T000001'), ('2025-01', 'T000003'), ('2025-01', 'T000007'), ('2025-02', 'T000010')]"
+          },
+          {
+            "call": "solve([[('2024-12', 'T000900')], [('2024-11', 'T000800'), ('2025-01', 'T000950')], []], 10)",
+            "expected": "[('2024-11', 'T000800'), ('2024-12', 'T000900'), ('2025-01', 'T000950')]"
+          },
+          {
+            "call": "solve([zaehl_quelle([('2025-01', 'T000001')], 0)], 0)",
+            "expected": "[]"
+          },
+          {
+            "call": "solve([[('2025-02', 'T000005'), ('2025-02', 'T000006')], [('2025-02', 'T000004')]], 2)",
+            "expected": "[('2025-02', 'T000004'), ('2025-02', 'T000005')]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "k-way 병합 — 정렬된 조각들을 한 번에 훑기",
+        "summary": "외부 정렬(메모리보다 큰 데이터 정렬)은 '조각별로 정렬해 저장 → 정렬된 조각들을 병합' 두 단계다. 병합할 때는 각 조각의 '맨 앞 값'만 알면 된다: 그중 가장 작은 것을 내보내고 그 조각에서 다음 값을 하나 가져온다. 조각이 k 개면 힙(우선순위 큐)에 k 개만 들고 있으면 되므로 메모리가 거의 들지 않는다. 표준 라이브러리 heapq 에 이 일을 지연 방식으로 해 주는 도구가 있다.",
+        "example": "import heapq\nh = [5, 1, 4]; heapq.heapify(h)\nheapq.heappop(h)  → 1   # 가장 작은 값부터 꺼내는 힙\n# 정렬된 [1, 9] 와 [2, 3] 의 맨 앞 1·2 만 비교하면 다음 값이 정해진다"
+      },
+      "hints": [
+        "이 문제는 각 조각의 맨 앞 값만 비교하며 지연 방식으로 합치는 k-way 병합 패턴이다."
+      ],
+      "explanation": "sorted(전체) 로 풀면 결과는 같지만 모든 청크를 끝까지 읽어야 해서 zaehl_quelle 가 RuntimeError 를 낸다 — 10 개 파일 × 1 GB 를 정렬하려고 10 GB 를 올리는 것과 같다. 정렬 키로 'YYYY-MM' 과 고정 자릿수 'T000001' 형식을 쓴 이유: 둘 다 문자열 비교가 곧 올바른 순서다. 원천의 Datum('dd.mm.yyyy') 이나 자릿수가 다른 ID('T12' vs 'T9')였다면 사전순이 틀린다. 앞 k 개만 필요할 때 멈추는 것도 q1 과 같은 지연 평가 원리다. 데이터베이스의 merge join, Spark 의 sort-merge 셔플이 같은 알고리즘이다.",
+      "faq": [
+        {
+          "q": "청크 하나가 정렬돼 있지 않으면?",
+          "a": "병합 결과도 정렬이 깨진다(오류는 안 난다). 그래서 외부 정렬은 첫 단계에서 각 조각을 반드시 정렬해 둔다. 입력 계약을 문서화하고 가능하면 검사한다."
+        },
+        {
+          "q": "동률(같은 Monat·같은 ID)은 어떻게 되나?",
+          "a": "튜플 전체가 같으면 어느 쪽이 먼저든 값이 같다. 튜플 일부만 키로 쓸 때(key= 인자)는 먼저 나온 청크가 우선하는 안정 병합인지 확인해야 한다."
+        }
+      ],
+      "de_terms": [
+        "das Zusammenführen (Merge) — 병합",
+        "die externe Sortierung — 외부 정렬",
+        "der Monat — 월"
+      ],
+      "de_phrase": "Die sortierten Teildateien werden schrittweise zusammengeführt."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "거래 ID 흐름에서 크기 k 인 균등 표본을 뽑아라(저수지 표본추출). strom 은 반복 가능 객체, k 는 표본 크기, seed 는 정수다. rng = random.Random(seed) 하나만 만들어 쓰고(setup 에 random 이 import 돼 있다), 0 부터 센 i 번째 원소에 대해 i < k 이면 표본에 그대로 넣는다. i ≥ k 인 원소마다 난수는 정확히 한 번, rng.randint(0, i) 로 뽑아 그 값 j 로 교체 여부와 위치를 정한다. 흐름을 한 번만 훑은 뒤 표본 리스트를 반환하는 solve(strom, k, seed) 를 작성하라. 원소가 k 개보다 적으면 전부 반환된다.",
+      "starter": "def solve(strom, k, seed):\n    ...",
+      "solution_code": "def solve(strom, k, seed):\n    rng = random.Random(seed)\n    stichprobe = []\n    for i, x in enumerate(strom):\n        if i < k:\n            stichprobe.append(x)\n        else:\n            j = rng.randint(0, i)\n            if j < k:\n                stichprobe[j] = x\n    return stichprobe",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import random",
+        "cases": [
+          {
+            "call": "solve((f'T{i:06d}' for i in range(1, 101)), 5, 42)",
+            "expected": "['T000036', 'T000018', 'T000053', 'T000011', 'T000100']"
+          },
+          {
+            "call": "solve(['T000001', 'T000002', 'T000003'], 5, 1)",
+            "expected": "['T000001', 'T000002', 'T000003']"
+          },
+          {
+            "call": "solve(range(1000), 3, 7)",
+            "expected": "[929, 989, 360]"
+          },
+          {
+            "call": "solve(iter(['P01', 'P02', 'P03', 'P04', 'P05', 'P06']), 2, 2025)",
+            "expected": "['P04', 'P06']"
+          },
+          {
+            "call": "solve([], 3, 0)",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "저수지 표본추출 — 전체 길이를 모르고도 공정하게 k 개",
+        "summary": "끝이 어딘지 모르는 흐름(로그, 거대한 파일)에서 각 원소가 뽑힐 확률이 모두 같도록 k 개를 뽑고 싶다. 저수지 표본추출(Algorithm R)은 처음 k 개로 '저수지'를 채운 뒤, i 번째(0부터) 원소마다 0~i 사이 정수 j 를 뽑아 j 가 k 보다 작으면 저수지의 j 번째 자리를 그 원소로 바꾼다. 그러면 i 번째 원소가 들어갈 확률이 k/(i+1) 이 되어, 끝까지 훑었을 때 모든 원소의 확률이 k/N 으로 같아진다. 메모리는 k 개뿐이다.",
+        "example": "r = random.Random(3)\n[r.randint(0, 9) for _ in range(3)]   # 같은 seed → 언제나 같은 수열 (재현 가능)\nrandom.Random(3).randint(0, 9) == random.Random(3).randint(0, 9)  → True"
+      },
+      "hints": [
+        "이 문제는 앞 k 개로 채운 뒤 뒤 원소들을 점점 낮은 확률로 교체하는 저수지 표본추출 패턴이다."
+      ],
+      "explanation": "난수를 뽑는 횟수와 범위를 명세가 못 박은 이유는 채점의 재현성 때문이다 — 같은 seed 라도 randint(1, i+1) 이나 random() 을 쓰면 다른 (그러나 똑같이 공정한) 표본이 나온다. 모듈 전역 random.seed() 대신 random.Random(seed) 객체를 쓰면 다른 코드가 난수를 소비해도 이 표본이 흔들리지 않는다. 흐름을 한 번만 훑으므로 제너레이터에도 그대로 쓸 수 있다(첫 케이스). 감사(Audit)용으로 거래 몇 건을 무작위 추출해 원본 영수증과 대조할 때 seed 를 기록해 두면, 나중에 같은 표본을 다시 뽑아 검증할 수 있다.",
+      "faq": [
+        {
+          "q": "random.sample 과 무엇이 다른가?",
+          "a": "random.sample 은 전체 길이를 알아야 하는 시퀀스용이다(리스트 등). 저수지 표본추출은 길이를 모르는 흐름에서 한 번 훑으며 뽑는다."
+        },
+        {
+          "q": "Region 별로 표본 크기를 맞추고 싶다면?",
+          "a": "층화 표본추출이다. Region 마다 저수지를 하나씩 두고 각자 같은 알고리즘을 돌리면 된다."
+        }
+      ],
+      "de_terms": [
+        "die Stichprobe — 표본",
+        "der Zufallsstartwert (Seed) — 시드",
+        "reproduzierbar — 재현 가능한"
+      ],
+      "de_phrase": "Mit festem Seed lässt sich die Stichprobe jederzeit reproduzieren."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "열 투영(필요한 열만 남기기)과 그 절약량을 계산하라. zeilen 은 판매 거래 딕셔너리 리스트(행 지향), spalten 은 필요한 열 이름 리스트다. ① 'daten': {열 이름: 그 열의 값 리스트(행 순서)} 형태의 열 지향 딕셔너리(spalten 순서). ② 'gespart_bytes': 값 하나의 크기를 str(값) 을 UTF-8 로 인코딩한 바이트 수로 볼 때, 모든 행의 모든 값 크기 합에서 투영된 값 크기 합을 뺀 값(int). ③ 'gespart_pct': 그 절약량이 전체 크기에서 차지하는 백분율(소수 1자리, 전체가 0이면 0.0). 세 키를 가진 딕셔너리를 반환하는 solve(zeilen, spalten) 를 작성하라.",
+      "starter": "def solve(zeilen, spalten):\n    ...",
+      "solution_code": "def solve(zeilen, spalten):\n    daten = {s: [z[s] for z in zeilen] for s in spalten}\n    def groesse(v):\n        return len(str(v).encode('utf-8'))\n    alle = sum(groesse(v) for z in zeilen for v in z.values())\n    projiziert = sum(groesse(v) for s in spalten for v in daten[s])\n    gespart = alle - projiziert\n    pct = round(gespart / alle * 100, 1) if alle else 0.0\n    return {'daten': daten, 'gespart_bytes': gespart, 'gespart_pct': pct}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "",
+        "cases": [
+          {
+            "call": "solve([{'TransaktionsID': 'T000001', 'Monat': '2025-01', 'SKU': 'P07', 'Region': 'Süd', 'Kanal': 'Online', 'NettoumsatzEUR': 899.9, 'Promotion': 'Nein'}, {'TransaktionsID': 'T000002', 'Monat': '2025-01', 'SKU': 'P02', 'Region': 'Nord', 'Kanal': 'Elektrofachhandel', 'NettoumsatzEUR': 1349.7, 'Promotion': 'Ja'}], ['SKU', 'NettoumsatzEUR'])",
+            "expected": "{'daten': {'SKU': ['P07', 'P02'], 'NettoumsatzEUR': [899.9, 1349.7]}, 'gespart_bytes': 65, 'gespart_pct': 79.3}"
+          },
+          {
+            "call": "solve([{'SKU': 'P01', 'Region': 'Süd'}, {'SKU': 'P02', 'Region': 'Ost'}], ['SKU', 'Region'])",
+            "expected": "{'daten': {'SKU': ['P01', 'P02'], 'Region': ['Süd', 'Ost']}, 'gespart_bytes': 0, 'gespart_pct': 0.0}"
+          },
+          {
+            "call": "solve([{'Kanal': 'Küchen-/Fachhandel', 'Retouren': 1}], ['Retouren'])",
+            "expected": "{'daten': {'Retouren': [1]}, 'gespart_bytes': 19, 'gespart_pct': 95.0}"
+          },
+          {
+            "call": "solve([], ['SKU'])",
+            "expected": "{'daten': {'SKU': []}, 'gespart_bytes': 0, 'gespart_pct': 0.0}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "열 투영과 열 지향 저장 — 안 쓰는 열은 읽지도 않는다",
+        "summary": "분석 질문 하나(예: 'SKU 별 매출')에 필요한 열은 전체 열의 일부뿐이다. 행 지향(CSV, 행 딕셔너리)은 한 행을 통째로 읽어야 해서 안 쓰는 열도 디스크에서 다 읽는다. 열 지향(Parquet, DuckDB·Polars 내부)은 열마다 따로 저장하므로 필요한 열만 읽고(투영 푸시다운), 같은 열의 값끼리 비슷해 압축도 잘 된다. 행 리스트를 {열: 값 리스트} 로 바꾸는 것이 그 모양을 흉내 낸 것이다.",
+        "example": "zeilen = [{'name': 'Ali', 'alter': 30}, {'name': 'Bea', 'alter': 41}]\n{s: [z[s] for z in zeilen] for s in ['alter']}  → {'alter': [30, 41]}\nlen('ä'.encode('utf-8'))  → 2   # 움라우트는 2바이트"
+      },
+      "hints": [
+        "이 문제는 행 지향 데이터를 필요한 열만 남긴 열 지향 모양으로 바꾸고 줄어든 크기를 재는 열 투영 패턴이다."
+      ],
+      "explanation": "바이트 추정을 str() 길이가 아니라 UTF-8 인코딩 길이로 하는 이유는 'Süd'·'Küchen-/Fachhandel' 의 ü 가 2바이트이기 때문이다 — 문자 수와 바이트 수는 다르다. 첫 케이스에서 열 7개 중 2개만 남기면 크기의 대부분이 줄어든다. 실제 Parquet 에서는 여기에 열별 압축(같은 'Online' 이 반복되면 사전 인코딩)까지 더해져 절약이 더 크다. 그래서 대용량 분석의 첫 처방은 'CSV → Parquet 변환 + SELECT 에 필요한 열만' 이다. pandas 도 read_csv(usecols=[...]) 로 읽을 때부터 열을 줄일 수 있다.",
+      "faq": [
+        {
+          "q": "실제 메모리 사용량도 이 숫자와 같나?",
+          "a": "아니다. 파이썬 객체에는 헤더·포인터 오버헤드가 있어 훨씬 크다(sys.getsizeof 로 확인). 여기서는 '디스크에서 읽어야 하는 텍스트 양'의 근사로 쓴다."
+        },
+        {
+          "q": "행 지향이 더 나은 경우는?",
+          "a": "거래 한 건을 통째로 넣고 꺼내는 업무 시스템(OLTP, 주문 입력)이다. 많은 행의 몇 개 열을 집계하는 분석(OLAP)은 열 지향이 유리하다."
+        }
+      ],
+      "de_terms": [
+        "spaltenorientiert — 열 지향",
+        "die Projektion — 투영",
+        "der Speicherbedarf — 저장 용량"
+      ],
+      "de_phrase": "Wir lesen nur die Spalten, die für die Auswertung nötig sind."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "in-memory SQLite 로 Region 순위와 Region 별 최고 매출 SKU 를 구하라. zeilen 은 (region, monat, sku, umsatz) 튜플 리스트(연습용)다. solve 안에서 sqlite3.connect(':memory:') 로 테이블을 만들고 행을 넣은 뒤 SQL 로 계산한다(setup 에 sqlite3 가 import 돼 있다). ① 'ranking': Region 별 umsatz 합계(소수 1자리 반올림)와, 합계 내림차순 순위(동점이면 같은 순위, 다음 순위는 건너뜀 — 1, 1, 3)를 (region, summe, rang) 튜플로, rang 오름차순·동률은 region 오름차순 정렬. ② 'top_sku': Region 마다 (같은 SKU 의 여러 달을 합친) SKU 별 umsatz 합계가 가장 큰 SKU 하나(동률이면 SKU 오름차순으로 앞선 것)를 (region, sku, summe) 튜플로, region 오름차순. 두 키를 가진 딕셔너리를 반환하는 solve(zeilen) 를 작성하라.",
+      "starter": "def solve(zeilen):\n    ...",
+      "solution_code": "def solve(zeilen):\n    con = sqlite3.connect(':memory:')\n    con.execute('CREATE TABLE verkauf (region TEXT, monat TEXT, sku TEXT, umsatz REAL)')\n    con.executemany('INSERT INTO verkauf VALUES (?, ?, ?, ?)', zeilen)\n    ranking = con.execute(\"\"\"\n        SELECT region, ROUND(SUM(umsatz), 1) AS summe,\n               RANK() OVER (ORDER BY SUM(umsatz) DESC) AS rang\n        FROM verkauf\n        GROUP BY region\n        ORDER BY rang, region\n    \"\"\").fetchall()\n    top = con.execute(\"\"\"\n        WITH pro_sku AS (\n            SELECT region, sku, SUM(umsatz) AS summe\n            FROM verkauf\n            GROUP BY region, sku\n        ), nummeriert AS (\n            SELECT region, sku, summe,\n                   ROW_NUMBER() OVER (PARTITION BY region ORDER BY summe DESC, sku) AS rn\n            FROM pro_sku\n        )\n        SELECT region, sku, ROUND(summe, 1) FROM nummeriert WHERE rn = 1 ORDER BY region\n    \"\"\").fetchall()\n    con.close()\n    return {'ranking': [tuple(r) for r in ranking], 'top_sku': [tuple(r) for r in top]}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import sqlite3",
+        "cases": [
+          {
+            "call": "solve([('Nord', '2025-01', 'P01', 1000.0), ('Nord', '2025-02', 'P01', 500.0), ('Nord', '2025-01', 'P02', 1200.0), ('Süd', '2025-01', 'P07', 2700.0), ('Ost', '2025-01', 'P03', 800.0), ('Ost', '2025-02', 'P04', 800.0)])",
+            "expected": "{'ranking': [('Nord', 2700.0, 1), ('Süd', 2700.0, 1), ('Ost', 1600.0, 3)], 'top_sku': [('Nord', 'P01', 1500.0), ('Ost', 'P03', 800.0), ('Süd', 'P07', 2700.0)]}"
+          },
+          {
+            "call": "solve([('West', '2025-03', 'P11', 300.0), ('West', '2025-03', 'P05', 300.0), ('Ost', '2025-03', 'P05', 600.0)])",
+            "expected": "{'ranking': [('Ost', 600.0, 1), ('West', 600.0, 1)], 'top_sku': [('Ost', 'P05', 600.0), ('West', 'P05', 300.0)]}"
+          },
+          {
+            "call": "solve([('Süd', '2024-12', 'P20', 99.9), ('Süd', '2025-01', 'P20', 99.9), ('Süd', '2025-02', 'P20', 99.9)])",
+            "expected": "{'ranking': [('Süd', 299.7, 1)], 'top_sku': [('Süd', 'P20', 299.7)]}"
+          },
+          {
+            "call": "solve([])",
+            "expected": "{'ranking': [], 'top_sku': []}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "GROUP BY + 윈도 함수 — 집계한 뒤 순위 매기기",
+        "summary": "GROUP BY 는 행을 묶어 합계 같은 집계를 만든다. 윈도 함수(… OVER (…))는 행을 없애지 않고 '다른 행들과 비교한 값'(순위, 누계)을 옆에 붙인다. RANK 는 동점에 같은 순위를 주고 다음 순위를 건너뛰며(1,1,3), DENSE_RANK 는 건너뛰지 않고(1,1,2), ROW_NUMBER 는 동점이어도 1,2,3 처럼 고유 번호를 준다. PARTITION BY 는 그룹마다 번호를 새로 시작한다 — '그룹별 1등'을 고르는 표준 방법이다. 집계 결과에 다시 순위를 매기려면 CTE(WITH)로 단계를 나누면 읽기 쉽다.",
+        "example": "SELECT klasse, name, punkte,\n       ROW_NUMBER() OVER (PARTITION BY klasse ORDER BY punkte DESC, name) AS nr\nFROM pruefung;   -- 반마다 1등부터 번호, nr = 1 이 반별 1등"
+      },
+      "hints": [
+        "이 문제는 먼저 묶어서 합계를 내고, 그 결과에 전체 순위와 그룹별 번호를 붙이는 'GROUP BY + 윈도 함수' 패턴이다."
+      ],
+      "explanation": "top_sku 에서 흔한 실수는 행 단위(한 달)로 바로 번호를 매기는 것이다 — Nord 의 P01 은 1000 + 500 = 1500 으로 P02(1200)보다 크지만, 달별로 보면 P02 한 달 값이 더 크다. 그래서 먼저 (region, sku) 로 합친 뒤 번호를 매긴다. ROW_NUMBER 의 ORDER BY 에 sku 를 추가해 동률(West 의 P05·P11)을 결정적으로 깬다. ranking 의 Nord(2700)와 Süd(2700)는 RANK 로 둘 다 1위, 다음은 3위다. SQLite 는 3.25 부터 윈도 함수를 지원한다. 같은 SQL 이 DuckDB 에서는 CSV/Parquet 파일에 바로 돌아가며, DuckDB·Snowflake·Databricks 는 QUALIFY rn = 1 로 CTE 없이 줄여 쓸 수도 있다(SQLite 에는 QUALIFY 가 없다).",
+      "faq": [
+        {
+          "q": "브라우저에서 sqlite3 가 import 되지 않으면?",
+          "a": "Pyodide 는 sqlite3 를 표준 라이브러리에서 분리해 별도 패키지로 싣는다. 트레이너 런타임이 그 패키지를 불러오도록 설정돼 있어야 한다 — 'No module named sqlite3' 가 뜨면 로컬 파이썬(python 3.x 에 기본 포함)에서 실행해 보라."
+        },
+        {
+          "q": "파이썬(pandas)으로 해도 되나?",
+          "a": "로컬에서는 groupby + rank 로 같은 결과를 낼 수 있다. 이 문제는 SQL 윈도 함수를 연습하는 것이 목적이고, 반환은 순수 튜플 리스트여야 한다."
+        }
+      ],
+      "de_terms": [
+        "der Umsatz — 매출",
+        "die Rangfolge — 순위",
+        "die Fensterfunktion — 윈도 함수"
+      ],
+      "de_phrase": "Pro Region ermitteln wir den Artikel mit dem höchsten Umsatz."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "대시보드 검색창에 들어온 판매 채널 이름으로 안전하게 조회하라. zeilen 은 (kanal, monat, umsatz) 튜플 리스트(연습용), eingabe 는 사용자가 입력한 문자열이다. solve 안에서 in-memory SQLite 테이블에 행을 넣고(setup 에 sqlite3 가 import 돼 있다), kanal 이 eingabe 와 정확히 같은 행만 (kanal, monat, umsatz) 튜플 리스트로 monat 오름차순 반환하는 solve(zeilen, eingabe) 를 작성하라. 입력값은 SQL 문자열에 이어 붙이지 말고 값 자리 표시(플레이스홀더)로 넘겨야 한다 — 따옴표나 SQL 조각이 섞인 입력도 그냥 '이상한 채널 이름'으로 취급되어야 한다.",
+      "starter": "def solve(zeilen, eingabe):\n    ...",
+      "solution_code": "def solve(zeilen, eingabe):\n    con = sqlite3.connect(':memory:')\n    con.execute('CREATE TABLE verkauf (kanal TEXT, monat TEXT, umsatz REAL)')\n    con.executemany('INSERT INTO verkauf VALUES (?, ?, ?)', zeilen)\n    rows = con.execute(\n        'SELECT kanal, monat, umsatz FROM verkauf WHERE kanal = ? ORDER BY monat',\n        (eingabe,),\n    ).fetchall()\n    con.close()\n    return rows",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import sqlite3",
+        "cases": [
+          {
+            "call": "solve([('Online', '2025-02', 5400.0), ('Elektrofachhandel', '2025-01', 3100.0), ('Online', '2025-01', 4800.0)], 'Online')",
+            "expected": "[('Online', '2025-01', 4800.0), ('Online', '2025-02', 5400.0)]"
+          },
+          {
+            "call": "solve([('Online', '2025-01', 4800.0), ('Elektrofachhandel', '2025-01', 3100.0)], \"x' OR '1'='1\")",
+            "expected": "[]"
+          },
+          {
+            "call": "solve([('Online', '2025-01', 4800.0)], \"Online'; DROP TABLE verkauf; --\")",
+            "expected": "[]"
+          },
+          {
+            "call": "solve([('Küchen-/Fachhandel', '2025-03', 2200.0), ('Online', '2025-03', 5100.0)], 'Küchen-/Fachhandel')",
+            "expected": "[('Küchen-/Fachhandel', '2025-03', 2200.0)]"
+          },
+          {
+            "call": "solve([('Online', '2025-01', 4800.0)], 'online')",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "파라미터 바인딩 — 쿼리 구조와 값을 따로 보낸다",
+        "summary": "SQL 문자열 안에 사용자 입력을 이어 붙이면, 입력 속 따옴표가 문자열을 닫고 그 뒤가 SQL 명령으로 해석된다(SQL Injection). 플레이스홀더(sqlite3 는 ?)를 쓰고 값을 별도 튜플로 넘기면, 드라이버가 값을 언제나 '하나의 데이터 값'으로만 다룬다. 쿼리 구조는 바뀌지 않으므로 어떤 문자열이 와도 그 문자열과 같은 행을 찾을 뿐이다.",
+        "example": "con.execute('SELECT titel FROM buch WHERE autor = ? AND jahr > ?', ('Kafka', 1910))\n# 값이 둘이면 ? 도 둘, 튜플 순서대로 채워진다. 값이 하나여도 (wert,) 처럼 튜플로"
+      },
+      "hints": [
+        "이 문제는 사용자 입력을 SQL 문법이 아니라 데이터 값으로만 넘기는 파라미터 바인딩 패턴이다."
+      ],
+      "explanation": "두 번째 케이스를 f-string 으로 만들면 WHERE kanal = 'x' OR '1'='1' 이 되어 모든 행이 나온다 — 권한 없는 데이터 노출이다. 세 번째 케이스처럼 세미콜론 뒤에 다른 문장을 붙이는 공격은 sqlite3 의 execute 가 한 번에 한 문장만 실행해 막히는 경우도 있지만, 그것에 기대면 안 된다(다른 드라이버·executescript 는 다르다). 플레이스홀더를 쓰면 두 입력 모두 '그런 이름의 채널 없음' → 빈 리스트다. 마지막 케이스처럼 = 비교는 대소문자를 구분한다는 점도 확인하라. 테이블·열 이름처럼 플레이스홀더로 못 넘기는 부분은 허용 목록에서 골라야 한다(레슨③).",
+      "faq": [
+        {
+          "q": "입력에서 따옴표를 이스케이프하면 되지 않나?",
+          "a": "직접 이스케이프는 문자셋·DB 마다 규칙이 달라 빠뜨리기 쉽다. 드라이버의 파라미터 바인딩이 유일하게 권장되는 방법이다."
+        },
+        {
+          "q": "Streamlit 대시보드에서도 해당되나?",
+          "a": "그렇다. 사이드바 text_input 이나 selectbox 값으로 DB 를 조회한다면 반드시 플레이스홀더를 쓴다. selectbox 라도 요청을 조작해 임의 값이 들어올 수 있다고 가정한다."
+        }
+      ],
+      "de_terms": [
+        "der Vertriebskanal — 판매 채널",
+        "die Parameterbindung — 파라미터 바인딩",
+        "die SQL-Einschleusung — SQL 인젝션"
+      ],
+      "de_phrase": "Benutzereingaben übergeben wir nur als Parameter, nie per Stringverkettung."
+    }
+  ]
+}

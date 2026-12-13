@@ -1,0 +1,469 @@
+{
+  "id": "py-02c-exceptions-classes",
+  "lang": "python",
+  "title": "Python ⓪-5 예외·클래스·타입힌트",
+  "source": "기초⓪ 사다리 — 표준 라이브러리만으로 예외 처리(try/except/else/finally, 사용자 정의 예외), 클래스(__init__·메서드·@property), dataclass(기본값·__post_init__ 검증), 조합(composition)으로 만든 작은 파이프라인. 타입 힌트(typing)를 시그니처에 붙여 읽는 연습을 겸한다. 브라우저 pyodide 와 로컬에서 동일하게 동작.",
+  "schema_note": "이 세트에는 테이블이 없다 — 입력은 채점 케이스 안의 리터럴(문자열·숫자·리스트)이다.\n예제 도메인은 가전제품 판매 데이터다(열 예: TransaktionsID 'T000001', SKU 'P01'–'P20', BruttoAbsatz, Retouren, NettoAbsatz, NettoStückpreisEUR, NettoumsatzEUR, WareneinsatzEUR, BruttogewinnEUR).\n일부 문제는 solve(...) 대신 문제에서 지정한 이름의 클래스를 정의한다. 채점 케이스가 그 클래스를 직접 만들어 메서드·속성을 확인한다(예: Produkt('P01', 500.0, 350.0).marge()).\nsetup 은 dataclasses 의 dataclass, field 와 typing 의 Any, Callable, Optional 을 미리 import 하고, 예외 확인용 도우미 _fehler(f)(f() 가 던진 예외 클래스 이름, 없으면 'kein Fehler')와 _code_von(f)(던진 예외의 code 속성)를 정의한다 — 학습자가 쓸 필요는 없다.\n모든 값(판매 수량·가격·원가 등)은 작은 연습용 값이며 실제 판매 실적이 아니다.\n부동소수는 문제마다 지정한 자리수로 round 해서 반환한다.",
+  "lessons": [
+    {
+      "id": "exceptions-eafp",
+      "title": "예외는 '실패를 값으로 다루는' 통로 — EAFP 와 좁은 except",
+      "body": "파이썬은 '먼저 확인하고 실행(LBYL)'보다 '일단 시도하고 실패를 처리(EAFP)'를 선호한다. 문자열이 숫자인지 미리 검사하는 규칙을 직접 만드는 대신 float(x) 를 시도하고 ValueError 를 잡으면 '1e3', ' 7 ', '-0.5' 같은 경우를 파이썬의 규칙 그대로 처리할 수 있다. 원칙 세 가지: (1) except 는 예상한 예외만 좁게 잡는다 — 맨 except: 나 except Exception: 은 오타(NameError)까지 삼켜 버그를 숨긴다. (2) try 블록은 실패할 수 있는 한 줄만 감싸고, 성공했을 때의 후속 처리는 else 에 둔다. (3) 파일 닫기·로그 마무리처럼 성공·실패와 무관하게 해야 할 일은 finally 에 둔다(실무에서는 with 문이 이 역할을 대신하는 경우가 많다). 데이터 파이프라인에서는 '실패한 행을 버리지 말고 따로 모은다'가 기본이다 — 실패 목록이 곧 품질 보고서다. 도메인 규칙 위반은 ValueError 를 상속한 사용자 정의 예외에 오류 코드를 실어 던지면, 호출하는 쪽이 코드별로 분기·집계할 수 있다."
+    },
+    {
+      "id": "classes-dataclass-typing",
+      "title": "클래스·dataclass·타입 힌트 — 데이터에 규칙을 붙이기",
+      "body": "클래스는 데이터(속성)와 그 데이터에 대한 규칙(메서드)을 한 곳에 묶는다. __init__ 은 객체가 만들어질 때 속성을 채우고, self 는 '지금 이 객체'를 가리킨다. 레코드처럼 필드가 주인공인 클래스는 @dataclass 를 쓰면 __init__·__repr__·__eq__ 를 자동으로 만들어 준다. 생성 직후 검증·변환이 필요하면 __post_init__ 에 넣는다 — 잘못된 객체가 아예 만들어지지 못하게 하는 것이 '유효한 객체만 존재한다'는 설계다. 다른 값에서 계산되는 값은 저장하지 말고 @property 로 노출한다: 원본이 바뀌어도 항상 최신이고, 바깥에서 덮어쓸 수 없다. 타입 힌트(def dichte(self) -> float, schritte: list[Callable[[Any], Any]])는 실행을 바꾸지 않는다 — 파이썬은 힌트를 강제하지 않는다. 대신 읽는 사람과 도구(mypy, IDE)에게 계약을 알려 준다. Optional[int] 는 'int 또는 None', Callable[[int], str] 은 'int 하나를 받아 str 을 돌려주는 함수'다. 마지막으로 상속보다 조합: 기능을 부모 클래스에서 물려받기보다, 작은 부품(함수·객체)을 속성으로 들고 차례로 부리는 편이 바꾸기 쉽다 — q8 의 Pipeline 이 그 예다. 이 세트의 예제는 가전제품 판매 거래(TransaktionsID·SKU·Absatz·Retouren·Umsatz) 연습용 값이다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "변환 가능/불가 분리: 판매 데이터의 NettoStückpreisEUR 열에서 읽은 문자열 리스트 werte 의 각 값을 실수로 바꿔 보고, 바뀐 값들의 리스트와 바뀌지 않은 원래 문자열들의 리스트를 (성공 리스트, 실패 리스트) 튜플로 반환하는 solve(werte) 를 작성하라. 둘 다 입력 순서를 유지한다. 판단은 파이썬의 실수 변환 규칙을 그대로 따른다(앞뒤 공백은 허용, 소수점 쉼표는 실패).",
+      "starter": "def solve(werte: list[str]) -> tuple[list[float], list[str]]:\n    ...",
+      "solution_code": "def solve(werte: list[str]) -> tuple[list[float], list[str]]:\n    ok: list[float] = []\n    fehler: list[str] = []\n    for w in werte:\n        try:\n            ok.append(float(w))\n        except ValueError:\n            fehler.append(w)\n    return (ok, fehler)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from dataclasses import dataclass, field\nfrom typing import Any, Callable, Optional\n\ndef _fehler(f):\n    try:\n        f()\n    except Exception as e:\n        return type(e).__name__\n    return 'kein Fehler'\n\ndef _code_von(f):\n    try:\n        f()\n    except Exception as e:\n        return getattr(e, 'code', None)\n    return 'kein Fehler'",
+        "cases": [
+          {
+            "call": "solve(['449.10', 'abc', '2'])",
+            "expected": "([449.1, 2.0], ['abc'])"
+          },
+          {
+            "call": "solve(['', ' 89 ', '89,90', '-0.25'])",
+            "expected": "([89.0, -0.25], ['', '89,90'])"
+          },
+          {
+            "call": "solve(['1e3', 'k.A.'])",
+            "expected": "([1000.0], ['k.A.'])"
+          },
+          {
+            "call": "solve([])",
+            "expected": "([], [])"
+          }
+        ]
+      },
+      "concept": {
+        "name": "try/except — 실패할 수 있는 변환을 시도하고 잡기",
+        "summary": "변환이 될지 안 될지 미리 규칙으로 판단하기는 어렵다(지수 표기, 공백, 부호…). 대신 변환을 시도하고, 실패하면 파이썬이 던지는 예외를 except 로 잡아 다른 경로로 보낸다. 잡을 예외 종류를 정확히 적어야 예상 못 한 다른 오류까지 숨기지 않는다.",
+        "example": "def als_int(s):\n    try:\n        return int(s)\n    except ValueError:\n        return -1\nals_int('42') → 42 · als_int('vier') → -1"
+      },
+      "hints": [
+        "이 문제는 값마다 변환을 시도하고, 실패 신호를 잡아 별도 목록으로 보내는 패턴이다."
+      ],
+      "explanation": "'숫자처럼 보이는가'를 직접 검사하는 규칙은 '1e3'·' 7 '·'-0.25' 중 하나쯤은 놓치기 마련이다. 변환 함수 자체가 판정자가 되게 하면 규칙이 하나로 통일된다(EAFP, 레슨①). 실패한 원본 문자열을 그대로 모아 두는 것이 핵심이다: 'k.A.'(keine Angabe) 같은 결측 토큰, '89,90' 같은 소수점 쉼표가 몇 건인지가 다음 정제 단계의 입력이 된다.",
+      "faq": [
+        {
+          "q": "except: 만 써서 다 잡으면 더 안전하지 않나?",
+          "a": "아니다. 변수명 오타(NameError)나 Ctrl+C(KeyboardInterrupt)까지 삼켜 버그가 조용히 '실패 데이터'로 둔갑한다. 예상한 예외만 좁게 잡는다."
+        },
+        {
+          "q": "'89,90' 도 숫자로 살리고 싶으면?",
+          "a": "그건 별도의 정제 규칙이다: 실패 목록을 보고 replace(',', '.') 를 적용할지 결정한다. 변환 단계와 정제 규칙을 섞지 않아야 무엇이 바뀌었는지 추적할 수 있다."
+        }
+      ],
+      "de_terms": [
+        "die Ausnahme — 예외",
+        "die Typumwandlung — 타입 변환"
+      ],
+      "de_phrase": "Nicht umwandelbare Werte sammeln wir in einer Fehlerliste."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "실행 순서 추적: Retouren(반품 수량) 열에서 읽은 문자열 text 를 정수로 바꾸는 과정을 try / except ValueError / else / finally 네 블록으로 작성하고, 실제로 실행된 블록 이름('try', 'except', 'else', 'finally')을 실행된 순서대로 trace 리스트에 기록하라. (trace, 값) 튜플을 반환하는 solve(text) 를 작성하라 — 값은 변환에 성공하면 그 정수, 실패하면 None 이다. 'try' 는 try 블록에 들어가자마자 기록한다.",
+      "starter": "def solve(text: str) -> tuple[list[str], Optional[int]]:\n    ...",
+      "solution_code": "def solve(text: str) -> tuple[list[str], Optional[int]]:\n    trace: list[str] = []\n    wert: Optional[int] = None\n    try:\n        trace.append('try')\n        wert = int(text)\n    except ValueError:\n        trace.append('except')\n    else:\n        trace.append('else')\n    finally:\n        trace.append('finally')\n    return (trace, wert)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from dataclasses import dataclass, field\nfrom typing import Any, Callable, Optional\n\ndef _fehler(f):\n    try:\n        f()\n    except Exception as e:\n        return type(e).__name__\n    return 'kein Fehler'\n\ndef _code_von(f):\n    try:\n        f()\n    except Exception as e:\n        return getattr(e, 'code', None)\n    return 'kein Fehler'",
+        "cases": [
+          {
+            "call": "solve('5')",
+            "expected": "(['try', 'else', 'finally'], 5)"
+          },
+          {
+            "call": "solve('fünf')",
+            "expected": "(['try', 'except', 'finally'], None)"
+          },
+          {
+            "call": "solve(' -12 ')",
+            "expected": "(['try', 'else', 'finally'], -12)"
+          },
+          {
+            "call": "solve('3.0')",
+            "expected": "(['try', 'except', 'finally'], None)"
+          }
+        ]
+      },
+      "concept": {
+        "name": "try / except / else / finally 의 역할 분담",
+        "summary": "네 블록은 각자 맡은 일이 있다. try: 실패할 수 있는 코드. except: 그 실패를 처리. else: try 가 예외 없이 끝났을 때만 실행 — 성공 후속 처리를 try 밖으로 빼서, 후속 코드의 오류가 엉뚱하게 except 에 잡히지 않게 한다. finally: 성공·실패와 무관하게 항상 마지막에 실행 — 정리 작업용.",
+        "example": "for s in ['8', 'x']:\n    try: n = int(s)\n    except ValueError: print('kaputt')\n    else: print('ok', n)\n    finally: print('fertig')\n→ ok 8 / fertig / kaputt / fertig"
+      },
+      "hints": [
+        "이 문제는 네 블록 각각이 어떤 조건에서 실행되는지를 기록으로 드러내는 예외 흐름 패턴이다."
+      ],
+      "explanation": "else 와 finally 는 자주 헷갈린다. else 는 '성공했을 때만', finally 는 '무슨 일이 있어도'다. '3.0' 이 실패하는 이유도 중요하다: int() 는 정수 문자열만 받는다 — 실수 문자열은 float 를 거쳐야 한다. 그래서 '3.0' 은 except 경로, ' -12 ' 는 공백·부호가 허용되어 else 경로다. finally 는 except 안에서 return 하더라도 실행된다는 점이 파일·연결 정리에 쓰이는 이유다.",
+      "faq": [
+        {
+          "q": "else 에 쓸 코드를 그냥 try 안에 두면 안 되나?",
+          "a": "동작은 비슷해 보여도, 그 코드에서 같은 종류의 예외(ValueError)가 나면 except 가 '변환 실패'로 오해해 잡는다. try 는 실패를 예상하는 한 줄만 감싸는 것이 원칙이다."
+        },
+        {
+          "q": "실무에서 finally 는 언제 쓰나?",
+          "a": "파일·DB 연결을 닫거나 임시 파일을 지우는 정리 작업이다. 다만 대부분은 with 문(컨텍스트 매니저)이 더 안전하게 대신한다."
+        }
+      ],
+      "de_terms": [
+        "die Fehlerbehandlung — 오류 처리",
+        "der Ablauf — 실행 흐름"
+      ],
+      "de_phrase": "Der finally-Block wird immer ausgeführt."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "사용자 정의 예외와 오류 코드: (1) Exception 을 상속하고 ValidierungsFehler(code, nachricht) 로 만들며 code 속성을 갖는 예외 클래스 ValidierungsFehler 를 정의하라. (2) 한 거래의 BruttoAbsatz(판매 수량) wert 를 검사해 규칙 위반 시 그 예외를 던지는 pruefe(wert) 를 작성하라 — None 이면 'E01', 0 미만이면 'E02', 10000 초과면 'E03'(한 거래로는 비현실적), 통과하면 wert 를 그대로 반환. (3) pruefe 를 호출하고, 예외가 나면 잡아서 그 code 를, 통과하면 'OK' 를 반환하는 solve(wert) 를 작성하라.",
+      "starter": "class ValidierungsFehler(Exception):\n    ...\n\n\ndef pruefe(wert: Optional[int]) -> int:\n    ...\n\n\ndef solve(wert: Optional[int]) -> str:\n    ...",
+      "solution_code": "class ValidierungsFehler(Exception):\n    def __init__(self, code: str, nachricht: str = '') -> None:\n        super().__init__(nachricht or code)\n        self.code = code\n\n\ndef pruefe(wert: Optional[int]) -> int:\n    if wert is None:\n        raise ValidierungsFehler('E01', 'Wert fehlt')\n    if wert < 0:\n        raise ValidierungsFehler('E02', 'negativ')\n    if wert > 10_000:\n        raise ValidierungsFehler('E03', 'unplausibel hoch')\n    return wert\n\n\ndef solve(wert: Optional[int]) -> str:\n    try:\n        pruefe(wert)\n    except ValidierungsFehler as e:\n        return e.code\n    return 'OK'",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from dataclasses import dataclass, field\nfrom typing import Any, Callable, Optional\n\ndef _fehler(f):\n    try:\n        f()\n    except Exception as e:\n        return type(e).__name__\n    return 'kein Fehler'\n\ndef _code_von(f):\n    try:\n        f()\n    except Exception as e:\n        return getattr(e, 'code', None)\n    return 'kein Fehler'",
+        "cases": [
+          {
+            "call": "solve(None)",
+            "expected": "'E01'"
+          },
+          {
+            "call": "solve(-3)",
+            "expected": "'E02'"
+          },
+          {
+            "call": "solve(20_000)",
+            "expected": "'E03'"
+          },
+          {
+            "call": "solve(250)",
+            "expected": "'OK'"
+          },
+          {
+            "call": "_code_von(lambda: pruefe(-1))",
+            "expected": "'E02'"
+          },
+          {
+            "call": "pruefe(10_000)",
+            "expected": "10000"
+          }
+        ]
+      },
+      "concept": {
+        "name": "raise 와 사용자 정의 예외 — 실패에 이름과 코드를 붙이기",
+        "summary": "내장 예외(ValueError 등)만으로는 '어떤 업무 규칙이 깨졌는지'를 구분하기 어렵다. Exception 을 상속한 클래스를 만들고 __init__ 에서 추가 정보(코드·필드명)를 속성으로 저장하면, raise 로 던지고 except 그클래스 as e 로 받아 e.속성 으로 꺼낼 수 있다. super().__init__(...) 을 호출해야 메시지가 정상적으로 출력된다.",
+        "example": "class LagerLeer(Exception):\n    def __init__(self, artikel):\n        super().__init__(artikel)\n        self.artikel = artikel\ntry:\n    raise LagerLeer('Schrauben')\nexcept LagerLeer as e:\n    print(e.artikel)   # Schrauben"
+      },
+      "hints": [
+        "이 문제는 규칙 위반을 정보가 담긴 예외 객체로 던지고, 호출한 쪽에서 그 예외 종류만 받아 정보를 꺼내는 패턴이다."
+      ],
+      "explanation": "검사 함수가 'OK'/'E02' 같은 문자열을 직접 반환하게 만들 수도 있지만, 그러면 호출하는 모든 곳이 반환값을 매번 확인해야 하고 하나만 빠뜨려도 잘못된 값이 흘러간다. 예외는 무시하면 프로그램이 멈추므로 '확인을 잊을 수 없다'. 오류 코드를 속성으로 실어 두면 파이프라인 끝에서 코드별 건수를 집계해 품질 보고서를 만들 수 있다. 경계값 10000 은 '초과'가 아니므로 통과한다.",
+      "faq": [
+        {
+          "q": "ValueError 를 상속하면 안 되나?",
+          "a": "오히려 좋은 선택일 때가 많다. 'ValidierungsFehler 는 일종의 값 오류'라는 의미가 생겨, 이 클래스를 모르는 상위 코드도 except ValueError 로 함께 잡을 수 있다. 이 문제는 Exception 상속이면 충분하다."
+        },
+        {
+          "q": "super().__init__ 을 빼면?",
+          "a": "e.code 는 동작하지만 str(e)·로그 메시지가 비어 원인 파악이 어렵다. 부모 초기화는 습관처럼 호출한다."
+        }
+      ],
+      "de_terms": [
+        "der Fehlercode — 오류 코드",
+        "die Validierung — 검증"
+      ],
+      "de_phrase": "Jeder Validierungsfehler trägt einen eindeutigen Fehlercode."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "클래스와 메서드: 가전 제품 정보를 담는 클래스 Produkt 를 정의하라. Produkt(sku, listenpreis, stueckkosten) 로 만들면 세 값을 같은 이름의 속성으로 저장하고, 메서드 marge() 는 정가 기준 마진율(%) = (listenpreis − stueckkosten) ÷ listenpreis × 100 을 소수 1자리로 반올림해 반환한다. 채점은 Produkt 를 직접 만들어 확인한다.",
+      "starter": "class Produkt:\n    def __init__(self, sku: str, listenpreis: float, stueckkosten: float) -> None:\n        ...\n\n    def marge(self) -> float:\n        ...",
+      "solution_code": "class Produkt:\n    def __init__(self, sku: str, listenpreis: float, stueckkosten: float) -> None:\n        self.sku = sku\n        self.listenpreis = listenpreis\n        self.stueckkosten = stueckkosten\n\n    def marge(self) -> float:\n        return round((self.listenpreis - self.stueckkosten) / self.listenpreis * 100, 1)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from dataclasses import dataclass, field\nfrom typing import Any, Callable, Optional\n\ndef _fehler(f):\n    try:\n        f()\n    except Exception as e:\n        return type(e).__name__\n    return 'kein Fehler'\n\ndef _code_von(f):\n    try:\n        f()\n    except Exception as e:\n        return getattr(e, 'code', None)\n    return 'kein Fehler'",
+        "cases": [
+          {
+            "call": "Produkt('P01', 500.0, 350.0).marge()",
+            "expected": "30.0"
+          },
+          {
+            "call": "Produkt('P02', 80.0, 60.0).marge()",
+            "expected": "25.0"
+          },
+          {
+            "call": "Produkt('P14', 1299.0, 909.3).sku",
+            "expected": "'P14'"
+          },
+          {
+            "call": "Produkt('P20', 199.0, 199.0).marge()",
+            "expected": "0.0"
+          }
+        ]
+      },
+      "concept": {
+        "name": "클래스 — __init__ 으로 속성 채우고 메서드로 계산",
+        "summary": "같은 모양의 데이터가 여러 개 있고 그 데이터로 같은 계산을 반복한다면 클래스로 묶는다. __init__(self, ...) 은 객체를 만들 때 자동 호출되어 self.속성 = 값 으로 상태를 저장한다. 메서드는 첫 인자 self 로 자기 속성에 접근한다. 타입 힌트(-> float)는 반환 계약을 문서화할 뿐 실행을 바꾸지 않는다.",
+        "example": "class Rechteck:\n    def __init__(self, b: float, h: float) -> None:\n        self.b = b\n        self.h = h\n    def umfang(self) -> float:\n        return 2 * (self.b + self.h)\nRechteck(3, 4).umfang() → 14"
+      },
+      "hints": [
+        "이 문제는 생성 시 받은 값을 객체 자신에 저장해 두고, 메서드가 그 저장된 값으로 계산하는 패턴이다."
+      ],
+      "explanation": "마진 계산을 함수 marge(preis, kosten) 로 둘 수도 있지만, 제품 객체가 자기 데이터를 들고 있으면 인자 순서를 헷갈릴 일이 없고(가격과 원가를 바꿔 넣는 실수) 관련 계산이 한 곳에 모인다. self 를 빠뜨리는 것이 가장 흔한 실수다 — 지역 변수에 저장하면 __init__ 이 끝나는 순간 사라진다. 마진율의 분모가 '가격'이라는 점도 확인하자 — 원가를 분모로 하면 마크업(Aufschlag)이라는 다른 지표가 된다.",
+      "faq": [
+        {
+          "q": "self 는 예약어인가?",
+          "a": "아니다. 관례상 이름일 뿐이지만 모든 파이썬 코드가 이 관례를 따르므로 바꾸지 않는다. 메서드를 호출할 때 객체가 첫 인자로 자동 전달된다."
+        },
+        {
+          "q": "정가가 0 이면?",
+          "a": "ZeroDivisionError 가 난다. 이 문제는 정가가 양수라고 가정한다 — 검증을 객체 생성 시점에 넣는 방법이 q5(__post_init__)다."
+        }
+      ],
+      "de_terms": [
+        "die Klasse — 클래스",
+        "die Marge — 마진",
+        "der Listenpreis — 정가"
+      ],
+      "de_phrase": "Die Methode berechnet die Marge in Prozent vom Listenpreis."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "데이터 클래스와 생성 후 검증: 자동 생성되는 __init__·__repr__·__eq__ 를 쓰는 데이터 클래스 Preisangabe 를 정의하라. 필드는 sku: str, betrag: float, einheit: str(기본값 'EUR') 순서다. 생성 직후 실행되는 검증 훅에서 (1) einheit 가 'EUR' 도 'CT'(센트) 도 아니면 ValueError 를 던지고, (2) einheit 가 'CT' 면 betrag 를 유로로 바꿔(betrag ÷ 100, 소수 2자리 반올림) 저장하고 einheit 를 'EUR' 로 바꾼다.",
+      "starter": "class Preisangabe:\n    ...",
+      "solution_code": "@dataclass\nclass Preisangabe:\n    sku: str\n    betrag: float\n    einheit: str = 'EUR'\n\n    def __post_init__(self) -> None:\n        if self.einheit not in ('EUR', 'CT'):\n            raise ValueError(f'unbekannte Einheit: {self.einheit}')\n        if self.einheit == 'CT':\n            self.betrag = round(self.betrag / 100, 2)\n            self.einheit = 'EUR'",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from dataclasses import dataclass, field\nfrom typing import Any, Callable, Optional\n\ndef _fehler(f):\n    try:\n        f()\n    except Exception as e:\n        return type(e).__name__\n    return 'kein Fehler'\n\ndef _code_von(f):\n    try:\n        f()\n    except Exception as e:\n        return getattr(e, 'code', None)\n    return 'kein Fehler'",
+        "cases": [
+          {
+            "call": "Preisangabe('P01', 449.1) == Preisangabe('P01', 449.1, 'EUR')",
+            "expected": "True"
+          },
+          {
+            "call": "Preisangabe('P02', 44910, 'CT') == Preisangabe('P02', 449.1)",
+            "expected": "True"
+          },
+          {
+            "call": "(Preisangabe('P03', 8990, 'CT').betrag, Preisangabe('P03', 8990, 'CT').einheit)",
+            "expected": "(89.9, 'EUR')"
+          },
+          {
+            "call": "_fehler(lambda: Preisangabe('P04', 99.0, 'USD'))",
+            "expected": "'ValueError'"
+          },
+          {
+            "call": "Preisangabe('P05', 12.0).einheit",
+            "expected": "'EUR'"
+          }
+        ]
+      },
+      "concept": {
+        "name": "@dataclass — 기본값과 __post_init__",
+        "summary": "필드가 주인공인 클래스를 손으로 쓰면 __init__ 에서 self.x = x 를 반복하고, 비교(==)·출력(repr)도 따로 만들어야 한다. @dataclass 는 타입 힌트가 붙은 클래스 변수들을 보고 이것들을 자동 생성한다. 기본값이 있는 필드는 기본값 없는 필드 뒤에 둔다. 자동 __init__ 이 끝난 직후 __post_init__ 이 호출되므로, 검증·단위 변환을 여기에 넣으면 잘못된 객체가 아예 만들어지지 않는다.",
+        "example": "@dataclass\nclass Buch:\n    titel: str\n    seiten: int = 100\n    def __post_init__(self):\n        if self.seiten <= 0:\n            raise ValueError('seiten')\nBuch('Faust') == Buch('Faust', 100) → True"
+      },
+      "hints": [
+        "이 문제는 필드 선언으로 생성자를 자동으로 만들고, 생성 직후 훅에서 규칙 검사와 정규화를 하는 패턴이다."
+      ],
+      "explanation": "가격은 시스템마다 다른 단위로 들어온다 — 결제·POS 시스템은 반올림 오차를 피하려고 센트 정수로, 상품 마스터는 유로 소수로 보내는 일이 흔하다. 객체를 만드는 순간 단위를 하나로 정규화해 두면 이후의 모든 코드는 '항상 EUR'이라고 믿을 수 있다 — 검증을 사용하는 곳마다 흩어 두면 반드시 한 곳은 빠진다. 모르는 단위('USD')를 추측 환산하지 않고 즉시 예외로 거부하는 것도 같은 원칙이다. dataclass 의 자동 __eq__ 는 필드 값을 순서대로 비교하므로 정규화 후 객체끼리 바로 비교할 수 있다.",
+      "faq": [
+        {
+          "q": "기본값을 리스트([])로 주고 싶으면?",
+          "a": "가변 기본값은 모든 객체가 같은 리스트를 공유하는 버그를 낳아 dataclass 가 거부한다. field(default_factory=list) 를 쓴다."
+        },
+        {
+          "q": "돈 계산에 float 를 써도 되나?",
+          "a": "연습에서는 round 로 충분하지만, 회계·청구처럼 센트까지 맞아야 하는 곳은 decimal.Decimal 이나 센트 정수로 계산한다. 0.1 + 0.2 != 0.3 같은 이진 부동소수 오차 때문이다."
+        }
+      ],
+      "de_terms": [
+        "die Preisangabe — 가격 표시",
+        "die Einheit — 단위",
+        "die Normalisierung — 정규화"
+      ],
+      "de_phrase": "Beim Anlegen wird jeder Preis in Euro umgerechnet."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "계산 속성(property): 한 달 판매 실적을 담는 클래스 Monatsbilanz 를 정의하라. Monatsbilanz(umsatz, wareneinsatz) 로 만들면 두 값(NettoumsatzEUR, WareneinsatzEUR)을 같은 이름의 속성으로 저장한다. 괄호 없이 읽는 읽기 전용 계산 속성 두 개를 둔다: bruttogewinn(umsatz − wareneinsatz)과 marge_prozent(bruttogewinn ÷ umsatz × 100, 소수 1자리 반올림). 원본 속성이 바뀌면 계산 속성도 바로 바뀌어야 하고, 계산 속성에 값을 대입하면 AttributeError 가 나야 한다.",
+      "starter": "class Monatsbilanz:\n    def __init__(self, umsatz: float, wareneinsatz: float) -> None:\n        ...",
+      "solution_code": "class Monatsbilanz:\n    def __init__(self, umsatz: float, wareneinsatz: float) -> None:\n        self.umsatz = umsatz\n        self.wareneinsatz = wareneinsatz\n\n    @property\n    def bruttogewinn(self) -> float:\n        return self.umsatz - self.wareneinsatz\n\n    @property\n    def marge_prozent(self) -> float:\n        return round(self.bruttogewinn / self.umsatz * 100, 1)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from dataclasses import dataclass, field\nfrom typing import Any, Callable, Optional\n\ndef _fehler(f):\n    try:\n        f()\n    except Exception as e:\n        return type(e).__name__\n    return 'kein Fehler'\n\ndef _code_von(f):\n    try:\n        f()\n    except Exception as e:\n        return getattr(e, 'code', None)\n    return 'kein Fehler'",
+        "cases": [
+          {
+            "call": "Monatsbilanz(1000, 650).marge_prozent",
+            "expected": "35.0"
+          },
+          {
+            "call": "Monatsbilanz(24000, 17500).bruttogewinn",
+            "expected": "6500"
+          },
+          {
+            "call": "(lambda b: (setattr(b, 'wareneinsatz', 700), b.marge_prozent)[1])(Monatsbilanz(1000, 650))",
+            "expected": "30.0"
+          },
+          {
+            "call": "_fehler(lambda: setattr(Monatsbilanz(100, 60), 'bruttogewinn', 5))",
+            "expected": "'AttributeError'"
+          }
+        ]
+      },
+      "concept": {
+        "name": "@property — 저장하지 않고 계산해서 보여 주는 속성",
+        "summary": "다른 값에서 계산되는 값(합계·비율)을 속성으로 저장해 두면, 원본이 바뀔 때 함께 고치는 것을 잊어 값이 어긋난다. 메서드 위에 @property 를 붙이면 괄호 없이 obj.이름 으로 읽히지만 읽을 때마다 새로 계산된다. setter 를 정의하지 않으면 대입이 금지되어(AttributeError) 실수로 덮어쓸 수 없다.",
+        "example": "class Kreis:\n    def __init__(self, r): self.r = r\n    @property\n    def durchmesser(self): return 2 * self.r\nk = Kreis(3); k.r = 5; k.durchmesser → 10"
+      },
+      "hints": [
+        "이 문제는 값을 저장하지 않고 읽을 때마다 원본에서 계산해 속성처럼 보여 주는 패턴이다."
+      ],
+      "explanation": "Bruttogewinn·마진율 같은 파생 지표는 원가(Wareneinsatz)가 정정될 때마다 다시 계산되어야 한다. 생성 시점에 계산해 저장해 두면 원가를 고친 뒤에도 옛 마진이 남는다(세 번째 케이스가 이것을 확인한다). property 는 '항상 최신, 덮어쓰기 불가'를 동시에 보장한다. 괄호 없이 읽힌다는 점 때문에 호출하는 쪽 코드는 저장된 속성과 계산 속성을 구분할 필요가 없다.",
+      "faq": [
+        {
+          "q": "그냥 marge_prozent() 메서드로 두면 안 되나?",
+          "a": "동작은 같다. property 는 '인자 없이 객체 상태에서 바로 나오는 값'이라는 의미를 드러내고, 나중에 저장 속성을 계산 속성으로 바꿔도 호출 코드를 고칠 필요가 없다는 장점이 있다."
+        },
+        {
+          "q": "원본 CSV 에 이미 BruttogewinnEUR 열이 있는데?",
+          "a": "있어도 다시 계산해 대조하는 것이 품질 검사다. 저장된 파생 열과 재계산 값이 다르면 원천 시스템의 계산 규칙이나 정정 이력을 확인해야 한다(q7 의 검증기가 그 예)."
+        }
+      ],
+      "de_terms": [
+        "der Bruttogewinn — 매출총이익",
+        "der Wareneinsatz — 매출원가",
+        "die Eigenschaft — 속성"
+      ],
+      "de_phrase": "Der Bruttogewinn wird bei jedem Zugriff neu berechnet."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "거래 레코드 검증기: 데이터 클래스 Transaktion(transaktions_id: str, brutto_absatz: int, retouren: int, netto_absatz: int, stueckpreis: float, umsatz: float) 를 정의하고, 규칙 위반을 모두 모아 오류 메시지 리스트로 반환하는 메서드 validiere() 를 작성하라(위반이 없으면 빈 리스트). 검사 순서와 메시지는 정확히 다음과 같다. ① transaktions_id 가 'T' 뒤에 숫자 정확히 6자리인 문자열이 아니면 'TransaktionsID: Format T + 6 Ziffern erwartet' ② brutto_absatz 나 retouren 중 하나라도 음수면 'Absatz: negative Menge' ③ netto_absatz 가 brutto_absatz − retouren 과 다르면 'NettoAbsatz: ungleich BruttoAbsatz - Retouren' ④ netto_absatz × stueckpreis 와 umsatz 의 차이(절댓값)가 0.01 이상이면 'Umsatz: ungleich NettoAbsatz x Stückpreis'. 첫 위반에서 멈추지 말고 끝까지 검사한다. 생성 자체는 실패하지 않아야 한다.",
+      "starter": "class Transaktion:\n    ...",
+      "solution_code": "@dataclass\nclass Transaktion:\n    transaktions_id: str\n    brutto_absatz: int\n    retouren: int\n    netto_absatz: int\n    stueckpreis: float\n    umsatz: float\n\n    def validiere(self) -> list[str]:\n        fehler: list[str] = []\n        tid = self.transaktions_id\n        if not (isinstance(tid, str) and len(tid) == 7 and tid[0] == 'T' and tid[1:].isdigit()):\n            fehler.append('TransaktionsID: Format T + 6 Ziffern erwartet')\n        if self.brutto_absatz < 0 or self.retouren < 0:\n            fehler.append('Absatz: negative Menge')\n        if self.netto_absatz != self.brutto_absatz - self.retouren:\n            fehler.append('NettoAbsatz: ungleich BruttoAbsatz - Retouren')\n        if abs(self.netto_absatz * self.stueckpreis - self.umsatz) >= 0.01:\n            fehler.append('Umsatz: ungleich NettoAbsatz x Stückpreis')\n        return fehler",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from dataclasses import dataclass, field\nfrom typing import Any, Callable, Optional\n\ndef _fehler(f):\n    try:\n        f()\n    except Exception as e:\n        return type(e).__name__\n    return 'kein Fehler'\n\ndef _code_von(f):\n    try:\n        f()\n    except Exception as e:\n        return getattr(e, 'code', None)\n    return 'kein Fehler'",
+        "cases": [
+          {
+            "call": "Transaktion('T000001', 5, 1, 4, 449.1, 1796.4).validiere()",
+            "expected": "[]"
+          },
+          {
+            "call": "Transaktion('T00001', 5, 1, 3, 449.1, 1347.3).validiere()",
+            "expected": "['TransaktionsID: Format T + 6 Ziffern erwartet', 'NettoAbsatz: ungleich BruttoAbsatz - Retouren']"
+          },
+          {
+            "call": "Transaktion('T000002', 2, -1, 3, 99.0, 297.0).validiere()",
+            "expected": "['Absatz: negative Menge']"
+          },
+          {
+            "call": "Transaktion('X000003', 3, 0, 3, 10.0, 25.0).validiere()",
+            "expected": "['TransaktionsID: Format T + 6 Ziffern erwartet', 'Umsatz: ungleich NettoAbsatz x Stückpreis']"
+          },
+          {
+            "call": "Transaktion('T000004', 0, 0, 0, 0.0, 0.0).validiere()",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "검증 결과를 '예외 하나'가 아니라 '오류 목록'으로",
+        "summary": "데이터 적재 전 검사에서 첫 오류에서 멈추면, 고치고 다시 돌리기를 여러 번 반복해야 한다. 규칙마다 독립적으로 검사해 위반 메시지를 리스트에 쌓고 마지막에 한 번에 돌려주면 한 번에 전부 보인다. 빈 리스트 = 통과. 파생 값(합계·곱)은 원본 열로 다시 계산해 대조하고, 부동소수 비교는 == 대신 허용 오차로 한다.",
+        "example": "def pruefe_passwort(pw: str) -> list[str]:\n    f = []\n    if len(pw) < 8: f.append('zu kurz')\n    if pw.lower() == pw: f.append('kein Großbuchstabe')\n    return f\npruefe_passwort('abc') → ['zu kurz', 'kein Großbuchstabe']"
+      },
+      "hints": [
+        "이 문제는 규칙을 하나씩 독립적으로 검사해 위반을 쌓아 두었다가 한 번에 돌려주는 누적 검증 패턴이다."
+      ],
+      "explanation": "q3 은 '규칙 위반 = 예외로 즉시 중단'이었다. 판매 데이터 적재 전 품질 검사에서는 반대로 거래마다 모든 위반을 모아야 품질 보고서(어떤 규칙이 몇 건)를 만들 수 있다. 두 방식은 용도가 다르다: 프로그램 내부 계약 위반은 예외, 외부 데이터 품질은 목록. NettoAbsatz·NettoumsatzEUR 처럼 원천 파일에 이미 들어 있는 파생 열은 그대로 믿지 말고 원본 열로 재계산해 대조한다 — 정정·반품 처리 과정에서 한쪽만 고쳐지는 일이 실제로 흔하다. 금액 비교에 허용 오차를 두는 이유는 4 × 449.1 이 이진 부동소수로 정확히 1796.4 가 아니기 때문이다.",
+      "faq": [
+        {
+          "q": "왜 생성(__post_init__)에서 예외를 던지지 않나?",
+          "a": "이 문제의 목적은 '나쁜 레코드도 일단 담아서 무엇이 나쁜지 보고'하는 것이다. 생성에서 거부하면 어떤 규칙들이 깨졌는지 한 번에 알 수 없다. q5 처럼 생성 시 거부할지, q7 처럼 담고 검사할지는 데이터가 내부용인지 외부 입력인지로 정한다."
+        },
+        {
+          "q": "타입 힌트가 int 인데 문자열이 들어오면?",
+          "a": "파이썬은 힌트를 강제하지 않으므로 그대로 담긴다. 외부 입력 경계에서는 isinstance 로 실제 타입을 확인하는 규칙을 추가한다 — 이 문제의 채점 범위 밖이다."
+        }
+      ],
+      "de_terms": [
+        "die Retoure — 반품",
+        "der Absatz — 판매 수량",
+        "die Prüfregel — 검사 규칙"
+      ],
+      "de_phrase": "Die Prüfung meldet alle Regelverstöße einer Transaktion auf einmal."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "조합으로 만든 파이프라인: 처리 단계(인자 하나를 받아 값 하나를 돌려주는 함수)들을 들고 순서대로 실행하는 클래스 Pipeline 을 정의하라. Pipeline(schritte) 로 만들면 단계 리스트를 schritte 속성에 저장한다(원본 리스트와 별개의 복사본). add(schritt) 는 단계를 끝에 추가하고 체이닝이 되도록 객체 자신을 반환한다. run(daten) 은 daten 을 첫 단계에 넣고, 각 단계의 출력을 다음 단계의 입력으로 넘겨 마지막 결과를 반환한다. 단계가 없으면 daten 을 그대로 반환한다.",
+      "starter": "class Pipeline:\n    def __init__(self, schritte: list[Callable[[Any], Any]]) -> None:\n        ...\n\n    def add(self, schritt: Callable[[Any], Any]) -> \"Pipeline\":\n        ...\n\n    def run(self, daten: Any) -> Any:\n        ...",
+      "solution_code": "class Pipeline:\n    def __init__(self, schritte: list[Callable[[Any], Any]]) -> None:\n        self.schritte = list(schritte)\n\n    def add(self, schritt: Callable[[Any], Any]) -> \"Pipeline\":\n        self.schritte.append(schritt)\n        return self\n\n    def run(self, daten: Any) -> Any:\n        ergebnis = daten\n        for schritt in self.schritte:\n            ergebnis = schritt(ergebnis)\n        return ergebnis",
+      "grader": {
+        "type": "io_cases",
+        "setup": "from dataclasses import dataclass, field\nfrom typing import Any, Callable, Optional\n\ndef _fehler(f):\n    try:\n        f()\n    except Exception as e:\n        return type(e).__name__\n    return 'kein Fehler'\n\ndef _code_von(f):\n    try:\n        f()\n    except Exception as e:\n        return getattr(e, 'code', None)\n    return 'kein Fehler'",
+        "cases": [
+          {
+            "call": "Pipeline([str.strip, str.upper]).run('  p07 ')",
+            "expected": "'P07'"
+          },
+          {
+            "call": "Pipeline([]).run(5)",
+            "expected": "5"
+          },
+          {
+            "call": "Pipeline([lambda x: x + 1]).add(lambda x: x * 10).run(2)",
+            "expected": "30"
+          },
+          {
+            "call": "Pipeline([lambda zeilen: [z for z in zeilen if z], len]).run(['T000001', '', 'T000002', ''])",
+            "expected": "2"
+          },
+          {
+            "call": "(lambda basis: (Pipeline(basis).add(abs), len(basis))[1])([abs])",
+            "expected": "1"
+          }
+        ]
+      },
+      "concept": {
+        "name": "조합(composition) — 부품을 들고 차례로 부리기",
+        "summary": "기능을 상속으로 쌓으면 클래스 계층이 굳어 바꾸기 어렵다. 대신 작은 부품(함수·객체)을 속성으로 들고 있다가 필요할 때 호출하는 조합을 쓰면, 부품을 갈아 끼우거나 순서를 바꾸는 것만으로 동작이 달라진다. 파이썬에서 함수는 값이므로 리스트에 담을 수 있다. 메서드가 self 를 반환하면 obj.a().b() 처럼 이어 부를 수 있다(체이닝). 받은 리스트를 그대로 저장하면 바깥에서 그 리스트를 고칠 때 객체 내부도 바뀌므로 복사해 둔다.",
+        "example": "class Rezept:\n    def __init__(self, zutaten): self.zutaten = list(zutaten)\n    def mit(self, z): self.zutaten.append(z); return self\nRezept(['Mehl']).mit('Ei').mit('Milch').zutaten → ['Mehl', 'Ei', 'Milch']"
+      },
+      "hints": [
+        "이 문제는 함수 목록을 속성으로 들고, 앞 단계의 출력을 다음 단계의 입력으로 넘겨 가는 조합 패턴이다."
+      ],
+      "explanation": "ETL 은 '읽기 → 정제 → 검증 → 변환 → 저장' 단계의 연결이다. 각 단계를 독립 함수로 두고 파이프라인 객체가 순서만 책임지면, 단계 하나를 테스트·교체·재사용하기 쉽다(scikit-learn 의 Pipeline 이 같은 설계다). 순서가 결과를 바꾼다는 점이 세 번째 케이스다: (2+1)×10 = 30 이지 2×10+1 = 21 이 아니다. 복사본 저장을 확인하는 다섯 번째 케이스는, 바깥 리스트와 내부 상태가 얽히는 별칭(aliasing) 버그를 막는 습관을 점검한다.",
+      "faq": [
+        {
+          "q": "functools.reduce 로 한 줄에 쓸 수 있지 않나?",
+          "a": "reduce(lambda acc, f: f(acc), schritte, daten) 로 같은 결과가 나온다. 다만 단계별 로그·오류 위치 보고를 넣으려면 명시적 for 문이 고치기 쉽다."
+        },
+        {
+          "q": "단계 하나가 예외를 던지면?",
+          "a": "지금 구현은 그대로 위로 전파된다. 실무에서는 몇 번째 단계에서 실패했는지 담은 사용자 정의 예외(q3)로 감싸 다시 던지면 디버깅이 쉬워진다."
+        }
+      ],
+      "de_terms": [
+        "die Verarbeitungskette — 처리 파이프라인",
+        "der Verarbeitungsschritt — 처리 단계"
+      ],
+      "de_phrase": "Jeder Schritt der Pipeline ist eine eigene, testbare Funktion."
+    }
+  ]
+}

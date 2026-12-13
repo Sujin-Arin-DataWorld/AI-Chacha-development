@@ -4,18 +4,13 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-07-31T10:16:42.522Z · 브랜치 `Codex/merge-v9-notebook-guards` · HEAD `fecad67 ML 파이프라인 산출물 커밋 (v9/v10 · 페르소나 · 데이터셋 · eval)`
-- 동기화: `## Codex/merge-v9-notebook-guards...origin/main`
+- 생성: 2026-12-13T15:53:42.807Z · 브랜치 `claude/python-meisterweg-roadmap` · HEAD `3d0edf2 Merge pull request #66 from Sujin-Arin-DataWorld/Codex/merge-v9-notebook-guards`
+- 동기화: `## claude/python-meisterweg-roadmap`
 
 ## 최근 커밋
 
 ```
-fecad67 ML 파이프라인 산출물 커밋 (v9/v10 · 페르소나 · 데이터셋 · eval)
-5c2223d 독일어 학습주제 전용 패널 + 트레이너 학습화면 탭 분리
-9a6a828 Fix Hub AppNew: office 무스타일·해커톤/독일어 카드 무반응 1차 수정
-6586f89 Use AppNew: Modern Modernize-style redesign
-9d9eaac Rollback: Use original App.jsx instead of AppNew
-f8a0589 Fix routing: disable manifest loading block + sidebar hash format
+3d0edf2 Merge pull request #66 from Sujin-Arin-DataWorld/Codex/merge-v9-notebook-guards
 ```
 
 ## 모델 현황 (파이프라인 등록 7종 — 상세: docs/fable-learning-plan.md)

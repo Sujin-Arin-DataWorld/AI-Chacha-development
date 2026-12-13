@@ -1,0 +1,455 @@
+{
+  "id": "py-08-sales-scm-analytics",
+  "lang": "python",
+  "title": "Python ⑥-1 세일즈·SCM 분석 — 마진 분해·ABC-XYZ·재고·OTIF",
+  "source": "직무 정렬 세트 — 독일의 가전·생활가전 판매사(가상)에서 Sales Analyst / SCM Analyst 가 매주 하는 일: SKU·채널별 매출과 마진 보고, 전월 대비 매출 변화를 가격·수량·믹스로 나누어 설명, ABC-XYZ 로 품목 분류, 재고 회전과 재고일수 점검, 납품 기록으로 OTIF 측정, 안전재고와 발주점 산정. 모든 수치는 연습용으로 만든 값이며 실제 회사·시장 데이터가 아니다.",
+  "schema_note": "가상 소매사 데이터. SKU 예: TV-55-QLED, TV-65-OLED, WM-8KG(세탁기), KS-60-NF(냉장고), GS-60-VI(식기세척기), TR-9KG(건조기). Region: Nord/Ost/Süd/West. Kanal: Elektrofachhandel / Küchen-/Fachhandel / Online. 월은 'YYYY-MM', 날짜는 'YYYY-MM-DD'.\n각 문제는 필요한 형태(list of dict, dict, list, pd.DataFrame)로 입력을 받는다. 열과 키 이름은 문제 본문에 적혀 있다.\n채점 setup: import pandas as pd · import numpy as np · import math · import datetime. scipy·statsmodels 는 쓰지 않는다(브라우저에 기본 탑재되지 않음).\n반환은 순수 파이썬 값(list·dict·tuple·int·float·str·bool·None)으로 바꿔라. 부동소수는 문제마다 지정한 자리수로 round 한다. 중간 계산은 반올림하지 않고 마지막에만 반올림한다.",
+  "lessons": [
+    {
+      "id": "umsatz-marge-pvm",
+      "title": "매출·마진 분해 — Preis-, Mengen- und Mixeffekt",
+      "body": "## 업무 장면\n월간 판매 회의에서 영업본부장이 묻는다. \"3월 매출이 2월보다 12% 늘었는데, 값을 올려서입니까, 더 팔아서입니까, 비싼 모델이 더 팔려서입니까?\" 이 질문에 숫자로 답하는 도구가 price-volume-mix(PVM) 분해다.\n\n## 쉬운 설명\n장바구니에 비유하면 이렇다. 장바구니 금액이 늘어난 이유는 세 가지뿐이다. 물건 값이 올랐거나(가격), 물건을 더 담았거나(수량), 같은 개수라도 비싼 물건 비중이 커졌다(믹스).\n\n| 효과 | 질문 | 계산 기준 |\n|---|---|---|\n| Preiseffekt | 같은 물건 값이 변했나? | 이번 달 수량 × 가격 변화 |\n| Mengeneffekt | 전체 개수가 변했나? | 총수량 변화 × 지난달 평균가 |\n| Mixeffekt | 비싼 물건 비중이 변했나? | 구성비 변화 × 이번 달 총수량 × 지난달 가격 |\n\n세 효과를 더하면 매출 변화와 정확히 같아야 한다. 맞지 않으면 공식 규약이 섞인 것이다. 회사마다 규약(어느 달 수량·가격을 기준으로 쓰는가)이 다르므로 보고서에 규약을 적는다.\n\n## 예제\n```python\nalt = {'A': (10, 100.0), 'B': (10, 300.0)}   # (수량, 단가)\nneu = {'A': (5, 100.0), 'B': (15, 300.0)}\nr0 = sum(q * p for q, p in alt.values())     # 4000.0\nr1 = sum(q * p for q, p in neu.values())     # 5000.0\nprint(r1 - r0)                               # 1000.0 → 수량 그대로, 가격 그대로: 전부 믹스 효과\n```\n\n## 자주 하는 실수\n- 전월에 없던 신제품을 그대로 넣으면 `KeyError: 'TV-65-OLED'` 가 난다. 양쪽 달에 모두 있는 품목만 PVM 에 넣고, 신규·단종 품목은 별도 줄(sonstige)로 뺀다.\n- 마진율을 행별 마진율의 평균으로 내면 작은 거래가 과대 대표된다. 항상 '이익 합 ÷ 매출 합'이다.\n- 반품 행(수량 음수)을 지우면 매출이 부풀려진다. 음수 수량도 그대로 더한다.\n\n## 세 줄 요약\n- 매출 변화 = 가격 효과 + 수량 효과 + 믹스 효과 (+ 신규/단종).\n- 분해 규약(기준 달)을 문서로 고정해야 달마다 비교할 수 있다.\n- 마진율은 '합 ÷ 합', 반품은 음수 수량으로 포함한다."
+    },
+    {
+      "id": "lagerkennzahlen",
+      "title": "재고 지표 — Lagerumschlag, Reichweite(재고일수), ABC-XYZ",
+      "body": "## 업무 장면\nSCM 팀장이 월말에 묻는다. \"건조기 재고가 왜 이렇게 오래 쌓여 있죠? 어떤 품목을 먼저 줄여야 합니까?\" 재고 회전율과 재고일수로 '얼마나 오래 묵는가'를 보고, ABC-XYZ 로 '어떤 품목에 신경을 더 쓸 것인가'를 정한다.\n\n## 쉬운 설명\n냉장고 속 우유에 비유하면, 회전율은 한 달에 우유통을 몇 번 비우고 다시 채우는가이고, 재고일수는 지금 있는 우유로 며칠을 버틸 수 있는가다.\n\n| 지표 | 공식 | 읽는 법 |\n|---|---|---|\n| Lagerumschlag | 매출원가 ÷ 평균재고 | 높을수록 빨리 팔림 |\n| Reichweite(일) | 평균재고 ÷ 매출원가 × 기간일수 | 낮을수록 재고가 적음 |\n| ABC | 매출 누적 비중 | A = 매출의 대부분을 만드는 소수 품목 |\n| XYZ | 수요 변동계수 CV = 표준편차 ÷ 평균 | X = 안정, Z = 들쭉날쭉 |\n\nCV 의 표준편차는 모집단(n 으로 나눔, `ddof=0`)인지 표본(n−1, `ddof=1`)인지 먼저 정한다. pandas `Series.std()` 의 기본값은 표본, numpy 의 기본값은 모집단이라 같은 데이터에서 다른 값이 나온다.\n\n## 예제\n```python\nimport numpy as np\nx = np.array([8.0, 12.0, 10.0, 10.0])\nprint(round(x.std(ddof=0) / x.mean(), 3))   # 0.141  (모집단)\nprint(round(x.std(ddof=1) / x.mean(), 3))   # 0.163  (표본)\n```\n\n## 자주 하는 실수\n- 평균이 0인 품목에서 CV 를 바로 나누면 `ZeroDivisionError: float division by zero`(파이썬) 또는 `nan`(numpy)이 나온다. 평균 0 은 따로 처리한다.\n- 판매가 없던 달이 데이터에 '행 없음'으로 빠져 있으면 평균이 부풀고 변동이 작게 보인다. 빠진 달을 0으로 채운 뒤 계산한다.\n- ABC 경계에서 같은 매출 품목의 순서가 실행마다 바뀌면 분류가 흔들린다. 동률 규칙(예: SKU 오름차순)을 정한다.\n\n## 세 줄 요약\n- 회전율 = 매출원가 ÷ 평균재고, 재고일수 = 기간일수 ÷ 회전율.\n- ABC 는 금액 중요도, XYZ 는 수요 예측 가능성이다.\n- 표준편차 규약과 동률 규칙을 먼저 정하고 계산한다."
+    },
+    {
+      "id": "servicegrad-sicherheitsbestand",
+      "title": "서비스 수준과 안전재고 — Sicherheitsbestand, Meldebestand, OTIF",
+      "body": "## 업무 장면\n구매 담당자가 묻는다. \"WM-8KG 는 언제, 몇 대 남았을 때 다시 주문해야 품절이 안 납니까?\" 공급업체 리드타임 동안의 평균 수요에 변동을 버틸 여유분(안전재고)을 더한 값이 발주점(Meldebestand)이다. 고객 쪽 약속은 OTIF 로 잰다.\n\n## 쉬운 설명\n출근길에 비유하면, 평소 30분 걸리는 길이라도 막히는 날을 대비해 10분 일찍 나선다. 그 10분이 안전재고다. 지각 확률을 더 낮추고 싶을수록 여유 시간이 급격히 늘어난다.\n\n| Servicegrad (α) | z (표준정규 분위수) |\n|---|---|\n| 90% | 1.2816 |\n| 95% | 1.6449 |\n| 97.5% | 1.9600 |\n| 98% | 2.0537 |\n| 99% | 2.3263 |\n\n- 안전재고 SS = z · σ_d · √L  (σ_d: 일·월 수요의 표준편차, L: 같은 단위의 리드타임)\n- 발주점 ROP = d̄ · L + SS  (d̄: 평균 수요)\n- OTIF = 제때(On Time) **그리고** 전량(In Full) 납품된 주문 수 ÷ 전체 주문 수\n\n## 예제\n```python\nimport math\nz, sigma, L, d = 1.6449, 4.0, 9, 20.0\nss = z * sigma * math.sqrt(L)\nprint(round(ss, 2), round(d * L + ss, 2))   # 19.74 199.74\n```\n\n## 자주 하는 실수\n- σ 는 '일' 단위인데 L 을 '주' 단위로 넣는 단위 불일치. 결과가 몇 배씩 틀리지만 에러는 나지 않는다. 단위를 변수명에 적는다(`lz_tage`).\n- `scipy.stats.norm.ppf` 를 쓰려다 브라우저에서 `ModuleNotFoundError: No module named 'scipy'` 를 만난다. 업무에서 쓰는 몇 개 서비스 수준은 표로 고정해 두면 충분하다.\n- OTIF 를 OT% × IF% 로 곱해 내면 틀린다. 두 조건을 주문마다 동시에 확인해 센다.\n\n## 세 줄 요약\n- SS = z·σ·√L, ROP = d̄·L + SS, 단위를 통일한다.\n- 서비스 수준을 올리면 z 가 비선형으로 커져 재고가 빠르게 늘어난다.\n- OTIF 는 주문 단위로 두 조건을 동시에 센다."
+    },
+    {
+      "id": "urteil-scm",
+      "title": "판단 연습",
+      "body": "정답이 하나로 정해지지 않은 질문이다. 채점하지 않는다. 체크리스트(가정 · 지표 · 대안 · 위험)를 따라 스스로 답을 적은 뒤 모범 답안과 비교하라.\n\n## 질문 1. 서비스 수준을 95%에서 98%로 올리면 재고와 비용은?\n| 체크 | 생각할 것 |\n|---|---|\n| 가정 | 수요가 대략 정규분포인가? 리드타임은 고정인가? |\n| 지표 | z 1.6449 → 2.0537, 안전재고 약 +25%, 재고유지비, 결품 손실 |\n| 대안 | A품목만 98%, C품목은 90%로 차등 / 리드타임 단축 |\n| 위험 | Z품목은 정규 가정이 깨져 98%가 실제로는 안 나온다 |\n\n**모범 답안**\n1. 안전재고는 z 에 비례하므로 2.0537 ÷ 1.6449 ≈ 1.25, 즉 안전재고 약 25% 증가다.\n2. 재고유지비(보통 재고가치의 연 15–25%)가 그만큼 늘고, 결품은 5%에서 2%로 준다.\n3. 결품 1건 손실 × 줄어드는 결품 수 > 추가 유지비 일 때만 올린다.\n4. 전 품목 일괄보다 ABC-XYZ 로 차등(AX 높게, CZ 낮게)이 보통 이득이다.\n\n## 질문 2. 지난달 결품이 있던 품목의 판매량을 실제 수요로 봐도 됩니까?\n| 체크 | 생각할 것 |\n|---|---|\n| 가정 | 재고가 없던 날에도 손님은 왔다 |\n| 지표 | 결품 일수, 결품 전 일평균 판매, 대체 구매(다른 SKU) |\n| 대안 | 결품일 제외 후 평균으로 보정, 미충족 주문(lost sales) 기록 |\n| 위험 | 판매=수요로 두면 다음 예측이 낮아지고 다시 결품 나는 악순환 |\n\n**모범 답안**\n1. 안 된다. 결품 기간의 판매량은 수요가 아니라 재고의 상한이다(censored demand).\n2. 결품일을 빼고 재고 있던 날의 일평균 × 전체 일수로 보정하는 것이 가장 간단하다.\n3. 다른 SKU 로 옮겨간 대체 수요는 그 SKU 에서 빼야 이중 계산이 없다.\n4. 보정했다는 사실과 방법을 예측 노트에 남긴다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "판매 행 목록 rows(list of dict, 키: 'SKU', 'Kanal', 'Menge', 'PreisEUR', 'KostenEUR')를 받아, (SKU, Kanal) 조합마다 (SKU, Kanal, Umsatz, Deckungsbeitrag, Marge_%) 튜플을 만들어 리스트로 반환하는 solve(rows) 를 작성하라.\n- 한 행의 매출 = Menge × PreisEUR, 한 행의 공헌이익 = Menge × (PreisEUR − KostenEUR). PreisEUR·KostenEUR 는 1대당 값이다.\n- Menge 가 음수인 행은 반품이다. 지우지 말고 그대로 더한다.\n- Umsatz·Deckungsbeitrag 은 조합별 합계(소수 2자리). Marge_% = Deckungsbeitrag 합 ÷ Umsatz 합 × 100(소수 1자리). Umsatz 합이 0이면 Marge_% 는 None.\n- 정렬: SKU 오름차순, 그다음 Kanal 오름차순. 빈 목록이면 [].",
+      "starter": "def solve(rows):\n    ...",
+      "solution_code": "def solve(rows):\n    acc = {}\n    for r in rows:\n        key = (r['SKU'], r['Kanal'])\n        u, db = acc.get(key, (0.0, 0.0))\n        u += r['Menge'] * r['PreisEUR']\n        db += r['Menge'] * (r['PreisEUR'] - r['KostenEUR'])\n        acc[key] = (u, db)\n    out = []\n    for (sku, kanal), (u, db) in sorted(acc.items()):\n        marge = round(db / u * 100, 1) if u else None\n        out.append((sku, kanal, round(u, 2), round(db, 2), marge))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve([{'SKU': 'TV-55-QLED', 'Kanal': 'Online', 'Menge': 4, 'PreisEUR': 799.0, 'KostenEUR': 600.0}, {'SKU': 'TV-55-QLED', 'Kanal': 'Elektrofachhandel', 'Menge': 6, 'PreisEUR': 849.0, 'KostenEUR': 600.0}, {'SKU': 'WM-8KG', 'Kanal': 'Online', 'Menge': 10, 'PreisEUR': 499.0, 'KostenEUR': 380.0}, {'SKU': 'TV-55-QLED', 'Kanal': 'Online', 'Menge': 2, 'PreisEUR': 749.0, 'KostenEUR': 600.0}])",
+            "expected": "[('TV-55-QLED', 'Elektrofachhandel', 5094.0, 1494.0, 29.3), ('TV-55-QLED', 'Online', 4694.0, 1094.0, 23.3), ('WM-8KG', 'Online', 4990.0, 1190.0, 23.8)]"
+          },
+          {
+            "call": "solve([{'SKU': 'GS-60-VI', 'Kanal': 'Küchen-/Fachhandel', 'Menge': 5, 'PreisEUR': 650.0, 'KostenEUR': 455.0}, {'SKU': 'GS-60-VI', 'Kanal': 'Küchen-/Fachhandel', 'Menge': -1, 'PreisEUR': 650.0, 'KostenEUR': 455.0}, {'SKU': 'KS-60-NF', 'Kanal': 'Online', 'Menge': 3, 'PreisEUR': 899.0, 'KostenEUR': 920.0}])",
+            "expected": "[('GS-60-VI', 'Küchen-/Fachhandel', 2600.0, 780.0, 30.0), ('KS-60-NF', 'Online', 2697.0, -63.0, -2.3)]"
+          },
+          {
+            "call": "solve([{'SKU': 'TR-9KG', 'Kanal': 'Online', 'Menge': 2, 'PreisEUR': 599.0, 'KostenEUR': 450.0}, {'SKU': 'TR-9KG', 'Kanal': 'Online', 'Menge': -2, 'PreisEUR': 599.0, 'KostenEUR': 450.0}])",
+            "expected": "[('TR-9KG', 'Online', 0.0, 0.0, None)]"
+          },
+          {
+            "call": "solve([])",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "키 조합별 누적 — dict 에 (키1, 키2) 튜플로 모으기",
+        "summary": "두 기준(예: 품목 × 매장)으로 합계를 낼 때는 두 값을 튜플로 묶어 dict 의 키로 쓰고, 행을 돌면서 값을 더해 간다. 비율(마진율)은 행마다 내지 않고 합계가 다 모인 뒤 마지막에 한 번 나눈다. 반품처럼 음수인 행도 같은 규칙으로 더해야 순매출이 맞는다.",
+        "example": "verkauf = [('Apfel', 'Markt1', 3), ('Apfel', 'Markt1', -1), ('Birne', 'Markt2', 4)]\nsumme = {}\nfor obst, markt, n in verkauf:\n    summe[(obst, markt)] = summe.get((obst, markt), 0) + n\nsorted(summe.items())  # [(('Apfel', 'Markt1'), 2), (('Birne', 'Markt2'), 4)]"
+      },
+      "hints": [
+        "두 기준을 하나의 키로 묶어 합계를 모은 다음, 비율은 합계끼리 나누는 순서로 생각하라."
+      ],
+      "explanation": "두 번째 케이스의 KS-60-NF 는 원가가 판매가보다 높아 마진이 음수다. 프로모션 덤핑이나 원가 입력 오류를 찾아내는 신호이므로 0 으로 자르지 않고 그대로 보고한다. 세 번째 케이스는 판매 2대가 전부 반품되어 매출 합이 0 이다. 이때 마진율은 정의되지 않으므로 None 으로 둔다. 0 으로 두면 '마진 0%' 로 오해된다.",
+      "faq": [
+        {
+          "q": "Deckungsbeitrag 과 Bruttogewinn 은 같은가?",
+          "a": "이 문제에서는 판매가 − 변동원가(1대당 KostenEUR)를 공헌이익(Deckungsbeitrag I)으로 쓴다. 회사에 따라 물류비·판매수수료를 빼서 DB II, DB III 로 나누므로 보고서에 정의를 적는다."
+        },
+        {
+          "q": "반품 행을 그냥 지우면 안 되나?",
+          "a": "지우면 판매 당시 매출은 남고 반품만 사라져 매출이 부풀려진다. 반품은 음수 수량으로 더해야 순매출(Nettoumsatz)이 된다."
+        }
+      ],
+      "de_terms": [
+        "der Deckungsbeitrag — 공헌이익",
+        "die Retoure — 반품",
+        "der Vertriebskanal — 판매 채널"
+      ],
+      "de_phrase": "Retouren buchen wir als negative Menge, damit der Nettoumsatz stimmt."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "SKU 별 재고 자료 daten(dict: SKU → (wareneinsatz, bestaende))와 기간 일수 tage 를 받아, SKU → (umschlag, reichweite_tage) dict 를 반환하는 solve(daten, tage) 를 작성하라.\n- wareneinsatz: 그 기간의 매출원가(EUR). bestaende: 기간 중 여러 시점의 재고금액(EUR) 리스트.\n- 평균재고 = bestaende 의 단순 평균(빈 리스트면 0).\n- umschlag = wareneinsatz ÷ 평균재고 (소수 2자리). 평균재고가 0이면 None.\n- reichweite_tage = 평균재고 ÷ wareneinsatz × tage (소수 1자리). wareneinsatz 가 0이면 None.\n- dict 의 키는 SKU 오름차순으로 넣는다.",
+      "starter": "def solve(daten, tage):\n    ...",
+      "solution_code": "def solve(daten, tage):\n    out = {}\n    for sku in sorted(daten):\n        cogs, best = daten[sku]\n        avg = sum(best) / len(best) if best else 0.0\n        umschlag = round(cogs / avg, 2) if avg else None\n        reichweite = round(avg / cogs * tage, 1) if cogs else None\n        out[sku] = (umschlag, reichweite)\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve({'WM-8KG': (120000.0, [20000.0, 30000.0, 25000.0, 25000.0]), 'TR-9KG': (30000.0, [40000.0, 50000.0])}, 360)",
+            "expected": "{'TR-9KG': (0.67, 540.0), 'WM-8KG': (4.8, 75.0)}"
+          },
+          {
+            "call": "solve({'TV-55-QLED': (90000.0, [15000.0, 15000.0])}, 90)",
+            "expected": "{'TV-55-QLED': (6.0, 15.0)}"
+          },
+          {
+            "call": "solve({'KS-60-NF': (0.0, [8000.0, 12000.0]), 'GS-60-VI': (5000.0, []), 'TV-65-OLED': (0.0, [])}, 30)",
+            "expected": "{'GS-60-VI': (None, 0.0), 'KS-60-NF': (0.0, None), 'TV-65-OLED': (None, None)}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "회전율과 일수 — 같은 비율을 두 방향으로 읽기",
+        "summary": "회전율은 '흐름 ÷ 재고', 일수는 '재고 ÷ 흐름 × 기간'이다. 둘은 서로 역수 관계라 하나를 알면 다른 하나가 나온다. 분모가 0이 될 수 있는 두 경우(재고 없음, 판매 없음)를 각각 따로 처리해야 한다.",
+        "example": "verbrauch_liter = 60.0          # 한 달에 마신 물\ntank = [10.0, 20.0]             # 물탱크 잔량 측정값\nmittel = sum(tank) / len(tank)  # 15.0\nprint(verbrauch_liter / mittel, mittel / verbrauch_liter * 30)  # 4.0 7.5"
+      },
+      "hints": [
+        "흐름 대비 재고, 재고 대비 흐름이 서로 역수라는 점과 각 분모가 0인 경우를 따로 떠올려라."
+      ],
+      "explanation": "TR-9KG 는 회전율 0.67, 재고일수 540일이다. WM-8KG(회전 4.8, 75일)보다 재고가 7배 이상 오래 머문다. 감축 후보는 회전율이 낮은 품목이다. 판매가 0 인데 재고가 있는 KS-60-NF 는 재고일수가 '무한대'라 None 으로 두고, 보고서에는 '판매 없음 재고(Ladenhüter)'로 따로 표시하는 것이 현업 관행이다.",
+      "faq": [
+        {
+          "q": "평균재고를 (기초 + 기말) ÷ 2 로 하면 안 되나?",
+          "a": "그것도 흔한 정의다. 월말 재고가 여러 개 있으면 단순 평균이 계절 변동을 더 잘 반영한다. 이 문제는 '주어진 시점값의 단순 평균'으로 정했다."
+        },
+        {
+          "q": "매출액으로 회전율을 내도 되나?",
+          "a": "분자가 매출액이면 마진만큼 회전율이 높게 나온다. 재고는 원가로 평가되므로 분자도 매출원가(Wareneinsatz)를 쓰는 것이 맞다."
+        }
+      ],
+      "de_terms": [
+        "der Lagerumschlag — 재고 회전율",
+        "die Reichweite — 재고일수(커버 일수)",
+        "der Ladenhüter — 안 팔리는 재고"
+      ],
+      "de_phrase": "Die Reichweite liegt bei 75 Tagen, der Umschlag bei 4,8."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "SKU 별 월 수요 목록 absatz(dict: SKU → list[int])를 받아, SKU → (cv, klasse) dict 를 반환하는 solve(absatz) 를 작성하라.\n- 변동계수 CV = 표준편차 ÷ 평균. 표준편차는 **모집단** 표준편차(편차제곱합 ÷ n, ddof=0)를 쓴다.\n- 분류(반올림 전 CV 기준): CV ≤ 0.25 → 'X', 0.25 < CV ≤ 0.5 → 'Y', CV > 0.5 → 'Z'. 경계값 0.25 는 X, 0.5 는 Y 다.\n- 평균이 0이거나 목록이 비어 있으면 (None, 'Z').\n- cv 는 소수 3자리. dict 의 키는 SKU 오름차순으로 넣는다.",
+      "starter": "def solve(absatz):\n    ...",
+      "solution_code": "def solve(absatz):\n    out = {}\n    for sku in sorted(absatz):\n        x = absatz[sku]\n        n = len(x)\n        mean = sum(x) / n if n else 0.0\n        if mean == 0:\n            out[sku] = (None, 'Z')\n            continue\n        sd = math.sqrt(sum((v - mean) ** 2 for v in x) / n)\n        cv = sd / mean\n        klasse = 'X' if cv <= 0.25 else ('Y' if cv <= 0.5 else 'Z')\n        out[sku] = (round(cv, 3), klasse)\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve({'WM-8KG': [100, 110, 90, 100, 105, 95], 'TV-65-OLED': [10, 40, 5, 0, 30, 5], 'KS-60-NF': [20, 30, 25, 15, 35, 25]})",
+            "expected": "{'KS-60-NF': (0.258, 'Y'), 'TV-65-OLED': (0.981, 'Z'), 'WM-8KG': (0.065, 'X')}"
+          },
+          {
+            "call": "solve({'GS-60-VI': [3, 5], 'TR-9KG': [1, 3]})",
+            "expected": "{'GS-60-VI': (0.25, 'X'), 'TR-9KG': (0.5, 'Y')}"
+          },
+          {
+            "call": "solve({'TV-55-QLED': [0, 0, 0], 'KS-70-XL': []})",
+            "expected": "{'KS-70-XL': (None, 'Z'), 'TV-55-QLED': (None, 'Z')}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "변동계수 CV — 크기가 다른 품목의 흔들림을 같은 잣대로",
+        "summary": "표준편차는 단위와 크기에 따라 커지므로, 많이 팔리는 품목과 적게 팔리는 품목의 변동을 비교하려면 평균으로 나눈 CV 를 쓴다. 모집단 표준편차는 n 으로, 표본 표준편차는 n−1 로 나누므로 규약을 먼저 정한다. 평균이 0이면 CV 는 정의되지 않는다.",
+        "example": "temp = [18.0, 22.0, 20.0, 20.0]\nm = sum(temp) / len(temp)\nsd = (sum((t - m) ** 2 for t in temp) / len(temp)) ** 0.5\nround(sd / m, 3)  # 0.071"
+      },
+      "hints": [
+        "평균 대비 흩어짐의 비율을 구한 뒤 구간 경계에 등호가 어느 쪽에 붙는지 확인하라."
+      ],
+      "explanation": "GS-60-VI 의 [3, 5] 는 평균 4, 모집단 표준편차 1 이라 CV 가 정확히 0.25 → X 다. 표본 표준편차(n−1)로 계산하면 1.414 → CV 0.354 → Y 로 바뀐다. 같은 데이터인데 규약만으로 등급이 달라지므로, XYZ 보고서에는 표준편차 정의와 관측 개월 수를 함께 적는다. 수요가 0 뿐인 품목은 예측 불가로 Z 에 두고 따로 검토한다.",
+      "faq": [
+        {
+          "q": "pandas 로 표준편차를 내면 왜 값이 다른가?",
+          "a": "pandas Series.std() 의 기본은 표본 표준편차(ddof=1)다. 모집단으로 맞추려면 ddof=0 을 명시한다. numpy 는 기본이 ddof=0 이다."
+        },
+        {
+          "q": "XYZ 경계값 0.25/0.5 는 표준인가?",
+          "a": "회사마다 다르다(0.1/0.25, 0.5/1.0 등). 경계값은 품목 분포를 보고 정하고 문서로 고정한다."
+        }
+      ],
+      "de_terms": [
+        "der Variationskoeffizient — 변동계수",
+        "die XYZ-Analyse — 수요 변동 분류",
+        "die Standardabweichung — 표준편차"
+      ],
+      "de_phrase": "Artikel mit einem Variationskoeffizienten über 0,5 ordnen wir Z zu."
+    },
+    {
+      "id": "q4",
+      "level": "심화",
+      "prompt": "SKU 별 매출 umsatz(dict: SKU → EUR)를 받아 ABC 분류 결과를 순위 순서대로 [(SKU, klasse, kum_anteil_%), ...] 리스트로 반환하는 solve(umsatz) 를 작성하라.\n- 순위: 매출 내림차순. 매출이 같으면 SKU 오름차순(동률 규칙).\n- 각 SKU 의 분류는 **바로 앞 순위까지의** 누적 매출 비중 p 로 정한다: p < 80% → 'A', 80% ≤ p < 95% → 'B', p ≥ 95% → 'C'. 그래서 1위 SKU 는 항상 A 이고, 80% 선을 넘기는 SKU 도 A 다.\n- kum_anteil_% 는 그 SKU 를 **포함한** 누적 비중(소수 1자리).\n- 전체 매출이 0이면 모든 SKU 를 (SKU, 'C', None) 으로, 순서는 SKU 오름차순. 빈 dict 면 [].",
+      "starter": "def solve(umsatz):\n    ...",
+      "solution_code": "def solve(umsatz):\n    items = sorted(umsatz.items(), key=lambda kv: (-kv[1], kv[0]))\n    total = sum(v for _, v in items)\n    if total == 0:\n        return [(sku, 'C', None) for sku, _ in items]\n    out = []\n    cum = 0.0\n    for sku, v in items:\n        prev = cum\n        cum += v\n        if prev * 100 < 80 * total:\n            klasse = 'A'\n        elif prev * 100 < 95 * total:\n            klasse = 'B'\n        else:\n            klasse = 'C'\n        out.append((sku, klasse, round(cum / total * 100, 1)))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve({'TV-55-QLED': 500000, 'WM-8KG': 250000, 'KS-60-NF': 120000, 'GS-60-VI': 60000, 'TR-9KG': 40000, 'TV-65-OLED': 30000})",
+            "expected": "[('TV-55-QLED', 'A', 50.0), ('WM-8KG', 'A', 75.0), ('KS-60-NF', 'A', 87.0), ('GS-60-VI', 'B', 93.0), ('TR-9KG', 'B', 97.0), ('TV-65-OLED', 'C', 100.0)]"
+          },
+          {
+            "call": "solve({'WM-8KG': 400, 'TR-9KG': 400, 'GS-60-VI': 150, 'KS-60-NF': 50})",
+            "expected": "[('TR-9KG', 'A', 40.0), ('WM-8KG', 'A', 80.0), ('GS-60-VI', 'B', 95.0), ('KS-60-NF', 'C', 100.0)]"
+          },
+          {
+            "call": "solve({'TV-65-OLED': 900, 'WM-8KG': 50, 'GS-60-VI': 50})",
+            "expected": "[('TV-65-OLED', 'A', 90.0), ('GS-60-VI', 'B', 95.0), ('WM-8KG', 'C', 100.0)]"
+          },
+          {
+            "call": "solve({'KS-60-NF': 0, 'GS-60-VI': 0})",
+            "expected": "[('GS-60-VI', 'C', None), ('KS-60-NF', 'C', None)]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "파레토 누적 비중 — 큰 것부터 쌓아 올리며 선 긋기",
+        "summary": "ABC 분석은 값을 큰 순서로 정렬하고 누적 비중을 쌓아 가며 경계선(예: 80%, 95%)에서 등급을 나눈다. 경계를 넘는 항목을 어느 등급에 둘지, 같은 값의 순서를 어떻게 정할지가 결과를 바꾸므로 규칙을 먼저 정한다. 부동소수 비교 오차를 피하려면 비율 대신 '누적 × 100 < 경계 × 총합'처럼 곱셈으로 비교할 수 있다.",
+        "example": "punkte = {'Lena': 50, 'Max': 30, 'Ida': 20}\nreihe = sorted(punkte.items(), key=lambda kv: (-kv[1], kv[0]))\nkum, total = 0, sum(punkte.values())\nfor name, v in reihe:\n    kum += v\n    print(name, kum / total * 100)   # Lena 50.0 / Max 80.0 / Ida 100.0"
+      },
+      "hints": [
+        "정렬 규칙(값과 동률)을 먼저 고정하고, 등급은 '이 항목을 더하기 전' 누적으로 판단한다는 점에 주의하라."
+      ],
+      "explanation": "첫 케이스에서 WM-8KG 는 앞 순위 누적이 50% 라 A, KS-60-NF 는 앞 누적 75% 라 A(포함 누적 87%), GS-60-VI 는 앞 누적 87% 라 B 다. '포함 누적 ≤ 80%' 규칙을 쓰면 KS-60-NF 가 B 가 되어 결과가 달라진다. 두 번째 케이스는 WM-8KG 와 TR-9KG 매출이 같아 SKU 오름차순(TR → WM)으로 순위를 매긴다. 세 번째 케이스는 한 품목이 90% 를 차지해, 앞 누적 규칙 덕분에 1위가 A 로 남는다.",
+      "faq": [
+        {
+          "q": "80/95 대신 70/90 을 쓰면?",
+          "a": "경계는 관리 역량에 맞춰 정한다. 중요한 것은 매월 같은 규칙으로 돌려 등급 이동(A→B)을 추적할 수 있게 하는 것이다."
+        },
+        {
+          "q": "왜 비율을 직접 비교하지 않고 곱셈으로 비교하나?",
+          "a": "0.1+0.7 같은 부동소수 합이 79.99999 로 저장되면 경계에서 등급이 뒤바뀐다. 정수 매출이면 곱셈 비교가 정확하다."
+        }
+      ],
+      "de_terms": [
+        "die ABC-Analyse — 매출 기여도 분류",
+        "der kumulierte Anteil — 누적 비중",
+        "die Pareto-Regel — 80/20 법칙"
+      ],
+      "de_phrase": "Bei gleichem Umsatz entscheidet die Artikelnummer über die Reihenfolge."
+    },
+    {
+      "id": "q5",
+      "level": "심화",
+      "prompt": "일별 판매 이력 tagesabsatz(list), 리드타임 lz_tage(일), 목표 서비스 수준 servicegrad 를 받아 안전재고와 발주점을 dict 로 반환하는 solve(tagesabsatz, lz_tage, servicegrad) 를 작성하라.\n- z 값은 아래 표에서 찾는다(scipy 사용 금지): 0.90 → 1.2816, 0.95 → 1.6449, 0.975 → 1.9600, 0.98 → 2.0537, 0.99 → 2.3263. 표에 없는 servicegrad 면 None 을 반환한다.\n- d̄ = 일평균 판매, σ_d = **표본** 표준편차(편차제곱합 ÷ (n−1)). 관측이 2개 미만이면 σ_d = 0, 관측이 0개면 d̄ = 0.\n- Sicherheitsbestand SS = z · σ_d · √lz_tage, Meldebestand ROP = d̄ · lz_tage + SS.\n- 반환: {'d_mittel': d̄, 'sigma': σ_d, 'ss': SS, 'meldebestand': ROP}, 모두 소수 2자리.",
+      "starter": "def solve(tagesabsatz, lz_tage, servicegrad):\n    ...",
+      "solution_code": "Z_TABELLE = {0.90: 1.2816, 0.95: 1.6449, 0.975: 1.9600, 0.98: 2.0537, 0.99: 2.3263}\n\ndef solve(tagesabsatz, lz_tage, servicegrad):\n    if servicegrad not in Z_TABELLE:\n        return None\n    z = Z_TABELLE[servicegrad]\n    n = len(tagesabsatz)\n    d = sum(tagesabsatz) / n if n else 0.0\n    if n >= 2:\n        sigma = math.sqrt(sum((x - d) ** 2 for x in tagesabsatz) / (n - 1))\n    else:\n        sigma = 0.0\n    ss = z * sigma * math.sqrt(lz_tage)\n    rop = d * lz_tage + ss\n    return {'d_mittel': round(d, 2), 'sigma': round(sigma, 2), 'ss': round(ss, 2), 'meldebestand': round(rop, 2)}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve([18, 22, 20, 24, 16, 20], 9, 0.95)",
+            "expected": "{'d_mittel': 20.0, 'sigma': 2.83, 'ss': 13.96, 'meldebestand': 193.96}"
+          },
+          {
+            "call": "solve([18, 22, 20, 24, 16, 20], 9, 0.98)",
+            "expected": "{'d_mittel': 20.0, 'sigma': 2.83, 'ss': 17.43, 'meldebestand': 197.43}"
+          },
+          {
+            "call": "solve([5, 5, 5, 5], 16, 0.99)",
+            "expected": "{'d_mittel': 5.0, 'sigma': 0.0, 'ss': 0.0, 'meldebestand': 80.0}"
+          },
+          {
+            "call": "solve([7], 4, 0.90)",
+            "expected": "{'d_mittel': 7.0, 'sigma': 0.0, 'ss': 0.0, 'meldebestand': 28.0}"
+          },
+          {
+            "call": "solve([10, 12], 4, 0.97)",
+            "expected": "None"
+          }
+        ]
+      },
+      "concept": {
+        "name": "안전재고 공식 — z · σ · √L",
+        "summary": "리드타임 L 동안의 수요 변동은 하루 변동 σ 에 √L 을 곱한 만큼 커진다(독립 가정). 여기에 원하는 서비스 수준의 z 값을 곱하면 안전재고가 된다. 발주점은 리드타임 동안 평균적으로 팔릴 양에 안전재고를 더한 값이다. z 는 자주 쓰는 몇 개 값만 표로 두면 통계 라이브러리 없이 계산할 수 있다.",
+        "example": "z_tab = {'gut': 1.0, 'sehr gut': 2.0}\nsigma_woche, wochen, mittel = 3.0, 4, 50.0\npuffer = z_tab['sehr gut'] * sigma_woche * math.sqrt(wochen)  # 12.0\nprint(mittel * wochen + puffer)  # 212.0"
+      },
+      "hints": [
+        "리드타임 동안의 평균 수요와, 리드타임 동안 커지는 변동에 대비한 여유분을 나눠서 생각하라."
+      ],
+      "explanation": "같은 이력에서 서비스 수준만 95% → 98% 로 올리면 SS 가 13.96 → 17.43 으로 약 25% 늘어난다(z 비율 2.0537 ÷ 1.6449). 수요가 일정한 세 번째 케이스는 σ=0 이라 안전재고가 0 이다. 관측 1개(네 번째 케이스)로는 변동을 추정할 수 없으므로 σ=0 으로 두되, 현업에서는 이런 품목에 최소 안전재고 규칙을 따로 둔다. 표에 없는 0.97 은 근사로 메우지 않고 None 으로 돌려, 잘못된 입력이 조용히 통과하지 않게 한다.",
+      "faq": [
+        {
+          "q": "왜 표본 표준편차(n−1)를 쓰나?",
+          "a": "과거 이력은 미래 수요의 표본이라 모집단 σ 를 추정하는 것이 목적이고, 관측이 적을 때 n 으로 나누면 σ 를 과소평가해 안전재고가 모자란다. 앞의 XYZ 처럼 '이 이력 자체의 흩어짐'을 기술할 때는 모집단을 쓰는 회사가 많다."
+        },
+        {
+          "q": "리드타임도 흔들리면?",
+          "a": "SS = z·√(L·σ_d² + d̄²·σ_L²) 처럼 리드타임 분산을 더하는 확장 공식을 쓴다. 이 문제는 리드타임을 고정으로 가정했다."
+        }
+      ],
+      "de_terms": [
+        "der Sicherheitsbestand — 안전재고",
+        "der Meldebestand — 발주점(재주문점)",
+        "die Wiederbeschaffungszeit — 조달 리드타임"
+      ],
+      "de_phrase": "Bei 98 % Servicegrad steigt der Sicherheitsbestand um rund ein Viertel."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "두 달의 판매 요약 alt, neu(dict: SKU → (menge, preis), menge > 0)를 받아 매출 변화를 가격·수량·믹스 효과로 분해한 dict 를 반환하는 solve(alt, neu) 를 작성하라. 규약은 다음과 같다(이대로 계산해야 채점이 맞는다).\n- 공통 SKU 집합 S = 두 달에 모두 있는 SKU. q0, p0 = alt 값, q1, p1 = neu 값. Q0 = S 의 q0 합, Q1 = S 의 q1 합, p̄0 = (S 의 q0·p0 합) ÷ Q0.\n- preis = Σ_S q1·(p1 − p0)\n- menge = (Q1 − Q0) · p̄0\n- mix = Σ_S (q1/Q1 − q0/Q0) · Q1 · p0\n- sonstige = neu 에만 있는 SKU 의 매출 합 − alt 에만 있는 SKU 의 매출 합 (신규·단종 효과)\n- gesamt = neu 전체 매출 − alt 전체 매출 (= 네 효과의 합)\n- S 가 비어 있으면 preis·menge·mix 는 0.0.\n- 반환: {'preis', 'menge', 'mix', 'sonstige', 'gesamt'} 순서의 dict, 모두 소수 2자리.",
+      "starter": "def solve(alt, neu):\n    ...",
+      "solution_code": "def solve(alt, neu):\n    common = sorted(set(alt) & set(neu))\n    preis = menge = mix = 0.0\n    if common:\n        q0 = sum(alt[s][0] for s in common)\n        q1 = sum(neu[s][0] for s in common)\n        r0c = sum(alt[s][0] * alt[s][1] for s in common)\n        p0bar = r0c / q0\n        preis = sum(neu[s][0] * (neu[s][1] - alt[s][1]) for s in common)\n        menge = (q1 - q0) * p0bar\n        mix = sum((neu[s][0] / q1 - alt[s][0] / q0) * q1 * alt[s][1] for s in common)\n    neu_only = sum(q * p for s, (q, p) in neu.items() if s not in alt)\n    alt_only = sum(q * p for s, (q, p) in alt.items() if s not in neu)\n    sonstige = float(neu_only - alt_only)\n    gesamt = sum(q * p for q, p in neu.values()) - sum(q * p for q, p in alt.values())\n    return {'preis': round(preis, 2), 'menge': round(menge, 2), 'mix': round(mix, 2), 'sonstige': round(sonstige, 2), 'gesamt': round(gesamt, 2)}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve({'TV-55-QLED': (100, 800.0), 'WM-8KG': (200, 500.0)}, {'TV-55-QLED': (150, 760.0), 'WM-8KG': (150, 520.0)})",
+            "expected": "{'preis': -3000.0, 'menge': 0.0, 'mix': 15000.0, 'sonstige': 0.0, 'gesamt': 12000.0}"
+          },
+          {
+            "call": "solve({'KS-60-NF': (40, 900.0), 'GS-60-VI': (60, 600.0)}, {'KS-60-NF': (44, 900.0), 'GS-60-VI': (66, 600.0)})",
+            "expected": "{'preis': 0.0, 'menge': 7200.0, 'mix': 0.0, 'sonstige': 0.0, 'gesamt': 7200.0}"
+          },
+          {
+            "call": "solve({'TV-55-QLED': (50, 800.0), 'TR-9KG': (20, 600.0)}, {'TV-55-QLED': (50, 820.0), 'TV-65-OLED': (10, 1500.0)})",
+            "expected": "{'preis': 1000.0, 'menge': 0.0, 'mix': 0.0, 'sonstige': 3000.0, 'gesamt': 4000.0}"
+          },
+          {
+            "call": "solve({'TR-9KG': (10, 600.0)}, {'TV-65-OLED': (5, 1400.0)})",
+            "expected": "{'preis': 0.0, 'menge': 0.0, 'mix': 0.0, 'sonstige': 1000.0, 'gesamt': 1000.0}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "가격·수량·믹스 분해 — 한 번에 한 요인만 바꿔 보기",
+        "summary": "매출 = Σ 수량 × 가격 이다. 두 시점의 차이를 '다른 것은 고정하고 하나만 바꿨다면 얼마나 변했나'로 나누면 가격 효과, 총수량 효과, 구성비(믹스) 효과가 된다. 어느 시점의 값을 고정값으로 쓰는지(규약)에 따라 효과 크기가 달라지므로, 세 효과의 합이 전체 변화와 정확히 같은지로 규약을 검산한다.",
+        "example": "# 카페: 커피·케이크, (개수, 단가)\nvorher = {'Kaffee': (100, 3.0), 'Kuchen': (50, 4.0)}\nnachher = {'Kaffee': (100, 3.5), 'Kuchen': (50, 4.0)}\npreis_eff = sum(nachher[k][0] * (nachher[k][1] - vorher[k][1]) for k in vorher)\nprint(preis_eff)  # 50.0 — 수량·구성이 그대로라 전부 가격 효과"
+      },
+      "hints": [
+        "공통 품목과 한쪽에만 있는 품목을 먼저 나누고, 효과 셋의 합이 공통 품목 매출 변화와 같은지 검산하라."
+      ],
+      "explanation": "첫 케이스는 총수량이 300 으로 같아 수량 효과가 0 이다. 대신 비싼 TV 비중이 1/3 → 1/2 로 커져 믹스 +15,000, TV 가격 인하와 WM 가격 인상이 합쳐 가격 −3,000 이다. 두 번째 케이스는 두 품목이 똑같이 10% 늘어 구성비가 그대로라 믹스가 0 이고 전부 수량 효과다. 세 번째·네 번째 케이스처럼 신규·단종 품목을 공통 집합에 섞으면 전월 가격이 없어 계산이 깨지므로 sonstige 로 뺀다. 마지막에 preis + menge + mix + sonstige = gesamt 를 assert 로 확인하는 습관을 들인다.",
+      "faq": [
+        {
+          "q": "믹스 효과에 p0 대신 (p0 − p̄0) 를 쓰는 공식도 봤다.",
+          "a": "Σ(q1/Q1 − q0/Q0) = 0 이라 두 식의 값이 같다. (p0 − p̄0) 형태는 '평균보다 비싼 품목 비중이 늘면 +'라는 해석이 더 잘 보인다."
+        },
+        {
+          "q": "가격 효과를 q0 기준으로 계산하면?",
+          "a": "그러면 수량·믹스 쪽 기준도 바꿔야 합이 맞는다. 어느 쪽이든 회사 규약을 정해 매달 같은 방식으로 쓰는 것이 핵심이다."
+        }
+      ],
+      "de_terms": [
+        "der Preiseffekt — 가격 효과",
+        "der Mengeneffekt — 수량 효과",
+        "der Mixeffekt — 믹스(구성) 효과"
+      ],
+      "de_phrase": "Der Umsatzanstieg kommt vor allem aus dem Mixeffekt, nicht aus dem Preis."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "납품 기록 lieferungen(list of tuple: (auftrag, soll_datum, ist_datum, bestellt, geliefert))을 받아 주문 단위 OTIF 를 dict 로 반환하는 solve(lieferungen) 를 작성하라.\n- 한 주문(auftrag)은 여러 줄(품목)로 나뉠 수 있다. 날짜는 'YYYY-MM-DD' 문자열이고, 아직 납품되지 않은 줄은 ist_datum 이 None 이다.\n- 줄 단위: on time = ist_datum 이 있고 ist_datum ≤ soll_datum. in full = geliefert ≥ bestellt.\n- 주문 단위: 그 주문의 **모든** 줄이 on time 이면 OT, **모든** 줄이 in full 이면 IF, 두 조건을 동시에 만족하면 OTIF.\n- 반환: {'auftraege': 주문 수, 'ot_pct': OT 주문 비율, 'if_pct': IF 주문 비율, 'otif_pct': OTIF 주문 비율}, 비율은 % 로 소수 1자리. 기록이 없으면 auftraege 는 0, 세 비율은 None.",
+      "starter": "def solve(lieferungen):\n    ...",
+      "solution_code": "def solve(lieferungen):\n    orders = {}\n    for auftrag, soll, ist, bestellt, geliefert in lieferungen:\n        ot = ist is not None and datetime.date.fromisoformat(ist) <= datetime.date.fromisoformat(soll)\n        inf = geliefert >= bestellt\n        o_ot, o_if = orders.get(auftrag, (True, True))\n        orders[auftrag] = (o_ot and ot, o_if and inf)\n    n = len(orders)\n    if n == 0:\n        return {'auftraege': 0, 'ot_pct': None, 'if_pct': None, 'otif_pct': None}\n    ot_n = sum(1 for a, b in orders.values() if a)\n    if_n = sum(1 for a, b in orders.values() if b)\n    otif_n = sum(1 for a, b in orders.values() if a and b)\n    return {'auftraege': n, 'ot_pct': round(ot_n / n * 100, 1), 'if_pct': round(if_n / n * 100, 1), 'otif_pct': round(otif_n / n * 100, 1)}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve([('A-1001', '2026-03-02', '2026-03-02', 10, 10), ('A-1002', '2026-03-03', '2026-03-05', 4, 4), ('A-1003', '2026-03-03', '2026-03-01', 6, 5), ('A-1004', '2026-03-04', '2026-03-04', 2, 2)])",
+            "expected": "{'auftraege': 4, 'ot_pct': 75.0, 'if_pct': 75.0, 'otif_pct': 50.0}"
+          },
+          {
+            "call": "solve([('A-2001', '2026-04-10', '2026-04-09', 5, 5), ('A-2001', '2026-04-10', '2026-04-11', 3, 3), ('A-2002', '2026-04-12', '2026-04-12', 8, 8), ('A-2002', '2026-04-12', '2026-04-12', 2, 1), ('A-2003', '2026-04-15', None, 4, 0)])",
+            "expected": "{'auftraege': 3, 'ot_pct': 33.3, 'if_pct': 33.3, 'otif_pct': 0.0}"
+          },
+          {
+            "call": "solve([('A-3001', '2026-05-31', '2026-05-30', 12, 13), ('A-3002', '2026-06-01', '2026-06-01', 1, 1), ('A-3003', '2026-06-02', '2026-06-01', 3, 3)])",
+            "expected": "{'auftraege': 3, 'ot_pct': 100.0, 'if_pct': 100.0, 'otif_pct': 100.0}"
+          },
+          {
+            "call": "solve([])",
+            "expected": "{'auftraege': 0, 'ot_pct': None, 'if_pct': None, 'otif_pct': None}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "주문 단위 판정 — 줄들이 '모두' 만족해야 참",
+        "summary": "한 건이 여러 줄로 쪼개진 자료에서 '그 건이 성공했는가'를 보려면, 줄 단위 판정을 건 단위로 AND 로 묶어야 한다. 하나라도 실패한 줄이 있으면 그 건은 실패다. 두 조건(제때·전량)은 건마다 동시에 확인해 세야 하고, 각 비율을 곱해서 추정하면 틀린다. 날짜 문자열은 date 로 바꿔 비교하면 형식 차이에 안전하다.",
+        "example": "pruefungen = [('Kurs1', True), ('Kurs1', False), ('Kurs2', True)]\nbestanden = {}\nfor kurs, ok in pruefungen:\n    bestanden[kurs] = bestanden.get(kurs, True) and ok\nbestanden  # {'Kurs1': False, 'Kurs2': True}"
+      },
+      "hints": [
+        "줄 단위 참/거짓을 건 단위로 '모두 참'일 때만 참이 되도록 모은 다음 비율을 내라."
+      ],
+      "explanation": "첫 케이스는 OT 75%, IF 75% 인데 OTIF 는 50% 다. OT% × IF% = 56.25% 로 추정하면 틀린다. 지각한 주문과 부족 납품 주문이 서로 다른 주문이기 때문이다. 두 번째 케이스의 A-2001 은 한 줄이 하루 늦어 주문 전체가 OT 실패, A-2002 는 한 줄이 1개 모자라 IF 실패, 미납 A-2003 은 둘 다 실패라 OTIF 0% 다. 세 번째 케이스의 초과 납품(13/12)과 조기 납품은 이 정의에서 성공이지만, 고객 계약에 따라 초과·조기를 실패로 보는 곳도 있으니 정의서를 확인한다.",
+      "faq": [
+        {
+          "q": "줄 단위 OTIF 와 주문 단위 OTIF 중 무엇을 보고하나?",
+          "a": "고객 경험은 주문 단위다(한 품목만 빠져도 설치 일정이 깨진다). 공급업체 평가나 창고 피킹 품질은 줄 단위로도 본다. 보고서에 단위를 명시한다."
+        },
+        {
+          "q": "아직 납품 기한이 안 지난 미납 주문은?",
+          "a": "이 문제는 단순화를 위해 미납을 모두 실패로 셌다. 현업에서는 기준일 이전에 soll_datum 이 지난 주문만 분모에 넣는다."
+        }
+      ],
+      "de_terms": [
+        "die Liefertreue — 납기 준수율",
+        "die Teillieferung — 부분 납품",
+        "der Liefertermin — 납기일"
+      ],
+      "de_phrase": "Die OTIF-Quote messen wir pro Auftrag, nicht pro Position."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "월별 판매 df(pd.DataFrame, 열: Monat, SKU, Absatz)와 품목 마스터 stamm(dict: SKU → {'preis': EUR, 'lz_monate': 리드타임(월), 'bestand': 현재 재고(대)})을 받아 SKU 별 재고 정책 추천표를 만드는 solve(df, stamm) 를 작성하라.\n1. 대상 SKU 는 stamm 의 SKU 전부(SKU 오름차순 출력). 관측 월 = df 에 나온 Monat 전체. 어떤 SKU 에 어떤 달의 행이 없으면 그 달 Absatz 는 0 이다. 같은 (Monat, SKU) 행이 여러 개면 더한다. stamm 에 없는 SKU 의 행은 무시한다.\n2. 매출 = 관측 기간 Absatz 합 × preis. ABC 는 매출 내림차순(동률은 SKU 오름차순), 앞 순위까지의 누적 비중 p 로 p < 80% → A, p < 95% → B, 그 외 C. 전체 매출이 0이면 모두 C.\n3. XYZ 는 월 Absatz 의 CV(모집단 표준편차 ÷ 평균): ≤ 0.25 → X, ≤ 0.5 → Y, 그 외 또는 평균 0 → Z.\n4. z 는 ABC 로 정한다: A → 2.0537(98%), B → 1.6449(95%), C → 1.2816(90%). SS = z · σ · √lz_monate (σ 는 3번의 모집단 표준편차), ROP = 월평균 · lz_monate + SS.\n5. aktion: XYZ 가 Z 면 'manuell', 아니면 bestand ≤ ROP 일 때 'bestellen', 그 외 'ok'.\n반환: [(SKU, ABC+XYZ 두 글자 예 'AX', SS, ROP, aktion), ...], SS·ROP 는 소수 1자리.",
+      "starter": "def solve(df, stamm):\n    ...",
+      "solution_code": "Z_ABC = {'A': 2.0537, 'B': 1.6449, 'C': 1.2816}\n\ndef solve(df, stamm):\n    skus = sorted(stamm)\n    monate = sorted(df['Monat'].unique().tolist())\n    d = df[df['SKU'].isin(skus)]\n    tab = d.pivot_table(index='SKU', columns='Monat', values='Absatz', aggfunc='sum')\n    tab = tab.reindex(index=skus, columns=monate).fillna(0)\n    reihen = {s: [float(v) for v in tab.loc[s].tolist()] for s in skus}\n    umsatz = {s: sum(reihen[s]) * stamm[s]['preis'] for s in skus}\n    total = sum(umsatz.values())\n    abc = {}\n    cum = 0.0\n    for s in sorted(skus, key=lambda k: (-umsatz[k], k)):\n        if total == 0:\n            abc[s] = 'C'\n            continue\n        prev = cum\n        cum += umsatz[s]\n        abc[s] = 'A' if prev * 100 < 80 * total else ('B' if prev * 100 < 95 * total else 'C')\n    out = []\n    for s in skus:\n        x = reihen[s]\n        n = len(x)\n        mean = sum(x) / n if n else 0.0\n        sd = math.sqrt(sum((v - mean) ** 2 for v in x) / n) if n else 0.0\n        if mean == 0:\n            xyz = 'Z'\n        else:\n            cv = sd / mean\n            xyz = 'X' if cv <= 0.25 else ('Y' if cv <= 0.5 else 'Z')\n        lz = stamm[s]['lz_monate']\n        ss = Z_ABC[abc[s]] * sd * math.sqrt(lz)\n        rop = mean * lz + ss\n        if xyz == 'Z':\n            aktion = 'manuell'\n        elif stamm[s]['bestand'] <= rop:\n            aktion = 'bestellen'\n        else:\n            aktion = 'ok'\n        out.append((s, abc[s] + xyz, round(ss, 1), round(rop, 1), aktion))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-01', '2026-02', '2026-03', '2026-04'] * 3, 'SKU': ['TV-55-QLED'] * 4 + ['WM-8KG'] * 4 + ['TR-9KG'] * 4, 'Absatz': [100, 120, 80, 100, 50, 50, 50, 50, 2, 10, 0, 8]}), {'TV-55-QLED': {'preis': 800.0, 'lz_monate': 1, 'bestand': 150}, 'WM-8KG': {'preis': 500.0, 'lz_monate': 2, 'bestand': 90}, 'TR-9KG': {'preis': 600.0, 'lz_monate': 1, 'bestand': 5}})",
+            "expected": "[('TR-9KG', 'CZ', 5.3, 10.3, 'manuell'), ('TV-55-QLED', 'AX', 29.0, 129.0, 'ok'), ('WM-8KG', 'AX', 0.0, 100.0, 'bestellen')]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-01', '2026-02', '2026-03', '2026-01', '2026-03', '2026-02', '2026-02'], 'SKU': ['KS-60-NF', 'KS-60-NF', 'KS-60-NF', 'GS-60-VI', 'GS-60-VI', 'GS-60-VI', 'XX-TEST'], 'Absatz': [30, 30, 30, 20, 20, 0, 99]}), {'KS-60-NF': {'preis': 900.0, 'lz_monate': 1, 'bestand': 40}, 'GS-60-VI': {'preis': 600.0, 'lz_monate': 4, 'bestand': 10}, 'TV-65-OLED': {'preis': 1500.0, 'lz_monate': 1, 'bestand': 3}})",
+            "expected": "[('GS-60-VI', 'AZ', 38.7, 92.1, 'manuell'), ('KS-60-NF', 'AX', 0.0, 30.0, 'ok'), ('TV-65-OLED', 'CZ', 0.0, 0.0, 'manuell')]"
+          },
+          {
+            "call": "solve(pd.DataFrame({'Monat': ['2026-05', '2026-05', '2026-06', '2026-06', '2026-06'], 'SKU': ['WM-8KG', 'WM-8KG', 'WM-8KG', 'GS-60-VI', 'GS-60-VI'], 'Absatz': [10, 10, 20, 4, 4]}), {'WM-8KG': {'preis': 500.0, 'lz_monate': 1, 'bestand': 25}, 'GS-60-VI': {'preis': 650.0, 'lz_monate': 1, 'bestand': 8}})",
+            "expected": "[('GS-60-VI', 'AZ', 8.2, 12.2, 'manuell'), ('WM-8KG', 'AX', 0.0, 20.0, 'ok')]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "빠진 칸 채우기 — 행이 없는 달은 0 이다",
+        "summary": "판매 기록은 '팔린 달'만 행으로 남기 때문에, 품목 × 월 표를 만들면 빈칸이 생긴다. 평균·표준편차를 내기 전에 모든 품목과 모든 관측 월로 표의 틀을 먼저 고정하고 빈칸을 0으로 채워야 한다. 그렇지 않으면 판매가 없던 달이 빠져 평균은 부풀고 변동은 작게 보인다. 여러 지표를 합친 추천표는 각 단계(분류 → 계수 → 정책)를 함수처럼 나눠 검산한다.",
+        "example": "besuche = pd.DataFrame({'tag': ['Mo', 'Di', 'Mo'], 'laden': ['L1', 'L1', 'L2'], 'n': [5, 3, 4]})\ntab = besuche.pivot_table(index='laden', columns='tag', values='n', aggfunc='sum')\ntab.reindex(index=['L1', 'L2', 'L3'], columns=['Mo', 'Di', 'Mi']).fillna(0)\n# L2 의 Di, L3 전체, Mi 열이 0 으로 채워진다"
+      },
+      "hints": [
+        "먼저 품목 × 전체 관측 월의 빈틈없는 표를 만들고, 분류와 재고 계수는 그 표에서 단계별로 계산하라."
+      ],
+      "explanation": "두 번째 케이스의 GS-60-VI 는 2월 판매가 0 으로 기록되어 [20, 0, 20], KS-60-NF 는 [30, 30, 30] 이다. TV-65-OLED 는 판매 행이 아예 없어 [0, 0, 0] → 매출 0, 평균 0 → CZ, 'manuell' 이다. XX-TEST 는 마스터에 없어 무시한다. 세 번째 케이스는 같은 (2026-05, WM-8KG) 행이 두 개라 합쳐 20 이 된다. 빠진 달을 채우지 않거나 중복 행을 더하지 않으면 σ 가 바뀌어 SS·ROP 와 aktion 이 달라진다. Z 품목에 기계적으로 ROP 를 적용하지 않고 'manuell' 로 돌리는 것은, 정규 가정이 깨진 품목에서 공식이 오히려 결품과 과잉을 함께 만들기 때문이다.",
+      "faq": [
+        {
+          "q": "왜 서비스 수준을 ABC 로만 정하나? XYZ 도 반영해야 하지 않나?",
+          "a": "실무에서는 9칸 매트릭스(AX…CZ)로 서비스 수준을 따로 주기도 한다. 이 문제는 '금액 중요도 → 서비스 수준, 예측 가능성 → 자동/수동' 으로 역할을 나눈 단순 규칙이다."
+        },
+        {
+          "q": "월 단위 σ 와 월 단위 리드타임을 쓰면 되나?",
+          "a": "단위만 같으면 된다. 리드타임이 2주라면 0.5 개월로 넣는다. 일 단위 σ 와 월 단위 리드타임을 섞는 것이 가장 흔한 실수다."
+        }
+      ],
+      "de_terms": [
+        "die Disposition — 발주·재고 운영",
+        "die ABC-XYZ-Matrix — ABC-XYZ 매트릭스",
+        "die Bestellung auslösen — 발주를 걸다"
+      ],
+      "de_phrase": "Für Z-Artikel disponieren wir manuell statt über den Meldebestand."
+    }
+  ]
+}

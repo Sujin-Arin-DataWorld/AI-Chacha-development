@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MiniMarkdown } from '../../shared/MiniMarkdown.jsx'
 
 const REVEAL_AFTER_FAILS = 2
 const solutionOf = (p) => p.solution_sql || p.solution_code || p.solution_text || ''
@@ -49,7 +50,7 @@ export function GatedHelp({ p, progress, progressKey, solvedLocally, onReveal })
           {p.explanation && (
             <details className="help-box" open>
               <summary>📖 해설</summary>
-              <div className="help-body">{p.explanation}</div>
+              <div className="help-body"><MiniMarkdown text={p.explanation} /></div>
             </details>
           )}
           {(p.faq || []).length > 0 && (

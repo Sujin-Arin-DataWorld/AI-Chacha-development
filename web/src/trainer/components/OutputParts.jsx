@@ -1,3 +1,5 @@
+import { InlineMd } from '../../shared/MiniMarkdown.jsx'
+import { pythonErrorHelp, pythonResultHint } from '../data/aiCoach.js'
 // Ported from app.js's banner()/sqlTable()/case-row string builders — same markup/classes,
 // now as JSX so React escapes text content instead of app.js's manual escapeHtml() calls.
 export function Banner({ kind, children }) {
@@ -39,14 +41,14 @@ export function SqlTable({ result }) {
   )
 }
 
-export function SqlErrorHelp({ tips }) {
+export function SqlErrorHelp({ tips, title = '빠른 점검' }) {
   if (!tips.length) return null
   return (
     <div className="sql-help">
-      <div className="sql-help-title">빠른 점검</div>
+      <div className="sql-help-title">{title}</div>
       <ul>
         {tips.map((t, i) => (
-          <li key={i}>{t}</li>
+          <li key={i}><InlineMd text={t} /></li>
         ))}
       </ul>
     </div>
@@ -69,6 +71,7 @@ export function CaseRows({ cases }) {
                 <pre className="errbox" style={{ margin: '4px 0 0' }}>
                   {c.error}
                 </pre>
+                <SqlErrorHelp title="💡 이 오류는 이런 뜻이에요" tips={pythonErrorHelp(c.error, '')} />
               </div>
             </div>
           )
@@ -88,6 +91,7 @@ export function CaseRows({ cases }) {
                   <span className="lbl">기대값:</span> <code>{c.want}</code>
                 </div>
               )}
+              {!c.pass && pythonResultHint(c.got) && <div className="result-hint">💡 <InlineMd text={pythonResultHint(c.got)} /></div>}
             </div>
           </div>
         )

@@ -1,0 +1,483 @@
+{
+  "id": "py-09-demand-planning",
+  "lang": "python",
+  "title": "Python ⑥-2 디맨드 플래닝 — 기준 예측·지수평활·WMAPE·백테스트",
+  "source": "직무 정렬 세트 — 독일의 가전·생활가전 판매사(가상)에서 Demand Planner 가 매달 하는 일: 판매 이력의 추세와 계절성 파악, 기준 예측(naive·계절 naive·이동평균)과 단순 지수평활로 예측 생성, WMAPE 와 Bias 로 정확도 측정, 롤링 오리진 백테스트로 방법 비교, SKU 별로 운영할 방법 선택. 모든 수치는 연습용으로 만든 값이며 실제 회사·시장 데이터가 아니다.",
+  "schema_note": "가상 소매사 데이터. SKU 예: TV-55-QLED, TV-65-OLED, WM-8KG(세탁기), KS-60-NF(냉장고), GS-60-VI(식기세척기), TR-9KG(건조기). 월은 'YYYY-MM'.\n시계열은 시간 순서대로 정렬된 숫자 list 로 받는다(인덱스 0 = 가장 오래된 기간). 실적(Ist)은 A, 예측(Prognose)은 F 로 적는다.\n채점 setup: import pandas as pd · import numpy as np · import math · import datetime. statsmodels·scipy 는 쓰지 않는다(브라우저에 기본 탑재되지 않음). 공식은 직접 구현한다.\n반환은 순수 파이썬 값(list·dict·tuple·int·float·str·bool·None)으로 바꿔라. 부동소수는 문제마다 지정한 자리수로 round 한다. 중간 계산은 반올림하지 않고 마지막에만 반올림한다(문제에 따로 적은 경우 제외).",
+  "lessons": [
+    {
+      "id": "trend-saison",
+      "title": "추세와 계절성 — Trend, Saisonalität",
+      "body": "## 업무 장면\n11월 판매 계획 회의에서 영업이 말한다. \"TV 가 10월에 30% 늘었으니 11월도 30% 늘려 잡읍시다.\" Demand Planner 는 먼저 묻는다. 매년 10–11월에 늘어나는 계절성인가(Black Friday), 아니면 정말 수요가 커지는 추세인가?\n\n## 쉬운 설명\n아이스크림 가게에 비유하면, 여름마다 잘 팔리는 것은 계절성이고, 가게가 유명해져 해마다 조금씩 더 팔리는 것은 추세다. 둘을 섞어 보면 \"7월에 늘었으니 앞으로 계속 는다\"는 착각을 한다.\n\n| 성분 | 질문 | 확인 방법 |\n|---|---|---|\n| Trend | 해마다 수준이 오르나? | 연평균 비교, 12개월 이동평균 |\n| Saisonalität | 매년 같은 달에 오르내리나? | 월 ÷ 그 해 평균 = 계절지수 |\n| Rest | 설명 안 되는 흔들림 | 프로모션·결품·일회성 |\n\n계절지수 1.30 은 \"그 달은 연평균보다 30% 많다\"는 뜻이다. 12개월 지수의 평균은 1 이다.\n\n## 예제\n```python\njahr = [8, 8, 9, 10, 11, 12, 13, 12, 10, 9, 8, 10]   # 연습용, 평균 10\nmittel = sum(jahr) / len(jahr)\nprint([round(v / mittel, 2) for v in jahr][:3])      # [0.8, 0.8, 0.9]\n```\n\n## 자주 하는 실수\n- 1–3월만 있는 해를 같이 넣으면 그 해 평균이 겨울값이라 낮아지고, 겨울 지수가 1 근처로 왜곡된다. 12개월이 다 있는 해만 쓴다.\n- 월 문자열을 `int('2025-03')` 로 바꾸려다 `ValueError: invalid literal for int() with base 10: '2025-03'` 이 난다. `'2025-03'.split('-')` 로 연·월을 나눈다.\n- 전월 대비 증감률(MoM)만 보면 계절성이 추세처럼 보인다. 전년 동월 대비(YoY)를 함께 본다.\n\n## 세 줄 요약\n- 시계열 = 추세 + 계절성 + 나머지.\n- 계절지수 = 월값 ÷ 그 해 평균, 완전한 해만 쓴다.\n- 늘어난 이유가 계절인지 추세인지 먼저 가른다."
+    },
+    {
+      "id": "basisprognose-glaettung",
+      "title": "기준 예측과 지수평활 — Naive, gleitender Durchschnitt, exponentielle Glättung",
+      "body": "## 업무 장면\n새 ML 예측 도구 도입 회의에서 IT 가 \"정확도 85%\"라고 발표한다. Demand Planner 는 묻는다. \"그 숫자는 무엇과 비교한 겁니까? 지난달 실적을 그대로 쓰는 naive 예측보다 얼마나 낫습니까?\" 기준 예측(Baseline)은 모든 모델이 넘어야 할 최소선이다.\n\n## 쉬운 설명\n일기예보에 비유하면, naive 는 \"내일 날씨 = 오늘 날씨\", 계절 naive 는 \"올해 3월 = 작년 3월\", 이동평균은 \"최근 k 일 평균\", 지수평활은 \"최근 날에 더 큰 무게를 주는 평균\"이다.\n\n| 방법 | 다음 기간 예측 | 파라미터 |\n|---|---|---|\n| Naive | 마지막 실적 | 없음 |\n| Saisonal naiv | 한 시즌 전 같은 시점 실적 | 시즌 길이 m |\n| Gleitender Durchschnitt | 최근 k 개 평균 | 창 크기 k |\n| Exponentielle Glättung | F_neu = α·A + (1−α)·F_alt | α (0~1), 초기값 |\n\n지수평활은 초기값 규칙(첫 예측을 무엇으로 둘지)에 따라 앞부분 값이 달라진다. 규칙을 문서에 적는다.\n\n## 예제\n```python\nreihe, alpha = [10.0, 14.0, 12.0], 0.5\nf = reihe[0]\nfor a in reihe:\n    f = alpha * a + (1 - alpha) * f\nprint(f)    # 12.0  → 다음 기간 예측\n```\n\n## 자주 하는 실수\n- 리스트가 비었는데 `reihe[-1]` 을 쓰면 `IndexError: list index out of range`. 빈 이력은 예측 불가(None)로 먼저 거른다.\n- 이동평균 창이 이력보다 길면 `sum(reihe[-k:]) / k` 가 잘못된 평균(개수 < k)을 조용히 낸다. 길이를 먼저 확인한다.\n- α 를 1 에 가깝게 두면 naive 와 같아지고, 0 에 가깝게 두면 초기값에 머문다. α 는 백테스트로 정한다.\n\n## 세 줄 요약\n- naive·계절 naive·이동평균은 모든 모델의 비교 기준이다.\n- 지수평활은 α 와 초기값 규칙 두 가지를 명시해야 재현된다.\n- 이력 길이와 창 크기를 먼저 확인한다."
+    },
+    {
+      "id": "genauigkeit-backtest",
+      "title": "예측 정확도와 백테스트 — WMAPE, Bias, Rolling-Origin",
+      "body": "## 업무 장면\n월간 S&OP 회의 자료에 \"예측 정확도\"를 넣어야 한다. 품목마다 판매 규모가 다르니 평균 % 오차는 쓰기 어렵고, 과대·과소 예측의 방향도 따로 보여야 한다. 그리고 \"이 방법이 더 낫다\"는 주장은 과거 여러 시점에서 다시 돌려 본 백테스트로 뒷받침한다.\n\n## 쉬운 설명\n다트 던지기에 비유하면, WMAPE 는 과녁 중심에서 평균 얼마나 떨어졌나(크기), Bias 는 한쪽으로 쏠렸나(방향)다. 흩어짐은 작아도 늘 왼쪽으로 쏠리면 재고가 쌓이거나 결품이 반복된다.\n\n| 지표 | 공식 | 해석 |\n|---|---|---|\n| WMAPE | Σ abs(A − F) ÷ ΣA × 100 | 판매량 가중 절대 오차율, 낮을수록 좋음 |\n| Bias % | Σ(F − A) ÷ ΣA × 100 | + 는 과대 예측, − 는 과소 예측 |\n| 백테스트 | 기준 시점을 한 칸씩 옮기며 반복 | 한 번의 운이 아닌 평균 성능 |\n\nΣA = 0 이면 두 지표 모두 정의되지 않는다(None). MAPE(행별 % 오차의 평균)는 판매 1대짜리 달에 100% 오차가 나와 전체를 흔들기 때문에 쓰지 않는다.\n\n## 예제\n```python\nist = [10, 20]\nprog = [12, 17]\nfehler = sum(abs(a - f) for a, f in zip(ist, prog))   # 5\nprint(round(fehler / sum(ist) * 100, 2))              # 16.67\n```\n\n## 자주 하는 실수\n- 판매 0 인 달에 행별 % 오차를 내면 `ZeroDivisionError: division by zero`. WMAPE 는 합으로 나누므로 이 문제가 줄어든다.\n- 백테스트에서 기준 시점 이후의 실적을 학습에 섞는 미래 정보 누출. `reihe[:t]` 만 학습에 쓰고 `reihe[t:t+h]` 로 평가한다.\n- Bias 부호 규약(F − A 인지 A − F 인지)을 안 적으면 회의에서 '과대'와 '과소'가 뒤바뀐다.\n\n## 세 줄 요약\n- WMAPE 는 크기, Bias 는 방향, 둘 다 본다.\n- 백테스트는 과거 여러 기준 시점에서 미래 정보 없이 다시 예측한다.\n- 부호 규약과 0 분모 규칙을 보고서에 적는다."
+    },
+    {
+      "id": "urteil-demand",
+      "title": "판단 연습",
+      "body": "정답이 하나로 정해지지 않은 질문이다. 채점하지 않는다. 체크리스트(가정 · 지표 · 대안 · 위험)를 따라 스스로 답을 적은 뒤 모범 답안과 비교하라.\n\n## 질문 1. WMAPE 는 낮아졌는데 bias 가 커졌다면 이 모델을 쓰겠습니까?\n| 체크 | 생각할 것 |\n|---|---|\n| 가정 | 백테스트 기간이 대표성이 있나? bias 가 일시적인가? |\n| 지표 | WMAPE 개선 폭, Bias % 크기와 부호, 재고·결품 비용 |\n| 대안 | bias 보정(곱셈 조정), 기존 모델 유지, 두 모델 평균 |\n| 위험 | 일관된 과소 예측은 결품, 과대 예측은 재고 누적 |\n\n**모범 답안**\n1. 그대로는 쓰지 않는다. 일관된 쏠림은 평균 오차보다 재고에 더 직접 영향을 준다.\n2. bias 가 안정적이면 보정 계수(예: × ΣA ÷ ΣF)를 곱한 뒤 다시 백테스트한다.\n3. 보정 후에도 WMAPE 가 낮고 |bias| 가 허용선(예: 5%) 안이면 채택한다.\n4. 과소 예측이 결품 비용이 큰 A 품목에서 나는지 따로 확인한다.\n\n## 질문 2. ML 모델이 이동평균보다 조금만 낫다면 무엇을 운영하겠습니까?\n| 체크 | 생각할 것 |\n|---|---|\n| 가정 | 개선이 여러 백테스트 구간에서 일관적인가, 한 구간 운인가? |\n| 지표 | WMAPE 차이(%p), 품목별 승률, 운영·재학습 비용 |\n| 대안 | 이동평균 유지, A 품목에만 ML, 두 방법의 평균 |\n| 위험 | 설명하기 어려운 예측은 영업이 믿지 않고 수기로 덮어쓴다 |\n\n**모범 답안**\n1. 차이가 1–2%p 이고 구간마다 흔들리면 이동평균을 운영한다.\n2. 단순한 방법은 설명·점검·인수인계가 쉽고 장애가 적다.\n3. ML 은 개선 폭이 큰 품목군(예: 프로모션 많은 A 품목)에 한정해 시범 운영한다.\n4. 6개월 후 같은 백테스트로 다시 비교해 결정한다."
+    }
+  ],
+  "problems": [
+    {
+      "id": "q1",
+      "level": "기초",
+      "prompt": "판매 이력 reihe(list), 시즌 길이 m, 예측 기간 수 h 를 받아 두 가지 기준 예측을 dict {'naiv': [...], 'saisonal': [...]} 로 반환하는 solve(reihe, m, h) 를 작성하라.\n- naiv: 앞으로 h 기간 모두 마지막 실적과 같다.\n- saisonal(계절 naive): k 번째 미래 기간(k = 1..h)의 예측은 '한 시즌 전 같은 시점'의 실적이다. 시즌이 h 보다 짧으면 마지막 한 시즌의 값이 같은 순서로 반복된다. 예: 마지막 한 시즌이 [a, b, c, d], h = 6 이면 [a, b, c, d, a, b].\n- 이력이 비어 있으면 naiv 는 None. 이력 길이가 m 보다 짧으면 saisonal 은 None.\n- h = 0 이면 (예측 가능한 쪽은) 빈 리스트.\n- 값은 받은 그대로(반올림 없음) 리스트에 넣는다.",
+      "starter": "def solve(reihe, m, h):\n    ...",
+      "solution_code": "def solve(reihe, m, h):\n    n = len(reihe)\n    naiv = [reihe[-1]] * h if n else None\n    if n >= m and m > 0:\n        letzte = reihe[n - m:]\n        saisonal = [letzte[k % m] for k in range(h)]\n    else:\n        saisonal = None\n    return {'naiv': naiv, 'saisonal': saisonal}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve([12, 15, 11, 20, 13, 16, 12, 22], 4, 6)",
+            "expected": "{'naiv': [22, 22, 22, 22, 22, 22], 'saisonal': [13, 16, 12, 22, 13, 16]}"
+          },
+          {
+            "call": "solve([5, 7, 6], 4, 2)",
+            "expected": "{'naiv': [6, 6], 'saisonal': None}"
+          },
+          {
+            "call": "solve([30, 45, 60, 40, 32], 2, 3)",
+            "expected": "{'naiv': [32, 32, 32], 'saisonal': [40, 32, 40]}"
+          },
+          {
+            "call": "solve([], 12, 3)",
+            "expected": "{'naiv': None, 'saisonal': None}"
+          },
+          {
+            "call": "solve([3, 4], 2, 0)",
+            "expected": "{'naiv': [], 'saisonal': []}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "나머지 연산으로 주기 반복하기",
+        "summary": "같은 패턴을 주기적으로 반복하려면 '마지막 한 주기'를 잘라 두고, k 번째 위치에 k % 주기 길이 번째 값을 쓰면 된다. 이 방식은 반복 횟수가 주기보다 길어도 자동으로 처음으로 돌아간다. 주기보다 짧은 이력은 자를 수 없으므로 먼저 길이를 확인한다.",
+        "example": "wochentage = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']\nschicht = ['Früh', 'Spät', 'Nacht']\n[(wochentage[i], schicht[i % len(schicht)]) for i in range(5)]\n# [('Mo','Früh'), ('Di','Spät'), ('Mi','Nacht'), ('Do','Früh'), ('Fr','Spät')]"
+      },
+      "hints": [
+        "마지막 한 주기를 떼어 두고 미래 위치를 주기 길이로 나눈 나머지로 찾아라."
+      ],
+      "explanation": "기준 예측은 모델이 아니라 '이것보다 못하면 쓸 이유가 없다'는 바닥선이다. 계절성이 강한 가전(에어컨, 건조기)은 naive 보다 계절 naive 가 훨씬 정확한 경우가 많다. 세 번째 케이스(m = 2)처럼 시즌 길이가 짧아도 같은 규칙이 성립한다. 이력이 한 시즌보다 짧으면 계절 naive 를 억지로 만들지 않고 None 으로 둬, 신제품을 다른 방법으로 다루게 한다.",
+      "faq": [
+        {
+          "q": "월별 데이터인데 m 을 12 로만 써야 하나?",
+          "a": "연 주기면 12, 분기 데이터면 4, 주별이면 52 다. 데이터 단위와 계절 주기에 맞춘다."
+        },
+        {
+          "q": "naive 예측을 왜 보고서에 넣나?",
+          "a": "다른 방법의 WMAPE 를 naive 와 비교해 '얼마나 나아졌는가(Forecast Value Added)'를 보여 주기 위해서다."
+        }
+      ],
+      "de_terms": [
+        "die naive Prognose — naive 예측",
+        "die Saisonlänge — 시즌 길이(주기)",
+        "der Prognosehorizont — 예측 기간"
+      ],
+      "de_phrase": "Als Baseline nehmen wir die saisonal naive Prognose."
+    },
+    {
+      "id": "q2",
+      "level": "기초",
+      "prompt": "판매 이력 reihe(list)와 창 크기 k 를 받아 이동평균 예측 리스트를 반환하는 solve(reihe, k) 를 작성하라.\n- 기간 t(0부터 셈)의 예측 = 바로 앞 k 개 실적 reihe[t−k] … reihe[t−1] 의 평균.\n- t = k, k+1, …, len(reihe) 순서로 예측을 만든다. 마지막 원소(t = len(reihe))는 아직 실적이 없는 다음 기간의 예측이다.\n- 각 값은 소수 2자리. 이력 길이가 k 보다 짧거나 k ≤ 0 이면 [].",
+      "starter": "def solve(reihe, k):\n    ...",
+      "solution_code": "def solve(reihe, k):\n    n = len(reihe)\n    if k <= 0 or n < k:\n        return []\n    return [round(sum(reihe[t - k:t]) / k, 2) for t in range(k, n + 1)]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve([10, 12, 14, 16, 18], 3)",
+            "expected": "[12.0, 14.0, 16.0]"
+          },
+          {
+            "call": "solve([100, 90, 95, 110], 2)",
+            "expected": "[95.0, 92.5, 102.5]"
+          },
+          {
+            "call": "solve([40, 41, 45], 3)",
+            "expected": "[42.0]"
+          },
+          {
+            "call": "solve([7, 8], 3)",
+            "expected": "[]"
+          },
+          {
+            "call": "solve([5, 9, 4], 1)",
+            "expected": "[5.0, 9.0, 4.0]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "직전 k 개 창 — 슬라이스로 과거만 보기",
+        "summary": "어떤 시점의 예측은 그 시점 '이전' 값만 써야 한다. 리스트 슬라이스 x[t−k:t] 는 t 를 포함하지 않으므로 바로 앞 k 개를 정확히 잘라 준다. 범위를 마지막 다음 칸까지 늘리면 아직 오지 않은 기간의 예측이 하나 더 나온다.",
+        "example": "temp = [3.0, 5.0, 4.0, 6.0]\n[sum(temp[t - 2:t]) / 2 for t in range(2, len(temp) + 1)]  # [4.0, 4.5, 5.0]"
+      },
+      "hints": [
+        "각 예측 시점에서 그 시점 이전의 값만 창으로 잘라 평균을 내고, 마지막 실적 다음 칸까지 진행하라."
+      ],
+      "explanation": "첫 케이스처럼 꾸준히 오르는 추세가 있으면 이동평균은 늘 실적보다 낮게 따라온다(지연, lag). 창이 클수록 매끄럽지만 더 늦게 반응한다. k = 1 이면 바로 앞 실적을 그대로 쓰는 naive 와 같아진다(다섯 번째 케이스). 이력이 창보다 짧을 때 평균을 억지로 내면 개수가 모자란 평균이 섞이므로 빈 리스트로 돌려 '예측 불가'를 명확히 한다.",
+      "faq": [
+        {
+          "q": "pandas 로 하면 더 쉽지 않나?",
+          "a": "Series 의 창 평균을 한 칸 밀어 쓰면 같은 값이 나온다. 다만 '한 칸 밀기'를 빼먹으면 그 기간 실적이 자기 예측에 섞이는 누출이 생기므로, 직접 슬라이스로 한 번 구현해 보는 것이 좋다."
+        },
+        {
+          "q": "창 크기 k 는 어떻게 정하나?",
+          "a": "백테스트로 여러 k 의 WMAPE 를 비교해 정한다. 계절성이 있으면 k = 12 이동평균은 계절을 지워 추세만 보여 준다."
+        }
+      ],
+      "de_terms": [
+        "der gleitende Durchschnitt — 이동평균",
+        "das Fenster — 창(window)",
+        "die Verzögerung — 지연(lag)"
+      ],
+      "de_phrase": "Der gleitende Durchschnitt reagiert verzögert auf Trendwechsel."
+    },
+    {
+      "id": "q3",
+      "level": "심화",
+      "prompt": "판매 이력 reihe(list)와 평활 계수 alpha(0 ≤ alpha ≤ 1)를 받아 단순 지수평활 예측 리스트를 반환하는 solve(reihe, alpha) 를 작성하라.\n- 초기화 규칙: 첫 기간의 예측 F[0] = reihe[0] (첫 실적).\n- 갱신: F[t] = alpha · reihe[t−1] + (1 − alpha) · F[t−1], t = 1 … len(reihe).\n- 반환 리스트 길이는 len(reihe) + 1 이고, 마지막 값은 다음 기간의 예측이다.\n- 중간에 반올림하지 말고, 반환할 때 각 값을 소수 2자리로 반올림한다. 이력이 비어 있으면 [].",
+      "starter": "def solve(reihe, alpha):\n    ...",
+      "solution_code": "def solve(reihe, alpha):\n    if not reihe:\n        return []\n    f = [float(reihe[0])]\n    for t in range(1, len(reihe) + 1):\n        f.append(alpha * reihe[t - 1] + (1 - alpha) * f[t - 1])\n    return [round(v, 2) for v in f]",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve([100, 110, 90, 120], 0.5)",
+            "expected": "[100.0, 100.0, 105.0, 97.5, 108.75]"
+          },
+          {
+            "call": "solve([200, 180, 220, 210, 190], 0.2)",
+            "expected": "[200.0, 200.0, 196.0, 200.8, 202.64, 200.11]"
+          },
+          {
+            "call": "solve([50, 60, 70], 1.0)",
+            "expected": "[50.0, 50.0, 60.0, 70.0]"
+          },
+          {
+            "call": "solve([50, 60, 70], 0.0)",
+            "expected": "[50.0, 50.0, 50.0, 50.0]"
+          },
+          {
+            "call": "solve([], 0.3)",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "지수평활 — 새 값과 이전 추정의 가중 평균을 이어 가기",
+        "summary": "지수평활은 매 기간 '새로 관측한 값 × α + 지금까지의 추정 × (1 − α)'로 추정을 갱신한다. 과거 값의 무게가 (1 − α) 거듭제곱으로 지수적으로 줄어들어 최근 값을 더 중시한다. 처음 추정값(초기화)이 필요하며, 같은 데이터라도 초기화 규칙에 따라 앞부분 결과가 달라진다. 중간 반올림은 오차를 누적시키므로 마지막에만 반올림한다.",
+        "example": "messungen = [20.0, 24.0, 22.0]\nschaetzung = 18.0   # 초기 추정\nfor x in messungen:\n    schaetzung = 0.25 * x + 0.75 * schaetzung\nround(schaetzung, 3)  # 20.141"
+      },
+      "hints": [
+        "이전 예측과 직전 실적을 가중 평균해 다음 예측을 만드는 갱신을 첫 값에서 시작해 끝 다음 칸까지 반복하라."
+      ],
+      "explanation": "alpha = 1 이면 예측이 직전 실적과 같아져 naive 를 한 칸 늦춘 것이 되고, alpha = 0 이면 초기값(첫 실적)에서 움직이지 않는다. 두 극단을 케이스로 넣은 이유는 구현이 공식을 바로 따르는지 확인하기 위해서다. 실무에서 alpha 는 백테스트 WMAPE 가 가장 낮은 값을 고르며, 보통 0.1–0.3 이다. 초기화를 '처음 3개 평균'으로 바꾸면 앞쪽 예측이 달라지므로 운영 문서에 초기화 규칙을 적어 둔다.",
+      "faq": [
+        {
+          "q": "추세가 있는 데이터에도 쓰나?",
+          "a": "단순 지수평활은 수준만 추정해 추세를 늘 늦게 따라간다. 추세가 뚜렷하면 Holt(추세 포함), 계절성까지 있으면 Holt-Winters 를 쓴다."
+        },
+        {
+          "q": "F[1] 이 F[0] 과 같은 이유는?",
+          "a": "F[1] = α·reihe[0] + (1 − α)·F[0] 이고 F[0] = reihe[0] 이라 같은 값이 된다. 첫 실적으로 초기화하면 항상 그렇다."
+        }
+      ],
+      "de_terms": [
+        "die exponentielle Glättung — 지수평활",
+        "der Glättungsfaktor — 평활 계수(α)",
+        "der Startwert — 초기값"
+      ],
+      "de_phrase": "Den Glättungsfaktor Alpha wählen wir per Backtest."
+    },
+    {
+      "id": "q4",
+      "level": "기초",
+      "prompt": "실적 ist 와 예측 prognose(같은 길이의 list)를 받아 WMAPE(%)를 반환하는 solve(ist, prognose) 를 작성하라.\n- WMAPE = Σ|A − F| ÷ ΣA × 100 (A = 실적, F = 예측).\n- 같은 위치의 실적이나 예측 중 하나라도 None 이면 그 쌍은 계산에서 뺀다(분자·분모 모두).\n- 남은 쌍의 ΣA 가 0 이거나 남은 쌍이 없으면 None.\n- 결과는 소수 2자리.",
+      "starter": "def solve(ist, prognose):\n    ...",
+      "solution_code": "def solve(ist, prognose):\n    paare = [(a, f) for a, f in zip(ist, prognose) if a is not None and f is not None]\n    summe_a = sum(a for a, _ in paare)\n    if not paare or summe_a == 0:\n        return None\n    fehler = sum(abs(a - f) for a, f in paare)\n    return round(fehler / summe_a * 100, 2)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve([100, 200, 0, 50], [90, 230, 10, 50])",
+            "expected": "14.29"
+          },
+          {
+            "call": "solve([100, None, 50], [80, 60, None])",
+            "expected": "20.0"
+          },
+          {
+            "call": "solve([1, 99], [2, 99])",
+            "expected": "1.0"
+          },
+          {
+            "call": "solve([0, 0], [5, 0])",
+            "expected": "None"
+          },
+          {
+            "call": "solve([], [])",
+            "expected": "None"
+          }
+        ]
+      },
+      "concept": {
+        "name": "가중 오차율 — 합끼리 나누면 큰 것이 더 무겁다",
+        "summary": "행마다 % 오차를 내 평균하면 작은 값(예: 1)의 오차가 100% 처럼 크게 잡혀 전체를 왜곡한다. 절대 오차를 모두 더한 뒤 실적 합으로 한 번 나누면, 규모가 큰 행이 자연스럽게 더 큰 무게를 갖는다. 짝이 맞지 않는 결측 쌍은 분자와 분모에서 함께 빼야 비율이 맞는다.",
+        "example": "geplant = [10, 40]\ngelaufen = [12, 36]\nabw = sum(abs(g - p) for g, p in zip(gelaufen, geplant))  # 6\nround(abw / sum(gelaufen) * 100, 1)  # 12.5"
+      },
+      "hints": [
+        "결측 쌍을 먼저 걸러 낸 다음, 절대 오차의 합을 실적의 합으로 한 번만 나눠라."
+      ],
+      "explanation": "세 번째 케이스에서 행별 MAPE 는 (100% + 0%) ÷ 2 = 50% 지만 WMAPE 는 1 ÷ 100 = 1.0% 다. 판매 1대 품목의 1대 오차가 회사 전체 정확도를 흔들지 않게 하는 것이 WMAPE 를 쓰는 이유다. 실적 합이 0 인데 예측이 5 인 네 번째 케이스는 비율로 표현할 수 없으므로 None 으로 두고, 보고서에는 절대 오차를 따로 적는다.",
+      "faq": [
+        {
+          "q": "정확도 = 100 − WMAPE 로 보고해도 되나?",
+          "a": "많은 회사가 그렇게 쓴다. 다만 WMAPE 가 100% 를 넘으면 정확도가 음수가 되므로 0 에서 자르는지 규약을 정해 둔다."
+        },
+        {
+          "q": "None 을 0 으로 채우면 안 되나?",
+          "a": "실적 결측을 0 으로 채우면 '판매 0'으로 오해되어 오차가 커진다. 결측은 비교 대상에서 빼는 것이 원칙이다."
+        }
+      ],
+      "de_terms": [
+        "die Prognosegenauigkeit — 예측 정확도",
+        "der absolute Fehler — 절대 오차",
+        "der Istwert — 실적값"
+      ],
+      "de_phrase": "Die WMAPE gewichtet Fehler nach dem Absatzvolumen."
+    },
+    {
+      "id": "q5",
+      "level": "기초",
+      "prompt": "실적 ist 와 예측 prognose(같은 길이의 list)를 받아 (bias_pct, richtung) 튜플을 반환하는 solve(ist, prognose) 를 작성하라.\n- 부호 규약: Bias % = Σ(F − A) ÷ ΣA × 100. **양수 = 과대 예측**, 음수 = 과소 예측.\n- richtung: Σ(F − A) > 0 이면 'Überprognose', < 0 이면 'Unterprognose', = 0 이면 'neutral'.\n- 실적이나 예측 중 하나라도 None 인 쌍은 뺀다. 남은 ΣA 가 0 이거나 남은 쌍이 없으면 (None, None).\n- bias_pct 는 소수 2자리.",
+      "starter": "def solve(ist, prognose):\n    ...",
+      "solution_code": "def solve(ist, prognose):\n    paare = [(a, f) for a, f in zip(ist, prognose) if a is not None and f is not None]\n    summe_a = sum(a for a, _ in paare)\n    if not paare or summe_a == 0:\n        return (None, None)\n    diff = sum(f - a for a, f in paare)\n    if diff > 0:\n        richtung = 'Überprognose'\n    elif diff < 0:\n        richtung = 'Unterprognose'\n    else:\n        richtung = 'neutral'\n    return (round(diff / summe_a * 100, 2), richtung)",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve([100, 200, 50], [110, 230, 40])",
+            "expected": "(8.57, 'Überprognose')"
+          },
+          {
+            "call": "solve([80, 120], [70, 100])",
+            "expected": "(-15.0, 'Unterprognose')"
+          },
+          {
+            "call": "solve([100, 100], [90, 110])",
+            "expected": "(0.0, 'neutral')"
+          },
+          {
+            "call": "solve([60, None, 40], [66, 10, 40])",
+            "expected": "(6.0, 'Überprognose')"
+          },
+          {
+            "call": "solve([0], [3])",
+            "expected": "(None, None)"
+          }
+        ]
+      },
+      "concept": {
+        "name": "부호 있는 오차의 합 — 상쇄가 곧 정보다",
+        "summary": "절대값을 씌우지 않고 오차를 더하면 위아래 오차가 서로 상쇄된다. 그래서 크기는 알 수 없지만, 남는 값이 한쪽 방향으로의 체계적인 쏠림을 보여 준다. 부호 규약(예측 − 실적인지, 실적 − 예측인지)을 먼저 정하지 않으면 해석이 정반대가 된다.",
+        "example": "soll_zeit = [30, 30, 30]\nist_zeit = [35, 28, 33]\nverschiebung = sum(i - s for s, i in zip(soll_zeit, ist_zeit))  # 6 → 평균적으로 늦음"
+      },
+      "hints": [
+        "절대값 없이 정해진 방향의 차이를 더한 뒤 실적 합으로 나누고, 부호로 방향을 읽어라."
+      ],
+      "explanation": "세 번째 케이스는 오차가 −10, +10 이라 Bias 가 0 인데, WMAPE 는 10% 다. Bias 0 이 '정확하다'는 뜻이 아니라 '쏠리지 않았다'는 뜻임을 보여 준다. 반대로 두 번째 케이스처럼 모든 달에 과소 예측이면 Bias −15% 로, 안전재고가 이를 매번 메우느라 결품 위험이 커진다. 회의 자료에는 WMAPE 와 Bias 를 항상 짝으로 싣는다.",
+      "faq": [
+        {
+          "q": "A − F 로 정의하는 곳도 있던데?",
+          "a": "있다. 그래서 '양수 = 과대 예측'처럼 해석 문장을 함께 적는 것이 중요하다. 이 세트는 F − A 규약이다."
+        },
+        {
+          "q": "Bias 허용 범위는?",
+          "a": "회사마다 다르지만 ±5% 안팎을 목표로 하는 경우가 많다. 품목군별로 몇 달 연속 같은 부호인지(추적 신호)도 함께 본다."
+        }
+      ],
+      "de_terms": [
+        "der Bias — 예측 편향",
+        "die Überprognose — 과대 예측",
+        "die Unterprognose — 과소 예측"
+      ],
+      "de_phrase": "Wir liegen systematisch zu niedrig, der Bias beträgt minus 15 Prozent."
+    },
+    {
+      "id": "q6",
+      "level": "심화",
+      "prompt": "월별 판매 absatz(dict: 'YYYY-MM' → 수량)를 받아 월별 계절지수를 dict {1: 지수, …, 12: 지수} 로 반환하는 solve(absatz) 를 작성하라.\n- 12개월이 모두 있는 해만 쓴다. 11개월 이하인 해는 통째로 뺀다. 그 해의 월평균이 0 이면 그 해도 뺀다.\n- 쓰는 해마다 비율 = 그 달 값 ÷ 그 해 12개월 평균.\n- 월 m 의 계절지수 = 쓰는 해들의 m 월 비율의 평균(소수 3자리).\n- 쓸 수 있는 해가 하나도 없으면 {}. dict 의 키는 1 … 12 순서의 int 다.\n- 입력 dict 의 순서는 정렬되어 있지 않을 수 있다.",
+      "starter": "def solve(absatz):\n    ...",
+      "solution_code": "def solve(absatz):\n    jahre = {}\n    for key, wert in absatz.items():\n        jahr, monat = key.split('-')\n        jahre.setdefault(jahr, {})[int(monat)] = wert\n    verh = {m: [] for m in range(1, 13)}\n    benutzt = 0\n    for jahr in sorted(jahre):\n        werte = jahre[jahr]\n        if len(werte) != 12:\n            continue\n        mittel = sum(werte.values()) / 12\n        if mittel == 0:\n            continue\n        benutzt += 1\n        for m in range(1, 13):\n            verh[m].append(werte[m] / mittel)\n    if benutzt == 0:\n        return {}\n    return {m: round(sum(verh[m]) / len(verh[m]), 3) for m in range(1, 13)}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve({f'2024-{m:02d}': v for m, v in zip(range(1, 13), [80, 80, 90, 100, 110, 120, 130, 120, 100, 90, 80, 100])})",
+            "expected": "{1: 0.8, 2: 0.8, 3: 0.9, 4: 1.0, 5: 1.1, 6: 1.2, 7: 1.3, 8: 1.2, 9: 1.0, 10: 0.9, 11: 0.8, 12: 1.0}"
+          },
+          {
+            "call": "solve({**{f'2024-{m:02d}': v for m, v in zip(range(1, 13), [80, 80, 90, 100, 110, 120, 130, 120, 100, 90, 80, 100])}, **{f'2025-{m:02d}': v for m, v in zip(range(1, 13), [180, 140, 180, 200, 200, 260, 280, 220, 200, 180, 160, 200])}, '2026-01': 300, '2026-02': 50})",
+            "expected": "{1: 0.85, 2: 0.75, 3: 0.9, 4: 1.0, 5: 1.05, 6: 1.25, 7: 1.35, 8: 1.15, 9: 1.0, 10: 0.9, 11: 0.8, 12: 1.0}"
+          },
+          {
+            "call": "solve({'2025-03': 40, '2025-01': 60, '2025-02': 50})",
+            "expected": "{}"
+          },
+          {
+            "call": "solve({**{f'2023-{m:02d}': 0 for m in range(1, 13)}, **{f'2024-{m:02d}': v for m, v in zip(range(1, 13), [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 60, 90])}})",
+            "expected": "{1: 0.8, 2: 0.8, 3: 0.8, 4: 0.8, 5: 0.8, 6: 0.8, 7: 0.8, 8: 0.8, 9: 0.8, 10: 0.8, 11: 1.6, 12: 2.4}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "비율 정규화 — 기준 대비 몇 배인가로 바꿔 비교하기",
+        "summary": "규모가 다른 해(또는 매장)의 패턴을 비교하려면 각 값을 그 묶음의 평균으로 나눠 '평균 대비 배수'로 바꾼다. 그러면 판매가 두 배로 늘어난 해도 패턴이 같으면 같은 비율이 나온다. 묶음이 불완전하면 평균 자체가 치우치므로 완전한 묶음만 쓴다.",
+        "example": "laeden = {'L1': [10, 20, 30], 'L2': [100, 200, 300]}\n{k: [v / (sum(xs) / len(xs)) for v in xs] for k, xs in laeden.items()}\n# 두 매장 모두 [0.5, 1.0, 1.5]"
+      },
+      "hints": [
+        "먼저 연·월로 나눠 해마다 묶고, 완전한 해만 골라 해 평균 대비 비율로 바꾼 다음 같은 달끼리 평균하라."
+      ],
+      "explanation": "두 번째 케이스의 2025 년은 2024 년보다 판매가 두 배지만, 비율로 바꾸면 패턴만 비교된다. 2026 년은 1–2월만 있어 빠진다. 이걸 넣으면 2026 년 평균이 겨울값 두 개로 잡혀 1월 지수가 크게 부풀려진다. 네 번째 케이스의 2023 년은 판매가 모두 0 이라 평균 0 으로 나눌 수 없어 뺀다. 각 해의 비율 합은 12 이므로 결과 지수의 합도 12(평균 1)에 가깝다.",
+      "faq": [
+        {
+          "q": "추세가 강하면 이 방법이 틀리지 않나?",
+          "a": "해마다 그 해 평균으로 나누기 때문에 해 사이의 수준 차이는 제거된다. 다만 한 해 안에서도 추세가 크면 연말 지수가 부풀므로, 그때는 12개월 중심 이동평균 대비 비율(ratio-to-moving-average)을 쓴다."
+        },
+        {
+          "q": "계절지수는 어디에 쓰나?",
+          "a": "계절을 뺀 수요(실적 ÷ 지수)로 추세를 보고, 기본 예측에 지수를 곱해 월별 계획을 만든다."
+        }
+      ],
+      "de_terms": [
+        "der Saisonindex — 계절지수",
+        "die Saisonbereinigung — 계절 조정",
+        "das Kalenderjahr — 역년(1–12월)"
+      ],
+      "de_phrase": "Unvollständige Jahre lassen wir bei den Saisonfaktoren weg."
+    },
+    {
+      "id": "q7",
+      "level": "현업",
+      "prompt": "판매 이력 reihe(list), 첫 기준 시점 start(≥ 1), 예측 기간 수 h, 이동평균 창 k 를 받아 두 방법(naiv, ma)을 롤링 오리진 방식으로 백테스트하는 solve(reihe, start, h, k) 를 작성하라.\n- 기준 시점 t = start, start+1, …, len(reihe) − h. 각 t 에서 학습 구간은 reihe[:t], 평가 구간은 reihe[t:t+h] 다(미래 값을 학습에 쓰지 않는다).\n- naiv: 평가 구간 h 기간 모두 학습 구간의 마지막 값. ma: 평가 구간 h 기간 모두 학습 구간 마지막 k 개의 평균(학습 구간이 k 보다 짧으면 학습 구간 전체 평균).\n- 각 기준 시점(fold)의 WMAPE = Σ|A − F| ÷ ΣA × 100 (소수 2자리, ΣA = 0 이면 None).\n- gesamt: 모든 fold 의 절대 오차를 다 더해 모든 fold 의 실적 합으로 나눈 WMAPE(풀링, 소수 2자리, 분모 0 이면 None). 방법 순서는 (naiv, ma).\n- besser: gesamt 를 소수 2자리로 반올림한 값끼리 비교해 작은 쪽 'naiv' 또는 'ma', 같으면 'gleich', 하나라도 None 이면 None.\n- 반환: {'folds': [(t, wmape_naiv, wmape_ma), ...], 'gesamt': (naiv, ma), 'besser': ...}. fold 가 하나도 없으면 {'folds': [], 'gesamt': (None, None), 'besser': None}.",
+      "starter": "def solve(reihe, start, h, k):\n    ...",
+      "solution_code": "def solve(reihe, start, h, k):\n    def wm(fehler, summe):\n        return round(fehler / summe * 100, 2) if summe else None\n    folds = []\n    fn_total = fm_total = a_total = 0.0\n    for t in range(start, len(reihe) - h + 1):\n        train = reihe[:t]\n        test = reihe[t:t + h]\n        f_naiv = train[-1]\n        fenster = train[-k:] if len(train) >= k else train\n        f_ma = sum(fenster) / len(fenster)\n        en = sum(abs(a - f_naiv) for a in test)\n        em = sum(abs(a - f_ma) for a in test)\n        sa = sum(test)\n        fn_total += en\n        fm_total += em\n        a_total += sa\n        folds.append((t, wm(en, sa), wm(em, sa)))\n    if not folds:\n        return {'folds': [], 'gesamt': (None, None), 'besser': None}\n    g = (wm(fn_total, a_total), wm(fm_total, a_total))\n    if g[0] is None or g[1] is None:\n        besser = None\n    elif g[0] < g[1]:\n        besser = 'naiv'\n    elif g[1] < g[0]:\n        besser = 'ma'\n    else:\n        besser = 'gleich'\n    return {'folds': folds, 'gesamt': g, 'besser': besser}",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve([100, 110, 105, 120, 115, 130, 125, 140], 4, 1, 3)",
+            "expected": "{'folds': [(4, 4.35, 2.9), (5, 11.54, 12.82), (6, 4.0, 2.67), (7, 10.71, 11.9)], 'gesamt': (7.84, 7.84), 'besser': 'gleich'}"
+          },
+          {
+            "call": "solve([50, 80, 40, 90, 45, 85, 50, 95], 3, 2, 2)",
+            "expected": "{'folds': [(3, 40.74, 33.33), (4, 38.46, 30.77), (5, 33.33, 25.93), (6, 31.03, 31.03)], 'gesamt': (35.78, 30.28), 'besser': 'ma'}"
+          },
+          {
+            "call": "solve([20, 22, 30], 1, 1, 3)",
+            "expected": "{'folds': [(1, 9.09, 9.09), (2, 26.67, 30.0)], 'gesamt': (19.23, 21.15), 'besser': 'naiv'}"
+          },
+          {
+            "call": "solve([10, 12], 2, 1, 2)",
+            "expected": "{'folds': [], 'gesamt': (None, None), 'besser': None}"
+          }
+        ]
+      },
+      "concept": {
+        "name": "시간 순서 교차검증 — 기준 시점을 밀며 과거로만 학습",
+        "summary": "시계열은 무작위로 섞어 나누면 미래 값이 학습에 들어가는 누출이 생긴다. 대신 기준 시점을 하나씩 뒤로 밀면서, 매번 그 시점 이전만 학습에 쓰고 바로 다음 구간으로 평가한다. fold 별 오차는 안정성(흔들림)을, 전체를 합친 오차는 평균 성능을 보여 준다. 전체 오차는 fold 비율의 평균이 아니라 오차 합 ÷ 실적 합으로 낸다.",
+        "example": "werte = [3, 5, 4, 6]\nfor t in range(2, len(werte)):\n    vergangen, kommend = werte[:t], werte[t]\n    print(t, vergangen, '->', kommend)\n# 2 [3, 5] -> 4\n# 3 [3, 5, 4] -> 6"
+      },
+      "hints": [
+        "기준 시점마다 그 시점 이전만으로 두 예측을 만들고, fold 별 비율과 전체 합산 비율을 따로 계산하라."
+      ],
+      "explanation": "첫 케이스는 두 방법의 fold 별 WMAPE 가 번갈아 앞서다가 전체 합으로는 7.84% 로 같아 'gleich' 다. 한두 fold 만 보고 '이 방법이 낫다'고 하면 안 되는 이유다. 두 번째 케이스는 판매가 지그재그로 움직여 naive 가 매번 반대 방향으로 틀리고, 이동평균(k = 2)이 진동을 상쇄해 훨씬 낫다. 세 번째 케이스는 첫 fold 의 학습 구간이 1개라 창(k = 3)보다 짧아 학습 구간 전체 평균을 쓴다. 전체 WMAPE 를 fold 별 WMAPE 의 평균으로 내면 판매가 적은 fold 가 과대 대표되므로 풀링한다.",
+      "faq": [
+        {
+          "q": "start 는 얼마로 잡나?",
+          "a": "첫 학습 구간이 방법에 필요한 최소 길이(계절 naive 면 한 시즌, 이동평균이면 k)를 넘도록 잡는다. fold 가 너무 적으면 비교가 운에 좌우된다."
+        },
+        {
+          "q": "h 를 1 이 아니라 3 으로 하는 이유는?",
+          "a": "발주 리드타임이 3개월이면 3개월 앞을 맞히는 능력이 중요하다. 평가 horizon 은 실제 의사결정의 리드타임에 맞춘다."
+        }
+      ],
+      "de_terms": [
+        "der Backtest — 백테스트",
+        "der Prognoseursprung — 예측 기준 시점",
+        "die Kreuzvalidierung — 교차검증"
+      ],
+      "de_phrase": "Im Backtest schneidet der gleitende Durchschnitt besser ab als die naive Prognose."
+    },
+    {
+      "id": "q8",
+      "level": "현업",
+      "prompt": "백테스트 결과 ergebnisse(dict: SKU → dict: 방법 이름 → list of (ist, prognose))와 bias 허용선 grenze(%)를 받아, SKU 마다 운영할 방법을 고르는 solve(ergebnisse, grenze) 를 작성하라.\n- 방법별 WMAPE = Σ|A − F| ÷ ΣA × 100, Bias % = Σ(F − A) ÷ ΣA × 100. 둘 다 소수 2자리로 반올림한 값으로 비교·보고한다. ΣA = 0 인 방법은 후보에서 뺀다.\n- 선택 규칙: WMAPE 가 가장 낮은 방법. 같으면 |Bias| 가 작은 방법. 그래도 같으면 더 단순한 방법: 단순한 순서는 'naiv' < 'saisonal_naiv' < 'ma' < 'ses' < 'ml' 이고, 이 목록에 없는 이름은 그 뒤에 이름 오름차순.\n- flag = 선택된 방법의 |Bias| > grenze (같으면 False).\n- 반환: [(SKU, methode, wmape, bias, flag), ...], SKU 오름차순. 후보가 하나도 없는 SKU 는 (SKU, None, None, None, False).",
+      "starter": "def solve(ergebnisse, grenze):\n    ...",
+      "solution_code": "EINFACH = ['naiv', 'saisonal_naiv', 'ma', 'ses', 'ml']\n\ndef solve(ergebnisse, grenze):\n    def rang(name):\n        return (EINFACH.index(name), '') if name in EINFACH else (len(EINFACH), name)\n    out = []\n    for sku in sorted(ergebnisse):\n        kandidaten = []\n        for methode, paare in ergebnisse[sku].items():\n            summe_a = sum(a for a, _ in paare)\n            if summe_a == 0:\n                continue\n            wmape = round(sum(abs(a - f) for a, f in paare) / summe_a * 100, 2)\n            bias = round(sum(f - a for a, f in paare) / summe_a * 100, 2)\n            kandidaten.append((wmape, abs(bias), rang(methode), methode, bias))\n        if not kandidaten:\n            out.append((sku, None, None, None, False))\n            continue\n        wmape, abs_bias, _, methode, bias = min(kandidaten)\n        out.append((sku, methode, wmape, bias, abs_bias > grenze))\n    return out",
+      "grader": {
+        "type": "io_cases",
+        "setup": "import pandas as pd\nimport numpy as np\nimport math\nimport datetime",
+        "cases": [
+          {
+            "call": "solve({'TV-55-QLED': {'naiv': [(100, 90), (120, 130), (80, 100)], 'ma': [(100, 95), (120, 110), (80, 90)], 'ml': [(100, 96), (120, 112), (80, 88)]}, 'WM-8KG': {'ses': [(50, 45), (50, 45)], 'naiv': [(50, 55), (50, 45)]}, 'GS-60-VI': {'ml': [(40, 44), (60, 64)], 'ma': [(40, 44), (60, 64)]}, 'KS-60-NF': {'naiv': [(0, 2), (0, 1)]}}, 5)",
+            "expected": "[('GS-60-VI', 'ma', 8.0, 8.0, True), ('KS-60-NF', None, None, None, False), ('TV-55-QLED', 'ml', 6.67, -1.33, False), ('WM-8KG', 'naiv', 10.0, 0.0, False)]"
+          },
+          {
+            "call": "solve({'TR-9KG': {'naiv': [(100, 130), (100, 80)], 'saisonal_naiv': [(100, 110), (100, 110)]}}, 10)",
+            "expected": "[('TR-9KG', 'saisonal_naiv', 10.0, 10.0, False)]"
+          },
+          {
+            "call": "solve({'TV-65-OLED': {'prophet': [(30, 27), (30, 33)], 'croston': [(30, 33), (30, 27)], 'ma': [(30, 20), (30, 25)]}}, 3)",
+            "expected": "[('TV-65-OLED', 'croston', 10.0, 0.0, False)]"
+          },
+          {
+            "call": "solve({}, 5)",
+            "expected": "[]"
+          }
+        ]
+      },
+      "concept": {
+        "name": "다단계 정렬 키 — 튜플로 우선순위 묶기",
+        "summary": "여러 기준으로 '가장 좋은 것'을 고를 때는 (1순위, 2순위, 3순위) 튜플을 만들어 최솟값을 고르면 된다. 파이썬은 튜플을 앞 원소부터 차례로 비교하므로 동률이 생길 때만 다음 기준이 쓰인다. 정해진 순서 목록이 있으면 목록 안 위치(index)를 키로 쓰고, 목록 밖 항목은 그 뒤로 보낸다. 부동소수 동률을 확실히 잡으려면 보고 자리수로 반올림한 값으로 비교한다.",
+        "example": "angebote = [('B', 9.5, 3), ('A', 9.5, 2), ('C', 9.9, 1)]   # (이름, 가격, 배송일)\nmin(angebote, key=lambda x: (x[1], x[2], x[0]))  # ('A', 9.5, 2)"
+      },
+      "hints": [
+        "방법마다 두 지표를 반올림해 만든 뒤, 비교 기준 순서대로 묶은 키에서 최솟값을 골라라."
+      ],
+      "explanation": "GS-60-VI 는 ma 와 ml 의 WMAPE·Bias 가 모두 같아 단순한 ma 가 선택된다. 같은 성능이면 설명·운영이 쉬운 방법을 쓰는 것이 원칙이다. 하지만 Bias +8% 가 허용선 5% 를 넘어 flag 가 켜진다. 선택된 방법도 체계적으로 과대 예측하고 있으니 보정이 필요하다는 신호다. WM-8KG 는 WMAPE 10% 로 동률이지만 naiv 의 Bias 가 0 이라 ses(−10%)보다 우선한다. TR-9KG 는 Bias 가 정확히 10% 라 '초과'가 아니므로 False 다. 세 번째 케이스의 prophet 과 croston 은 단순 순서 목록에 없어 이름 오름차순(croston 먼저)으로 동률을 깬다. 판매가 0 뿐인 KS-60-NF 는 비율 지표가 정의되지 않아 방법을 고르지 않고 수동 검토로 넘긴다.",
+      "faq": [
+        {
+          "q": "WMAPE 가 0.01%p 차이면 그대로 더 정확한 쪽을 고르나?",
+          "a": "이 규칙은 그렇다. 현업에서는 '차이가 x%p 미만이면 단순한 방법' 같은 허용 구간을 두기도 한다. 판단 연습 질문 2 를 참고하라."
+        },
+        {
+          "q": "flag 가 켜진 SKU 는 어떻게 하나?",
+          "a": "Demand Planner 가 원인을 본다. 프로모션 미반영, 결품으로 실적이 눌린 기간, 구조적 추세 변화 등이 흔한 원인이다."
+        }
+      ],
+      "de_terms": [
+        "die Methodenauswahl — 방법 선택",
+        "der Schwellenwert — 임계값(허용선)",
+        "die Ausnahmeliste — 예외 목록"
+      ],
+      "de_phrase": "Bei gleicher Genauigkeit nehmen wir das einfachere Verfahren."
+    }
+  ]
+}

@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import {
-  ROADMAP_STAGES,
+  ROADMAP_TRACKS,
+  trackOf,
   SOFT_LOCK_PCT,
   setsOfStage,
   stageProgress,
@@ -32,26 +34,45 @@ export function Heatmap({ progress }) {
   )
 }
 
-export function Roadmap({ manifest, index, progress, onSelectSet }) {
+export function Roadmap({ manifest, index, progress, onSelectSet, defaultTrack = 'python' }) {
+  const [track, setTrack] = useState(defaultTrack)
   if (!manifest || !index || !progress) return null
-  const anyStaged = ((manifest && manifest.sets) || []).some((s) => s.stage != null)
-  if (!anyStaged) return null
+  const staged = ((manifest && manifest.sets) || []).filter((s) => s.stage != null)
+  if (!staged.length) return null
+  const available = Object.values(ROADMAP_TRACKS).filter((t) => staged.some((s) => trackOf(s) === t.key))
+  const cur = available.find((t) => t.key === track) || available[0]
   let prevPct = 100
-  const cardData = ROADMAP_STAGES.map((st) => {
-    const sets = setsOfStage(manifest, st.stage)
+  const cardData = cur.stages.map((st) => {
+    const sets = setsOfStage(manifest, st.stage, cur.key)
       .slice()
       .sort((a, b) => (a.order || 99) - (b.order || 99))
-    const prog = stageProgress(manifest, index, progress, st.stage)
+    const prog = stageProgress(manifest, index, progress, st.stage, cur.key)
     const done = !st.external && prog.total > 0 && prog.solved === prog.total
     const locked = prevPct < SOFT_LOCK_PCT
     if (!st.external) prevPct = prog.pct
     return { st, sets, prog, done, locked }
   })
-  const rec = recommendNext(manifest, index, progress)
+  const rec = recommendNext(manifest, index, progress, cur.key)
 
   return (
     <div className="rm-wrap">
-      <div className="rm-title">🗺️ PostgreSQL Meisterweg — 기초 → 중급 → 고급 → 실무 → 엔지니어링</div>
+      {available.length > 1 && (
+        <div className="rm-tabs" role="tablist">
+          {available.map((t) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={t.key === cur.key}
+              className={`rm-tab ${t.key === cur.key ? 'active' : ''}`}
+              key={t.key}
+              onClick={() => setTrack(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="rm-title">{cur.title}</div>
       {rec ? (
         <button type="button" className="rm-next" onClick={() => onSelectSet(rec.setId)}>
           👉 추천 다음: <strong>{shortSetTitle(rec.setTitle)}</strong> · {rec.pid}({rec.level}) 이어서 풀기
@@ -70,8 +91,17 @@ export function Roadmap({ manifest, index, progress, onSelectSet }) {
             <div className="rm-desc">{st.desc}</div>
             {st.external ? (
               <div className="rm-external">
-                로컬 프로젝트 <code>projects/postgres-advanced/</code> — 실행법은 <code>RUN.md</code> ⑥. 브라우저 밖, 진짜
-                PostgreSQL 16으로 마무리합니다.
+                {st.externalNote ? (
+                  <>
+                    로컬 프로젝트 <code>{st.externalNote}</code> — 실행법은 <code>{st.externalNote}{st.externalRun}</code>. 브라우저 밖에서
+                    진짜 도구로 마무리합니다.
+                  </>
+                ) : (
+                  <>
+                    로컬 프로젝트 <code>projects/postgres-advanced/</code> — 실행법은 <code>RUN.md</code> ⑥. 브라우저 밖, 진짜
+                    PostgreSQL 16으로 마무리합니다.
+                  </>
+                )}
               </div>
             ) : (
               <>

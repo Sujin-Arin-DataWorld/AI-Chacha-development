@@ -2035,3 +2035,74 @@ starter 빈칸에 답이 미리 적힌 고질병을 뿌리 뽑고, 4개 언어 �
 - **→Chacha 교육**: 사용자가 "main이 뒤처졌다"고 말해도 먼저 현재 branch와
   `HEAD...origin/main`을 실측하라. 다른 세션의 미커밋 변경이 있으면 그 작업트리에서 merge하지 말고
   별도 worktree에서 검증·충돌 해결·통합해 작업 소유권을 보존하라. · 타깃: coding
+
+## 2026-12-13 · 세션 20261213_145139 (자동 기록 — 세션이 트레이스를 남기지 않아 훅이 생성. ⚠️ 필드는 검토·보완 대상)
+
+### (세션이 채움)
+- **상황**: (세션이 채움)
+- **사고**: ⚠️수동 — 세션 당사자가 채울 것 (스크립트는 추론을 지어내지 않는다)
+- **행동**:
+  - 세션 시작 (훅 자동 생성)
+- **결과**: (세션이 채움)
+- **모델**: ⚠️수동 (session_state.md에 모델 표기가 있으면 그 원문)
+- **해결·검증·코딩**:
+  - git diff 요약: 12 files changed, 398 insertions(+), 56 deletions(-)
+- **→Chacha 교육**: ⚠️수동 — 이 세션에서 Chacha에게 가르칠 것 1가지 이상
+
+## 2026-12-13 · 세션 20261213_145435 (자동 기록 — 세션이 트레이스를 남기지 않아 훅이 생성. ⚠️ 필드는 검토·보완 대상)
+
+### (세션이 채움)
+- **상황**: (세션이 채움)
+- **사고**: ⚠️수동 — 세션 당사자가 채울 것 (스크립트는 추론을 지어내지 않는다)
+- **행동**:
+  - 세션 시작 (훅 자동 생성)
+- **결과**: (세션이 채움)
+- **모델**: ⚠️수동 (session_state.md에 모델 표기가 있으면 그 원문)
+- **해결·검증·코딩**:
+  - git diff 요약: 14 files changed, 433 insertions(+), 57 deletions(-)
+- **→Chacha 교육**: ⚠️수동 — 이 세션에서 Chacha에게 가르칠 것 1가지 이상
+
+## 2026-12-13 · 세션 Python Meisterweg 개편 (브랜치 claude/python-meisterweg-roadmap)
+
+### Python 교육과정을 완전 기초 → 세일즈·SCM·데이터 엔지니어링으로 재편
+- **상황**: 사용자가 Python 트랙을 "완전 기초→빅데이터·통계·시각화·Streamlit·자동화 파이프라인"으로 개편해 달라고 했다. 작업 도중 세 가지가 추가됐다: 자기 판매 CSV(6만 행) 사용, Business Analyst JD 매핑, 개편 계획서(docx) 반영. 기존 Python 29세트는 모두 `def solve` 작성형이었고 Wiesbaden 공공데이터 중심이었다.
+- **사고**: 브라우저에서 채점할 수 있는 것(로직)과 로컬에서만 되는 것(Streamlit 서버·스케줄러·Spark)을 나눴다. 기존 통계·시각화 세트는 버리지 않고 단계에 재배치했다. 계획서에서 빠져 있던 것(초보자용 예측·빈칸·고치기 문제, SCM·수요예측, 레슨 서식, ML 패키지)은 기존 io_cases 채점기 안에서 해결하고, 앱 기능은 최소한만 바꿨다.
+- **행동**: 새 세트 17개를 에이전트가 쓰고, 리드가 전부 다시 검증했다: py-00a~py-09, 02a/b/c, 04a/b/c, py-jd-ba, pg-jd-ba. manifest에 track·stage·order를 넣고 Roadmap 카드에 트랙 탭을 붙였다. MiniMarkdown(innerHTML 없음)으로 레슨·해설·문제 본문을 렌더링한다. Pyodide에 sqlite3 지연 로드와 import 기반 자동 로드(sklearn·statsmodels·matplotlib)를 넣었다. 캡스톤 projects/streamlit-pipeline(증분·멱등 파이프라인 + Streamlit)을 만들고 PyGate를 통과시켰다. docs/python-roadmap.md를 쓰고 RUN.md ⑩을 추가했다.
+- **결과**: 세트 85·문제 633·위반 0. 새 세트 17개 모두 verify 위반 0, leakage 총 0건(85파일). 실측값: 캡스톤 60,000행 → KPI 5,728행, 원천과 합계 대조 차이 0.00. Pyodide 0.26.4에서 sqlite3는 loadPackage가 있어야 import되고, sklearn LinearRegression coef 2.0을 확인했다.
+- **모델**: Claude Opus 5.5 (윈도우 데스크톱 앱 세션, 리드) + 하위 에이전트 5개
+- **해결·검증·코딩**:
+  - router:eval 27/27, rag-eval 11/11, learn:fable:dry·dataset:dry·german:eval:dry 통과.
+  - office:smoke·pytest(scripts/office)는 이 클론에 repo `.venv`와 오피스 라이브러리가 없어서 실패(ImportError, ENOENT)했다. scripts/는 변경하지 않았고, 이 환경에서는 검증하지 못했다.
+  - PyGate(ruff+pyright+pytest 13)는 pass, findings 0. web:build 성공. 브라우저에서 Python 탭·py-00a 레슨 표·코드 렌더링을 눈으로 확인했다.
+- **→Chacha 교육**: 초보자 과정은 "작성형 문제"만으로 시작하지 않는다. 기존 채점기 안에서 예측·빈칸·고치기 유형으로 계단을 만들 수 있다. 그리고 "브라우저에서 된다"는 주장은 Pyodide에서 직접 import해 본 뒤에만 적는다(sqlite3도 별도 로드가 필요했다).
+
+### 초보자 막힘 지점 개선 + 2026 UI 리프레시 (같은 세션, /design:design-critique)
+- **상황**: 사용자가 "완전 초보가 어려울 점을 찾아 고치고, 글자·간격·UI를 2026 트렌드로 눈 편하게" 해 달라고 했다. 실측 결과: 본문 14px에 줄간격은 기본값, 레슨 13px, 코드 편집기는 브라우저 기본 monospace 13.3px에 순백 배경. Python 오류는 영어 Traceback만 보였다(SQL에는 한국어 점검 팁이 있다). 문제마다 '데이터 구조' 고정폭 글 덩어리가 펼쳐져 있었다. "첫걸음" 세트 이름이 두 개였다.
+- **사고**: 초보자의 첫 장벽은 디자인이 아니라 ① 영어 오류 ② `...`·`___`·return 개념 ③ 무엇부터 할지 모름이다. 디자인은 기존 토큰 이름을 지키는 덮어쓰기 층으로 해서 한 줄로 되돌릴 수 있게 했다.
+- **행동**: pythonErrorHelp(NameError·SyntaxError·Indentation·TypeError·Index·Key·ZeroDivision·Attribute·ValueError → 한국어 뜻과 고치는 법, 줄 번호)와 pythonResultHint(Ellipsis·None)를 실행·채점·케이스별 오류에 붙였다. ⓪ 단계 Python에 '푸는 순서' 안내 카드를 접을 수 있게(localStorage) 넣었다. 데이터 구조는 접기로 바꿨다. refresh-2026.css 내용: 본문 15px·줄간격 1.65, 문제 16px·70ch, keep-all, 14px 라운드·옅은 그림자, 단색 버튼 40px, 편집기 14.5px에 따뜻한 배경, prefers-reduced-motion 존중. py-00 제목은 '기초 다지기'로 바꿨다.
+- **결과**: web:build 성공. 브라우저에서 확인한 것: 스타터 채점 시 "Ellipsis — `...` 자리를 아직 안 바꿨다" 힌트가 나오고, 안내 카드와 접힌 데이터 구조가 보인다. 대비 실측: 주간 본문 12.99·보조 5.00~5.36·버튼 5.34, 야간 본문 11.98·보조 6.81·버튼 7.12로 모두 AA 이상이다. 처음 적용한 overflow-wrap:anywhere 때문에 사이드바 'PYTHON' 태그가 쪼개지는 회귀가 생겼고, break-word와 nowrap으로 고쳤다.
+- **모델**: Claude Opus 5.5 (윈도우 데스크톱 앱 세션)
+- **해결·검증·코딩**: aiCoach.js(pythonErrorHelp 6개 샘플 오류로 실측), OutputParts·ProblemView·SchemaPanel·MiniMarkdown(InlineMd), refresh-2026.css, App.jsx import 한 줄을 바꿨다. 로컬 웹폰트(Pretendard·JetBrains Mono)는 설치돼 있을 때만 쓰이고, 번들에는 넣지 않았다.
+- **→Chacha 교육**: 초보자가 막히는 곳은 대개 화면 장식이 아니라 "영어 오류 메시지와 `...`/return 같은 약속"이다. 오류를 모국어로 풀어 주는 것이 색을 바꾸는 것보다 먼저다. 그리고 CSS의 전역 줄바꿈 규칙은 태그 같은 작은 요소를 깨뜨리므로 바꾼 뒤 화면을 눈으로 확인한다.
+
+## 2026-12-13 · 세션 20261213_162446 (자동 기록 — 세션이 트레이스를 남기지 않아 훅이 생성. ⚠️ 필드는 검토·보완 대상)
+
+### (세션이 채움)
+- **상황**: (세션이 채움)
+- **사고**: ⚠️수동 — 세션 당사자가 채울 것 (스크립트는 추론을 지어내지 않는다)
+- **행동**:
+  - 세션 시작 (훅 자동 생성)
+- **결과**: (세션이 채움)
+- **모델**: ⚠️수동 (session_state.md에 모델 표기가 있으면 그 원문)
+- **해결·검증·코딩**:
+  - git diff 요약: 19 files changed, 582 insertions(+), 72 deletions(-)
+- **→Chacha 교육**: ⚠️수동 — 이 세션에서 Chacha에게 가르칠 것 1가지 이상
+
+## 2026-12-13 — 서버 없이 쓰는 정적 트레이너 + 진도 저장 + 홈 제목 (claude/python-meisterweg-roadmap)
+- **모델**: Claude Opus 5.5 (Claude Code 데스크톱, Windows 로컬 세션)
+- **상황**: 사용자 요청 — 홈 제목을 세일즈·SCM 목표로, localhost 없이 쓰고, 공부한 내용이 저장되게, 커밋·푸시.
+- **사고**: 러너(Pyodide·sql.js)는 이미 CDN·브라우저 실행이고 진도도 이미 localStorage가 1차 저장소였다. 서버 의존은 읽기 API 3종(/api/manifest·index·set)뿐 → 빌드 때 JSON으로 굳히면 정적 호스팅이 된다. 서버 코드(serveIndex)와 같은 규칙으로 생성해야 정답 필드가 index에 새지 않는다.
+- **행동**: scripts/build-static.js(`npm run web:static` → dist-static/static-api), web/src/shared/staticApi.js(fetch 대체·나머지 /api는 503), vite base './'+트레이너만, progress.js 정적 모드 동기화 끔+navigator.storage.persist, 홈 SaveBox(저장 안내·백업 받기/불러오기), Pages 워크플로, 홈 h1 "세일즈·SCM 데이터 분석가 마스터리".
+- **결과**: 서브경로(/AI-Chacha-development/) 정적 서빙 실측 — 세트 85/85·문제 633 로드, py-00a q1 Pyodide 채점 → localStorage 기록 → 새로고침 후 유지(연속 1일). 서버판(3100)은 허브 링크·서버 동기화 문구 유지. problems:audit 위반 0, leakage 0건.
+- **해결·검증·코딩**: 정적 빌드 2.7MB, static-api 세트 85개·문제 633개. Pages 실제 배포는 main 머지 + Pages 소스 설정 후에만 — 미검증.
+- **→Chacha 교육**: "서버 없이"를 만들 땐 먼저 서버가 실제로 하는 일을 목록화하라 — 읽기 전용 API는 빌드 산출물로 굳히고, 쓰기·AI 기능은 숨기지 말고 '서버에서만'이라고 정직하게 알린다.

@@ -77,9 +77,9 @@ export function SchemaPanel({ s, runner }) {
   }
 
   return s.schema_note ? (
-    <div className="schema-panel">
-      <div className="schema-panel-head">📋 데이터 구조</div>
+    <details className="schema-panel schema-collapsible">
+      <summary className="schema-panel-head">📋 데이터 구조 <span className="schema-panel-sub">펼쳐 보기</span></summary>
       <div className="schema-note-line">{s.schema_note}</div>
-    </div>
+    </details>
   ) : null
 }
