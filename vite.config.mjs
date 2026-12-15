@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { resolve } from 'node:path'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
 
 // VITE_STATIC_SITE=1 → 서버 없이 여는 정적 사이트 빌드(scripts/build-static.js가 호출).
 // 상대 경로(base './')라 GitHub Pages 하위 경로·아무 정적 호스트에서도 열린다. 허브는 AI·오피스 등

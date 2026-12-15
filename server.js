@@ -25,7 +25,7 @@ const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(ROOT, 'public');
 const PROBLEMS = path.join(ROOT, 'problems');
 // React/Vite build output (web/ source, `npm run web:build`) — the migrated trainer/hub/
-// chacha bundles. Kept outside public/ on purpose (see web/README-less vite.config.js
+// chacha bundles. Kept outside public/ on purpose (see web/README-less vite.config.mjs
 // comment): public/ stays the untouched legacy fallback throughout the migration.
 const DIST_WEB = path.join(ROOT, 'dist-web');
 const EVAL_DIR = path.join(ROOT, 'eval');

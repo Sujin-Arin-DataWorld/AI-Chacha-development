@@ -9,7 +9,7 @@ on:
       - 'web/**'
       - 'problems/**'
       - 'scripts/build-static.js'
-      - 'vite.config.js'
+      - 'vite.config.mjs'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/pages.yml'
