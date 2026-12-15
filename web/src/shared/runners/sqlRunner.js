@@ -7,9 +7,9 @@ let sqlPromise = null
 
 function init() {
   if (!sqlPromise) {
-    sqlPromise = loadScript('https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js').then(() =>
+    sqlPromise = loadScript('https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm.js').then(() =>
       window.initSqlJs({
-        locateFile: (f) => `https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/${f}`,
+        locateFile: (f) => `https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/${f}`,
       }),
     )
   }

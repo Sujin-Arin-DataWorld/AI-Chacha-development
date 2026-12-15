@@ -44,7 +44,7 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-code, pre, .CodeMirror { font-variant-ligatures: none; }
+code, pre, .cm-editor { font-variant-ligatures: none; }
 :focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
 
 /* ── 상단바 ─────────────────────────────────────── */
@@ -115,11 +115,17 @@ pre.concept-example, .concept-example {
 
 /* ── 코드 편집기: 순백 제거, 큰 글자 ───────────────── */
 .editor-wrap { border-radius: var(--radius-sm); border-color: var(--border); }
-.CodeMirror { font-size: 14.5px; line-height: 1.65; min-height: 180px; }
-html[data-theme="day"] .CodeMirror { background: var(--code-bg); color: #2b2f36; }
-html[data-theme="day"] .CodeMirror-gutters { background: #f2efe8; border-right: 1px solid var(--border); }
-html[data-theme="day"] .CodeMirror-linenumber { color: #a19b8f; }
-.CodeMirror pre.CodeMirror-line { padding: 0 10px; }
+.editor-wrap .cm-editor { font-size: 14.5px; min-height: 180px; background: var(--code-bg); color: var(--text); }
+.editor-wrap .cm-scroller { line-height: 1.65; min-height: 180px; }
+.editor-wrap .cm-editor.cm-focused { outline: none; box-shadow: var(--focus); }
+.editor-wrap .cm-content { caret-color: var(--accent); }
+.editor-wrap .cm-cursor { border-left-color: var(--accent); }
+.editor-wrap .cm-line { padding: 0 10px; }
+.editor-wrap .cm-gutters { background: var(--panel-2); color: var(--muted); border-right: 1px solid var(--border); }
+.editor-wrap .cm-activeLine { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.editor-wrap .cm-activeLineGutter { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.editor-wrap .cm-selectionBackground, .editor-wrap .cm-focused .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 25%, transparent) !important; }
+html[data-theme="day"] .editor-wrap .cm-gutters { background: #f2efe8; color: #8a8478; }
 
 /* ── 버튼: 단색·큰 터치 영역 ───────────────────────── */
 .toolbar { gap: 10px; margin: 16px 0; }

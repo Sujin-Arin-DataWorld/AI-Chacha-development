@@ -8,7 +8,7 @@ const PgRunner = (() => {
     if (!pgPromise) {
       pgPromise = (async () => {
         if (onStatus) onStatus('PGlite(PostgreSQL 런타임) 다운로드 중… (최초 1회, 수 초 소요)');
-        const { PGlite } = await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js');
+        const { PGlite } = await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js');
         return new PGlite();
       })();
     }

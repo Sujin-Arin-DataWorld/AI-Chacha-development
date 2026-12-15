@@ -6,7 +6,7 @@ const SqlRunner = (() => {
   function init() {
     if (!sqlPromise) {
       sqlPromise = initSqlJs({
-        locateFile: (f) => `https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/${f}`,
+        locateFile: (f) => `https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/${f}`,
       });
     }
     return sqlPromise;

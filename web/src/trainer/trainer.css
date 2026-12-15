@@ -252,8 +252,8 @@ details.jd .jd-body, .schema-box {
 }
 
 .editor-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.CodeMirror { height: auto; min-height: 150px; font-family: var(--mono); font-size: 13.5px; }
-.CodeMirror-scroll { min-height: 150px; }
+.editor-wrap .cm-editor { height: auto; min-height: 150px; font-size: 13.5px; }
+.editor-wrap .cm-scroller { min-height: 150px; font-family: var(--mono); }
 
 .toolbar { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
 button.btn {

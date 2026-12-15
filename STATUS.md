@@ -4,12 +4,14 @@
 > 먼저 읽으면 전체 상태를 파악한다. 자동 생성: `npm run chacha:status` — 아래 수치는 전부
 > 생성 시점의 실측이다. 클로드 앱(저장소 접근 없음)에서는 이 파일 내용을 붙여넣으면 된다.
 
-- 생성: 2026-12-13T15:53:42.807Z · 브랜치 `claude/python-meisterweg-roadmap` · HEAD `3d0edf2 Merge pull request #66 from Sujin-Arin-DataWorld/Codex/merge-v9-notebook-guards`
-- 동기화: `## claude/python-meisterweg-roadmap`
+- 생성: 2026-12-15T12:05:23.728Z · 브랜치 `main` · HEAD `4e62aa3 Merge pull request #67 from Sujin-Arin-DataWorld/claude/python-meisterweg-roadmap`
+- 동기화: `## main...origin/main`
 
 ## 최근 커밋
 
 ```
+4e62aa3 Merge pull request #67 from Sujin-Arin-DataWorld/claude/python-meisterweg-roadmap
+26b6d66 feat(python): Meisterweg 로드맵 개편 · 초보자 UX · 서버 없이 쓰는 정적 트레이너
 3d0edf2 Merge pull request #66 from Sujin-Arin-DataWorld/Codex/merge-v9-notebook-guards
 ```
 

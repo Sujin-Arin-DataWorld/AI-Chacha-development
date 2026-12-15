@@ -13,10 +13,10 @@ jobs:
       run:
         working-directory: projects/opendata-quality-gate
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       - run: pip install pandas pandera
       - name: Audit — clean muss bestehen (exit 0)
         run: python audit.py data/bevoelkerung_clean.csv
@@ -29,7 +29,7 @@ jobs:
           fi
       - name: Prüfbericht als Artefakt
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pruefbericht
           path: projects/opendata-quality-gate/pruefbericht.json

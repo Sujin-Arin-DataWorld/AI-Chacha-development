@@ -8,7 +8,7 @@ const PyRunner = (() => {
       pyPromise = (async () => {
         if (onStatus) onStatus('Pyodide 런타임 다운로드 중… (최초 1회, 수 초 소요)');
         const pyodide = await loadPyodide({
-          indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/',
+          indexURL: 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/',
         });
         if (onStatus) onStatus('pandas 로딩 중…');
         await pyodide.loadPackage('pandas');
@@ -21,7 +21,7 @@ const PyRunner = (() => {
   // 무거운 과학 패키지(scipy 등)는 필요한 문제에서만 지연 로드한다 — pandas는 위에서 항상,
   // scipy는 setup/유저코드가 실제로 import할 때만 (최초 1회 ~15MB, 이후 pyodide 내부 캐시).
   const loaded = new Set(['pandas']);
-  const LAZY_PACKAGES = ['scipy', 'sqlite3']; // numpy는 pandas/scipy 의존으로 자동 로드됨 · sqlite3는 Pyodide에서 별도 패키지(py-07 SQL 문제)
+  const LAZY_PACKAGES = ['scipy', 'sqlite3']; // numpy는 pandas/scipy 의존으로 자동 로드됨 · sqlite3는 구버전 Pyodide에선 별도 패키지, 314+는 표준 라이브러리(py-07 SQL 문제)
   async function ensurePackages(pyodide, code, onStatus) {
     const src = String(code || '');
     // import 문 기반 자동 로딩(matplotlib·scikit-learn(sklearn)·statsmodels 등, 개편 계획서 ML·시각화 단계).
@@ -38,7 +38,8 @@ const PyRunner = (() => {
       const re = new RegExp('\\b' + pkg + '\\b');
       if (re.test(src)) {
         if (onStatus) onStatus(pkg + ' 로딩 중… (최초 1회, 수 초~십수 초)');
-        await pyodide.loadPackage(pkg);
+        // Pyodide 314+는 sqlite3를 표준 라이브러리에 포함 — 별도 패키지가 없으면 무시하고 import가 판정한다.
+      try { await pyodide.loadPackage(pkg); } catch (e) { /* no separate package in this Pyodide */ }
         loaded.add(pkg);
       }
     }

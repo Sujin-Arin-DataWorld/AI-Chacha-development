@@ -21,7 +21,7 @@ const RRunner = (() => {
     if (!webrPromise) {
       webrPromise = (async () => {
         if (onStatus) onStatus('WebR(R 런타임) 다운로드 중… (최초 1회, 수 초 소요)');
-        const mod = await import('https://webr.r-wasm.org/latest/webr.mjs');
+        const mod = await import('https://webr.r-wasm.org/v0.6.1/webr.mjs');
         const webR = new mod.WebR();
         await webR.init();
         await webR.evalRString(SMART_EQ_DEF);

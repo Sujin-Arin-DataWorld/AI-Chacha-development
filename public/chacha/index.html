@@ -1309,7 +1309,7 @@ class Component extends DCLogic {
     if (!this._pgP) {
       this.setEng('pg', 'loading');
       this._pgP = (async () => {
-        const mod = await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js');
+        const mod = await import('https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.3/dist/index.js');
         const db = new mod.PGlite();
         await db.query('SELECT 1');
         this._pgdb = db; this.setEng('pg', 'ready'); return db;
@@ -1409,7 +1409,7 @@ class Component extends DCLogic {
     if (!this._webrP) {
       this.setEng('r', 'loading');
       this._webrP = (async () => {
-        const mod = await import('https://webr.r-wasm.org/latest/webr.mjs');
+        const mod = await import('https://webr.r-wasm.org/v0.6.1/webr.mjs');
         const webR = new mod.WebR();
         await webR.init();
         await webR.evalRString(this.smartEqR());
